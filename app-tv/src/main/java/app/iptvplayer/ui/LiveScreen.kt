@@ -168,7 +168,7 @@ fun LiveScreen(
     online: Boolean,
     task: BgTask?,
     onSettings: (Settings) -> Unit,
-    ticks: Flow<Long> = minuteTicks(),
+    ticks: Flow<Long>? = null,
     guide: Boolean = false,
     onGuide: (Boolean) -> Unit = {},
     library: Set<VodKind> = emptySet(),
@@ -232,7 +232,7 @@ fun LiveScreen(
     val filter = filterFor(group, search)
     val currentFilter by rememberUpdatedState(filter)
     val items = remember(filter, settings.epgShift) { repo.items(filter) }.collectAsLazyPagingItems()
-    val now by remember(ticks) { ticks }.collectAsState(System.currentTimeMillis()) // one tick for all rows
+    val now by remember(ticks) { ticks ?: minuteTicks() }.collectAsState(System.currentTimeMillis()) // one tick for all rows
 
     // --- Focus ---
     val listState = rememberLazyListState()
