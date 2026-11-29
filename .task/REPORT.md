@@ -72,3 +72,14 @@ A2 остаётся BLOCKED: повторный SDK adb devices -l дал пус
 По прямому назначению владельца влиты только feature/FERVOTV-16@6759bc2252bdfd5960ae851d02701a8edca3ff4d (merge8951731) и feature/FERVOTV-15@f45081316409fbfff397a8f4cfe658469252dbb6 (merge990149b), по одной --no-ff. Конфликты PLAN.md/.task/HUMAN.md/.task/REPORT.md разрешены объединением записей. Все входящие тестовые файлы побайтно совпадают с соответствующими ветками; ID планов и местные записи финализатора сохранены. Ancestry, отсутствие маркеров/неразрешённых файлов и diff --check подтверждены; другие refs и dirty sibling worktree не изменены.
 
 Новые Gradle/device/accept/dispatch/finalize не запускались. F15/F16 phone touch/forced-TV остаются BLOCKED по сохранённым отчётам: ADB пуст; наличие instrumentation-классов и compile не считается phone PASS. Сквозной Activity/LiveScreen clock с пользовательскими Day/Now остаётся за финализатором F10; F16 владеет только своим тестом, компонентный now не закрывает этот критерий. F11, оставшиеся F13 tests/HTTP disconnect и вход в управление из настроек сохраняются как прежние остатки. Публикация этой ветки не объявляет итоговую приёмку завершённой; пользователь повторит приёмку в конвейере.
+
+
+## F15: повторное AI-rework, 2026-11-29
+
+Прочитаны REWORK.md/TASK.md и docs/TESTING.md основного checkout (в F15 документ отсутствует). A1 снято обоими ревью: 0c0ae1a запускает refresh через More → Settings → Playlist → Update; f450813 фиксировал открытый A2. История и diff epic/FERVOTV-10...HEAD проверены: новых уникальных коммитов F15 нет, прежняя реализация уже в эпике. Текущие изменения — план и собственные отчёты.
+
+ADB снова проверен явным ANDROID_SERIAL (значение в локальном evidence) и ADB=/home/divarion_d/Android/Sdk/platform-tools/adb: get-state=device, exit0. Предыдущая проверка с временем и логом: .gradle/scoped-check/f15-adb-handoff-20261129/{result.json,output.log}, exit0/0.019s.
+
+HEAD F15: 2a958537067b2297cabd51133fa680947774f02a. Теперь epic/F10: af3452f37c420cccc6b0759ed89ee93c1f15f7c2, принят rework F12; F10 dirty PLAN/HUMAN. Передача чистой базы после интеграции main/clock не подтверждена. Поэтому по назначению владельца сборка и instrumentation не запускались. Фактически в этом ходе: сборок0, методов0, PASS0/FAIL0/skipped0. A2 BLOCKED интеграцией, а не ADB. Исторические 20 методов/7PASS/13FAIL/0skip на 2a95853 не являются проверкой исправлений.
+
+Своих фоновых процессов, fixture server, ffmpeg или instrumentation нет: они не запускались; телефон и его настройки не менялись. Compile повторно не выполнялся: код не менялся, действующий гейт требует дождаться новой базы. Нужные действия арбитра записаны в HUMAN.md. Commit/push и In Review разрешены текущим назначением несмотря на внешний блокер; In Testing не использовать.

@@ -54,7 +54,7 @@ files: [core/src/main/java/app/iptvplayer/core/epg/**, core/src/main/java/app/ip
 - [!] Подтвердить новые маршруты ограниченными запусками на телефоне {#experience-f15-checks}
   by: codex
   from: roadmap
-  tech: FERVOTV-15 rework: A1 UI refresh через Settings вместо прямого repo.load; compileUiTestAndroidTestKotlin PASS exit0/201.144s, run-c8efgkv4; A1 снято повторным ревью; A2 phone/forced-TV BLOCKED (ADB devices повторно пуст); runner cleanup чистый; .task/REPORT.md и HUMAN.md
+  tech: 2026-11-29 USB ADB доступен (get-state=device); новый блокер — чистая обновлённая база F10 ещё не передана, F15 HEAD 2a95853, F10 HEAD af3452f после F12; .task/F15-ADB-HANDOFF.md. Исторически: FERVOTV-15 rework: A1 UI refresh через Settings вместо прямого repo.load; compileUiTestAndroidTestKotlin PASS exit0/201.144s, run-c8efgkv4; A1 снято повторным ревью; A2 phone/forced-TV BLOCKED (ADB devices повторно пуст); runner cleanup чистый; .task/REPORT.md и HUMAN.md
 
 - [x] Route home, live TV, guide, VOD, search, favorites and history in one shell {#experience-route-sections}
   tech: `app-tv/src/main/java/app/iptvplayer/MainActivity.kt`; `ui/Sections.kt`; `ui/HomeScreen.kt`; `ui/LiveScreen.kt`; `ui/LibraryScreen.kt`; `ui/SearchScreen.kt`; `ui/MoreScreen.kt`
@@ -291,7 +291,12 @@ files: [tools/media-fixtures.py, tools/media-fixtures.sh, tools/media-test-serve
 kind: knowledge
 tech: component boundaries and status rules are defined in `AGENTS.md` and `CLAUDE.md`; supporting specifications and acceptance records live under `docs`.
 links: [delivery, experience, playback]
-files: [PLAN.md, AGENTS.md, CLAUDE.md, README.md, docs/**]
+files: [PLAN.md, AGENTS.md, CLAUDE.md, README.md, docs/**, .task/F15-ADB-HANDOFF.md, .task/HUMAN.md, .task/REPORT.md]
+
+- [x] Зафиксировать доступность телефона и готовность базы F10 для F15 {#knowledge-f15-adb-handoff}
+  by: codex
+  from: agent
+  tech: .task/F15-ADB-HANDOFF.md; get-state=device, exit0/0.019s; F15 HEAD 2a95853, F10 HEAD af3452f после F12, F10 dirty, передача базы не подтверждена; сборок/методов 0, ожидание интеграции
 
 - [x] Backfill the component map from code, artifacts and recent Git history {#knowledge-backfill}
   by: codex
@@ -350,6 +355,10 @@ files: [PLAN.md, AGENTS.md, CLAUDE.md, README.md, docs/**]
   tech: merge8951731 (F16@6759bc2), merge990149b (F15@f450813), оба --no-ff; объединены PLAN и отчёты, кодовых конфликтов нет; ancestry/содержимое тестов/сохранность записей/маркеры/diff PASS; новые тесты не запускались
 
 ## decisions
+
+- 2026-11-29: Повторное назначение F15 разрешает commit/push и issue to-review даже при внешнем блокере. A1 снято; A2 остаётся открытым до передачи чистой базы F10 после интеграции main/clock. F12 уже в epic@af3452f, но это не передача базы F15; старые APK не запускать.
+
+- 2026-11-29: F15 проверяет только доступность USB ADB и передачу базы по F10-REWORK-OWNERS.md. До чистой обновлённой базы F10 сборка и device-прогоны запрещены; матрица на 2a95853 остаётся историческим результатом.
 
 - 2026-11-29: По прямому назначению владельца влить только недостающие W3 feature/FERVOTV-16@6759bc2, затем feature/FERVOTV-15@f450813, по одной --no-ff. Сохранить dirty PLAN с host-результатами F13 и clock-owner. F16 включает .task/HUMAN.md и REPORT.md, поэтому перед merge сохранить и закоммитить местные отчёты финализатора, затем объединить их с F16 без потери границ приёмки. Push только epic/FERVOTV-10; новых проверок/волн не запускать.
 
