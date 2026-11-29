@@ -41,6 +41,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -508,11 +509,14 @@ fun ChannelRow(item: ChannelItem?, selected: Boolean, now: Long, tall: Boolean, 
                 Text(" " + stringResource(R.string.minutes_left, p.minutesLeft(now)), style = small, color = dim, maxLines = 1, softWrap = false)
             }
         }
-        ch.quality?.takeIf { it.isNotBlank() }?.let {
-            ChannelBadge(it, stringResource(R.string.channel_quality, it), dim)
-        }
-        ch.country?.takeIf { it.isNotBlank() }?.let {
-            ChannelBadge(it, stringResource(R.string.channel_country, it), dim)
+        val quality = ch.quality?.takeIf { it.isNotBlank() }
+        val country = ch.country?.takeIf { it.isNotBlank() }
+        if (quality != null || country != null) {
+            // Keep two thirds of the remaining width for the name, including in the 280 dp home mini-guide.
+            Row(Modifier.weight(0.5f, fill = false)) {
+                quality?.let { ChannelBadge(it, stringResource(R.string.channel_quality, it), dim) }
+                country?.let { ChannelBadge(it, stringResource(R.string.channel_country, it), dim) }
+            }
         }
         if (item.favorite) RowIcon(R.drawable.ic_favorite_fill, stringResource(R.string.row_favorite), if (focused) Ext.onFocus else c.primary)
         if (ch.archiveDays > 0) RowIcon(R.drawable.ic_history, stringResource(R.string.row_archive), if (focused) Ext.onFocus else c.tertiary)
@@ -520,9 +524,9 @@ fun ChannelRow(item: ChannelItem?, selected: Boolean, now: Long, tall: Boolean, 
 }
 
 @Composable
-private fun ChannelBadge(value: String, description: String, color: Color) {
+private fun RowScope.ChannelBadge(value: String, description: String, color: Color) {
     Text(
-        value, modifier = Modifier.padding(start = 6.dp).widthIn(max = 64.dp)
+        value, modifier = Modifier.weight(1f, fill = false).padding(start = 6.dp).widthIn(max = 64.dp)
             .semantics { contentDescription = description },
         style = TvType.badge, color = color, maxLines = 1, overflow = TextOverflow.Ellipsis,
     )

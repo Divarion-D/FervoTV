@@ -122,7 +122,12 @@ files: [core/src/main/java/app/iptvplayer/core/epg/**, core/src/main/java/app/ip
 - [x] Показывать качество и страну из тегов в строках каналов {#experience-live-badges}
   by: codex
   from: roadmap
-  tech: M3uParser, Channel, PlaylistStore, Room 7→8, LiveParts; parser/migration/UI tests добавлены, выполнение BLOCKED (host-lock, exit124, 0 tests); экспорт схемы 8 ожидает компиляции
+  tech: M3uParser, Channel, PlaylistStore, Room 7→8, LiveParts; rework: compile core/app-tv, parser 1 + migration 1 + UI 6 PASS, schema 8 экспортирована KSP
+
+- [x] Сохранять название канала при длинных метках в мини-гиде {#experience-live-badges-width}
+  by: codex
+  from: agent
+  tech: LiveParts, LiveBadgesUiTest: 280 dp, оба тега/значка, доступная ширина названия >=60 dp; UI 6/6 PASS, core 2/2 PASS, schema 8.json
 
 ## Play streams across supported formats {#playback}
 
@@ -336,3 +341,5 @@ files: [PLAN.md, AGENTS.md, CLAUDE.md, README.md, docs/**]
 - 2026-11-09: Split LIVE-008 ownership between persistence and experience so the component map assigns storage to core and favorite controls to app-tv.
 
 - 2026-11-29: FERVOTV-14 хранит только явные M3U tvg-quality/tvg-country (trim, пустое = null), без вывода из имени/URL. В модели и БД пути нет: добавить nullable quality/country и миграцию 7→8; Repository/LiveScreen не менять.
+
+- 2026-11-29: Rework FERVOTV-14 ограничивает группу меток одной третью остатка ширины после логотипа/номера/значков; название сохраняет две трети даже в мини-гиде 280 dp. Экспорт 8.json получить через KSP.
