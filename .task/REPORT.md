@@ -1,0 +1,34 @@
+# FERVOTV-16
+
+Исходный HEAD: aa0ced5fc12007c33441bb77c74c8bdd2eda8c38; ветка feature/FERVOTV-16.
+Изменение: app-tv/src/androidTest/java/app/iptvplayer/EpgInteractionUiTest.kt (5 методов), PLAN.md, этот отчёт, HUMAN.md и LESSONS-NEW.md. Production, общие fixtures и классы Navigation/LiveGuide не изменены.
+
+## Реализованные assertions (не результат выполнения)
+
+- currentNextAndControlledProgrammeChange: XMLTV → Repository.schedule → DetailsPanel; текущая/следующая, описание, смена now на границе и отсутствие программы в разрыве.
+- gridNowGapAndNextDay: GuideGrid/GuideDetails, положение now на трети ширины; touch callback передачи/пустого промежутка или реальный DPAD с проверкой cursor/результата; следующий день и возврат now через общий GuideCursor.
+- guideHintsFollowRemoteAreaAndStayHiddenOnTouch: настоящий LiveScreen, подсказки области сетки, переход DPAD/Back, отсутствие TV-подсказок в touch.
+- manualBindingCancelLogoAndShiftSurviveRefresh: настоящий EpgBindingDialog, выбор/отмена без записи, ручная привязка и логотип/15 минут в UserStore; сдвиг канала важнее общего 60 минут; повторный XMLTV import сохраняет выбор; сброс возвращает пустую программу.
+- shortEpgEmptyAndErrorKeepNoProgrammeAndRespectCooldown: fake Xtream []/HTTP 503, тип/код ошибки, два запроса при повторных вызовах, отсутствие ложной привязки/программы и результат No programme в DetailsPanel.
+
+Синтетический HTTP ServerSocket работает внутри instrumented процесса на Android loopback с динамическим портом; короткий XMLTV, 3 передачи, фиксированный epoch NOW=1800000000000, UTC в XMLTV. Реального интернета/аккаунтов/медиапотоков нет; ADB reverse не нужен и не создаётся. После сценария сервер закрывается, worker join ≤5 с с assert; Compose снимается, player release на UI-потоке, Activity завершается. BoundedDeviceRule отвечает за дедлайн и восстановление preferences/очистку .uitest после закрытия Activity. Singleton AppDb не закрывается.
+
+## Проверки
+
+Прочитаны EPIC, LESSONS, TASK, REQUIREMENTS. docs/TESTING.md отсутствует в этой ветке; прочитана существующая версия из основного checkout /mnt/FILES/Programming/Video-and-Downloaders/IPTV_PLAYER/docs/TESTING.md.
+
+Единственная host-проверка (сборка, не выполнение тестов):
+
+```sh
+JAVA_HOME=/home/divarion_d/.local/share/jdk-17 ANDROID_HOME=/home/divarion_d/Android/Sdk GRADLE_USER_HOME="$PWD/.gradle/user-home" tools/run-scoped-check.sh --kind build --deadline 720 --filter app.iptvplayer.EpgInteractionUiTest -- ./gradlew --no-daemon --max-workers=1 -Pkotlin.compiler.execution.strategy=in-process --console=plain :app-tv:compileUiTestAndroidTestKotlin
+```
+
+Compile androidTest: PASS, exit code 0, elapsed 253.905 с (Gradle BUILD SUCCESSFUL in 3m 55s). Выполненных тестов 0, skipped tests 0: это только компиляция. Runner live_descendants=[], cleanup_errors=[]; сессия завершилась, собственных фоновых проверок/серверов/instrumentation не осталось. Evidence: .gradle/scoped-check/run-cbdhig6t/output.log и result.json. Лимиты 1 ГБ/один worker не менялись; полный прогон, host UI tests, APK assembly, FFmpeg, release gate и эмуляторы не запускались.
+
+Phone touch: BLOCKED. Phone forced-TV: BLOCKED. SDK adb devices -l вернул пустой список; ANDROID_SERIAL не задан. Device-тестов выполнено 0, skip не вычисляется (instrumentation не запускалась); API/serial/фактический режим устройства недоступны. Чужие APK, пользовательские данные и ADB reverse не затрагивались. Physical TV: не проверялся по scope.
+
+После предоставления телефона: отдельный bounded make test-ui-build (720 с), затем каждый из пяти Class#method выше отдельно через tools/run-scoped-check.sh --kind device --deadline 300 --filter app.iptvplayer.EpgInteractionUiTest#METHOD --mode phone, повторить в phone-forced-tv с явным ANDROID_SERIAL и ADB=/home/divarion_d/Android/Sdk/platform-tools/adb. Runner держит serial lock, проверяет ровно 1 PASS и завершает только свои .uitest пакеты.
+
+## Остаток приёмки
+
+Наличие исходного класса/компиляция не равны phone PASS. Управляемый now проверяется на production-компонентах; у LiveScreen отсутствует внедрение часов для сквозного ticker. Toolbar выбора дня/Now и все поверхности плеера EPG-006 не покрыты этими компонентными сценариями. Short EPG проверяет API + отображаемый результат, не автоматический запуск запроса при выборе в LiveScreen. Требуемое аппаратное выполнение и отсутствующий общий clock-контракт переданы арбитру в HUMAN.md; задача направляется только In Review.

@@ -142,6 +142,16 @@ files: [core/src/main/java/app/iptvplayer/core/epg/**, core/src/main/java/app/ip
   from: agent
   tech: rework build exit 124 при ожидании общего host-lock, 30.047 с; Gradle не стартовал, cleanup чистый; .task/HUMAN.md и REPORT.md
 
+- [x] Добавить отдельные сценарии взаимодействия с EPG {#experience-epg-interaction-device}
+  by: codex
+  from: roadmap
+  tech: EpgInteractionUiTest.kt; 5 методов: контролируемое время, сетка, binding/logo/shift, short EPG и подсказки LiveScreen; compileUiTestAndroidTestKotlin PASS, exit 0, 253.905 с, cleanup чистый; выполненных тестов 0, устройство отсутствует
+
+- [!] Подтвердить EPG на телефоне в touch и forced-TV {#experience-epg-interaction-phone}
+  by: codex
+  from: roadmap
+  tech: ADB devices пуст; 5 методов × 2 режима не запущены; сквозной ticker/toolbar вне подтверждённого покрытия, .task/HUMAN.md
+
 ## Play streams across supported formats {#playback}
 
 tech: `PlaybackEngine` and `PlayerSession` isolate the Compose controls from the Media3 `ExoEngine` and its bundled FFmpeg audio renderer.
@@ -302,6 +312,8 @@ files: [PLAN.md, AGENTS.md, CLAUDE.md, README.md, docs/**]
   tech: merge1db87bb (F14@217e97c), merged3b4c64 (F13@3e96b1e), оба --no-ff; конфликт только PLAN, записи обеих задач и результаты F12 сохранены; ancestry/содержимое файлов/XML/JSON/маркеры/diff PASS; новые тесты не запускались
 
 ## decisions
+
+- 2026-11-29: FERVOTV-16 добавляет только отдельный instrumentation-класс и отчёт. Переиспользует BoundedDeviceRule и production-компоненты с явным now; LiveScreen не имеет clock injection, автоматический ticker всей Activity не подменять. SDK ADB доступен, список устройств пуст: phone touch/forced-TV BLOCKED.
 
 - 2026-11-29: По прямому назначению владельца влить только недостающие W2 feature/FERVOTV-14@217e97c и feature/FERVOTV-13@3e96b1e в epic/FERVOTV-10. Обе ancestor exit1. Сначала сохранить незакоммиченную запись фактического PASS F12, затем выполнить два --no-ff, объединить планы и push только эпики. Ветки F15/F16 и прочие не менять; тестовую приёмку повторяет конвейер.
 
