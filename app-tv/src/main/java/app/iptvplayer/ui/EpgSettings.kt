@@ -69,8 +69,7 @@ fun EpgSettings(repo: Repository, settings: Settings, onChange: (Settings) -> Un
             run(saving = true) {
                 val current = repo.epgSources().first()
                 require(current.none { it.id != draft.id && it.url == draft.url }) { ctx.getString(R.string.epg_settings_duplicate) }
-                val id = if (draft.id == 0L) repo.addEpgSource(draft.url).id else draft.id
-                repo.updateEpgSource(draft.copy(id = id))
+                if (draft.id == 0L) repo.addEpgSource(draft) else repo.updateEpgSource(draft)
                 editor = null
             }
         }

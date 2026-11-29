@@ -39,6 +39,7 @@ class EpgBindingUiTest {
     private var guideWorker: Thread? = null
     private val guideStarted = CountDownLatch(1)
     private val releaseGuide = CountDownLatch(1)
+    private var guideResponse = "HTTP/1.1 503 Unavailable\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
     private val channel = Channel("Alpha", "http://stream", "All")
     @Before fun setup() {
         db = Room.inMemoryDatabaseBuilder(compose.activity, AppDb::class.java).allowMainThreadQueries().build()
@@ -55,7 +56,7 @@ class EpgBindingUiTest {
                     while (!reader.readLine().isNullOrEmpty()) { }
                     guideStarted.countDown()
                     check(releaseGuide.await(10, TimeUnit.SECONDS))
-                    socket.getOutputStream().write("HTTP/1.1 503 Unavailable\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".toByteArray())
+                    socket.getOutputStream().write(guideResponse.toByteArray())
                 }
             } catch (_: java.io.IOException) { }
         }.also { it.start() }
@@ -112,6 +113,118 @@ class EpgBindingUiTest {
         click(R.string.epg_binding_close)
         assertTrue(db.user().epgBindings().isEmpty())
     }
+    @Test fun successfulXmltvReplacementInvalidatesReviewCandidates() {
+        val source = Source.M3u("http://synthetic.invalid/list")
+        PlaylistStore(db).import(source.cacheKey(), userKey = "synthetic") { it.channel(channel) }
+        val epg = EpgStore(db)
+        val id = runBlocking { epg.sourceList() }.single().id
+        epg.import(id, """<tv>
+            <channel id="one"><display-name>Alpha One</display-name></channel>
+            <channel id="two"><display-name>Alpha Two</display-name></channel>
+            </tv>""".byteInputStream(), 1)
+        val previous = runBlocking { repo.autoMatchEpg(source) }
+        assertEquals(setOf("one", "two"), previous.unsure.single().second.map { it.entry.xmltvId }.toSet())
+        repo.dismissEpgReview(source)
+        compose.setContent { AppTheme { EpgPendingReview(repo, source) { _, _ -> } } }
+
+        val replacement = """<tv>
+            <channel id="three"><display-name>Alpha Three</display-name></channel>
+            <channel id="four"><display-name>Alpha Four</display-name></channel>
+            </tv>"""
+        val server = ServerSocket(0, 1, InetAddress.getByName("127.0.0.1"))
+        val worker = Thread {
+            try {
+                server.accept().use { socket ->
+                    socket.soTimeout = 5000
+                    val reader = socket.getInputStream().bufferedReader()
+                    while (!reader.readLine().isNullOrEmpty()) { }
+                    socket.getOutputStream().write(("HTTP/1.1 200 OK\r\nContent-Length: ${replacement.toByteArray().size}\r\nConnection: close\r\n\r\n" + replacement).toByteArray())
+                }
+            } catch (_: java.io.IOException) { }
+        }
+        worker.start()
+        try {
+            runBlocking {
+                repo.updateEpgSource(epg.source(id)!!.copy(url = "http://127.0.0.1:${server.localPort}/replacement.xml"))
+                repo.refreshEpg(id)
+            }
+            val invalidated = repo.epgMatchReviews.value[source.cacheKey()]!!
+            assertNull(invalidated.result)
+            assertFalse(invalidated.running)
+            repo.dismissEpgReview(source, dismissed = false)
+            compose.onNodeWithText(compose.activity.getString(R.string.epg_binding_review)).assertDoesNotExist()
+
+            repo.startEpgMatch(source)
+            compose.waitUntil(5000) { repo.epgMatchReviews.value[source.cacheKey()]?.let { !it.running && it.result != null } == true }
+            val current = repo.epgMatchReviews.value[source.cacheKey()]!!.result!!
+            assertEquals(setOf("three", "four"), current.unsure.single().second.map { it.entry.xmltvId }.toSet())
+            compose.onNodeWithText("Alpha").assertExists()
+        } finally {
+            server.close()
+            worker.join(5000)
+            assertFalse(worker.isAlive)
+        }
+    }
+
+    @Test fun autoMatchKeepsFreshReviewAfterSuccessfulRefetch() = successfulRefetch(resetDuringRefetch = false)
+
+    @Test fun resetDuringRefetchDoesNotRestoreHandledChannel() = successfulRefetch(resetDuringRefetch = true)
+
+    private fun successfulRefetch(resetDuringRefetch: Boolean) {
+        val source = Source.M3u("http://synthetic.invalid/list")
+        val sure = Channel("International News Networ", "http://sure", "All")
+        PlaylistStore(db).import(source.cacheKey(), userKey = "synthetic") { it.channel(channel); it.channel(sure) }
+        val epg = EpgStore(db)
+        val id = runBlocking { epg.sourceList() }.single().id
+        epg.import(id, """<tv>
+            <channel id="one"><display-name>Alpha One</display-name></channel>
+            <channel id="two"><display-name>Alpha Two</display-name></channel>
+            <channel id="sure"><display-name>International News Network</display-name></channel>
+            </tv>""".byteInputStream(), 1)
+        val replacement = """<tv>
+            <channel id="three"><display-name>Alpha Three</display-name></channel>
+            <channel id="four"><display-name>Alpha Four</display-name></channel>
+            <channel id="sure"><display-name>International News Network</display-name></channel>
+            </tv>"""
+        guideResponse = "HTTP/1.1 200 OK\r\nContent-Length: ${replacement.toByteArray().size}\r\nConnection: close\r\n\r\n$replacement"
+        compose.setContent { AppTheme { EpgPendingReview(repo, source) { _, _ -> } } }
+        repo.startEpgMatch(source)
+        compose.waitUntil(5000) { guideStarted.count == 0L }
+        val published = repo.epgMatchReviews.value[source.cacheKey()]!!
+        assertTrue(published.running)
+        val initial = requireNotNull(published.result)
+        assertEquals(1, initial.sure.size)
+        assertEquals(setOf("one", "two"), initial.unsure.single().second.map { it.entry.xmltvId }.toSet())
+        compose.onNodeWithText("Alpha").assertExists()
+        val reset = if (resetDuringRefetch) CoroutineScope(Dispatchers.Unconfined).launch(start = CoroutineStart.UNDISPATCHED) {
+            repo.epgMatchReviews.first { it[source.cacheKey()]?.let { review -> review.running && review.result == null } == true }
+            // Reset leaves the channel unbound; its onBound callback can arrive after invalidation.
+            assertNull(epg.binding(source.cacheKey(), channel.key)?.epgId)
+            repo.acceptEpgReview(source, channel.key)
+        } else null
+        try {
+            releaseGuide.countDown()
+            compose.waitUntil(5000) { repo.epgMatchReviews.value[source.cacheKey()]?.running == false }
+            val refreshed = repo.epgMatchReviews.value[source.cacheKey()]!!
+            assertNull(refreshed.error)
+            val current = requireNotNull(refreshed.result)
+            assertEquals(1, current.sure.size)
+            if (resetDuringRefetch) {
+                assertTrue(reset!!.isCompleted)
+                assertFalse(reset.isCancelled)
+                assertEquals(setOf(channel.key), refreshed.handled)
+                assertTrue(current.unsure.isEmpty())
+                compose.onNodeWithText("Alpha").assertDoesNotExist()
+                repo.startEpgMatch(source)
+                compose.waitUntil(5000) { repo.epgMatchReviews.value[source.cacheKey()]?.let { !it.running && it.result != null } == true }
+                assertTrue(repo.epgMatchReviews.value[source.cacheKey()]!!.handled.isEmpty())
+            } else {
+                assertEquals(setOf("three", "four"), current.unsure.single().second.map { it.entry.xmltvId }.toSet())
+                compose.onNodeWithText("Alpha").assertExists()
+            }
+        } finally { runBlocking { reset?.cancelAndJoin() } }
+    }
+
     @Test fun autoMatchKeepsReviewAfterRefreshFailureAndRemount() {
         val source = Source.M3u("http://synthetic.invalid/list")
         val sure = Channel("International News Networ", "http://sure", "All")
@@ -139,6 +252,7 @@ class EpgBindingUiTest {
         compose.waitUntil(5000) { repo.epgMatchReviews.value[source.cacheKey()]?.running == false }
         val failed = repo.epgMatchReviews.value[source.cacheKey()]!!
         assertNotNull(failed.error)
+        assertEquals(result, failed.result)
         assertEquals(channel.key, failed.result!!.unsure.single().first.key)
         assertTrue(failed.dismissed)
         compose.runOnIdle { visible = false }

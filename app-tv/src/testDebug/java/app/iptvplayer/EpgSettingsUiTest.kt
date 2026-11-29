@@ -147,8 +147,9 @@ class EpgSettingsUiTest {
         compose.onAllNodes(isDialog()).assertCountEquals(0)
         click(R.string.epg_settings_save)
         awaitSources(1)
-        compose.waitUntil(5000) { rows().single().userAgent == "Test agent" }
+        assertEquals("Test agent", rows().single().userAgent)
         assertEquals(PlaylistRefresh.MANUAL, rows().single().refresh)
+        assertNull(runBlocking { repo.epgWaitMs() })
         click(R.string.epg_settings_edit)
         field(R.string.epg_settings_url, "https://example.invalid/edited.xml")
         click(R.string.epg_settings_save)

@@ -14,7 +14,10 @@ import app.iptvplayer.core.model.Programme
 import app.iptvplayer.core.usedHeap
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.async
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -151,6 +154,29 @@ class EpgStoreTest {
         UserStore(db).setEpgShift("http://a", -60)
         assertEquals("Кино", items(shift = 0)[0].now?.title)
         assertEquals("Второй сейчас", items(shift = 0)[1].now?.title) // other channels keep the source's shift
+    }
+
+    @Test
+    fun addSourcePublishesSelectedSettingsAtomically() = runBlocking {
+        val draft = EpgSource(url = " http://e/manual.xml ", userAgent = "Selected UA",
+            refresh = PlaylistRefresh.MANUAL, refreshDays = 3, shift = -45,
+            id = 999, position = 99, savedAt = 1, attemptAt = 2, status = "stale")
+        val firstSource = async(start = CoroutineStart.UNDISPATCHED) {
+            withTimeout(5000) { epg.sources().first { it.isNotEmpty() }.single() }
+        }
+        val added = epg.addSource(draft)
+        val observed = firstSource.await()
+        assertEquals(added, observed)
+        assertEquals(draft.copy(id = added.id, url = draft.url.trim(), position = 0,
+            savedAt = null, attemptAt = null, status = null), observed)
+        assertTrue(added.id != draft.id)
+        assertNull(observed.refresh.waitMs(observed.savedAt ?: 0, observed.attemptAt ?: 0, now, observed.refreshDays))
+
+        val current = added.copy(savedAt = now, attemptAt = now + 1, status = "imported")
+        db.epg().updateSource(current)
+        assertEquals(current, epg.addSource(draft.copy(userAgent = "Other UA", refresh = PlaylistRefresh.DAILY)))
+        assertEquals(current, epg.addSource(draft.url))
+        assertEquals(listOf(current), epg.sourceList())
     }
 
     @Test

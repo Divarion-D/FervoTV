@@ -206,6 +206,35 @@ files: [core/src/main/java/app/iptvplayer/core/Defaults.kt, core/src/main/java/a
 - [x] Check, download and hand an APK to the Android installer {#configuration-updates}
   tech: `core/src/main/java/app/iptvplayer/core/update/AppUpdate.kt`; `app-tv/src/main/java/app/iptvplayer/MainActivity.kt` (`checkForUpdate`, `installUpdate`)
 
+- [x] Не возвращать обработанный канал после дозагрузки телегида {#configuration-epg-handled-during-refetch}
+  by: codex
+  from: agent
+  tech: handled в EpgMatchReview сохраняет принятый ключ при result=null; пересчёт и финальный StateFlow исключают обработанные каналы. run-z8mu4xfa: reset/success/failure PASS3/3, fail/error/skip0, compileDebugKotlin PASS, exit0/243.612s, cleanup чистый; .task/F12-ATOMIC-CREATE.md
+
+- [x] Сохранять ручной выбор после успешной дозагрузки телегида {#configuration-epg-refetch-review}
+  by: codex
+  from: agent
+  tech: Repository.autoMatchEpg пересчитывает инвалидированные unsure по текущему гиду, исключает привязанные XMLTV, сохраняет sure/dismissed; run-u8vpdwaq: три точных EpgBindingUiTest PASS3/3, fail/error/skip0, compileDebugKotlin PASS, exit0/216.131s, cleanup чистый; .task/F12-ATOMIC-CREATE.md
+
+- [x] Обновлять кандидатов сопоставления после замены XMLTV {#configuration-epg-refresh-candidates}
+  by: codex
+  from: agent
+  tech: Repository.matchReviews/refreshEpg, LiveScreen.autoMatch; успешный импорт очищает result, ошибка сохраняет; публикация под epgLock. run-3il1qnz1: compileDebugKotlin и два точных EpgBindingUiTest PASS2/2, fail/error/skip0, exit0/234.855s, cleanup чистый; .task/F12-ATOMIC-CREATE.md
+
+- [x] Добавлять пустой XMLTV без обхода существующих каналов {#configuration-epg-create-without-rebind}
+  by: codex
+  from: agent
+  tech: A2, удалён только rebind из EpgStore.addSource; run-_whbdnr5 на 3069398: atomic-create/CRUD PASS2/2, fail/error/skip0, compileDebugKotlin PASS, exit0/314.071s, cleanup чистый; rebind при update/import сохранён
+
+- [x] Создавать XMLTV сразу с выбранными настройками {#configuration-epg-atomic-create}
+  by: codex
+  from: agent
+  tech: Repository.addEpgSource/EpgStore.addSource и EpgSettings; дедупликация URL, атомарный INSERT без промежуточного DAILY; A2: rebind только при update/import, не для пустого источника
+- [x] Проверить атомарное создание и затронутый CRUD {#configuration-epg-atomic-create-checks}
+  by: codex
+  from: agent
+  tech: run-pnw0f1lc на 2a958537; compileDebugKotlin + EpgStoreTest.addSourcePublishesSelectedSettingsAtomically и touchCrudScheduleAndCancelledDeletion PASS2/2, fail/error/skip0, exit0/324.166s, cleanup чистый; .task/F12-ATOMIC-CREATE.md; device не запускался
+
 - [x] Управлять XMLTV-источниками, расписанием и сдвигом времени {#configuration-epg-settings}
   by: codex
   from: roadmap
@@ -293,6 +322,16 @@ tech: component boundaries and status rules are defined in `AGENTS.md` and `CLAU
 links: [delivery, experience, playback]
 files: [PLAN.md, AGENTS.md, CLAUDE.md, README.md, docs/**]
 
+- [x] Сохранить передачи эпики и убрать закрытые блокеры F12 {#knowledge-f12-human-handoff}
+  by: codex
+  from: agent
+  tech: .task/HUMAN.md; базовые записи 2a958537 восстановлены побайтно под отдельным заголовком, закрытые блокеры F12 заменены статусом/evidence; содержимое сверено, diff --check PASS; production/tests не менялись
+
+- [x] Разобрать замечание об устаревших кандидатах телегида {#knowledge-f12-review-a1}
+  by: codex
+  from: agent
+  tech: diff F12 от 2a958537 — 7 файлов; A1 относится к LiveScreen/Repository из F13, вне scope; передан арбитру в .task/HUMAN.md, не исправлен; подробности .task/F12-ATOMIC-CREATE.md; production/tests не менялись, повторов нет
+
 - [x] Backfill the component map from code, artifacts and recent Git history {#knowledge-backfill}
   by: codex
   tech: `PLAN.md`; `settings.gradle.kts`; source paths cited above; Git commits `22a2151`, `0457282`, and `d74f44b`
@@ -350,6 +389,22 @@ files: [PLAN.md, AGENTS.md, CLAUDE.md, README.md, docs/**]
   tech: merge8951731 (F16@6759bc2), merge990149b (F15@f450813), оба --no-ff; объединены PLAN и отчёты, кодовых конфликтов нет; ancestry/содержимое тестов/сохранность записей/маркеры/diff PASS; новые тесты не запускались
 
 ## decisions
+
+- 2026-11-29: A1/P2 документационного ревью: коммит конвейера 355c37b сократил HUMAN до устаревших блокеров F12 и удалил передачи эпики. Восстановить записи из базы 2a958537 без изменения содержания как историческую передачу прежним владельцам F10/следующих волн; убрать закрытые блокеры F12, указать evidence. Production/tests не менять и принятые проверки не повторять.
+
+- 2026-11-29: P1/A0 очередного ревью: acceptEpgReview обязан сохранять обработанный ключ даже при result=null во время refetch. Хранить ключи в существующем EpgMatchReview до нового запуска сопоставления, исключать их при пересчёте и окончательной публикации с учётом последнего StateFlow. Добавить точную регрессию принятия сброса между инвалидированием и завершением refetch; остальные владельцы/fixtures не затрагиваются.
+
+- 2026-11-29: A0/P1 ревью F12: успешный refetch внутри autoMatchEpg инвалидирует прежний result, но завершение должно вернуть актуальных кандидатов ручного выбора. Под существующим epgLock пересчитать только оставшиеся непривязанные unsure через EpgStore.suggestions, без новых автопривязок/сетевых циклов. Ошибка без успешной замены сохраняет исходный result; dismissed и sure сохраняются. Проверить успешный refetch, внешний refresh и ошибку точными методами.
+
+- 2026-11-29: Для A1 публикация рассчитанных matchReviews выполняется под тем же epgLock, что autoMatch и успешный импорт: иначе старый расчёт может опубликоваться после инвалидирования. Успешный refresh очищает result/error всех обзоров (гиды общие), сохраняя running до завершения текущего задания; ошибка refresh кэш не очищает. LiveScreen.autoMatch читает актуальный StateFlow при действии.
+
+- 2026-11-29: Арбитр назначил F12 владельцем A1 и разрешил только Repository.matchReviews/refreshEpg, LiveScreen.autoMatch и узкую регрессию. Инвалидировать устаревшие кандидаты после успешной замены XMLTV; сохранить публикацию результата до refetch и доступность при сетевой ошибке по контракту F13. F10 idle; прочие production/fixtures не менять. A1 закрывается только после точных host-проверок и компиляции.
+
+- 2026-11-29: A2 ревью F12: новый XMLTV ещё не содержит каналов, поэтому addSource не должен запускать полный rebind. Удалить только этот обход; атомарный INSERT выбранных полей и дедупликация остаются, rebind при update/import сохраняется. Проверить только затронутые atomic-create/CRUD и compileDebugKotlin.
+
+- 2026-11-29: Rework F12: единственное A1 относится к LiveScreen.autoMatch и сохранённому Repository.matchReviews из базы F13, вне разрешённого scope атомарного создания. Не менять production соседнего владельца: передать арбитру назначение владельца сброса кандидатов после успешной замены XMLTV. Это открытый остаток, не исправленный дефект; принятые проверки неизменённого кода не повторять.
+
+- 2026-11-29: Прямое назначение владельца FERVOTV-12 разрешает только API добавления Repository, EpgStore, EpgSettings и их узкие тесты. Новый XMLTV сохраняется с UA/расписанием/сдвигом одной транзакцией до публикации; URL API и дедупликация сохранены. MainActivity/общие fixtures и root-планы F10 не менять.
 
 - 2026-11-29: По прямому назначению владельца влить только недостающие W3 feature/FERVOTV-16@6759bc2, затем feature/FERVOTV-15@f450813, по одной --no-ff. Сохранить dirty PLAN с host-результатами F13 и clock-owner. F16 включает .task/HUMAN.md и REPORT.md, поэтому перед merge сохранить и закоммитить местные отчёты финализатора, затем объединить их с F16 без потери границ приёмки. Push только epic/FERVOTV-10; новых проверок/волн не запускать.
 
