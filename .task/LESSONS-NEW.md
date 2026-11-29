@@ -1,1 +1,0 @@
-- adb не найден в PATH → проверь ~/Android/Sdk/platform-tools/adb devices -l; пустой список устройств означает BLOCKED, а не отсутствие SDK.
