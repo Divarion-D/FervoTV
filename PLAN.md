@@ -39,7 +39,7 @@ files: [core/src/main/java/app/iptvplayer/core/db/**, core/src/main/java/app/ipt
 tech: the adaptive Compose shell in `app-tv` consumes home, search, guide and logo projections from `core`.
 needs: [ingestion, persistence]
 links: [playback, configuration]
-files: [core/src/main/java/app/iptvplayer/core/epg/**, core/src/main/java/app/iptvplayer/core/home/**, core/src/main/java/app/iptvplayer/core/search/**, core/src/main/java/app/iptvplayer/core/logos/**, app-tv/src/main/java/app/iptvplayer/MainActivity.kt, app-tv/src/main/java/app/iptvplayer/Input.kt, app-tv/src/main/java/app/iptvplayer/ui/HomeScreen.kt, app-tv/src/main/java/app/iptvplayer/ui/Live*.kt, app-tv/src/main/java/app/iptvplayer/ui/GuideGrid.kt, app-tv/src/main/java/app/iptvplayer/ui/LibraryScreen.kt, app-tv/src/main/java/app/iptvplayer/ui/SearchScreen.kt, app-tv/src/main/java/app/iptvplayer/ui/MoreScreen.kt, app-tv/src/main/java/app/iptvplayer/ui/VodPages.kt, app-tv/src/main/java/app/iptvplayer/ui/VodParts.kt, app-tv/src/main/java/app/iptvplayer/ui/Sections.kt, app-tv/src/main/java/app/iptvplayer/ui/ChannelLogo.kt, app-tv/src/main/res/**, app-tv/src/debug/**, app-tv/src/uiTest/**, app-tv/src/sharedUiTest/**, app-tv/src/testDebug/**, app-tv/src/androidTest/**]
+files: [core/src/main/java/app/iptvplayer/core/epg/**, core/src/main/java/app/iptvplayer/core/home/**, core/src/main/java/app/iptvplayer/core/search/**, core/src/main/java/app/iptvplayer/core/logos/**, app-tv/src/main/java/app/iptvplayer/MainActivity.kt, app-tv/src/main/java/app/iptvplayer/Input.kt, app-tv/src/main/java/app/iptvplayer/ui/HomeScreen.kt, app-tv/src/main/java/app/iptvplayer/ui/Live*.kt, app-tv/src/main/java/app/iptvplayer/ui/ReorderMode.kt, app-tv/src/main/java/app/iptvplayer/ui/GuideGrid.kt, app-tv/src/main/java/app/iptvplayer/ui/LibraryScreen.kt, app-tv/src/main/java/app/iptvplayer/ui/SearchScreen.kt, app-tv/src/main/java/app/iptvplayer/ui/MoreScreen.kt, app-tv/src/main/java/app/iptvplayer/ui/VodPages.kt, app-tv/src/main/java/app/iptvplayer/ui/VodParts.kt, app-tv/src/main/java/app/iptvplayer/ui/Sections.kt, app-tv/src/main/java/app/iptvplayer/ui/ChannelLogo.kt, app-tv/src/main/res/**, app-tv/src/debug/**, app-tv/src/uiTest/**, app-tv/src/sharedUiTest/**, app-tv/src/testDebug/**, app-tv/src/androidTest/**]
 
 - [x] Route home, live TV, guide, VOD, search, favorites and history in one shell {#experience-route-sections}
   tech: `app-tv/src/main/java/app/iptvplayer/MainActivity.kt`; `ui/Sections.kt`; `ui/HomeScreen.kt`; `ui/LiveScreen.kt`; `ui/LibraryScreen.kt`; `ui/SearchScreen.kt`; `ui/MoreScreen.kt`
@@ -92,6 +92,19 @@ files: [core/src/main/java/app/iptvplayer/core/epg/**, core/src/main/java/app/ip
   by: codex
   from: agent
   tech: A2 ревью FERVOTV-9; контракт FERVOTV-8 tv-mode-override/forcedTv; runner остаётся интеграционным блокером вне scope
+
+- [!] Завершить перемещение и управление скрытыми каналами {#experience-live-management}
+  by: codex
+  from: roadmap
+  tech: FERVOTV-11; остаток — атомарный API диапазона каналов, вход из настроек и host-проверки после lock timeout; .task/HUMAN.md
+
+- [x] Перемещать каналы, избранное, категории и подборки через существующее хранилище {#experience-live-move-mode}
+  by: codex
+  tech: ReorderMode с черновиком, OK, Save/Back, CH± и touch drag; LiveScreen и новые host-регрессии; выполнение проверок BLOCKED
+
+- [x] Управлять видимостью категорий и каналов с фильтром {#experience-live-visibility-management}
+  by: codex
+  tech: LiveParts; фильтр Все/Видимые/Скрытые, переименование, диапазоны категорий; каналы поштучно до общего atomic API; host/device PASS не заявляется
 
 ## Play streams across supported formats {#playback}
 
@@ -204,6 +217,12 @@ files: [PLAN.md, AGENTS.md, CLAUDE.md, README.md, docs/**]
   tech: FERVOTV-8 already merged; FERVOTV-9 merged with --no-ff; both plans preserved; 9 runner tests, fake-ADB forced-TV forwarding, shell syntax and Make dry-run passed; Gradle/device acceptance not run
 
 ## decisions
+
+- 2026-11-29: Экраны управления и перемещения открываются в полноэкранном Compose Dialog, чтобы фокус пульта и touch не попадали в перекрытый эфир; host-регрессии обращаются к активному диалогу.
+
+- 2026-11-29: FERVOTV-11 не переносит отсутствующий Repository.setHiddenRange через UI-обход: диапазоны каналов и вход из настроек требуют расширения scope арбитром. Доступны диапазоны категорий и поштучное управление каналами.
+
+- 2026-11-29: FERVOTV-11 сравнивает старые LIVE worktree только на чтение и завершает управление через существующие Repository/UserStore API; проверки ограничены task scope.
 
 - 2026-11-29: W2 integration is limited to feature/FERVOTV-9 and feature/FERVOTV-8. Keep the existing FERVOTV-8 merge, merge only the missing FERVOTV-9 head, and publish epic/FERVOTV-5 after conflict resolution and focused checks.
 

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="manage_live">Управление каналами</string>
+    <string name="manage_range_hint">Выберите первую строку диапазона, затем удерживайте «Скрыть» или «Показать» на последней.</string>
+    <string name="manage_channel_count">Каналов: %1$d</string>
+    <string name="manage_channels">Каналы</string>
+    <string name="filter_visible">Видимые</string>
+    <string name="filter_hidden">Скрытые</string>
+    <string name="collection_order">Порядок подборок</string>
+    <string name="manage_channels_hint">Нажмите «Скрыть» или «Показать» у канала.</string>
+</resources>

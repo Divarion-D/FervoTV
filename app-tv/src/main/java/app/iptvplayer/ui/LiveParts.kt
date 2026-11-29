@@ -1,5 +1,27 @@
 package app.iptvplayer.ui
 
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.paging.compose.collectAsLazyPagingItems
+import androidx.paging.compose.itemKey
+import app.iptvplayer.initialFocus
+import app.iptvplayer.core.Repository
+import app.iptvplayer.core.db.ChannelFilter
+import app.iptvplayer.core.db.Visibility
+import app.iptvplayer.core.model.Source
+import app.iptvplayer.core.source.cacheKey
+import kotlinx.coroutines.launch
+import app.iptvplayer.core.input.Action
+import app.iptvplayer.remoteKeys
+
 import android.view.TextureView
 import androidx.activity.compose.BackHandler
 import androidx.annotation.DrawableRes
@@ -793,5 +815,245 @@ fun EmptyState(@DrawableRes icon: Int, title: String, hint: String?, modifier: M
         }
         Text(title, style = TvType.titleSmall, modifier = Modifier.padding(top = 12.dp))
         if (hint != null) Text(hint, style = TvType.bodySmall, color = c.onSurfaceVariant, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 4.dp))
+    }
+}
+
+/** LIVE-012: one entry point for category/channel names and visibility, ready for the PROF-006 gate. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun LiveManagementScreen(repo: Repository, source: Source, initialCategory: String? = null, onClose: () -> Unit) {
+    val scope = rememberCoroutineScope()
+    val categoriesRaw by remember(source) { repo.groups(source, withHidden = true) }.collectAsState(initial = null)
+    val categories = categoriesRaw.orEmpty().filter { it.group is ChannelGroup.Category }
+    var category by rememberSaveable { mutableStateOf(initialCategory) }
+    var visibilityName by rememberSaveable { mutableStateOf(Visibility.ALL.name) }
+    val visibility = Visibility.valueOf(visibilityName)
+    var rangeStartKey by rememberSaveable(category, visibility) { mutableStateOf<String?>(null) }
+    var rename by remember { mutableStateOf<RenameTarget?>(null) }
+
+    fun back() {
+        if (category == null) onClose() else category = null
+    }
+    BackHandler(onBack = ::back)
+
+    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface).safeDrawingPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
+        val selectedCategory = categories.firstOrNull { (it.group as ChannelGroup.Category).name == category }
+        TopAppBar(
+            title = { Text(selectedCategory?.title ?: stringResource(R.string.manage_live)) },
+            navigationIcon = { ToolButton(R.drawable.ic_arrow_back, stringResource(R.string.back), Modifier.initialFocus(), onClick = ::back) },
+            colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
+        )
+        Column(Modifier.widthIn(max = 840.dp).fillMaxWidth().weight(1f)) {
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                for (choice in listOf(Visibility.ALL, Visibility.VISIBLE, Visibility.HIDDEN)) FilterChip(
+                    stringResource(choice.label()), choice == visibility,
+                ) { visibilityName = choice.name }
+            }
+            Text(
+                stringResource(if (category == null) R.string.manage_range_hint else R.string.manage_channels_hint),
+                Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            if (category == null) {
+                val shown = categories.filter { visibility.accepts(it.hidden) }
+                LazyColumn(
+                    Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    itemsIndexed(shown, key = { _, item -> (item.group as ChannelGroup.Category).name }) { index, item ->
+                        val name = (item.group as ChannelGroup.Category).name
+                        ManagementRow(
+                            title = item.title,
+                            subtitle = stringResource(R.string.manage_channel_count, item.count),
+                            hidden = item.hidden,
+                            selected = name == rangeStartKey,
+                            leading = R.drawable.ic_category,
+                            onSelect = { rangeStartKey = name },
+                            onOpen = { category = name },
+                            onRename = { rename = RenameTarget.Category(name, item.title) },
+                            onVisibility = { long ->
+                                val keys = shown.map { (it.group as ChannelGroup.Category).name }
+                                val range = if (long) rangeBetween(rangeStartKey, keys, index) else index..index
+                                val names = shown.slice(range).map { (it.group as ChannelGroup.Category).name }
+                                scope.launch { repo.setCategoriesHidden(source, names, !item.hidden) }
+                                rangeStartKey = null
+                            },
+                        )
+                    }
+                }
+            } else {
+                val filter = remember(source, category, visibility) {
+                    ChannelFilter(source.cacheKey(), ChannelGroup.Category(category!!), visibility = visibility)
+                }
+                val items = remember(filter) { repo.items(filter) }.collectAsLazyPagingItems()
+                LazyColumn(
+                    Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    items(items.itemCount, key = items.itemKey { "${it.channel.key}|${it.occurrence}" }) { index ->
+                        val item = items[index]
+                        ChannelManagementRow(
+                            item = item,
+                            selected = item?.channel?.key == rangeStartKey,
+                            onSelect = {
+                                item?.let {
+                                    rangeStartKey = it.channel.key
+                                }
+                            },
+                            onRename = { item?.let { rename = RenameTarget.Channel(it.channel.key, it.channel.name) } },
+                            onVisibility = {
+                                val row = item ?: return@ChannelManagementRow
+                                scope.launch { repo.setHidden(listOf(row.channel.key), !row.hidden) }
+                                rangeStartKey = null
+                            },
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    rename?.let { target ->
+        TextDialog(
+            stringResource(if (target is RenameTarget.Category) R.string.category_name else R.string.channel_name),
+            target.title,
+            stringResource(R.string.name_reset_hint),
+            { title ->
+                scope.launch {
+                    when (target) {
+                        is RenameTarget.Category -> repo.renameCategory(source, target.key, title)
+                        is RenameTarget.Channel -> repo.rename(target.key, title)
+                    }
+                }
+            },
+            { rename = null },
+        )
+    }
+}
+
+private sealed class RenameTarget(val key: String, val title: String) {
+    class Category(key: String, title: String) : RenameTarget(key, title)
+    class Channel(key: String, title: String) : RenameTarget(key, title)
+}
+
+internal fun rangeBetween(start: Int?, end: Int): IntRange =
+    if (start == null) end..end else minOf(start, end)..maxOf(start, end)
+
+internal fun rangeBetween(startKey: String?, keys: List<String>, end: Int): IntRange =
+    rangeBetween(startKey?.let(keys::indexOf)?.takeIf { it >= 0 }, end)
+
+private fun Visibility.accepts(hidden: Boolean) = when (this) {
+    Visibility.ALL -> true
+    Visibility.VISIBLE -> !hidden
+    Visibility.HIDDEN -> hidden
+}
+
+@androidx.annotation.StringRes
+private fun Visibility.label() = when (this) {
+    Visibility.ALL -> R.string.filter_all
+    Visibility.VISIBLE -> R.string.filter_visible
+    Visibility.HIDDEN -> R.string.filter_hidden
+}
+
+@Composable
+private fun ManagementRow(
+    title: String,
+    subtitle: String,
+    hidden: Boolean,
+    selected: Boolean,
+    @androidx.annotation.DrawableRes leading: Int,
+    onSelect: () -> Unit,
+    onOpen: () -> Unit,
+    onRename: () -> Unit,
+    onVisibility: (Boolean) -> Unit,
+) = ManagementListItem(title, subtitle, hidden, selected, leading, onSelect) {
+    ManageButton(R.drawable.ic_tv, stringResource(R.string.manage_channels), onOpen)
+    ManageButton(R.drawable.ic_edit, stringResource(R.string.rename), onRename)
+    RangeButton(hidden, onVisibility)
+}
+
+@Composable
+private fun ChannelManagementRow(
+    item: ChannelItem?,
+    selected: Boolean,
+    onSelect: () -> Unit,
+    onRename: () -> Unit,
+    onVisibility: () -> Unit,
+) {
+    if (item == null) {
+        Spacer(Modifier.fillMaxWidth().height(64.dp))
+        return
+    }
+    ManagementListItem(
+        item.channel.name, stringResource(R.string.manage_channel_count, 1), item.hidden, selected,
+        R.drawable.ic_tv, onSelect,
+    ) {
+        ManageButton(R.drawable.ic_edit, stringResource(R.string.rename), onRename)
+        ManageButton(
+            if (item.hidden) R.drawable.ic_visibility else R.drawable.ic_visibility_off,
+            stringResource(if (item.hidden) R.string.show else R.string.hide), onVisibility,
+        )
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun ManagementListItem(
+    title: String,
+    subtitle: String,
+    hidden: Boolean,
+    selected: Boolean,
+    @androidx.annotation.DrawableRes leading: Int,
+    onSelect: () -> Unit,
+    trailing: @Composable () -> Unit,
+) {
+    val shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp)
+    ListItem(
+        headlineContent = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+        supportingContent = { Text(subtitle) },
+        leadingContent = { Icon(painterResource(leading), null, Modifier.size(24.dp)) },
+        trailingContent = { Row(verticalAlignment = Alignment.CenterVertically) { trailing() } },
+        colors = ListItemDefaults.colors(
+            containerColor = if (selected) MaterialTheme.colorScheme.surfaceContainerHigh else MaterialTheme.colorScheme.surfaceContainerLow,
+        ),
+        modifier = Modifier.fillMaxWidth().focusRing(shape).clip(shape).combinedClickable(onLongClick = onSelect, onClick = onSelect)
+            .then(if (hidden) Modifier.padding(start = 8.dp) else Modifier),
+    )
+}
+
+@Composable
+private fun RangeButton(hidden: Boolean, onClick: (Boolean) -> Unit) = ManageButton(
+    if (hidden) R.drawable.ic_visibility else R.drawable.ic_visibility_off,
+    stringResource(if (hidden) R.string.show else R.string.hide),
+    onClick = { onClick(false) },
+    onLongClick = { onClick(true) },
+)
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun ManageButton(
+    @androidx.annotation.DrawableRes icon: Int,
+    description: String,
+    onClick: () -> Unit,
+    onLongClick: (() -> Unit)? = null,
+) {
+    val interaction = remember { MutableInteractionSource() }
+    androidx.compose.foundation.layout.Box(
+        Modifier.size(48.dp).focusRing(CircleShape).clip(CircleShape)
+            .semantics { contentDescription = description }
+            .remoteKeys { action, long ->
+                if (action != Action.Ok) false else {
+                    if (long && onLongClick != null) onLongClick() else if (!long) onClick()
+                    true
+                }
+            }
+            .combinedClickable(interaction, ripple(), onLongClick = onLongClick, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(painterResource(icon), description, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
     }
 }
