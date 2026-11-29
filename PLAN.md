@@ -302,6 +302,11 @@ tech: component boundaries and status rules are defined in `AGENTS.md` and `CLAU
 links: [delivery, experience, playback]
 files: [PLAN.md, AGENTS.md, CLAUDE.md, README.md, docs/**]
 
+- [x] Разобрать замечание об устаревших кандидатах телегида {#knowledge-f12-review-a1}
+  by: codex
+  from: agent
+  tech: diff F12 от 2a958537 — 7 файлов; A1 относится к LiveScreen/Repository из F13, вне scope; передан арбитру в .task/HUMAN.md, не исправлен; подробности .task/F12-ATOMIC-CREATE.md; production/tests не менялись, повторов нет
+
 - [x] Backfill the component map from code, artifacts and recent Git history {#knowledge-backfill}
   by: codex
   tech: `PLAN.md`; `settings.gradle.kts`; source paths cited above; Git commits `22a2151`, `0457282`, and `d74f44b`
@@ -359,6 +364,8 @@ files: [PLAN.md, AGENTS.md, CLAUDE.md, README.md, docs/**]
   tech: merge8951731 (F16@6759bc2), merge990149b (F15@f450813), оба --no-ff; объединены PLAN и отчёты, кодовых конфликтов нет; ancestry/содержимое тестов/сохранность записей/маркеры/diff PASS; новые тесты не запускались
 
 ## decisions
+
+- 2026-11-29: Rework F12: единственное A1 относится к LiveScreen.autoMatch и сохранённому Repository.matchReviews из базы F13, вне разрешённого scope атомарного создания. Не менять production соседнего владельца: передать арбитру назначение владельца сброса кандидатов после успешной замены XMLTV. Это открытый остаток, не исправленный дефект; принятые проверки неизменённого кода не повторять.
 
 - 2026-11-29: Прямое назначение владельца FERVOTV-12 разрешает только API добавления Repository, EpgStore, EpgSettings и их узкие тесты. Новый XMLTV сохраняется с UA/расписанием/сдвигом одной транзакцией до публикации; URL API и дедупликация сохранены. MainActivity/общие fixtures и root-планы F10 не менять.
 
