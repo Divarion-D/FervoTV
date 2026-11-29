@@ -282,9 +282,16 @@ class EpgStore(private val db: AppDb) {
     fun source(id: Long): EpgSource? = dao.source(id)
 
     /** Adds an XMLTV address (the same one twice is the same source). Doesn't download it. */
-    fun addSource(url: String): EpgSource = db.runInTransaction<EpgSource> {
-        val u = url.trim()
-        dao.sourceByUrl(u) ?: dao.insertSource(EpgSource(url = u, position = dao.nextPosition())).let { dao.source(it)!! }
+    fun addSource(url: String): EpgSource = addSource(EpgSource(url = url))
+
+    fun addSource(s: EpgSource): EpgSource = db.runInTransaction<EpgSource> {
+        val u = s.url.trim()
+        dao.sourceByUrl(u) ?: run {
+            val id = dao.insertSource(EpgSource(url = u, userAgent = s.userAgent, refresh = s.refresh,
+                refreshDays = s.refreshDays, shift = s.shift, position = dao.nextPosition()))
+            rebind()
+            dao.source(id)!!
+        }
     }
 
     fun updateSource(s: EpgSource) = db.runInTransaction {

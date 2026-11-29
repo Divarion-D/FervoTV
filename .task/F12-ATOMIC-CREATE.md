@@ -1,0 +1,28 @@
+# FERVOTV-12: атомарное создание XMLTV, 2026-11-29
+
+Прямое назначение владельца расширяет TASK.md только на исправление гонки создания.
+Ветка: feature/FERVOTV-12. Исходный и проверяемый head: 2a958537067b2297cabd51133fa680947774f02a; до начала работы дерево чистое.
+
+## Изменение
+
+Все callers addSource/addEpgSource найдены до изменения (Repository, EpgSettings, LiveScreen, backup, core/UI/device tests). Строковый API совместим, его callers не менялись. Новый overload принимает EpgSource, сохраняет только редактируемые поля и назначает служебные поля новой строки сам. Дедупликация trim(URL) возвращает существующую строку целиком, не затирая настройки/результат импорта. INSERT и rebind выполняются в существующей транзакции до первого наблюдаемого состояния. EpgSettings использует один add для нового черновика; update существующего источника, валидация, ошибка дубликата, ошибки записи и CancellationException остаются прежними. Новых Repository/lock/схемы/зависимостей нет.
+
+## Узкая проверка
+
+Runner: .gradle/scoped-check/run-pnw0f1lc, общий host-lock, deadline 720s, один Gradle, no-daemon, max-workers=1, Kotlin in-process, существующие heap/fork. Локальные writable ANDROID_USER_HOME/GRADLE_USER_HOME, Java user.home локальный для Robolectric; HOME не менялся. Кэши скопированы read-only из домашнего каталога, исходные кэши не изменялись. docs/TESTING.md отсутствует в worktree, прочитан из основного checkout.
+
+```sh
+JAVA_HOME=/home/divarion_d/.local/share/jdk-17 ANDROID_HOME=/home/divarion_d/Android/Sdk ANDROID_USER_HOME="$PWD/.gradle/android-user-home" GRADLE_USER_HOME="$PWD/.gradle/user-home" JAVA_TOOL_OPTIONS="-Duser.home=$PWD/.gradle/java-home" tools/run-scoped-check.sh --kind host --deadline 720 --filter 'EpgStoreTest.addSourcePublishesSelectedSettingsAtomically + EpgSettingsUiTest.touchCrudScheduleAndCancelledDeletion' -- ./gradlew --no-daemon --max-workers=1 -Pkotlin.compiler.execution.strategy=in-process --console=plain :core:testDebugUnitTest --tests app.iptvplayer.core.db.EpgStoreTest.addSourcePublishesSelectedSettingsAtomically :app-tv:compileDebugKotlin :app-tv:testDebugUnitTest --tests app.iptvplayer.EpgSettingsUiTest.touchCrudScheduleAndCancelledDeletion
+```
+
+Результат: PASS, один запуск; exit 0, elapsed 324.166s (deadline720s). compileDebugKotlin выполнена успешно. JUnit: ровно 2 теста, failures0/errors0/skipped0:
+- core EpgStoreTest.addSourcePublishesSelectedSettingsAtomically: 1/0/0/0.
+- app-tv EpgSettingsUiTest.touchCrudScheduleAndCancelledDeletion: 1/0/0/0.
+
+Runner cleanup: live_descendants=[], cleanup_errors=[]. Повторов не было. Оба JUnit XML скопированы в evidence рядом с result.json/output.log/tested.patch/source-snapshot.json; SHA256 исходников сверены после завершения. git diff --check PASS. Предупреждения deprecated в неизменённых ExoEngine/PlayerSettingsUiTest не являются ошибками.
+
+Новая регрессия наблюдает первую непустую emission EpgStore.sources(): UA/refresh/refreshDays/shift заданы сразу, MANUAL.waitMs возвращает null. Также проверяет сброс служебных полей нового черновика и дедупликацию URL без потери существующих полей. Затронутый CRUD проверяет UA сразу после появления строки и Repository.epgWaitMs()==null для MANUAL, затем edit/отмену удаления/удаление.
+
+## Граница приёмки
+
+MainActivity/SettingsScreen/LiveScreen/LiveParts/ReorderMode и общие fixtures не менялись. Соседние F10 PLAN/HUMAN и логи не менялись. ADB, эмуляторы, FFmpeg, полный набор и старые тесты без изменения контракта не запускались. Device-приёмка F10 остаётся 20 запусков, 7 PASS/13 FAIL по назначению владельца; host-проверка не заменяет её. Интеграция main/clock принадлежит F10; затем F15/F16 проверяют устройство. accept-wave/final-review остаются арбитру.

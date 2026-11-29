@@ -779,6 +779,8 @@ class Repository(private val ctx: Context, private val db: AppDb = AppDb.get(ctx
     /** Adds a guide source; it is downloaded by [refreshEpg] / [refreshDueEpg], not here (the user agrees first). */
     suspend fun addEpgSource(url: String): EpgSource = io { epg.addSource(url) }
 
+    suspend fun addEpgSource(source: EpgSource): EpgSource = io { epg.addSource(source) }
+
     /** User-Agent, schedule, shift, priority of a source. */
     suspend fun updateEpgSource(s: EpgSource) = io { epg.updateSource(s) }
 

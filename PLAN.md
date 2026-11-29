@@ -206,6 +206,15 @@ files: [core/src/main/java/app/iptvplayer/core/Defaults.kt, core/src/main/java/a
 - [x] Check, download and hand an APK to the Android installer {#configuration-updates}
   tech: `core/src/main/java/app/iptvplayer/core/update/AppUpdate.kt`; `app-tv/src/main/java/app/iptvplayer/MainActivity.kt` (`checkForUpdate`, `installUpdate`)
 
+- [x] Создавать XMLTV сразу с выбранными настройками {#configuration-epg-atomic-create}
+  by: codex
+  from: agent
+  tech: Repository.addEpgSource/EpgStore.addSource и EpgSettings; дедупликация URL, транзакционный rebind, без промежуточного DAILY
+- [x] Проверить атомарное создание и затронутый CRUD {#configuration-epg-atomic-create-checks}
+  by: codex
+  from: agent
+  tech: run-pnw0f1lc на 2a958537; compileDebugKotlin + EpgStoreTest.addSourcePublishesSelectedSettingsAtomically и touchCrudScheduleAndCancelledDeletion PASS2/2, fail/error/skip0, exit0/324.166s, cleanup чистый; .task/F12-ATOMIC-CREATE.md; device не запускался
+
 - [x] Управлять XMLTV-источниками, расписанием и сдвигом времени {#configuration-epg-settings}
   by: codex
   from: roadmap
@@ -350,6 +359,8 @@ files: [PLAN.md, AGENTS.md, CLAUDE.md, README.md, docs/**]
   tech: merge8951731 (F16@6759bc2), merge990149b (F15@f450813), оба --no-ff; объединены PLAN и отчёты, кодовых конфликтов нет; ancestry/содержимое тестов/сохранность записей/маркеры/diff PASS; новые тесты не запускались
 
 ## decisions
+
+- 2026-11-29: Прямое назначение владельца FERVOTV-12 разрешает только API добавления Repository, EpgStore, EpgSettings и их узкие тесты. Новый XMLTV сохраняется с UA/расписанием/сдвигом одной транзакцией до публикации; URL API и дедупликация сохранены. MainActivity/общие fixtures и root-планы F10 не менять.
 
 - 2026-11-29: По прямому назначению владельца влить только недостающие W3 feature/FERVOTV-16@6759bc2, затем feature/FERVOTV-15@f450813, по одной --no-ff. Сохранить dirty PLAN с host-результатами F13 и clock-owner. F16 включает .task/HUMAN.md и REPORT.md, поэтому перед merge сохранить и закоммитить местные отчёты финализатора, затем объединить их с F16 без потери границ приёмки. Push только epic/FERVOTV-10; новых проверок/волн не запускать.
 
