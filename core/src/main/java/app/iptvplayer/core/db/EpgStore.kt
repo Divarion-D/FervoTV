@@ -289,7 +289,6 @@ class EpgStore(private val db: AppDb) {
         dao.sourceByUrl(u) ?: run {
             val id = dao.insertSource(EpgSource(url = u, userAgent = s.userAgent, refresh = s.refresh,
                 refreshDays = s.refreshDays, shift = s.shift, position = dao.nextPosition()))
-            rebind()
             dao.source(id)!!
         }
     }

@@ -206,10 +206,15 @@ files: [core/src/main/java/app/iptvplayer/core/Defaults.kt, core/src/main/java/a
 - [x] Check, download and hand an APK to the Android installer {#configuration-updates}
   tech: `core/src/main/java/app/iptvplayer/core/update/AppUpdate.kt`; `app-tv/src/main/java/app/iptvplayer/MainActivity.kt` (`checkForUpdate`, `installUpdate`)
 
+- [x] Добавлять пустой XMLTV без обхода существующих каналов {#configuration-epg-create-without-rebind}
+  by: codex
+  from: agent
+  tech: A2, удалён только rebind из EpgStore.addSource; run-_whbdnr5 на 3069398: atomic-create/CRUD PASS2/2, fail/error/skip0, compileDebugKotlin PASS, exit0/314.071s, cleanup чистый; rebind при update/import сохранён
+
 - [x] Создавать XMLTV сразу с выбранными настройками {#configuration-epg-atomic-create}
   by: codex
   from: agent
-  tech: Repository.addEpgSource/EpgStore.addSource и EpgSettings; дедупликация URL, транзакционный rebind, без промежуточного DAILY
+  tech: Repository.addEpgSource/EpgStore.addSource и EpgSettings; дедупликация URL, атомарный INSERT без промежуточного DAILY; A2: rebind только при update/import, не для пустого источника
 - [x] Проверить атомарное создание и затронутый CRUD {#configuration-epg-atomic-create-checks}
   by: codex
   from: agent
@@ -364,6 +369,8 @@ files: [PLAN.md, AGENTS.md, CLAUDE.md, README.md, docs/**]
   tech: merge8951731 (F16@6759bc2), merge990149b (F15@f450813), оба --no-ff; объединены PLAN и отчёты, кодовых конфликтов нет; ancestry/содержимое тестов/сохранность записей/маркеры/diff PASS; новые тесты не запускались
 
 ## decisions
+
+- 2026-11-29: A2 ревью F12: новый XMLTV ещё не содержит каналов, поэтому addSource не должен запускать полный rebind. Удалить только этот обход; атомарный INSERT выбранных полей и дедупликация остаются, rebind при update/import сохраняется. Проверить только затронутые atomic-create/CRUD и compileDebugKotlin.
 
 - 2026-11-29: Rework F12: единственное A1 относится к LiveScreen.autoMatch и сохранённому Repository.matchReviews из базы F13, вне разрешённого scope атомарного создания. Не менять production соседнего владельца: передать арбитру назначение владельца сброса кандидатов после успешной замены XMLTV. Это открытый остаток, не исправленный дефект; принятые проверки неизменённого кода не повторять.
 

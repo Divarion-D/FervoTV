@@ -37,3 +37,20 @@ Code review: замечаний нет. Architecture A1: подтверждён 
 Исправление требует владения LiveScreen/Repository за пределами API добавления, прямо запрещённого назначением F12 и TASK.md. По инструкции задачи конкретный остаток передан арбитру в .task/HUMAN.md: назначить владельца либо расширить scope с узкой регрессией. При исправлении учитывать, что F13 намеренно сохраняет результат при сбое refetch. Новый сброс на любом refresh без разграничения успешной замены и ошибки может нарушить этот контракт.
 
 В этом ходе изменены только PLAN.md, собственный отчёт и .task/HUMAN.md. Production/tests не менялись. Проверка документов: git diff --check PASS. Новых Gradle/JUnit запусков 0, новых counts/skip/exit/elapsed/cleanup тестового runner нет; предыдущие PASS2/2 относятся только к run-pnw0f1lc выше и не подтверждают A1. Принятые тесты неизменённого контракта не повторялись согласно разделу «Проверки» TASK.md. ADB, полный набор, ревью/агенты/мержи не запускались. После commit/push только feature/FERVOTV-12 задача передаётся в In Review, не в тестирование; A1 остаётся арбитру.
+
+
+## Rework A2: убрать обход каналов при создании пустого XMLTV
+
+Прочитаны обновлённые REWORK.md/TASK.md, log и diff от базы эпики 2a958537. Code review текущего diff: дефектов нет. Architecture A2 принят: addSource вызывал полный rebind, хотя новая строка не содержит каналов и изменить соответствия не может. До изменения найдены все callers addSource/addEpgSource. Из production удалён только вызов rebind в addSource; транзакция/редактируемые поля/дедупликация сохранены. Вызовы rebind при update/import/remove и прочих изменениях не тронуты. Производительность на большом каталоге отдельно не измерялась.
+
+Проверяемый head: 3069398a6fddffe399707482cbc9d4bb64a869fe с удалённой строкой (tested.patch). Один scoped-прогон run-_whbdnr5, deadline720s, exit0, elapsed314.071s, общий host-lock, один worker/fork, no-daemon/in-process, прежние heap. Локальные writable Gradle/Android/JVM homes как в первом прогоне; HOME не менялся.
+
+Точная команда (с теми же JAVA_HOME/ANDROID_HOME/ANDROID_USER_HOME/GRADLE_USER_HOME/JAVA_TOOL_OPTIONS, что выше):
+
+```sh
+tools/run-scoped-check.sh --kind host --deadline 720 --filter 'EpgStoreTest.addSourcePublishesSelectedSettingsAtomically + EpgSettingsUiTest.touchCrudScheduleAndCancelledDeletion' -- ./gradlew --no-daemon --max-workers=1 -Pkotlin.compiler.execution.strategy=in-process --console=plain :core:testDebugUnitTest --tests app.iptvplayer.core.db.EpgStoreTest.addSourcePublishesSelectedSettingsAtomically :app-tv:compileDebugKotlin :app-tv:testDebugUnitTest --tests app.iptvplayer.EpgSettingsUiTest.touchCrudScheduleAndCancelledDeletion
+```
+
+compileDebugKotlin PASS. JUnit: core atomic-create 1 PASS, UI touchCrudScheduleAndCancelledDeletion 1 PASS; всего2/failures0/errors0/skipped0. live_descendants=[], cleanup_errors=[]. Оба XML скопированы в evidence .gradle/scoped-check/run-_whbdnr5 рядом с result.json/output.log/source-snapshot.json/tested.patch; SHA256 проверенных исходников сверены после завершения. git diff --check PASS. Автоматических повторов не было.
+
+A2 устранён. Прежний A1 подтверждён ревью как дефект базы и остаётся переданным арбитру в .task/HUMAN.md; в этом ходе новых действий человека не требуется. ADB/device/полный набор/FFmpeg/агенты/ревью/мержи не запускались. Публикация только feature/FERVOTV-12, статус In Review (не тестирование).
