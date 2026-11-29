@@ -33,3 +33,20 @@ Debug/uiTest startup logs under tag `TvMode` contain `realDeviceMode` (Android's
 numeric type, phone=1, television=4) and `effectiveAppMode` (`phone` / `tv`). A
 forced-TV phone remains a phone: this covers app UI only, not physical-TV,
 HDMI/ARC, codecs, display behavior or a hardware remote.
+
+## Navigation-test integration (FERVOTV-8 review A1)
+
+The navigation test in the FERVOTV-8 base still checks Leanback whenever
+`context.isTv()` is true, so it rejects a forced-TV phone before navigation.
+That assertion is owned by the parallel FERVOTV-9 lifecycle task. Its commit
+`862c1bfed12fb2165094f7a0f5b615c184663a54` moves mode validation into
+`BoundedDeviceRule` / `requireUiDeviceMode`: native `tv` requires real television
+uiMode and Leanback; `phone-forced-tv` requires real phone uiMode and effective
+TV UI, without requiring Leanback. `NavigationUiTest` then selects touch or
+remote navigation using the effective mode. Its host regression is
+`UiTestPackageTest.distinguishesNativeTvFromPhoneForcedTv`.
+
+Forced-TV navigation acceptance depends on integrating that task with this one.
+Do not treat `expectedMode=tv` as a phone override or run the base navigation
+test as proof of forced-TV support. The app override itself does not change
+instrumentation arguments or the runner's supported `--mode` values.
