@@ -344,10 +344,10 @@ files: [PLAN.md, AGENTS.md, CLAUDE.md, README.md, docs/**]
   from: agent
   tech: назначение арбитра для финализатора F10; PLAN.md, .task/REPORT.md и HUMAN.md
 
-- [~] Влить ветки третьей волны FERVOTV-10 {#knowledge-fervotv10-w3-merge}
+- [x] Влить ветки третьей волны FERVOTV-10 {#knowledge-fervotv10-w3-merge}
   by: codex
   from: agent
-  tech: только feature/FERVOTV-16 и feature/FERVOTV-15, по одной --no-ff; сохранить clock/phone/device и прежние остатки
+  tech: merge8951731 (F16@6759bc2), merge990149b (F15@f450813), оба --no-ff; объединены PLAN и отчёты, кодовых конфликтов нет; ancestry/содержимое тестов/сохранность записей/маркеры/diff PASS; новые тесты не запускались
 
 ## decisions
 

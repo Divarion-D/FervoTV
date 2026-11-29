@@ -65,3 +65,10 @@ A2 остаётся BLOCKED: повторный SDK adb devices -l дал пус
 Повторный SDK adb devices -l: пустой список. Phone touch/forced-TV BLOCKED, device tests выполнено 0; нужное действие уже записано в HUMAN.md. Предсуществующие изменения HUMAN.md и удаление LESSONS-NEW.md не включаются в коммит. Новых уроков нет.
 
 Проверка повторного rework: та же compile-команда и фильтр app.iptvplayer.EpgInteractionUiTest, deadline 720 с. HEAD f1add681b6c5c626b0b27f921454ef45e9428a18. Compile androidTest PASS, exit 0, elapsed 48.024 с; BUILD SUCCESSFUL in 47s (1 task executed, 40 up-to-date). Evidence: .gradle/scoped-check/run-esw0vm6i/output.log и result.json. Тестов выполнено 0, skipped tests 0 (только компиляция); runner live_descendants=[], cleanup_errors=[]. Проверка завершена, фоновых тестов не осталось.
+
+
+## W3: результат интеграции
+
+По прямому назначению владельца влиты только feature/FERVOTV-16@6759bc2252bdfd5960ae851d02701a8edca3ff4d (merge8951731) и feature/FERVOTV-15@f45081316409fbfff397a8f4cfe658469252dbb6 (merge990149b), по одной --no-ff. Конфликты PLAN.md/.task/HUMAN.md/.task/REPORT.md разрешены объединением записей. Все входящие тестовые файлы побайтно совпадают с соответствующими ветками; ID планов и местные записи финализатора сохранены. Ancestry, отсутствие маркеров/неразрешённых файлов и diff --check подтверждены; другие refs и dirty sibling worktree не изменены.
+
+Новые Gradle/device/accept/dispatch/finalize не запускались. F15/F16 phone touch/forced-TV остаются BLOCKED по сохранённым отчётам: ADB пуст; наличие instrumentation-классов и compile не считается phone PASS. Сквозной Activity/LiveScreen clock с пользовательскими Day/Now остаётся за финализатором F10; F16 владеет только своим тестом, компонентный now не закрывает этот критерий. F11, оставшиеся F13 tests/HTTP disconnect и вход в управление из настроек сохраняются как прежние остатки. Публикация этой ветки не объявляет итоговую приёмку завершённой; пользователь повторит приёмку в конвейере.
