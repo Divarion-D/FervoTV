@@ -50,7 +50,9 @@ fun Modifier.remoteKeys(handle: (Action, long: Boolean) -> Boolean, handleOk: Bo
     val held = remember { HashSet<Action>() }
     val latest by rememberUpdatedState(handle)
     return onPreviewKeyEvent { e ->
-        val a = keyAction(e.nativeKeyEvent.keyCode) ?: return@onPreviewKeyEvent false
+        val action = keyAction(e.nativeKeyEvent.keyCode) ?: return@onPreviewKeyEvent false
+        // List areas keep paging; playback consumes the distinct media key directly.
+        val a = if (action == Action.MediaPrevious) Action.ChannelDown else action
         val n = e.nativeKeyEvent
         when (e.type) {
             KeyEventType.KeyDown -> when {

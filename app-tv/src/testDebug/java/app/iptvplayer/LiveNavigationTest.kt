@@ -235,7 +235,7 @@ class LiveNavigationTest {
         compose.onNode(action(R.string.collection_add)).assertIsDisplayed()
         compose.onNode(action(R.string.rename)).assertIsDisplayed()
         compose.onNode(action(R.string.hide)).assertIsDisplayed()
-        compose.onNodeWithText(compose.activity.getString(R.string.hint_schedule)).assertDoesNotExist()
+        compose.onNode(action(R.string.hint_schedule)).assertDoesNotExist()
 
         compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
         compose.waitUntil(5_000) { compose.onAllNodes(watch).fetchSemanticsNodes().isEmpty() }
@@ -341,6 +341,31 @@ class LiveNavigationTest {
         compose.onNodeWithText("Future details", substring = true, ignoreCase = true).assertIsDisplayed()
         compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
         compose.waitUntil(5_000) { compose.onAllNodes(programmeRow and hasText("Future programme") and isFocused()).fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    @Test fun mediaPreviousKeepsPagingOutsideFullscreen() {
+        start(channels = 30)
+        compose.runOnUiThread {
+            compose.activity.dispatchKeyEvent(AndroidKeyEvent(AndroidKeyEvent.ACTION_DOWN, AndroidKeyEvent.KEYCODE_MEDIA_PREVIOUS))
+            compose.activity.dispatchKeyEvent(AndroidKeyEvent(AndroidKeyEvent.ACTION_UP, AndroidKeyEvent.KEYCODE_MEDIA_PREVIOUS))
+        }
+        val target = hasText("Channel ${Defaults.LIST_PAGE + 1}") and isFocused()
+        compose.waitUntil(5_000) { compose.onAllNodes(target).fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    @Test fun nativeMediaPreviousRecallsBetweenTwoPlayingChannels() {
+        start(channels = 3)
+        compose.onRoot().performKeyInput { pressKey(Key.DirectionCenter) }
+        compose.onRoot().performKeyInput { pressKey(Key.DirectionUp) }
+        compose.waitUntil(5_000) { engine.played.lastOrNull()?.url == "https://example.invalid/2" }
+        fun previous() = compose.runOnUiThread {
+            compose.activity.dispatchKeyEvent(AndroidKeyEvent(AndroidKeyEvent.ACTION_DOWN, AndroidKeyEvent.KEYCODE_MEDIA_PREVIOUS))
+            compose.activity.dispatchKeyEvent(AndroidKeyEvent(AndroidKeyEvent.ACTION_UP, AndroidKeyEvent.KEYCODE_MEDIA_PREVIOUS))
+        }
+        previous()
+        compose.waitUntil(5_000) { engine.played.lastOrNull()?.url == "https://example.invalid/1" }
+        previous()
+        compose.waitUntil(5_000) { engine.played.lastOrNull()?.url == "https://example.invalid/2" }
     }
 
     @Test fun mediaSessionPreviousRecallsChannelAndClearsOnExit() {

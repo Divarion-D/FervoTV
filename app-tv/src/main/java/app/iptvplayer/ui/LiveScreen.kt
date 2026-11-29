@@ -518,9 +518,10 @@ fun LiveScreen(
     /** After a sheet or a dialog: back on the element it was opened on (UI-011). */
     fun restoreFocus() {
         if (!tv) return
+        val targetArea = area
         scope.launch {
             withFrameNanos {}
-            when (area) {
+            when (targetArea) {
                 Area.Categories -> focusCategory(focusedCat[0])
                 Area.Schedule -> runCatching { scheduleFocus.requestFocus() }
                 else -> focusRow(focusedRow[0])
