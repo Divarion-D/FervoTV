@@ -2,6 +2,8 @@ package app.iptvplayer.ui
 
 import app.iptvplayer.findActivity
 import androidx.activity.compose.BackHandler
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.widthIn
@@ -130,6 +132,14 @@ private enum class Area { Rail, Top, Categories, List, Schedule, Grid }
 /** An open sheet: title, the channel it is about (logo in the header), its groups of lines. */
 private class SheetSpec(val title: String, val channel: ChannelItem?, val groups: List<SheetGroup>)
 
+private class ReorderSpec(
+    val title: String,
+    val items: List<ReorderEntry>,
+    val startKey: String,
+    val save: suspend (List<String>) -> Unit,
+    val restore: suspend () -> Unit,
+)
+
 private val GroupSaver = Saver<ChannelGroup, String>({ it.encode() }, ::decodeGroup)
 
 /** TV, and any screen from 600 dp held in landscape (tablet, phone on its side); the rest gets the phone layout. */
@@ -198,6 +208,8 @@ fun LiveScreen(
     val groups = remember(groupsAll, groupQuery, searchGroups) {
         groupsAll.orEmpty().filter { !searchGroups || matchesWords(it.title, groupQuery) }
     }
+    val currentGroupsAll by rememberUpdatedState(groupsAll)
+    val currentGroups by rememberUpdatedState(groups)
     val groupTitle = groupsAll?.find { it.group == group }?.title ?: stringResource(R.string.group_all)
 
     // The list the section opens on (LIVE-017 / SET-011): the remembered one, or else the first one with channels.
@@ -223,6 +235,7 @@ fun LiveScreen(
     val filter = filterFor(group, search)
     val currentFilter by rememberUpdatedState(filter)
     val items = remember(filter, settings.epgShift) { repo.items(filter) }.collectAsLazyPagingItems()
+    val currentItems by rememberUpdatedState(items)
     val now by remember { minuteTicks() }.collectAsState(System.currentTimeMillis()) // one tick for all rows
 
     // --- Focus ---
@@ -286,6 +299,10 @@ fun LiveScreen(
     var schedule by remember { mutableStateOf<List<Programme>>(emptyList()) }
     var scheduleMode by remember { mutableStateOf(false) }
     var sheet by remember { mutableStateOf<SheetSpec?>(null) }
+    var reorder by remember { mutableStateOf<ReorderSpec?>(null) }
+    var reorderSaving by remember { mutableStateOf(false) }
+    var management by remember { mutableStateOf(false) }
+    var managementCategory by remember { mutableStateOf<String?>(null) }
     var dialog by remember { mutableStateOf<(@Composable () -> Unit)?>(null) }
     var toast by remember { mutableStateOf<Pair<String, Long>?>(null) }
     fun say(text: String) {
@@ -408,7 +425,7 @@ fun LiveScreen(
         val i = index.coerceIn(0, (items.itemCount - 1).coerceAtLeast(0))
         val rowId = items.itemSnapshotList.getOrNull(i)?.channel?.id
         val stillWanted = {
-            wanted() && generation == inputGeneration[0] && request == focusGeneration && i < items.itemCount &&
+            wanted() && reorder == null && !management && generation == inputGeneration[0] && request == focusGeneration && i < items.itemCount &&
                 (rowId == null || items.itemSnapshotList.getOrNull(i)?.channel?.id == rowId)
         }
         if (!stillWanted()) return
@@ -485,7 +502,7 @@ fun LiveScreen(
             catTarget = index.coerceIn(0, (groups.size - 1).coerceAtLeast(0))
             catState.scrollToItem(catTarget)
             withFrameNanos {}
-            runCatching { catFocus.requestFocus() }
+            if (reorder == null && !management) runCatching { catFocus.requestFocus() }
         }
     }
 
@@ -621,6 +638,75 @@ fun LiveScreen(
         }
     }
 
+    fun startChannelOrder(item: ChannelItem, list: ChannelGroup = group) {
+        if (list !is ChannelGroup.Category && list !is ChannelGroup.Collection && list != ChannelGroup.Favorites) return
+        scope.launch {
+            val f = filterFor(list).copy(search = "", sort = ChannelSort.PROVIDER, visibility = Visibility.ALL, guideOnly = false)
+            val rows = repo.firstChannels(f, MAX_REORDER_CHANNELS + 1)
+            if (rows.size > MAX_REORDER_CHANNELS) {
+                say(str(R.string.reorder_too_large, MAX_REORDER_CHANNELS))
+                return@launch
+            }
+            reorder = ReorderSpec(
+                groupsAll?.find { it.group == list }?.title ?: str(R.string.channel_order),
+                rows.distinctBy { it.channel.key }.map { ReorderEntry(it.channel.key, it.channel.name) }, item.channel.key,
+                save = { keys ->
+                    repo.reorder(source, list, keys)
+                    if (settings.channelSort != ChannelSort.PROVIDER) onSettings(settings.copy(channelSort = ChannelSort.PROVIDER))
+                },
+                restore = {
+                    val at = repo.indexOf(currentFilter, item.channel.key, item.occurrence)
+                    if (at != null) {
+                        currentItems.refresh()
+                        kotlinx.coroutines.withTimeoutOrNull(5_000) {
+                            snapshotFlow {
+                                val page = currentItems
+                                if (at < page.itemCount) page[at]?.channel?.key == item.channel.key && page.loadState.refresh is LoadState.NotLoading else false
+                            }.first { it }
+                            focusRow(at)
+                        }
+                    }
+                },
+            )
+        }
+    }
+
+    fun startCollectionOrder(gc: GroupCount) {
+        val collection = gc.group as? ChannelGroup.Collection ?: return
+        scope.launch {
+            val rows = repo.collections().first()
+            reorder = ReorderSpec(
+                str(R.string.collection_order), rows.map { ReorderEntry(it.id.toString(), it.name) }, collection.id.toString(),
+                save = { ids -> repo.reorderCollections(ids.map(String::toLong)) },
+                restore = {
+                    val ordered = repo.groups(source, showHidden).first()
+                    kotlinx.coroutines.withTimeoutOrNull(5_000) {
+                        snapshotFlow { currentGroupsAll == ordered.named(ctx) }.first { it }
+                        focusCategory(currentGroups.indexOfFirst { it.group == gc.group })
+                    }
+                },
+            )
+        }
+    }
+
+    fun startCategoryOrder(gc: GroupCount) {
+        val category = gc.group as? ChannelGroup.Category ?: return
+        scope.launch {
+            val rows = repo.categories(source, withHidden = true).first()
+            reorder = ReorderSpec(
+                str(R.string.reset_category_order), rows.map { ReorderEntry(it.name, it.title) }, category.name,
+                save = { names -> repo.reorderCategories(source, names) },
+                restore = {
+                    val ordered = repo.groups(source, showHidden).first()
+                    kotlinx.coroutines.withTimeoutOrNull(5_000) {
+                        snapshotFlow { currentGroupsAll == ordered.named(ctx) }.first { it }
+                        focusCategory(currentGroups.indexOfFirst { it.group == gc.group })
+                    }
+                },
+            )
+        }
+    }
+
     /** LIVE-015: what changes, then back as in the playlist; [category] null = all categories. */
     fun resetEdits(category: String?, title: String?) {
         scope.launch {
@@ -664,6 +750,9 @@ fun LiveScreen(
                     (g as? ChannelGroup.Collection)?.let { c ->
                         SheetItem(R.drawable.ic_playlist_remove, str(R.string.collection_remove)) { scope.launch { repo.removeFromCollection(c.id, ch.key) } }
                     },
+                    if (g is ChannelGroup.Category || g is ChannelGroup.Collection || g == ChannelGroup.Favorites)
+                        SheetItem(R.drawable.ic_swap_vert, str(R.string.fav_move)) { startChannelOrder(item, g) }
+                    else null,
                     SheetItem(R.drawable.ic_edit, str(R.string.rename)) {
                         dialog = {
                             TextDialog(str(R.string.channel_name), ch.name, str(R.string.name_reset_hint), { scope.launch { repo.rename(ch.key, it) } }) { closeDialog() }
@@ -681,6 +770,7 @@ fun LiveScreen(
         val lines = mutableListOf<SheetItem>()
         when (g) {
             is ChannelGroup.Category -> {
+                lines += SheetItem(R.drawable.ic_swap_vert, str(R.string.fav_move)) { startCategoryOrder(gc) }
                 lines += SheetItem(R.drawable.ic_edit, str(R.string.rename)) {
                     dialog = {
                         TextDialog(str(R.string.category_name), gc.title, str(R.string.name_reset_hint), { scope.launch { repo.renameCategory(source, g.name, it) } }) { closeDialog() }
@@ -691,6 +781,7 @@ fun LiveScreen(
                 lines += SheetItem(R.drawable.ic_replay, str(R.string.reset_category)) { resetEdits(g.name, gc.title) }
             }
             is ChannelGroup.Collection -> {
+                lines += SheetItem(R.drawable.ic_swap_vert, str(R.string.fav_move)) { startCollectionOrder(gc) }
                 lines += SheetItem(R.drawable.ic_edit, str(R.string.collection_rename)) {
                     dialog = {
                         TextDialog(str(R.string.collection_name), gc.title, null, { if (it.isNotBlank()) scope.launch { repo.renameCollection(g.id, it) } }) { closeDialog() }
@@ -704,6 +795,10 @@ fun LiveScreen(
             }
             ChannelGroup.All -> lines += SheetItem(R.drawable.ic_replay, str(R.string.reset_all)) { resetEdits(null, null) }
             else -> {}
+        }
+        lines += SheetItem(R.drawable.ic_category, str(R.string.manage_live)) {
+            managementCategory = (g as? ChannelGroup.Category)?.name
+            management = true
         }
         lines += SheetItem(R.drawable.ic_new_label, str(R.string.collection_new)) { newCollection(null) }
         lines += if (showHidden) SheetItem(R.drawable.ic_visibility_off, str(R.string.hide_hidden)) { showHidden = false }
@@ -1381,6 +1476,50 @@ fun LiveScreen(
         }
         toast?.let { (text, _) ->
             Toast(text, Modifier.align(Alignment.BottomCenter).then(if (wide) Modifier.padding(bottom = 84.dp) else Modifier.navigationBarsPadding().padding(bottom = 136.dp))) // over the task pill
+        }
+        if (management) Dialog(
+            onDismissRequest = { management = false; restoreFocus() },
+            properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
+        ) {
+            LiveManagementScreen(repo, source, managementCategory) {
+                management = false
+                restoreFocus()
+            }
+        }
+        reorder?.let { r ->
+            val cancel = { if (!reorderSaving) { reorder = null; restoreFocus() } }
+            Dialog(
+                onDismissRequest = cancel,
+                properties = DialogProperties(
+                    usePlatformDefaultWidth = false, decorFitsSystemWindows = false,
+                    dismissOnBackPress = !reorderSaving, dismissOnClickOutside = !reorderSaving,
+                ),
+            ) {
+                Box(Modifier.fillMaxSize()) {
+                    ReorderMode(
+                        r.title, r.items, r.startKey,
+                        onSave = { keys -> if (!reorderSaving) {
+                            reorderSaving = true
+                            scope.launch {
+                                try {
+                                    r.save(keys)
+                                    reorder = null
+                                    r.restore()
+                                } catch (e: CancellationException) {
+                                    throw e
+                                } catch (e: Exception) {
+                                    say(errorText(ctx, e))
+                                } finally {
+                                    reorderSaving = false
+                                }
+                            }
+                        } },
+                        onCancel = cancel,
+                        saving = reorderSaving,
+                    )
+                    toast?.let { (text, _) -> Toast(text, Modifier.align(Alignment.BottomCenter)) }
+                }
+            }
         }
     }
     dialog?.invoke()

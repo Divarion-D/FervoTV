@@ -34,12 +34,17 @@ files: [core/src/main/java/app/iptvplayer/core/db/**, core/src/main/java/app/ipt
   from: roadmap
   tech: stable channel keys and stored source names resolve the first current-source match without deleting unmatched favorites
 
+- [x] Скрывать выбранный диапазон каналов одной транзакцией {#persistence-live-hidden-range}
+  by: codex
+  from: roadmap
+  tech: Repository.setHiddenRange/PlaylistStore.keysBetween; фильтр, порядок, occurrence; SQL-запись по 500 ключей внутри общей транзакции; прежние 2 core-теста PASS, новая регрессия 1001 ключа/отката не запущена по назначению 16:54
+
 ## Navigate live, guide and library content {#experience}
 
 tech: the adaptive Compose shell in `app-tv` consumes home, search, guide and logo projections from `core`.
 needs: [ingestion, persistence]
 links: [playback, configuration]
-files: [core/src/main/java/app/iptvplayer/core/epg/**, core/src/main/java/app/iptvplayer/core/home/**, core/src/main/java/app/iptvplayer/core/search/**, core/src/main/java/app/iptvplayer/core/logos/**, app-tv/src/main/java/app/iptvplayer/MainActivity.kt, app-tv/src/main/java/app/iptvplayer/Input.kt, app-tv/src/main/java/app/iptvplayer/ui/HomeScreen.kt, app-tv/src/main/java/app/iptvplayer/ui/Live*.kt, app-tv/src/main/java/app/iptvplayer/ui/GuideGrid.kt, app-tv/src/main/java/app/iptvplayer/ui/LibraryScreen.kt, app-tv/src/main/java/app/iptvplayer/ui/SearchScreen.kt, app-tv/src/main/java/app/iptvplayer/ui/MoreScreen.kt, app-tv/src/main/java/app/iptvplayer/ui/VodPages.kt, app-tv/src/main/java/app/iptvplayer/ui/VodParts.kt, app-tv/src/main/java/app/iptvplayer/ui/Sections.kt, app-tv/src/main/java/app/iptvplayer/ui/ChannelLogo.kt, app-tv/src/main/res/**, app-tv/src/debug/**, app-tv/src/uiTest/**, app-tv/src/sharedUiTest/**, app-tv/src/testDebug/**, app-tv/src/androidTest/**]
+files: [core/src/main/java/app/iptvplayer/core/epg/**, core/src/main/java/app/iptvplayer/core/home/**, core/src/main/java/app/iptvplayer/core/search/**, core/src/main/java/app/iptvplayer/core/logos/**, app-tv/src/main/java/app/iptvplayer/MainActivity.kt, app-tv/src/main/java/app/iptvplayer/Input.kt, app-tv/src/main/java/app/iptvplayer/ui/HomeScreen.kt, app-tv/src/main/java/app/iptvplayer/ui/Live*.kt, app-tv/src/main/java/app/iptvplayer/ui/ReorderMode.kt, app-tv/src/main/java/app/iptvplayer/ui/GuideGrid.kt, app-tv/src/main/java/app/iptvplayer/ui/LibraryScreen.kt, app-tv/src/main/java/app/iptvplayer/ui/SearchScreen.kt, app-tv/src/main/java/app/iptvplayer/ui/MoreScreen.kt, app-tv/src/main/java/app/iptvplayer/ui/VodPages.kt, app-tv/src/main/java/app/iptvplayer/ui/VodParts.kt, app-tv/src/main/java/app/iptvplayer/ui/Sections.kt, app-tv/src/main/java/app/iptvplayer/ui/ChannelLogo.kt, app-tv/src/main/res/**, app-tv/src/debug/**, app-tv/src/uiTest/**, app-tv/src/sharedUiTest/**, app-tv/src/testDebug/**, app-tv/src/androidTest/**]
 
 - [x] Route home, live TV, guide, VOD, search, favorites and history in one shell {#experience-route-sections}
   tech: `app-tv/src/main/java/app/iptvplayer/MainActivity.kt`; `ui/Sections.kt`; `ui/HomeScreen.kt`; `ui/LiveScreen.kt`; `ui/LibraryScreen.kt`; `ui/SearchScreen.kt`; `ui/MoreScreen.kt`
@@ -92,6 +97,27 @@ files: [core/src/main/java/app/iptvplayer/core/epg/**, core/src/main/java/app/ip
   by: codex
   from: agent
   tech: A2 ревью FERVOTV-9; контракт FERVOTV-8 tv-mode-override/forcedTv; runner остаётся интеграционным блокером вне scope
+
+- [!] Завершить перемещение и управление скрытыми каналами {#experience-live-management}
+  by: codex
+  from: roadmap
+  tech: FERVOTV-11; A1 и SQL-limit исправлены; ранее compile + 2 core + 6 ReorderMode PASS; назначенный повтор Live дал 8/8 FAIL (переходы категорий/меню), остаток в HUMAN.md; вход из настроек — финализатор FERVOTV-10
+
+- [x] Перемещать каналы, избранное, категории и подборки через существующее хранилище {#experience-live-move-mode}
+  by: codex
+  tech: ReorderMode с черновиком, OK, Save/Back, CH± и touch drag; LiveScreen и новые host-регрессии; выполнение проверок BLOCKED
+
+- [x] Исключить отмену и повторный Save во время записи порядка {#experience-live-order-saving}
+  by: codex
+  tech: Rework A0; синхронный guard перед coroutine, busy в Dialog/BackHandler/кнопках/черновике, finally восстанавливает управление; регрессии подготовлены, host BLOCKED
+
+- [x] Ограничить память черновика без усечения списка {#experience-live-order-size}
+  by: codex
+  tech: Rework A2; запрос не более 2001 строки, отказ целиком для списка >2000 каналов, локализованное объяснение; регрессия подготовлена, host BLOCKED
+
+- [x] Управлять видимостью категорий и каналов с фильтром {#experience-live-visibility-management}
+  by: codex
+  tech: LiveParts; фильтр Все/Видимые/Скрытые, переименование, диапазоны категорий и каналов; Repository.setHiddenRange атомарен; UI-regression: назначенный прогон 8/8 FAIL на переходах, остаток в HUMAN.md; device не запускался
 
 ## Play streams across supported formats {#playback}
 
@@ -211,6 +237,17 @@ files: [PLAN.md, AGENTS.md, CLAUDE.md, README.md, docs/**]
 ## decisions
 
 - 2026-11-29: По прямому назначению владельца интегрировать только W1 FERVOTV-10: feature/FERVOTV-11 (52ce3e6), затем feature/FERVOTV-12 (132685b), по одной --no-ff. Обе ещё не предки эпики. Прочие feature-ветки и dirty worktree F11 не менять; конфликты PLAN объединять с сохранением обеих задач. Push только epic/FERVOTV-10. Тестовую приёмку повторит конвейер.
+- 2026-11-29: Rework SQL-limit: setHiddenRange записывает порциями по 500 ключей внутри исходной транзакции (ещё один bind занимает hidden). Добавить hiddenRange-регрессию 1001 ключа/отката; по назначению 16:54 запускать только восемь UI-методов, новую core-регрессию передать арбитру.
+
+- 2026-11-29: По уточнению арбитра разрешён атомарный setHiddenRange/keysBetween в Repository/PlaylistStore и hiddenRange*-регрессии в PlaylistStoreTest; минимальный контракт читается из LIVE-012 20c0c7b. Настройки остаются финализатору FERVOTV-10. Назначен один последовательный bounded цикл проверок.
+
+- 2026-11-29: Rework A0 блокирует Back/Cancel/outside и повторный Save до завершения записи; A2 ограничивает черновик 2000 каналами с отказом целиком при превышении. A1 требует общего atomic API вне scope, остаётся арбитру.
+
+- 2026-11-29: Экраны управления и перемещения открываются в полноэкранном Compose Dialog, чтобы фокус пульта и touch не попадали в перекрытый эфир; host-регрессии обращаются к активному диалогу.
+
+- 2026-11-29: FERVOTV-11 не переносит отсутствующий Repository.setHiddenRange через UI-обход: диапазоны каналов и вход из настроек требуют расширения scope арбитром. Доступны диапазоны категорий и поштучное управление каналами.
+
+- 2026-11-29: FERVOTV-11 сравнивает старые LIVE worktree только на чтение и завершает управление через существующие Repository/UserStore API; проверки ограничены task scope.
 
 - 2026-11-29: W2 integration is limited to feature/FERVOTV-9 and feature/FERVOTV-8. Keep the existing FERVOTV-8 merge, merge only the missing FERVOTV-9 head, and publish epic/FERVOTV-5 after conflict resolution and focused checks.
 

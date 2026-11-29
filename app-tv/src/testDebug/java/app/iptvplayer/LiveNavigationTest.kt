@@ -15,6 +15,8 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.Executor
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
+import java.util.concurrent.atomic.AtomicInteger
+import app.iptvplayer.ui.MAX_REORDER_CHANNELS
 import kotlinx.coroutines.*
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -29,6 +31,7 @@ import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.input.key.Key
 import app.iptvplayer.core.Defaults
+import app.iptvplayer.core.source.cacheKey
 import app.iptvplayer.core.Repository
 import app.iptvplayer.core.model.Settings
 import app.iptvplayer.core.model.Source
@@ -37,6 +40,7 @@ import app.iptvplayer.core.player.PlaybackEngine
 import app.iptvplayer.core.player.PlaybackState
 import app.iptvplayer.core.player.PlayItem
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
 import app.iptvplayer.ui.AppTheme
 import app.iptvplayer.ui.LiveScreen
 import app.iptvplayer.ui.SearchScreen
@@ -70,8 +74,13 @@ class LiveNavigationTest {
     private val pageStarted = CountDownLatch(1)
     private val pageReleased = CountDownLatch(1)
     private val pageDelayMs = AtomicLong(0)
+    private val blockOrder = AtomicBoolean(false)
+    private val orderStarted = CountDownLatch(1)
+    private val orderReleased = CountDownLatch(1)
+    private val orderWrites = AtomicInteger(0)
 
     @After fun close() {
+        orderReleased.countDown()
         pageReleased.countDown()
         runBlocking { background.coroutineContext[Job]?.cancelAndJoin() }
         compose.runOnUiThread {
@@ -100,6 +109,13 @@ class LiveNavigationTest {
             .allowMainThreadQueries()
             .setQueryCallback(object : RoomDatabase.QueryCallback {
                 override fun onQuery(sqlQuery: String, bindArgs: List<Any?>) {
+                    if (sqlQuery.startsWith("DELETE FROM channel_order")) {
+                        orderWrites.incrementAndGet()
+                        if (blockOrder.compareAndSet(true, false)) {
+                            orderStarted.countDown()
+                            check(orderReleased.await(20, TimeUnit.SECONDS))
+                        }
+                    }
                     if (sqlQuery.contains("FROM channel ch")) {
                         if (blockPage.compareAndSet(true, false)) {
                             pageStarted.countDown()
@@ -187,6 +203,221 @@ class LiveNavigationTest {
         compose.onNode(SemanticsMatcher.keyIsDefined(SemanticsActions.OnLongClick) and hasText("Channel 1")).assertIsFocused()
         compose.onRoot().performKeyInput { pressKey(Key.DirectionDown) }
         compose.onNode(SemanticsMatcher.keyIsDefined(SemanticsActions.OnLongClick) and hasText("Channel 2")).assertIsFocused()
+    }
+
+    @Test fun manualMenuKeyOpensGroupedChannelActionsAndBackRestoresFocus() {
+        start()
+        val channel = SemanticsMatcher.keyIsDefined(SemanticsActions.OnLongClick) and hasText("Channel 1")
+        fun action(id: Int) = hasTextExactly(compose.activity.getString(id)) and hasClickAction()
+        val watch = action(R.string.watch)
+
+        compose.onRoot().performKeyInput { pressKey(Key.Menu) }
+
+        compose.onNodeWithText(compose.activity.getString(R.string.menu_watching).uppercase()).assertIsDisplayed()
+        compose.onNodeWithText(compose.activity.getString(R.string.menu_channel).uppercase()).assertIsDisplayed()
+        compose.onNode(watch).assertIsDisplayed()
+        compose.onNode(action(R.string.favorite_add)).assertIsDisplayed()
+        compose.onNode(action(R.string.collection_add)).assertIsDisplayed()
+        compose.onNode(action(R.string.rename)).assertIsDisplayed()
+        compose.onNode(action(R.string.hide)).assertIsDisplayed()
+        compose.onNodeWithText(compose.activity.getString(R.string.hint_schedule)).assertDoesNotExist()
+
+        compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
+        compose.waitUntil(5_000) { compose.onAllNodes(watch).fetchSemanticsNodes().isEmpty() }
+        compose.onNode(channel).assertIsFocused()
+    }
+
+    @Test fun manualLongOkOpensChannelActions() {
+        start()
+        compose.runOnUiThread {
+            compose.activity.dispatchKeyEvent(android.view.KeyEvent(android.view.KeyEvent.ACTION_DOWN, android.view.KeyEvent.KEYCODE_DPAD_CENTER))
+            compose.activity.dispatchKeyEvent(
+                android.view.KeyEvent(0, 1, android.view.KeyEvent.ACTION_DOWN, android.view.KeyEvent.KEYCODE_DPAD_CENTER, 1, 0, -1, 0, android.view.KeyEvent.FLAG_LONG_PRESS),
+            )
+            compose.activity.dispatchKeyEvent(android.view.KeyEvent(android.view.KeyEvent.ACTION_UP, android.view.KeyEvent.KEYCODE_DPAD_CENTER))
+        }
+
+        compose.onNodeWithText(compose.activity.getString(R.string.menu_watching).uppercase()).assertIsDisplayed()
+    }
+
+    @Test
+    @Config(qualifiers = "en-w400dp-h800dp-port")
+    fun manualTouchLongPressOpensChannelActions() {
+        start(tv = false)
+
+        compose.onNode(SemanticsMatcher.keyIsDefined(SemanticsActions.OnLongClick) and hasText("Channel 1"))
+            .performTouchInput { longClick() }
+
+        compose.onNodeWithText(compose.activity.getString(R.string.menu_watching).uppercase()).assertIsDisplayed()
+        compose.onNode(hasTextExactly(compose.activity.getString(R.string.watch)) and hasClickAction()).assertIsDisplayed()
+    }
+
+    @Test fun manualChannelOrderPersistsAfterRefreshAndKeepsFocus() {
+        start(channels = 3)
+        compose.onNode(hasText("News") and hasClickAction()).performClick()
+        val first = hasText("Channel 1") and SemanticsMatcher.keyIsDefined(SemanticsActions.OnLongClick)
+        compose.onNode(first).performSemanticsAction(SemanticsActions.RequestFocus)
+        compose.onRoot().performKeyInput { pressKey(Key.Menu) }
+        compose.onNode(hasTextExactly(compose.activity.getString(R.string.fav_move)) and hasClickAction()).performClick()
+        compose.waitUntil(10_000) { compose.onAllNodesWithContentDescription(compose.activity.getString(R.string.save)).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNode(isDialog()).performKeyInput { pressKey(Key.DirectionDown); pressKey(Key.DirectionCenter) }
+        compose.onNodeWithContentDescription(compose.activity.getString(R.string.save)).performClick()
+        val filter = app.iptvplayer.core.db.ChannelFilter(source.cacheKey(), app.iptvplayer.core.db.ChannelGroup.Category("News"))
+        compose.waitUntil(10_000) { runBlocking { repo.firstChannels(filter, 3).map { it.channel.name } } == listOf("Channel 2", "Channel 1", "Channel 3") }
+        compose.waitUntil(10_000) { compose.onAllNodes(first and isFocused()).fetchSemanticsNodes().isNotEmpty() }
+        playlist.appendText("#EXTINF:-1 group-title=\"News\",New channel\nhttps://example.invalid/new\n")
+        runBlocking { repo.load(source) }
+        assertEquals(listOf("Channel 2", "Channel 1", "Channel 3", "New channel"), runBlocking { repo.firstChannels(filter, 4).map { it.channel.name } })
+        compose.waitUntil(10_000) { compose.onAllNodes(first and isFocused()).fetchSemanticsNodes().isNotEmpty() }
+        // A new Repository uses persisted Room order instead of any UI draft.
+        val reopened = Repository(compose.activity, database!!)
+        assertEquals("Channel 2", runBlocking { reopened.firstChannels(filter, 1).single().channel.name })
+    }
+
+    @Test fun manualSaveBlocksBackCancelAndDuplicateWrites() {
+        start(channels = 3)
+        compose.onNode(hasText("News") and hasClickAction()).performClick()
+        val channel = hasText("Channel 1") and SemanticsMatcher.keyIsDefined(SemanticsActions.OnLongClick)
+        compose.onNode(channel).performSemanticsAction(SemanticsActions.RequestFocus)
+        compose.onRoot().performKeyInput { pressKey(Key.Menu) }
+        compose.onNode(hasTextExactly(compose.activity.getString(R.string.fav_move)) and hasClickAction()).performClick()
+        compose.waitUntil(10_000) { compose.onAllNodes(isDialog()).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNode(isDialog()).performKeyInput { pressKey(Key.DirectionDown); pressKey(Key.DirectionCenter) }
+        blockOrder.set(true)
+        try {
+            compose.onNodeWithContentDescription(compose.activity.getString(R.string.save)).performClick()
+            compose.waitUntil(5_000) { orderStarted.count == 0L }
+            compose.onNodeWithContentDescription(compose.activity.getString(R.string.save)).assertIsNotEnabled().performClick()
+            compose.onNodeWithContentDescription(compose.activity.getString(R.string.cancel)).assertIsNotEnabled().performClick()
+            compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
+            compose.onNode(isDialog()).assertExists()
+        } finally {
+            orderReleased.countDown()
+        }
+        compose.waitUntil(10_000) { compose.onAllNodes(isDialog()).fetchSemanticsNodes().isEmpty() }
+        assertEquals(1, orderWrites.get())
+        val filter = app.iptvplayer.core.db.ChannelFilter(source.cacheKey(), app.iptvplayer.core.db.ChannelGroup.Category("News"))
+        assertEquals(listOf("Channel 2", "Channel 1", "Channel 3"), runBlocking { repo.firstChannels(filter, 3).map { it.channel.name } })
+    }
+
+    @Test fun manualOversizedListCannotSaveATruncatedOrder() {
+        start(channels = MAX_REORDER_CHANNELS + 1)
+        compose.onNode(hasText("News") and hasClickAction()).performClick()
+        val channel = hasText("Channel 1") and SemanticsMatcher.keyIsDefined(SemanticsActions.OnLongClick)
+        compose.onNode(channel).performSemanticsAction(SemanticsActions.RequestFocus)
+        compose.onRoot().performKeyInput { pressKey(Key.Menu) }
+        compose.onNode(hasTextExactly(compose.activity.getString(R.string.fav_move)) and hasClickAction()).performClick()
+        val message = compose.activity.getString(R.string.reorder_too_large, MAX_REORDER_CHANNELS)
+        compose.waitUntil(10_000) { compose.onAllNodesWithText(message).fetchSemanticsNodes().isNotEmpty() }
+        compose.onAllNodes(isDialog()).assertCountEquals(0)
+        assertEquals(0, orderWrites.get())
+        val filter = app.iptvplayer.core.db.ChannelFilter(source.cacheKey(), app.iptvplayer.core.db.ChannelGroup.Category("News"))
+        assertEquals(0, runBlocking { repo.indexOf(filter, "https://example.invalid/1") })
+    }
+
+    @Test fun manualManagementFiltersHiddenChannels() {
+        start(channels = 3)
+        compose.onNode(hasText("News") and hasClickAction())
+            .performSemanticsAction(SemanticsActions.OnLongClick)
+        compose.onNodeWithText(compose.activity.getString(R.string.manage_live)).performClick()
+        compose.waitUntil(10_000) { compose.onAllNodesWithText(compose.activity.getString(R.string.manage_range_hint)).fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntil(10_000) { compose.onAllNodes(hasText("Channel 1") and hasClickAction() and hasAnyAncestor(isDialog())).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNode(hasText("Channel 1") and hasClickAction() and hasAnyAncestor(isDialog())).performClick()
+        compose.onAllNodesWithContentDescription(compose.activity.getString(R.string.hide))[0].performClick()
+        compose.waitUntil(10_000) { runBlocking { repo.channel(source, "https://example.invalid/1")?.hidden == true } }
+        compose.onNodeWithText(compose.activity.getString(R.string.filter_visible)).performClick()
+        compose.waitUntil(10_000) { compose.onAllNodes(hasText("Channel 1") and hasClickAction() and hasAnyAncestor(isDialog())).fetchSemanticsNodes().isEmpty() }
+        compose.onNodeWithText(compose.activity.getString(R.string.filter_hidden)).performClick()
+        compose.waitUntil(10_000) { compose.onAllNodes(hasText("Channel 1") and hasClickAction() and hasAnyAncestor(isDialog())).fetchSemanticsNodes().isNotEmpty() }
+        compose.onAllNodesWithContentDescription(compose.activity.getString(R.string.show))[0].performClick()
+        compose.waitUntil(10_000) { runBlocking { repo.channel(source, "https://example.invalid/1")?.hidden == false } }
+        assertTrue(runBlocking { repo.channel(source, "https://example.invalid/2")?.hidden == false })
+    }
+
+    @Test fun manualManagementAppliesChannelRangeWithLongPress() {
+        start(channels = 3)
+        compose.onNode(hasText("News") and hasClickAction()).performSemanticsAction(SemanticsActions.OnLongClick)
+        compose.onNodeWithText(compose.activity.getString(R.string.manage_live)).performClick()
+        val first = hasText("Channel 1") and hasClickAction() and hasAnyAncestor(isDialog())
+        compose.waitUntil(10_000) { compose.onAllNodes(first).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNode(first).performClick()
+        compose.onAllNodesWithContentDescription(compose.activity.getString(R.string.hide))[2]
+            .performTouchInput { longClick() }
+        compose.waitUntil(10_000) { runBlocking { (1..3).all { repo.channel(source, "https://example.invalid/$it")?.hidden == true } } }
+        compose.onNodeWithText(compose.activity.getString(R.string.filter_hidden)).performClick()
+        compose.onAllNodesWithContentDescription(compose.activity.getString(R.string.show)).assertCountEquals(3)
+    }
+
+    @Test fun manualManagementAppliesCategoryRange() {
+        start(channels = 3)
+        playlist.writeText(playlist.readText().replace("group-title=\"News\",Channel 3", "group-title=\"Sports\",Channel 3"))
+        runBlocking { repo.load(source) }
+        compose.onNode(hasText(compose.activity.getString(R.string.group_all)) and hasClickAction())
+            .performSemanticsAction(SemanticsActions.OnLongClick)
+        compose.onNodeWithText(compose.activity.getString(R.string.manage_live)).performClick()
+        compose.waitUntil(10_000) { compose.onAllNodesWithText(compose.activity.getString(R.string.manage_range_hint)).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNode(hasText("News") and hasText(compose.activity.getString(R.string.manage_channel_count, 2))).performClick()
+        compose.onAllNodesWithContentDescription(compose.activity.getString(R.string.hide))[1]
+            .performSemanticsAction(SemanticsActions.OnLongClick)
+        compose.waitUntil(10_000) { runBlocking { repo.categories(source, true).first().all { it.hidden } } }
+        compose.onNodeWithText(compose.activity.getString(R.string.filter_hidden)).performClick()
+        compose.onAllNodesWithContentDescription(compose.activity.getString(R.string.show)).assertCountEquals(2)
+    }
+
+    private fun moveFirstChannelInList(title: String) {
+        compose.onNode(hasText(title) and hasClickAction()).performClick()
+        val first = hasText("Channel 1") and SemanticsMatcher.keyIsDefined(SemanticsActions.OnLongClick)
+        compose.waitUntil(10_000) { compose.onAllNodes(first).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNode(first).performSemanticsAction(SemanticsActions.RequestFocus)
+        compose.onRoot().performKeyInput { pressKey(Key.Menu) }
+        compose.onNode(hasTextExactly(compose.activity.getString(R.string.fav_move)) and hasClickAction()).performClick()
+        compose.waitUntil(10_000) { compose.onAllNodesWithContentDescription(compose.activity.getString(R.string.save)).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNode(isDialog()).performKeyInput { pressKey(Key.DirectionDown); pressKey(Key.DirectionCenter) }
+        compose.onNodeWithContentDescription(compose.activity.getString(R.string.save)).performClick()
+        compose.waitUntil(10_000) { compose.onAllNodes(first and isFocused()).fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    @Test fun manualFavoritesAndCollectionUseTheirOwnPersistentOrder() {
+        start(channels = 3)
+        val collection = runBlocking {
+            val id = repo.createCollection("My channels")
+            (1..3).forEach {
+                repo.setFavorite(source, "https://example.invalid/$it", true)
+                repo.addToCollection(id, "https://example.invalid/$it")
+            }
+            id
+        }
+        compose.waitUntil(10_000) { compose.onAllNodes(hasText("My channels") and hasClickAction()).fetchSemanticsNodes().isNotEmpty() }
+        moveFirstChannelInList(compose.activity.getString(R.string.group_favorites))
+        val favorites = app.iptvplayer.core.db.ChannelFilter(source.cacheKey(), app.iptvplayer.core.db.ChannelGroup.Favorites)
+        assertEquals(listOf("Channel 2", "Channel 1", "Channel 3"), runBlocking { repo.firstChannels(favorites, 3).map { it.channel.name } })
+        moveFirstChannelInList("My channels")
+        val list = favorites.copy(group = app.iptvplayer.core.db.ChannelGroup.Collection(collection))
+        assertEquals(listOf("Channel 2", "Channel 1", "Channel 3"), runBlocking { repo.firstChannels(list, 3).map { it.channel.name } })
+        assertEquals("Channel 1", runBlocking { repo.firstChannels(list.copy(group = app.iptvplayer.core.db.ChannelGroup.Category("News")), 1).single().channel.name })
+    }
+
+    @Test fun manualCategoriesAndCollectionsKeepFocusAfterMoving() {
+        start(channels = 3)
+        playlist.writeText(playlist.readText().replace("group-title=\"News\",Channel 3", "group-title=\"Sports\",Channel 3"))
+        runBlocking {
+            repo.load(source)
+            repo.createCollection("First list")
+            repo.createCollection("Second list")
+        }
+        fun moveCategory(title: String) {
+            compose.waitUntil(10_000) { compose.onAllNodes(hasText(title) and hasClickAction()).fetchSemanticsNodes().isNotEmpty() }
+            compose.onNode(hasText(title) and hasClickAction()).performSemanticsAction(SemanticsActions.OnLongClick)
+            compose.onNode(hasTextExactly(compose.activity.getString(R.string.fav_move)) and hasClickAction()).performClick()
+            compose.waitUntil(10_000) { compose.onAllNodesWithContentDescription(compose.activity.getString(R.string.save)).fetchSemanticsNodes().isNotEmpty() }
+            compose.onNode(isDialog()).performKeyInput { pressKey(Key.DirectionDown); pressKey(Key.DirectionCenter) }
+            compose.onNodeWithContentDescription(compose.activity.getString(R.string.save)).performClick()
+            compose.waitUntil(10_000) { compose.onAllNodes(hasText(title) and isFocused()).fetchSemanticsNodes().isNotEmpty() }
+        }
+        moveCategory("News")
+        assertEquals(listOf("Sports", "News"), runBlocking { repo.categories(source).first().map { it.name } })
+        moveCategory("First list")
+        assertEquals(listOf("Second list", "First list"), runBlocking { repo.collections().first().map { it.name } })
     }
 
     @Test fun rapidFocusStartsOnlyTheSettledPreviewAndFullscreenReusesIt() {
