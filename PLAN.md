@@ -163,7 +163,7 @@ files: [core/src/main/java/app/iptvplayer/core/epg/**, core/src/main/java/app/ip
 - [!] Подтвердить EPG на телефоне в touch и forced-TV {#experience-epg-interaction-phone}
   by: codex
   from: roadmap
-  tech: ADB devices пуст; 5 методов × 2 режима не запущены; сквозной ticker/toolbar вне подтверждённого покрытия, .task/HUMAN.md
+  tech: 2026-11-29: USB device доступен; REWORK требует передачи исправленной базы F10 и освобождения телефона F15. feature/FERVOTV-16 остаётся на 2a95853, epic на af3452f; передача не зафиксирована. В этом ходе тестов 0; .task/HUMAN.md и REPORT.md.
 
 - [x] Проверить short EPG через выбор канала в эфире {#experience-short-epg-screen}
   by: codex
@@ -443,3 +443,5 @@ files: [PLAN.md, AGENTS.md, CLAUDE.md, README.md, docs/**]
 - 2026-11-29: FERVOTV-14 хранит только явные M3U tvg-quality/tvg-country (trim, пустое = null), без вывода из имени/URL. В модели и БД пути нет: добавить nullable quality/country и миграцию 7→8; Repository/LiveScreen не менять.
 
 - 2026-11-29: Rework FERVOTV-14 ограничивает группу меток одной третью остатка ширины после логотипа/номера/значков; название сохраняет две трети даже в мини-гиде 280 dp. Экспорт 8.json получить через KSP.
+
+- 2026-11-29: FERVOTV-16 сохраняет очередь REWORK: до явной передачи исправленной базы F10 и устройства F15 не менять EpgInteractionUiTest, не сливать промежуточную epic и не запускать Gradle/instrumentation. По текущему запросу пользователя публикуется только отчёт блокера, статус In Review; приёмка не пройдена.
