@@ -116,7 +116,7 @@ make check        # то же, что CI на каждый коммит: тес�
 make test         # unit-тесты и debug UI-регрессии; make test-fast — только ядро
 make test-ui-host   # быстрые Compose/Robolectric UI-тесты без устройства
 make test-ui-build  # собрать изолированное .uitest-приложение и его tests APK
-make test-ui-device ANDROID_SERIAL=<serial>  # UI-маршруты на явно выбранном устройстве
+make test-ui-device ANDROID_SERIAL=SERIAL DEVICE_MODE=phone TEST_FILTER=app.iptvplayer.NavigationUiTest#navigatesWithTheDeviceInputMode
 make release      # один подписанный универсальный APK для TV, телефона и планшета → dist/
 make install run  # собрать release, поставить по adb и запустить (данные сохраняются)
 make install-debug run-debug  # debug — отдельным приложением «Fervo TV debug» рядом с release
@@ -130,6 +130,10 @@ make test-media-fixtures  # проверить генерацию, формат�
 Host UI-регрессии в `app-tv/src/testDebug` запускаются через Compose/Robolectric без
 подключённого устройства. Instrumentation-маршруты ставят отдельное приложение
 `io.github.divarion_d.fervotv.uitest` с синтетическими данными и не трогают debug/release-данные.
+Перед `test-ui-device` выполните `make test-ui-build`; замените `SERIAL` на serial выбранного
+устройства из `make devices`. Каждый вызов запускает один метод `Class#method` из `TEST_FILTER`.
+`DEVICE_MODE=phone` выбирает сенсорный сценарий на телефоне, `tv` — пульт на Android TV,
+`phone-forced-tv` — TV-интерфейс и события пульта на телефоне; override восстанавливается после теста.
 Автоматические phone/TV-прогоны описаны в `.github/workflows/ui-tests.yml`; аппаратный пульт
 и реальную видеоповерхность всё равно нужно принимать на физическом TV.
 

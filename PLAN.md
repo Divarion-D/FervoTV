@@ -203,7 +203,19 @@ files: [PLAN.md, AGENTS.md, CLAUDE.md, README.md, docs/**]
   from: agent
   tech: FERVOTV-8 already merged; FERVOTV-9 merged with --no-ff; both plans preserved; 9 runner tests, fake-ADB forced-TV forwarding, shell syntax and Make dry-run passed; Gradle/device acceptance not run
 
+- [x] Проверить всю эпику перед мержем и сверить стыки подзадач {#knowledge-fervotv5-final-review}
+  by: codex
+  from: agent
+  tech: полный diff main...57410bc (35 файлов), замечания подзадач закрыты; 9 runner-тестов PASS, bash syntax и diff-check PASS; README/PRE_RELEASE не передают обязательный TEST_FILTER, TV_MODE.md не отражает интегрированный expectedMode; Gradle/ADB/устройства не запускались
+
+- [x] Обновить команды приёмки и описание forced-TV после интеграции {#knowledge-fervotv5-review-docs}
+  by: codex
+  from: agent
+  tech: README.md, docs/PRE_RELEASE.md, app-tv/src/debug/TV_MODE.md; A2/A3 закрыты, 9 Make dry-runs (3 примера × 3 режима) и diff-check PASS; передача expectedMode и восстановление override сверены с кодом, Gradle/ADB не запускались
+
 ## decisions
+
+- 2026-11-29: Доработка финального ревью ограничена документацией: описать обязательный Class#method, отдельную сборку APK и действующий DEVICE_MODE/expectedMode. Проверить команды через Make dry-run; код и аппаратную приёмку не менять.
 
 - 2026-11-29: W2 integration is limited to feature/FERVOTV-9 and feature/FERVOTV-8. Keep the existing FERVOTV-8 merge, merge only the missing FERVOTV-9 head, and publish epic/FERVOTV-5 after conflict resolution and focused checks.
 
