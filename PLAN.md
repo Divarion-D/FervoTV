@@ -155,10 +155,10 @@ files: [core/src/main/java/app/iptvplayer/core/Defaults.kt, core/src/main/java/a
   from: roadmap
   tech: Общий repo подключён в MainActivity, ключ планировщика id/refresh/refreshDays, атомарное сохранение в EpgStore; назначенные host-проверки PASS, device/hardware не запускались
 
-- [!] Проверить настройки XMLTV на синтетическом Repository {#configuration-epg-checks}
+- [x] Проверить настройки XMLTV на синтетическом Repository {#configuration-epg-checks}
   by: codex
   from: agent
-  tech: Предыдущие PASS относятся к 7683f72; новый scheduler не скомпилирован/не выполнен: run-ihcad9fq exit124 на host-lock, tests0, cleanup чистый. Автоповтор запрещён; .task/HUMAN.md
+  tech: Последующее прямое назначение арбитра: на epic/FERVOTV-10@ebc1827 compileDebugKotlin и два scheduler-метода PASS2/2, run-aegt7b1i, exit0/258.866s, cleanup чистый; device/остальные проверки не повторялись; .task/F12-CHECK.md
 
 - [x] Подготовить редактор XMLTV и общие настройки телегида {#configuration-epg-ui}
   by: codex
@@ -268,7 +268,21 @@ files: [PLAN.md, AGENTS.md, CLAUDE.md, README.md, docs/**]
   from: agent
   tech: merge 1ac9784 (F11 52ce3e6), c4169ae (F12 132685b), оба --no-ff; конфликт только PLAN.md, все записи сохранены; ancestry/отсутствие маркеров/точное содержимое файлов/XML/diff --check PASS; тесты не повторялись
 
+- [x] Проверить смену расписания XMLTV без отмены импорта {#knowledge-fervotv12-scheduler-check}
+  by: codex
+  from: agent
+  tech: epic/FERVOTV-10@ebc1827, run-aegt7b1i: compileDebugKotlin PASS + два точных метода EpgSettingsUiTest PASS2/2; fail/error/skip0, exit0/258.866s, cleanup чистый; F11/W2/device не запускались
+
+- [~] Влить ветки второй волны FERVOTV-10 {#knowledge-fervotv10-w2-merge}
+  by: codex
+  from: agent
+  tech: только feature/FERVOTV-14 и feature/FERVOTV-13, по одной --no-ff; сохранить результаты F12 и остатки F11/F13
+
 ## decisions
+
+- 2026-11-29: По прямому назначению владельца влить только недостающие W2 feature/FERVOTV-14@217e97c и feature/FERVOTV-13@3e96b1e в epic/FERVOTV-10. Обе ancestor exit1. Сначала сохранить незакоммиченную запись фактического PASS F12, затем выполнить два --no-ff, объединить планы и push только эпики. Ветки F15/F16 и прочие не менять; тестовую приёмку повторяет конвейер.
+
+- 2026-11-29: Новое назначение арбитра ограничено проверкой F12 на текущей эпике ebc1827. Точная команда восстановления найдена в сохранённом журнале сессии F12 01a22775-b1c8-7862-99cc-05e1bdf58478; исходный worktree/REPORT удалены после W1. Один bounded запуск compileDebugKotlin и двух scheduler-тестов, без повторов/новых фиксов/F11/W2.
 
 - 2026-11-29: W1 объединена строго по коммитам веток. Незакоммиченные LiveNavigationTest/PLAN в F11 сохранены вне интеграции: ранее полученные 6 PASS/2 FAIL и две последующие непроверенные правки относятся к dirty F11, не к опубликованному дереву эпики. Приёмка тестов и вход в управление из настроек остаются открытыми; review clean не заменяет результаты прогонов.
 
