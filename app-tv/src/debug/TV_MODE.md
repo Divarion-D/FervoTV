@@ -22,31 +22,39 @@ checks must use only `.uitest` / `.uitest.test`, never the user's debug/release 
 The launch choice is applied before Composition. If Android delivers a new intent
 to an existing Activity, changing the choice recreates it, rebuilding `remember`,
 `initialFocus()` and `isWideLayout()` consumers. Switching can interrupt playback.
-For instrumentation, launch with the same extra before reading `targetContext.isTv()`;
-both contexts read the same preferences. Alternatively, before launching any Activity,
-set `targetContext.getSharedPreferences("tv-mode-override", Context.MODE_PRIVATE)`
-key `forcedTv` to `true` or `false`. Restore its previous value during test cleanup,
-and close/recreate any Activity when changing it. Do not mutate it under an active
-Composition. There is no instrumentation argument wired into the shared runner.
+Activity and instrumentation `targetContext` read the same preferences. Instrumentation
+uses `BoundedDeviceRule` to apply `expectedMode` before Activity launch and restore the
+previous override after Activity teardown. Do not mutate it under an active Composition.
 
 Debug/uiTest startup logs under tag `TvMode` contain `realDeviceMode` (Android's
 numeric type, phone=1, television=4) and `effectiveAppMode` (`phone` / `tv`). A
 forced-TV phone remains a phone: this covers app UI only, not physical-TV,
 HDMI/ARC, codecs, display behavior or a hardware remote.
 
-## Navigation-test integration (FERVOTV-8 review A1)
+## Run one instrumentation scenario
 
-The navigation test in the FERVOTV-8 base still checks Leanback whenever
-`context.isTv()` is true, so it rejects a forced-TV phone before navigation.
-That assertion is owned by the parallel FERVOTV-9 lifecycle task. Its commit
-`862c1bfed12fb2165094f7a0f5b615c184663a54` moves mode validation into
-`BoundedDeviceRule` / `requireUiDeviceMode`: native `tv` requires real television
-uiMode and Leanback; `phone-forced-tv` requires real phone uiMode and effective
-TV UI, without requiring Leanback. `NavigationUiTest` then selects touch or
-remote navigation using the effective mode. Its host regression is
+Build the isolated app and test APKs first. Replace `SERIAL` with the selected phone's
+serial from `make devices`, then run one `Class#method`:
+
+```sh
+make test-ui-build
+make test-ui-device ANDROID_SERIAL=SERIAL DEVICE_MODE=phone-forced-tv TEST_FILTER=app.iptvplayer.NavigationUiTest#navigatesWithTheDeviceInputMode
+```
+
+Make forwards `DEVICE_MODE` to the scoped runner's `--mode`, which sends the
+`expectedMode` instrumentation argument. `BoundedDeviceRule` / `requireUiDeviceMode`
+validate the raw Android mode separately from the effective app mode:
+
+| DEVICE_MODE | Required device | App UI and input scenario |
+| --- | --- | --- |
+| `phone` | Phone uiMode | Phone UI, touch; forced-TV disabled for the test |
+| `tv` | Television uiMode and Leanback | TV UI, remote; automatic device mode |
+| `phone-forced-tv` | Phone uiMode; Leanback not required | TV UI, remote; forced-TV enabled for the test |
+
+Do not use `tv` as a phone override. If the mode is omitted, the test infers native
+phone/TV from Android and validates the effective mode; an existing forced-TV
+preference on a phone requires explicit `phone-forced-tv`.
+The runner installs prebuilt isolated APKs, holds the serial lock and stops its test
+packages on exit. `NavigationUiTest` selects touch or remote navigation using the
+validated effective mode. Host regression:
 `UiTestPackageTest.distinguishesNativeTvFromPhoneForcedTv`.
-
-Forced-TV navigation acceptance depends on integrating that task with this one.
-Do not treat `expectedMode=tv` as a phone override or run the base navigation
-test as proof of forced-TV support. The app override itself does not change
-instrumentation arguments or the runner's supported `--mode` values.
