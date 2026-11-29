@@ -2,6 +2,7 @@ package app.iptvplayer
 
 import android.view.KeyEvent
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -18,6 +19,7 @@ import org.junit.rules.ExternalResource
 import org.junit.runner.RunWith
 import java.net.InetAddress
 import java.net.ServerSocket
+import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicReference
 import kotlin.concurrent.thread
 import kotlin.math.abs
@@ -31,6 +33,7 @@ class LiveRefreshUiTest {
     private lateinit var repo: Repository
     private lateinit var source: Source.M3u
     private val body = AtomicReference<String>()
+    private val requests = AtomicInteger()
     private val serverFailure = AtomicReference<Throwable>()
 
     @get:Rule(order = 0)
@@ -50,6 +53,7 @@ class LiveRefreshUiTest {
                         var line = reader.readLine()
                         while (!line.isNullOrEmpty()) line = reader.readLine()
                         val value = body.get()
+                        requests.incrementAndGet()
                         val bytes = value.orEmpty().toByteArray(Charsets.UTF_8)
                         socket.getOutputStream().apply {
                             write(("HTTP/1.1 ${if (value == null) "503 Unavailable" else "200 OK"}\r\n" +
@@ -96,8 +100,63 @@ class LiveRefreshUiTest {
 
     private fun row(title: String) = hasText(title) and SemanticsMatcher.keyIsDefined(SemanticsActions.OnLongClick)
 
+    private fun key(code: Int) {
+        InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(code)
+        compose.waitForIdle()
+    }
+
+    private fun focusWithKeys(target: SemanticsMatcher, direction: Int) {
+        repeat(24) {
+            if (compose.onAllNodes(target and isFocused()).fetchSemanticsNodes().isNotEmpty()) return
+            key(direction)
+        }
+        compose.onNode(target).assertIsFocused()
+    }
+
+    private fun activateSetting(id: Int) {
+        val target = hasText(context.getString(id)) and hasClickAction()
+        if (fixture.tv) {
+            focusWithKeys(target, KeyEvent.KEYCODE_DPAD_DOWN)
+            key(KeyEvent.KEYCODE_DPAD_CENTER)
+        } else {
+            compose.waitUntil(5_000) { compose.onAllNodes(target).fetchSemanticsNodes().isNotEmpty() }
+            compose.onNode(target).performTouchInput { click() }
+        }
+    }
+
+    private fun phoneTab(id: Int) = hasText(context.getString(id)) and
+        SemanticsMatcher.keyIsDefined(SemanticsProperties.Selected)
+
+    private fun refreshFromSettings(success: Boolean) {
+        if (fixture.tv) {
+            key(KeyEvent.KEYCODE_BACK) // list → categories
+            key(KeyEvent.KEYCODE_BACK) // categories → rail
+            focusWithKeys(hasContentDescription(context.getString(R.string.section_more)), KeyEvent.KEYCODE_DPAD_DOWN)
+            key(KeyEvent.KEYCODE_DPAD_CENTER)
+        } else compose.onNode(phoneTab(R.string.section_more)).performTouchInput { click() }
+        activateSetting(R.string.section_settings)
+        activateSetting(R.string.settings_playlist)
+        val before = requests.get()
+        activateSetting(R.string.settings_refresh_now)
+        compose.waitUntil(10_000) { requests.get() > before }
+        val status = context.getString(
+            if (success) R.string.playlist_updated_at else R.string.playlist_update_failed, "",
+        ).trim()
+        val result = hasText(context.getString(R.string.settings_refresh_now)) and
+            hasClickAction() and hasText(status, substring = true)
+        compose.waitUntil(10_000) { compose.onAllNodes(result).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNode(result).assertIsDisplayed()
+        key(KeyEvent.KEYCODE_BACK) // playlist settings → groups
+        key(KeyEvent.KEYCODE_BACK) // settings → More
+        if (fixture.tv) {
+            key(KeyEvent.KEYCODE_DPAD_LEFT) // More list → rail
+            focusWithKeys(hasContentDescription(context.getString(R.string.section_live)), KeyEvent.KEYCODE_DPAD_UP)
+            key(KeyEvent.KEYCODE_DPAD_CENTER)
+        } else compose.onNode(phoneTab(R.string.section_live)).performTouchInput { click() }
+    }
+
     @Test
-    fun backgroundRefreshKeepsScrollFocusAndCachedListOnFailure() {
+    fun screenRefreshKeepsScrollFocusAndCachedListOnFailure() {
         compose.waitUntil(10_000) { compose.onAllNodes(row("Channel 1")).fetchSemanticsNodes().isNotEmpty() }
         if (fixture.tv) {
             compose.waitUntil(5_000) { compose.onAllNodes(row("Channel 1") and isFocused()).fetchSemanticsNodes().isNotEmpty() }
@@ -116,8 +175,8 @@ class LiveRefreshUiTest {
         }
         val before = compose.onNode(row("Channel 40")).assertIsDisplayed().fetchSemanticsNode().boundsInRoot
         body.set(catalog(updated = true))
-        // The scheduled/manual refresh uses this same Repository import and Room invalidation path.
-        assertEquals(81, runBlocking { repo.load(source) })
+        refreshFromSettings(success = true)
+        assertEquals(81, runBlocking { repo.channelCount(ChannelFilter(source.cacheKey())) })
         compose.waitUntil(10_000) { runCatching { compose.onNode(row("Updated 40")).assertIsDisplayed() }.isSuccess }
         val after = compose.onNode(row("Updated 40")).fetchSemanticsNode().boundsInRoot
         assertTrue("Refresh lost the viewport anchor", abs(after.top - before.top) <= before.height)
@@ -125,9 +184,10 @@ class LiveRefreshUiTest {
 
         // Fail only this loopback origin; the phone's Wi-Fi and other apps stay untouched.
         body.set(null)
-        val failure = runCatching { runBlocking { repo.load(source) } }.exceptionOrNull()
-        assertNotNull("The synthetic origin must fail", failure)
-        compose.onNode(row("Updated 40")).assertIsDisplayed()
+        refreshFromSettings(success = false)
+        compose.waitUntil(10_000) { runCatching { compose.onNode(row("Updated 40")).assertIsDisplayed() }.isSuccess }
+        val afterFailure = compose.onNode(row("Updated 40")).fetchSemanticsNode().boundsInRoot
+        assertTrue("Failed refresh lost the viewport anchor", abs(afterFailure.top - after.top) <= after.height)
         assertEquals(81, runBlocking { repo.channelCount(ChannelFilter(source.cacheKey())) })
         if (fixture.tv) compose.onNode(row("Updated 40")).assertIsFocused()
     }

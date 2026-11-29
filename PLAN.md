@@ -54,7 +54,7 @@ files: [core/src/main/java/app/iptvplayer/core/epg/**, core/src/main/java/app/ip
 - [!] Подтвердить новые маршруты ограниченными запусками на телефоне {#experience-f15-checks}
   by: codex
   from: roadmap
-  tech: FERVOTV-15 BLOCKED: ADB devices пуст; compile не достиг Kotlin (локальный кэш, затем host-lock exit124/30s); .task/REPORT.md и HUMAN.md, runner cleanup чистый
+  tech: FERVOTV-15 rework: A1 UI refresh через Settings вместо прямого repo.load; compileUiTestAndroidTestKotlin PASS exit0/201.144s, run-c8efgkv4; A2 phone/forced-TV BLOCKED (ADB devices пуст); runner cleanup чистый; .task/REPORT.md и HUMAN.md
 
 - [x] Route home, live TV, guide, VOD, search, favorites and history in one shell {#experience-route-sections}
   tech: `app-tv/src/main/java/app/iptvplayer/MainActivity.kt`; `ui/Sections.kt`; `ui/HomeScreen.kt`; `ui/LiveScreen.kt`; `ui/LibraryScreen.kt`; `ui/SearchScreen.kt`; `ui/MoreScreen.kt`
@@ -312,6 +312,8 @@ files: [PLAN.md, AGENTS.md, CLAUDE.md, README.md, docs/**]
   tech: merge1db87bb (F14@217e97c), merged3b4c64 (F13@3e96b1e), оба --no-ff; конфликт только PLAN, записи обеих задач и результаты F12 сохранены; ancestry/содержимое файлов/XML/JSON/маркеры/diff PASS; новые тесты не запускались
 
 ## decisions
+
+- 2026-11-29: Rework FERVOTV-15 A1: обновление в LiveRefreshUiTest запускать через More → Settings → Playlist → Update, проверять экранный результат успеха/503 и возвращаться к сохранённому списку; прямой repo.load допустим только для подготовки fixture. A2 требует реального ADB-телефона.
 
 - 2026-11-29: FERVOTV-15 расширяет только три разрешённых instrumentation-класса; общий fixture/rule и production не меняются. Недоступные контракты и воспроизведённые production-дефекты передаются арбитру. docs/TESTING.md читается из основного checkout, где он существует.
 
