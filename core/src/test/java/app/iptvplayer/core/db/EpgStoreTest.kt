@@ -1,6 +1,9 @@
 package app.iptvplayer.core.db
 
 import androidx.room.Room
+import app.iptvplayer.core.CoreException
+import app.iptvplayer.core.ErrorCode
+import app.iptvplayer.core.model.PlaylistRefresh
 import app.iptvplayer.core.SyntheticXmltv
 import app.iptvplayer.core.epg.unpacked
 import app.iptvplayer.core.gzipped
@@ -148,6 +151,31 @@ class EpgStoreTest {
         UserStore(db).setEpgShift("http://a", -60)
         assertEquals("Кино", items(shift = 0)[0].now?.title)
         assertEquals("Второй сейчас", items(shift = 0)[1].now?.title) // other channels keep the source's shift
+    }
+
+    @Test
+    fun updateSourceSettingsPreservesImportState() {
+        importPlaylist()
+        val (id, _) = importGuide()
+        val draft = epg.source(id)!!.copy(url = "https://example.invalid/edited.xml", userAgent = "Test UA",
+            refresh = PlaylistRefresh.EVERY_N_DAYS, refreshDays = 3, shift = -60, position = 99)
+        epg.import(id, xmltv.byteInputStream(), days = 1, now = now + 60_000)
+        epg.attempted(id, now + 120_000, "error - latest attempt")
+        db.epg().updateSource(epg.source(id)!!.copy(position = 7))
+        val current = epg.source(id)!!
+        db.openHelper.writableDatabase.execSQL("UPDATE channel SET epgId = NULL")
+        assertNull(items()[0].now)
+
+        epg.updateSource(draft)
+
+        assertEquals(current.copy(url = draft.url, userAgent = draft.userAgent, refresh = draft.refresh,
+            refreshDays = draft.refreshDays, shift = draft.shift), epg.source(id))
+        assertEquals("Кино", items()[0].now?.title)
+        epg.removeSource(id)
+        val failure = runCatching { epg.updateSource(draft) }.exceptionOrNull()
+        assertTrue(failure is CoreException)
+        assertEquals(ErrorCode.EPG_SOURCE_GONE, (failure as CoreException).code)
+        assertNull(epg.source(id))
     }
 
     /** EPG-004: the user's binding wins, survives a playlist refresh; missing programmes ask for a re-download. */

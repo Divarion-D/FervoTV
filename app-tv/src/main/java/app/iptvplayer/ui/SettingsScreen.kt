@@ -122,6 +122,7 @@ internal enum class SettingsGroup(
     PLAYLIST(R.string.settings_playlist, R.drawable.ic_playlist_play),
     HOME(R.string.settings_home, R.drawable.ic_home),
     LIVE(R.string.settings_live, R.drawable.ic_live_tv),
+    EPG(R.string.epg_settings_title, R.drawable.ic_guide),
     LIBRARY(R.string.settings_library, R.drawable.ic_play_arrow),
     PLAYER(R.string.settings_player, R.drawable.ic_play_arrow),
     LOGOS(R.string.settings_logos, R.drawable.ic_image),
@@ -153,6 +154,8 @@ fun SettingsScreen(
     onLoadFile: () -> Unit,
     playerMemory: PlayerMemory,
     onClose: () -> Unit,
+    epgRepository: app.iptvplayer.core.Repository? = null,
+    onEpgSavingChange: (Boolean) -> Unit = {},
 ) {
     // Row to put the focus back on after a subpage, a dialog or the source editor (UI-005); saved across the editor.
     var lastRow by rememberSaveable { mutableStateOf("refresh") }
@@ -171,7 +174,8 @@ fun SettingsScreen(
     var startDialog by remember { mutableStateOf(false) }
     var groupName by rememberSaveable { mutableStateOf<String?>(null) }
     val group = groupName?.let(SettingsGroup::valueOf)
-    BackHandler(onBack = { if (group == null) onClose() else groupName = null })
+    var epgSaving by remember { mutableStateOf(false) }
+    BackHandler(onBack = { if (!epgSaving) { if (group == null) onClose() else groupName = null } })
     val ctx = LocalContext.current
     val rows = remember { mutableMapOf<String, FocusRequester>() }
     fun Modifier.row(key: String) =
@@ -198,7 +202,7 @@ fun SettingsScreen(
     Column(Modifier.fillMaxSize().safeDrawingPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
         TopAppBar(
             title = { Text(stringResource(group.title)) },
-            navigationIcon = { BackButton { groupName = null } },
+            navigationIcon = { BackButton { if (!epgSaving) groupName = null } },
             colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
         )
         Column(
@@ -253,6 +257,14 @@ fun SettingsScreen(
                     onDismiss = { daysDialog = false },
                 )
             }
+            }
+
+            if (group == SettingsGroup.EPG) {
+                if (epgRepository == null) {
+                    EpgGeneralSettings(settings, onChange)
+                    Text(stringResource(R.string.epg_settings_unavailable))
+                }
+                else EpgSettings(epgRepository, settings, onChange, onSavingChange = { epgSaving = it; onEpgSavingChange(it) })
             }
 
             // HOME-001, HOME-005

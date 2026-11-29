@@ -143,12 +143,46 @@ files: [core/src/main/java/app/iptvplayer/core/player/**, core/src/main/java/app
 tech: settings are persisted in the core model, serialized by `SettingsFile`, and presented by the setup/settings Compose screens.
 needs: [persistence]
 links: [experience, delivery]
-files: [core/src/main/java/app/iptvplayer/core/Defaults.kt, core/src/main/java/app/iptvplayer/core/Qr.kt, core/src/main/java/app/iptvplayer/core/backup/**, core/src/main/java/app/iptvplayer/core/update/**, core/src/test/java/app/iptvplayer/core/backup/**, core/src/test/java/app/iptvplayer/core/update/**, app-tv/src/main/java/app/iptvplayer/Language.kt, app-tv/src/main/java/app/iptvplayer/ui/SettingsFile.kt, app-tv/src/main/java/app/iptvplayer/ui/SettingsScreen.kt, app-tv/src/main/java/app/iptvplayer/ui/SetupScreen.kt]
+files: [core/src/main/java/app/iptvplayer/core/Defaults.kt, core/src/main/java/app/iptvplayer/core/Qr.kt, core/src/main/java/app/iptvplayer/core/backup/**, core/src/main/java/app/iptvplayer/core/update/**, core/src/test/java/app/iptvplayer/core/backup/**, core/src/test/java/app/iptvplayer/core/update/**, app-tv/src/main/java/app/iptvplayer/Language.kt, app-tv/src/main/java/app/iptvplayer/ui/SettingsFile.kt, app-tv/src/main/java/app/iptvplayer/ui/SettingsScreen.kt, app-tv/src/main/java/app/iptvplayer/ui/EpgSettings.kt, app-tv/src/main/res/values/epg_settings.xml, app-tv/src/main/res/values-en/epg_settings.xml, app-tv/src/testDebug/java/app/iptvplayer/EpgSettingsUiTest.kt, app-tv/src/main/java/app/iptvplayer/ui/SetupScreen.kt]
 
 - [x] Persist settings and move them between devices in a validated backup file {#configuration-backup}
   tech: `core/src/main/java/app/iptvplayer/core/backup/SettingsFile.kt`; `Repository.kt` (`backup`, `saveSettingsFile`, `restore`); `core/src/test/java/app/iptvplayer/core/backup/SettingsFileTest.kt`
 - [x] Check, download and hand an APK to the Android installer {#configuration-updates}
   tech: `core/src/main/java/app/iptvplayer/core/update/AppUpdate.kt`; `app-tv/src/main/java/app/iptvplayer/MainActivity.kt` (`checkForUpdate`, `installUpdate`)
+
+- [x] Управлять XMLTV-источниками, расписанием и сдвигом времени {#configuration-epg-settings}
+  by: codex
+  from: roadmap
+  tech: Общий repo подключён в MainActivity, ключ планировщика id/refresh/refreshDays, атомарное сохранение в EpgStore; назначенные host-проверки PASS, device/hardware не запускались
+
+- [!] Проверить настройки XMLTV на синтетическом Repository {#configuration-epg-checks}
+  by: codex
+  from: agent
+  tech: Предыдущие PASS относятся к 7683f72; новый scheduler не скомпилирован/не выполнен: run-ihcad9fq exit124 на host-lock, tests0, cleanup чистый. Автоповтор запрещён; .task/HUMAN.md
+
+- [x] Подготовить редактор XMLTV и общие настройки телегида {#configuration-epg-ui}
+  by: codex
+  tech: SettingsScreen/EpgSettings, CRUD/подтверждение удаления, статусы, расписание, User-Agent, сдвиг ±14ч с шагом 15мин и RU/EN; parser/storage не менялись
+
+- [x] Запретить отмену сохранения XMLTV через кнопку и Back {#configuration-epg-save-guard}
+  by: codex
+  from: agent
+  tech: EpgSettings и SettingsScreen; тест savingBlocksCancelSystemBackAndToolbarBack PASS с остановленной записью; после завершения навигация доступна
+
+- [x] Сохранять настройки источника без потери результата импорта {#configuration-epg-atomic-save}
+  by: codex
+  from: agent
+  tech: EpgStore.updateSource читает актуальную строку в транзакции, сохраняет служебные поля и rebind; updateSourceSettingsPreservesImportState PASS; Repository/миграции не менялись
+
+- [x] Удерживать настройки открытыми при сохранении на телефоне {#configuration-epg-phone-save}
+  by: codex
+  from: agent
+  tech: A2 закрыт: SettingsScreen передаёт saving в MainActivity, close/нижняя навигация заблокированы на время save; host подтвердил передачу true/false, phone/device не запускались
+
+- [!] Завершать загрузку телегида при изменении расписания {#configuration-epg-schedule-import}
+  by: codex
+  from: agent
+  tech: A2 реализован: один effect по ready, cancellable flow только для ожидания, import после first(); новый slow-HTTP тест. Проверка BLOCKED: lock timeout 30.032s/exit124, Gradle не запускался; .task/HUMAN.md
 
 ## Build and ship one universal Android app {#delivery}
 
@@ -248,6 +282,15 @@ files: [PLAN.md, AGENTS.md, CLAUDE.md, README.md, docs/**]
 - 2026-11-29: FERVOTV-11 не переносит отсутствующий Repository.setHiddenRange через UI-обход: диапазоны каналов и вход из настроек требуют расширения scope арбитром. Доступны диапазоны категорий и поштучное управление каналами.
 
 - 2026-11-29: FERVOTV-11 сравнивает старые LIVE worktree только на чтение и завершает управление через существующие Repository/UserStore API; проверки ограничены task scope.
+- 2026-11-29: A2 последнего ревью: изменения расписания должны будить только ожидание, не отменять текущий XMLTV import. MainActivity сохраняет один structured scheduler effect по ready, ожидание следит за ключом источников. Проверить новый сценарий медленного синтетического HTTP import и прежнюю регрессию ключа; принятые CRUD/core не повторять.
+
+- 2026-11-29: Арбитр расширил scope FERVOTV-12 на MainActivity (repo, ключ расписания), EpgStore и его targeted-тест. Сохранить настройки с чтением актуальной строки внутри существующей транзакции/rebind, не менять Repository/схему. A2 закрыть передачей saving в Activity и guard нижней навигации. Выполнить только назначенные core-метод и три UI-метода.
+
+- 2026-11-29: Rework FERVOTV-12 устраняет отмену во время сохранения в UI scope, включая родительский Back/заголовок. TASK.md по-прежнему запрещает MainActivity/Repository/DAO: подключение repo, перезапуск планировщика и атомарное обновление полей передать арбитру с точным контрактом, не объявлять исправленными. Новый запрос на rework разрешает один scoped-прогон после прошлого lock-timeout.
+
+- 2026-11-29: После exit 124 при ожидании общего host-lock FERVOTV-12 прекращает проверки согласно TASK.md. Не запускать Gradle повторно; два исправленных host-метода передать конвейеру, cleanup runner чистый.
+
+- 2026-11-29: FERVOTV-12 использует существующие EPG API через параметр SettingsScreen. MainActivity вне разрешённого scope: передачу общего Repository оставить интегратору в HUMAN.md; отдельный Repository с независимым epgLock не создавать.
 
 - 2026-11-29: W2 integration is limited to feature/FERVOTV-9 and feature/FERVOTV-8. Keep the existing FERVOTV-8 merge, merge only the missing FERVOTV-9 head, and publish epic/FERVOTV-5 after conflict resolution and focused checks.
 
