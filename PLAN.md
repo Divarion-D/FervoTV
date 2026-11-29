@@ -296,10 +296,10 @@ files: [PLAN.md, AGENTS.md, CLAUDE.md, README.md, docs/**]
   from: agent
   tech: epic/FERVOTV-10@ebc1827, run-aegt7b1i: compileDebugKotlin PASS + два точных метода EpgSettingsUiTest PASS2/2; fail/error/skip0, exit0/258.866s, cleanup чистый; F11/W2/device не запускались
 
-- [~] Влить ветки второй волны FERVOTV-10 {#knowledge-fervotv10-w2-merge}
+- [x] Влить ветки второй волны FERVOTV-10 {#knowledge-fervotv10-w2-merge}
   by: codex
   from: agent
-  tech: только feature/FERVOTV-14 и feature/FERVOTV-13, по одной --no-ff; сохранить результаты F12 и остатки F11/F13
+  tech: merge1db87bb (F14@217e97c), merged3b4c64 (F13@3e96b1e), оба --no-ff; конфликт только PLAN, записи обеих задач и результаты F12 сохранены; ancestry/содержимое файлов/XML/JSON/маркеры/diff PASS; новые тесты не запускались
 
 ## decisions
 
