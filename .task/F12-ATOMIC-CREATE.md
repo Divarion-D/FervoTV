@@ -73,3 +73,25 @@ JAVA_HOME=/home/divarion_d/.local/share/jdk-17 ANDROID_HOME=/home/divarion_d/And
 Результат: compileDebugKotlin PASS, ровно2 теста/failures0/errors0/skipped0, exit0/234.855s. successfulXmltvReplacementInvalidatesReviewCandidates подтверждает замену one/two на three/four через реальный синтетический HTTP refresh, инвалидирование кэша, отсутствие старого диалога и только новых кандидатов при повторном сопоставлении. autoMatchKeepsReviewAfterRefreshFailureAndRemount подтверждает публикацию до ответа503, сохранение всего результата и dismissed, доступность после remount. A1 закрыт по этим host-проверкам; device PASS не заявлен.
 
 Evidence: .gradle/scoped-check/run-3il1qnz1/{result.json,output.log,TEST-app.iptvplayer.EpgBindingUiTest.xml,source-snapshot.json,tested.patch}. SHA256 исходников после проверки совпадает; git diff --check PASS. live_descendants=[], cleanup_errors=[]. Без retry/ADB/массовых тестов/агентов/нового ревью/мержей/force/accept-wave. Далее только обычный commit/push feature/FERVOTV-12 и In Review.
+
+
+## Rework P1/A0: ручной выбор после успешного refetch
+
+Замечания обоих ревьюеров подтверждены: предыдущая инвалидация устраняла устаревшие кандидаты, но успешный refetch внутри autoMatchEpg оставлял result=null и закрывал ручной выбор. Прочитаны актуальные REWORK.md/TASK.md, log/diff F12 от базы эпики 2a958537. Повторно проверены callers кэша и autoMatchEpg; решение и задача [~] с by записаны до изменения.
+
+Теперь autoMatchEpg после refetch под существующим epgLock возвращает текущий результат, а при его инвалидации пересчитывает только unsure через существующий EpgStore.suggestions, с прежними лимитом/порогом кандидатов. Уже привязанные к XMLTV каналы исключаются; привязка к короткому EPG сама по себе не убирает их из ручного выбора. sure и dismissed сохраняются. Новых автопривязок и сетевых циклов пересчёт не запускает. HTTP/import failure без успешного обновления сохраняет исходный результат полностью. Расчёт и публикация защищены тем же epgLock от конкурирующей замены XMLTV. Внешний refresh по-прежнему инвалидирует кэш; он не восстанавливает старые кандидаты.
+
+Изменены Repository.autoMatchEpg, только локальный стенд/методы EpgBindingUiTest, PLAN.md и этот отчёт. Общие fixtures/LiveScreen/Activity/чужой production не менялись. Имеющаяся до хода правка .task/HUMAN.md не включается в коммит; новых требований владельцу нет.
+
+Один scoped run-u8vpdwaq на head510ea33ba78e4103debb486b7da3205241500ad5 + tested.patch, общий host-lock, deadline720s, прежние heap/fork, no-daemon/max-workers1/in-process. Локальные writable Android/Gradle/Java homes как выше; HOME не менялся. Точная команда:
+
+```sh
+JAVA_HOME=/home/divarion_d/.local/share/jdk-17 ANDROID_HOME=/home/divarion_d/Android/Sdk ANDROID_USER_HOME="$PWD/.gradle/android-user-home" GRADLE_USER_HOME="$PWD/.gradle/user-home" JAVA_TOOL_OPTIONS="-Duser.home=$PWD/.gradle/java-home" tools/run-scoped-check.sh --kind host --deadline 720 --filter 'EpgBindingUiTest: successful refetch + external replacement + failed refetch' -- ./gradlew --no-daemon --max-workers=1 -Pkotlin.compiler.execution.strategy=in-process --console=plain :app-tv:compileDebugKotlin :app-tv:testDebugUnitTest --tests app.iptvplayer.EpgBindingUiTest.autoMatchKeepsFreshReviewAfterSuccessfulRefetch --tests app.iptvplayer.EpgBindingUiTest.successfulXmltvReplacementInvalidatesReviewCandidates --tests app.iptvplayer.EpgBindingUiTest.autoMatchKeepsReviewAfterRefreshFailureAndRemount
+```
+
+compileDebugKotlin PASS. Ровно3 теста PASS, failures0/errors0/skipped0:
+- autoMatchKeepsFreshReviewAfterSuccessfulRefetch: опубликованы sure+unsure до HTTP; после успешного refetch сохранены sure и видимый ручной выбор, кандидаты one/two заменены на three/four.
+- successfulXmltvReplacementInvalidatesReviewCandidates: внешний refresh инвалидирует старый обзор, повторное сопоставление предлагает только текущие каналы.
+- autoMatchKeepsReviewAfterRefreshFailureAndRemount: весь результат доступен до refetch и после503, dismissed/remount сохранены.
+
+Runner exit0/216.131s, live_descendants=[], cleanup_errors=[]. Evidence .gradle/scoped-check/run-u8vpdwaq/{result.json,output.log,TEST-app.iptvplayer.EpgBindingUiTest.xml,source-snapshot.json,tested.patch}. SHA256 проверенных исходников после завершения совпадает, git diff --check PASS. Повторов/ADB/полного набора/новых ревью/агентов/мержей не было. P1/A0 закрыт по host; device не заявлен. Далее обычный commit/push feature/FERVOTV-12 и In Review, не тестирование.

@@ -206,6 +206,11 @@ files: [core/src/main/java/app/iptvplayer/core/Defaults.kt, core/src/main/java/a
 - [x] Check, download and hand an APK to the Android installer {#configuration-updates}
   tech: `core/src/main/java/app/iptvplayer/core/update/AppUpdate.kt`; `app-tv/src/main/java/app/iptvplayer/MainActivity.kt` (`checkForUpdate`, `installUpdate`)
 
+- [x] Сохранять ручной выбор после успешной дозагрузки телегида {#configuration-epg-refetch-review}
+  by: codex
+  from: agent
+  tech: Repository.autoMatchEpg пересчитывает инвалидированные unsure по текущему гиду, исключает привязанные XMLTV, сохраняет sure/dismissed; run-u8vpdwaq: три точных EpgBindingUiTest PASS3/3, fail/error/skip0, compileDebugKotlin PASS, exit0/216.131s, cleanup чистый; .task/F12-ATOMIC-CREATE.md
+
 - [x] Обновлять кандидатов сопоставления после замены XMLTV {#configuration-epg-refresh-candidates}
   by: codex
   from: agent
@@ -374,6 +379,8 @@ files: [PLAN.md, AGENTS.md, CLAUDE.md, README.md, docs/**]
   tech: merge8951731 (F16@6759bc2), merge990149b (F15@f450813), оба --no-ff; объединены PLAN и отчёты, кодовых конфликтов нет; ancestry/содержимое тестов/сохранность записей/маркеры/diff PASS; новые тесты не запускались
 
 ## decisions
+
+- 2026-11-29: A0/P1 ревью F12: успешный refetch внутри autoMatchEpg инвалидирует прежний result, но завершение должно вернуть актуальных кандидатов ручного выбора. Под существующим epgLock пересчитать только оставшиеся непривязанные unsure через EpgStore.suggestions, без новых автопривязок/сетевых циклов. Ошибка без успешной замены сохраняет исходный result; dismissed и sure сохраняются. Проверить успешный refetch, внешний refresh и ошибку точными методами.
 
 - 2026-11-29: Для A1 публикация рассчитанных matchReviews выполняется под тем же epgLock, что autoMatch и успешный импорт: иначе старый расчёт может опубликоваться после инвалидирования. Успешный refresh очищает result/error всех обзоров (гиды общие), сохраняя running до завершения текущего задания; ошибка refresh кэш не очищает. LiveScreen.autoMatch читает актуальный StateFlow при действии.
 

@@ -868,12 +868,22 @@ class Repository(private val ctx: Context, private val db: AppDb = AppDb.get(ctx
             }
         } }
         val errors = refreshBoundEpg(refetch)
-        matchReviews.update { states ->
-            val state = states[key] ?: return@update states
-            states + (key to state.copy(running = false, error = errors.takeIf { it.isNotEmpty() }
-                ?.joinToString("; ") { it.message ?: it.javaClass.simpleName }))
-        }
-        return result
+        return withContext(Dispatchers.IO) { epgLock.withLock {
+            val current = matchReviews.value[key] ?: return@withLock result
+            val reviewed = current.result ?: AutoMatch(result.sure, result.unsure.mapNotNull { (channel, _) ->
+                val suggestions = epg.suggestions(channel.name)
+                val bound = epg.binding(key, channel.key)?.epgId
+                if (suggestions.any { it.entry.id == bound }) null
+                else suggestions.take(Defaults.EPG_MATCH_SUGGESTIONS).filter { it.score >= Defaults.EPG_MATCH_MIN }
+                    .takeIf { it.isNotEmpty() }?.let { channel to it }
+            })
+            matchReviews.update { states ->
+                val state = states[key] ?: return@update states
+                states + (key to state.copy(running = false, result = reviewed, error = errors.takeIf { it.isNotEmpty() }
+                    ?.joinToString("; ") { it.message ?: it.javaClass.simpleName }))
+            }
+            reviewed
+        } }
     }
 
     /** "Привязать телегид": all guide channels, the most similar to [name] first. */

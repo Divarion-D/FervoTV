@@ -39,6 +39,7 @@ class EpgBindingUiTest {
     private var guideWorker: Thread? = null
     private val guideStarted = CountDownLatch(1)
     private val releaseGuide = CountDownLatch(1)
+    private var guideResponse = "HTTP/1.1 503 Unavailable\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
     private val channel = Channel("Alpha", "http://stream", "All")
     @Before fun setup() {
         db = Room.inMemoryDatabaseBuilder(compose.activity, AppDb::class.java).allowMainThreadQueries().build()
@@ -55,7 +56,7 @@ class EpgBindingUiTest {
                     while (!reader.readLine().isNullOrEmpty()) { }
                     guideStarted.countDown()
                     check(releaseGuide.await(10, TimeUnit.SECONDS))
-                    socket.getOutputStream().write("HTTP/1.1 503 Unavailable\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".toByteArray())
+                    socket.getOutputStream().write(guideResponse.toByteArray())
                 }
             } catch (_: java.io.IOException) { }
         }.also { it.start() }
@@ -163,6 +164,42 @@ class EpgBindingUiTest {
             worker.join(5000)
             assertFalse(worker.isAlive)
         }
+    }
+
+    @Test fun autoMatchKeepsFreshReviewAfterSuccessfulRefetch() {
+        val source = Source.M3u("http://synthetic.invalid/list")
+        val sure = Channel("International News Networ", "http://sure", "All")
+        PlaylistStore(db).import(source.cacheKey(), userKey = "synthetic") { it.channel(channel); it.channel(sure) }
+        val epg = EpgStore(db)
+        val id = runBlocking { epg.sourceList() }.single().id
+        epg.import(id, """<tv>
+            <channel id="one"><display-name>Alpha One</display-name></channel>
+            <channel id="two"><display-name>Alpha Two</display-name></channel>
+            <channel id="sure"><display-name>International News Network</display-name></channel>
+            </tv>""".byteInputStream(), 1)
+        val replacement = """<tv>
+            <channel id="three"><display-name>Alpha Three</display-name></channel>
+            <channel id="four"><display-name>Alpha Four</display-name></channel>
+            <channel id="sure"><display-name>International News Network</display-name></channel>
+            </tv>"""
+        guideResponse = "HTTP/1.1 200 OK\r\nContent-Length: ${replacement.toByteArray().size}\r\nConnection: close\r\n\r\n$replacement"
+        compose.setContent { AppTheme { EpgPendingReview(repo, source) { _, _ -> } } }
+        repo.startEpgMatch(source)
+        compose.waitUntil(5000) { guideStarted.count == 0L }
+        val published = repo.epgMatchReviews.value[source.cacheKey()]!!
+        assertTrue(published.running)
+        val initial = requireNotNull(published.result)
+        assertEquals(1, initial.sure.size)
+        assertEquals(setOf("one", "two"), initial.unsure.single().second.map { it.entry.xmltvId }.toSet())
+        compose.onNodeWithText("Alpha").assertExists()
+        releaseGuide.countDown()
+        compose.waitUntil(5000) { repo.epgMatchReviews.value[source.cacheKey()]?.running == false }
+        val refreshed = repo.epgMatchReviews.value[source.cacheKey()]!!
+        assertNull(refreshed.error)
+        val current = requireNotNull(refreshed.result)
+        assertEquals(1, current.sure.size)
+        assertEquals(setOf("three", "four"), current.unsure.single().second.map { it.entry.xmltvId }.toSet())
+        compose.onNodeWithText("Alpha").assertExists()
     }
 
     @Test fun autoMatchKeepsReviewAfterRefreshFailureAndRemount() {
