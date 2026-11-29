@@ -143,10 +143,10 @@ files: [settings.gradle.kts, build.gradle.kts, core/build.gradle.kts, app-tv/bui
   from: agent
   tech: optional host filter, separate bounded server lock, fake runner tests in UI CI; 9 fake tests passed, syntax/dry-runs passed, no Gradle/device runs
 
-- [!] Разрешить отдельный forced-TV режим во внешнем runner {#delivery-forced-tv-mode}
+- [x] Разрешить отдельный forced-TV режим во внешнем runner {#delivery-forced-tv-mode}
   by: codex
   from: agent
-  tech: Остаток A2 FERVOTV-9: --mode phone-forced-tv передаёт одноимённый expectedMode; согласовать с владельцем runner при интеграции FERVOTV-8, не менять runner в scope FERVOTV-9
+  tech: Повторное A2 прямо требует добавить --mode phone-forced-tv в runner волны 1; существующий forwarding передаёт одноимённый expectedMode; Input/MainActivity соседней волны 2 не меняются
 
 ## Exercise media compatibility locally {#media-lab}
 
@@ -189,6 +189,8 @@ files: [PLAN.md, AGENTS.md, CLAUDE.md, README.md, docs/**]
   tech: docs/spec/01-architecture.md; замечание A1 архитектурного ревью FERVOTV-7
 
 ## decisions
+
+- 2026-11-29: Повторное REWORK A2 разрешает минимально дополнить choices runner волны 1 значением phone-forced-tv; прежнее решение оставить runner арбитру пересмотрено. Forwarding expectedMode и Make уже поддерживают строку без преобразований. Production-код FERVOTV-8 не переносится. Принятые Kotlin-тесты и compile не повторять: их код и контракт не меняются.
 
 - 2026-11-29: По A2 FERVOTV-9 применяет и восстанавливает tv-mode-override/forcedTv согласно уже опубликованному контракту FERVOTV-8. Input/MainActivity и runner не переносить из соседних веток; расширение --mode runner требует арбитража при мерже волны.
 
