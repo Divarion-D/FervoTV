@@ -178,7 +178,14 @@ files: [PLAN.md, AGENTS.md, CLAUDE.md, README.md, docs/**]
   from: agent
   tech: docs/spec/01-architecture.md; замечание A1 архитектурного ревью FERVOTV-7
 
+- [~] Integrate W2 candidates without merging other feature branches {#knowledge-fervotv5-w2-merge}
+  by: codex
+  from: agent
+  tech: FERVOTV-8 already merged; merge FERVOTV-9 with --no-ff, preserve both plans and verify TV-mode test integration
+
 ## decisions
+
+- 2026-11-29: W2 integration is limited to feature/FERVOTV-9 and feature/FERVOTV-8. Keep the existing FERVOTV-8 merge, merge only the missing FERVOTV-9 head, and publish epic/FERVOTV-5 after conflict resolution and focused checks.
 
 - 2026-11-29: FERVOTV-8 A1 is an integration dependency owned by FERVOTV-9: NavigationUiTest and raw-mode/Leanback validation are explicitly assigned there. Commit 862c1bf already separates native TV from phone-forced-tv. Document the boundary here and ask the pipeline arbiter to verify it at wave integration; do not duplicate or merge sibling work.
 
