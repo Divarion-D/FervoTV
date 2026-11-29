@@ -173,6 +173,30 @@ internal object UiFixtures {
     }
 }
 
+// FERVOTV-8 applies this private preference before Composition; restore it after Activity teardown.
+internal fun <T> withUiModeOverride(context: Context, expected: String?, block: () -> T): T {
+    requireUiTestPackage(context.packageName)
+    require(expected == null || expected in setOf("phone", "tv", "phone-forced-tv")) {
+        "expectedMode must be phone, tv or phone-forced-tv"
+    }
+    val prefs = context.getSharedPreferences("tv-mode-override", Context.MODE_PRIVATE)
+    val existed = prefs.contains("forcedTv")
+    val previous = prefs.getBoolean("forcedTv", false)
+    try {
+        if (expected != null) check(prefs.edit().putBoolean("forcedTv", expected == "phone-forced-tv").commit())
+        return block()
+    } finally {
+        val interrupted = Thread.interrupted()
+        try {
+            val editor = prefs.edit()
+            if (existed) editor.putBoolean("forcedTv", previous) else editor.remove("forcedTv")
+            check(editor.commit()) { "Cannot restore UI-test TV override" }
+        } finally {
+            if (interrupted) Thread.currentThread().interrupt()
+        }
+    }
+}
+
 // A forced layout is evidence about app UI, never about television hardware.
 internal fun requireUiDeviceMode(expected: String?, rawTv: Boolean, leanback: Boolean, effectiveTv: Boolean): Boolean {
     val mode = expected ?: if (rawTv) "tv" else "phone"

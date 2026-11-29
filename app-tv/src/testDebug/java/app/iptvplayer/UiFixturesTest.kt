@@ -138,6 +138,45 @@ class UiFixturesTest {
         assertFalse(Thread.getAllStackTraces().keys.any { it.name == "ui-scenario-deadline" && it.isAlive })
     }
 
+    @Test
+    fun modeOverrideIsAppliedBeforeTheScenarioAndRestoredOnEveryExit() {
+        val context = object : android.content.ContextWrapper(RuntimeEnvironment.getApplication()) {
+            override fun getPackageName() = UI_TEST_PACKAGE
+        }
+        val prefs = context.getSharedPreferences("tv-mode-override", Context.MODE_PRIVATE)
+        for (previous in listOf(null, false, true)) {
+            prefs.edit().clear().putString("unrelated", "keep").apply()
+            if (previous != null) prefs.edit().putBoolean("forcedTv", previous).apply()
+            val saved = prefs.all.toMap()
+            for (expected in listOf(null, "phone", "tv", "phone-forced-tv")) {
+                for (failure in listOf(null, AssertionError("expected"), java.util.concurrent.CancellationException("expected"))) {
+                    try {
+                        withUiModeOverride(context, expected) {
+                            assertEquals(
+                                if (expected == null) previous ?: false else expected == "phone-forced-tv",
+                                prefs.getBoolean("forcedTv", false),
+                            )
+                            prefs.edit().putBoolean("forcedTv", !prefs.getBoolean("forcedTv", false)).commit()
+                            if (failure != null) throw failure
+                        }
+                        assertNull(failure)
+                    } catch (actual: Throwable) {
+                        assertTrue(actual === failure)
+                    }
+                    assertEquals(saved, prefs.all)
+                }
+            }
+            assertThrows(IllegalArgumentException::class.java) { withUiModeOverride(context, "invalid") {} }
+            assertEquals(saved, prefs.all)
+        }
+        val foreign = object : android.content.ContextWrapper(context) {
+            override fun getPackageName() = "io.github.divarion_d.fervotv.debug"
+        }
+        val saved = prefs.all.toMap()
+        assertThrows(IllegalArgumentException::class.java) { withUiModeOverride(foreign, "phone-forced-tv") {} }
+        assertEquals(saved, prefs.all)
+    }
+
     private fun snapshot(source: Source.M3u): Snapshot = runBlocking {
         val key = source.cacheKey()
         val playlist = PlaylistStore(db)

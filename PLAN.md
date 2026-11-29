@@ -73,10 +73,15 @@ files: [core/src/main/java/app/iptvplayer/core/epg/**, core/src/main/java/app/ip
   from: roadmap
   tech: FERVOTV-9; BoundedDeviceRule с кооперативным дедлайном 240s, UiFixtures и четыре device-класса; player освобождает внутреннее Compose/Activity rule; Repository/AppDb lifecycle API остаётся блокером вне scope
 
-- [!] Подтвердить host-тесты и компиляцию instrumentation для FERVOTV-9 {#experience-bounded-device-checks}
+- [x] Подтвердить host-тесты и компиляцию instrumentation для FERVOTV-9 {#experience-bounded-device-checks}
   by: codex
   from: agent
-  tech: UiFixturesTest + UiTestPackageTest + compileUiTestAndroidTestKotlin; runner exit 124 после 30.057s ожидания общего host-lock; 0 tests, Gradle не запущен, cleanup без потомков; повтор запрещён TASK.md; device не запускался
+  tech: Rework: UiFixturesTest 8 + UiTestPackageTest 2, failures/errors/skip 0; compileUiTestAndroidTestKotlin PASS; runner exit 0, 270.756s, cleanup без потомков; device не запускался
+
+- [x] Восстанавливать TV override после instrumentation-сценария {#experience-device-tv-override-cleanup}
+  by: codex
+  from: agent
+  tech: A2 ревью FERVOTV-9; контракт FERVOTV-8 tv-mode-override/forcedTv; runner остаётся интеграционным блокером вне scope
 
 ## Play streams across supported formats {#playback}
 
@@ -138,6 +143,11 @@ files: [settings.gradle.kts, build.gradle.kts, core/build.gradle.kts, app-tv/bui
   from: agent
   tech: optional host filter, separate bounded server lock, fake runner tests in UI CI; 9 fake tests passed, syntax/dry-runs passed, no Gradle/device runs
 
+- [!] Разрешить отдельный forced-TV режим во внешнем runner {#delivery-forced-tv-mode}
+  by: codex
+  from: agent
+  tech: Остаток A2 FERVOTV-9: --mode phone-forced-tv передаёт одноимённый expectedMode; согласовать с владельцем runner при интеграции FERVOTV-8, не менять runner в scope FERVOTV-9
+
 ## Exercise media compatibility locally {#media-lab}
 
 tech: Python tools generate finite fixtures and launch on-demand FFmpeg processes for continuous HTTP streams with byte-range support.
@@ -179,6 +189,8 @@ files: [PLAN.md, AGENTS.md, CLAUDE.md, README.md, docs/**]
   tech: docs/spec/01-architecture.md; замечание A1 архитектурного ревью FERVOTV-7
 
 ## decisions
+
+- 2026-11-29: По A2 FERVOTV-9 применяет и восстанавливает tv-mode-override/forcedTv согласно уже опубликованному контракту FERVOTV-8. Input/MainActivity и runner не переносить из соседних веток; расширение --mode runner требует арбитража при мерже волны.
 
 - 2026-11-29: FERVOTV-9 добавляет lifecycle в существующий .uitest стенд. Activity/Compose остаются владельцами player; внешний runner владеет ADB/server и жёстким дедлайном. Режимы phone, tv и phone-forced-tv проверяются раздельно; отсутствующие контракты соседних задач фиксируются в .task/HUMAN.md.
 

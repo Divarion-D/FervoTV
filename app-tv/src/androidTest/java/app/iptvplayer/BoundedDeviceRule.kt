@@ -26,20 +26,23 @@ class BoundedDeviceRule(private val homeVisibleOnPhone: Boolean = false) : TestR
             check(rawMode in setOf(Configuration.UI_MODE_TYPE_NORMAL, Configuration.UI_MODE_TYPE_TELEVISION)) {
                 "Expected a phone or television Android UI mode"
             }
-            tv = requireUiDeviceMode(
-                InstrumentationRegistry.getArguments().getString("expectedMode"),
-                rawMode == Configuration.UI_MODE_TYPE_TELEVISION,
-                context.packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK),
-                context.isTv(),
-            )
-            UiFixtures.withFixture(context, "http://127.0.0.1:8765", AppDb.get(context)) {
-                if (homeVisibleOnPhone && !tv) {
-                    Repository(context).apply { settings = settings.copy(homeVisible = true) }
+            val expected = InstrumentationRegistry.getArguments().getString("expectedMode")
+            withUiModeOverride(context, expected) {
+                tv = requireUiDeviceMode(
+                    expected,
+                    rawMode == Configuration.UI_MODE_TYPE_TELEVISION,
+                    context.packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK),
+                    context.isTv(),
+                )
+                UiFixtures.withFixture(context, "http://127.0.0.1:8765", AppDb.get(context)) {
+                    if (homeVisibleOnPhone && !tv) {
+                        Repository(context).apply { settings = settings.copy(homeVisible = true) }
+                    }
+                    @Suppress("DEPRECATION")
+                    val version = context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty()
+                    check(context.getSharedPreferences("settings", Context.MODE_PRIVATE).edit().putString("seenVersion", version).commit())
+                    withUiDeadline(240_000) { base.evaluate() }
                 }
-                @Suppress("DEPRECATION")
-                val version = context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty()
-                check(context.getSharedPreferences("settings", Context.MODE_PRIVATE).edit().putString("seenVersion", version).commit())
-                withUiDeadline(240_000) { base.evaluate() }
             }
         }
     }
