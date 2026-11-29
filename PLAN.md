@@ -343,6 +343,11 @@ files: [PLAN.md, AGENTS.md, CLAUDE.md, README.md, docs/**]
   by: codex
   from: agent
   tech: diff F12 от 2a958537 — 7 файлов; A1 относится к LiveScreen/Repository из F13, вне scope; передан арбитру в .task/HUMAN.md, не исправлен; подробности .task/F12-ATOMIC-CREATE.md; production/tests не менялись, повторов нет
+- [~] Влить оставшиеся изменения W3 и опубликовать эпику {#knowledge-f10-w3-current-merge}
+  by: codex
+  from: agent
+  tech: только feature/FERVOTV-15 и feature/FERVOTV-16 после ancestry; последовательные --no-ff; сохранить записи F10/F15/F16, затем push epic
+
 - [x] Влить новые коммиты W1 и опубликовать ветку эпики {#knowledge-f10-w1-rework-merge}
   by: codex
   from: agent
@@ -420,6 +425,8 @@ files: [PLAN.md, AGENTS.md, CLAUDE.md, README.md, docs/**]
   tech: merge8951731 (F16@6759bc2), merge990149b (F15@f450813), оба --no-ff; объединены PLAN и отчёты, кодовых конфликтов нет; ancestry/содержимое тестов/сохранность записей/маркеры/diff PASS; новые тесты не запускались
 
 ## decisions
+
+- 2026-11-29: По прямому назначению владельца принять только отсутствующие головы W3: F15 7fda261, затем F16 440d5de. Изменения входящих веток ограничены PLAN/HUMAN/REPORT; объединить записи с актуальной передачей main/clock без потери истории. Другие feature/main, ADB, новые приёмочные гейты не трогать; push только epic/FERVOTV-10.
 
 - 2026-11-29: Прямое назначение арбитра разрешает шаг 2: merge main 6bba669 в epic после принятого F12 af3452f, разрешение конфликтов без потери обоих контрактов, единый управляемый clock Activity→LiveScreen→Day/Now и узкие host-проверки. Исходные dirty PLAN/HUMAN архивированы и сохранены отдельно в stash; в новый коммит не включать их как свою работу. F15 первым после передачи базы, F16 только после освобождения телефона; никаких ADB, других агентов или acceptance/final-review сейчас.
 
