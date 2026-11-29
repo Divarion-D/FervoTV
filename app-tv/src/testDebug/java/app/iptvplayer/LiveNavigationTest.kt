@@ -254,7 +254,7 @@ class LiveNavigationTest {
 
     @Test fun manualChannelOrderPersistsAfterRefreshAndKeepsFocus() {
         start(channels = 3)
-        compose.onNode(hasTextExactly("News") and hasClickAction()).performClick()
+        compose.onNode(hasText("News") and hasClickAction()).performClick()
         val first = hasText("Channel 1") and SemanticsMatcher.keyIsDefined(SemanticsActions.OnLongClick)
         compose.onNode(first).performSemanticsAction(SemanticsActions.RequestFocus)
         compose.onRoot().performKeyInput { pressKey(Key.Menu) }
@@ -276,7 +276,7 @@ class LiveNavigationTest {
 
     @Test fun manualSaveBlocksBackCancelAndDuplicateWrites() {
         start(channels = 3)
-        compose.onNode(hasTextExactly("News") and hasClickAction()).performClick()
+        compose.onNode(hasText("News") and hasClickAction()).performClick()
         val channel = hasText("Channel 1") and SemanticsMatcher.keyIsDefined(SemanticsActions.OnLongClick)
         compose.onNode(channel).performSemanticsAction(SemanticsActions.RequestFocus)
         compose.onRoot().performKeyInput { pressKey(Key.Menu) }
@@ -302,7 +302,7 @@ class LiveNavigationTest {
 
     @Test fun manualOversizedListCannotSaveATruncatedOrder() {
         start(channels = MAX_REORDER_CHANNELS + 1)
-        compose.onNode(hasTextExactly("News") and hasClickAction()).performClick()
+        compose.onNode(hasText("News") and hasClickAction()).performClick()
         val channel = hasText("Channel 1") and SemanticsMatcher.keyIsDefined(SemanticsActions.OnLongClick)
         compose.onNode(channel).performSemanticsAction(SemanticsActions.RequestFocus)
         compose.onRoot().performKeyInput { pressKey(Key.Menu) }
@@ -317,10 +317,10 @@ class LiveNavigationTest {
 
     @Test fun manualManagementFiltersHiddenChannels() {
         start(channels = 3)
-        compose.onNode(hasTextExactly("News") and hasClickAction())
+        compose.onNode(hasText("News") and hasClickAction())
             .performSemanticsAction(SemanticsActions.OnLongClick)
         compose.onNodeWithText(compose.activity.getString(R.string.manage_live)).performClick()
-        compose.waitUntil(10_000) { compose.onAllNodesWithText(compose.activity.getString(R.string.manage_channels_hint)).fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntil(10_000) { compose.onAllNodesWithText(compose.activity.getString(R.string.manage_range_hint)).fetchSemanticsNodes().isNotEmpty() }
         compose.waitUntil(10_000) { compose.onAllNodes(hasText("Channel 1") and hasClickAction() and hasAnyAncestor(isDialog())).fetchSemanticsNodes().isNotEmpty() }
         compose.onNode(hasText("Channel 1") and hasClickAction() and hasAnyAncestor(isDialog())).performClick()
         compose.onAllNodesWithContentDescription(compose.activity.getString(R.string.hide))[0].performClick()
@@ -334,11 +334,25 @@ class LiveNavigationTest {
         assertTrue(runBlocking { repo.channel(source, "https://example.invalid/2")?.hidden == false })
     }
 
+    @Test fun manualManagementAppliesChannelRangeWithLongPress() {
+        start(channels = 3)
+        compose.onNode(hasText("News") and hasClickAction()).performSemanticsAction(SemanticsActions.OnLongClick)
+        compose.onNodeWithText(compose.activity.getString(R.string.manage_live)).performClick()
+        val first = hasText("Channel 1") and hasClickAction() and hasAnyAncestor(isDialog())
+        compose.waitUntil(10_000) { compose.onAllNodes(first).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNode(first).performClick()
+        compose.onAllNodesWithContentDescription(compose.activity.getString(R.string.hide))[2]
+            .performTouchInput { longClick() }
+        compose.waitUntil(10_000) { runBlocking { (1..3).all { repo.channel(source, "https://example.invalid/$it")?.hidden == true } } }
+        compose.onNodeWithText(compose.activity.getString(R.string.filter_hidden)).performClick()
+        compose.onAllNodesWithContentDescription(compose.activity.getString(R.string.show)).assertCountEquals(3)
+    }
+
     @Test fun manualManagementAppliesCategoryRange() {
         start(channels = 3)
         playlist.writeText(playlist.readText().replace("group-title=\"News\",Channel 3", "group-title=\"Sports\",Channel 3"))
         runBlocking { repo.load(source) }
-        compose.onNode(hasTextExactly(compose.activity.getString(R.string.group_all)) and hasClickAction())
+        compose.onNode(hasText(compose.activity.getString(R.string.group_all)) and hasClickAction())
             .performSemanticsAction(SemanticsActions.OnLongClick)
         compose.onNodeWithText(compose.activity.getString(R.string.manage_live)).performClick()
         compose.waitUntil(10_000) { compose.onAllNodesWithText(compose.activity.getString(R.string.manage_range_hint)).fetchSemanticsNodes().isNotEmpty() }
@@ -351,7 +365,7 @@ class LiveNavigationTest {
     }
 
     private fun moveFirstChannelInList(title: String) {
-        compose.onNode(hasTextExactly(title) and hasClickAction()).performClick()
+        compose.onNode(hasText(title) and hasClickAction()).performClick()
         val first = hasText("Channel 1") and SemanticsMatcher.keyIsDefined(SemanticsActions.OnLongClick)
         compose.waitUntil(10_000) { compose.onAllNodes(first).fetchSemanticsNodes().isNotEmpty() }
         compose.onNode(first).performSemanticsAction(SemanticsActions.RequestFocus)
@@ -373,7 +387,7 @@ class LiveNavigationTest {
             }
             id
         }
-        compose.waitUntil(10_000) { compose.onAllNodes(hasTextExactly("My channels") and hasClickAction()).fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntil(10_000) { compose.onAllNodes(hasText("My channels") and hasClickAction()).fetchSemanticsNodes().isNotEmpty() }
         moveFirstChannelInList(compose.activity.getString(R.string.group_favorites))
         val favorites = app.iptvplayer.core.db.ChannelFilter(source.cacheKey(), app.iptvplayer.core.db.ChannelGroup.Favorites)
         assertEquals(listOf("Channel 2", "Channel 1", "Channel 3"), runBlocking { repo.firstChannels(favorites, 3).map { it.channel.name } })
@@ -392,13 +406,13 @@ class LiveNavigationTest {
             repo.createCollection("Second list")
         }
         fun moveCategory(title: String) {
-            compose.waitUntil(10_000) { compose.onAllNodes(hasTextExactly(title) and hasClickAction()).fetchSemanticsNodes().isNotEmpty() }
-            compose.onNode(hasTextExactly(title) and hasClickAction()).performSemanticsAction(SemanticsActions.OnLongClick)
+            compose.waitUntil(10_000) { compose.onAllNodes(hasText(title) and hasClickAction()).fetchSemanticsNodes().isNotEmpty() }
+            compose.onNode(hasText(title) and hasClickAction()).performSemanticsAction(SemanticsActions.OnLongClick)
             compose.onNode(hasTextExactly(compose.activity.getString(R.string.fav_move)) and hasClickAction()).performClick()
             compose.waitUntil(10_000) { compose.onAllNodesWithContentDescription(compose.activity.getString(R.string.save)).fetchSemanticsNodes().isNotEmpty() }
             compose.onNode(isDialog()).performKeyInput { pressKey(Key.DirectionDown); pressKey(Key.DirectionCenter) }
             compose.onNodeWithContentDescription(compose.activity.getString(R.string.save)).performClick()
-            compose.waitUntil(10_000) { compose.onAllNodes(hasTextExactly(title) and isFocused()).fetchSemanticsNodes().isNotEmpty() }
+            compose.waitUntil(10_000) { compose.onAllNodes(hasText(title) and isFocused()).fetchSemanticsNodes().isNotEmpty() }
         }
         moveCategory("News")
         assertEquals(listOf("Sports", "News"), runBlocking { repo.categories(source).first().map { it.name } })

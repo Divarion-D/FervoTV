@@ -2,6 +2,10 @@ package app.iptvplayer.core.db
 
 import androidx.paging.PagingSource
 import androidx.room.Room
+import androidx.room.RoomDatabase
+import app.iptvplayer.core.Repository
+import app.iptvplayer.core.model.ChannelSort
+import java.util.concurrent.Executor
 import app.iptvplayer.core.SyntheticM3u
 import app.iptvplayer.core.loadPage
 import app.iptvplayer.core.migrateLegacyCache
@@ -33,12 +37,22 @@ class PlaylistStoreTest {
 
     private lateinit var db: AppDb
     private lateinit var store: PlaylistStore
+    @Volatile private var expectRangeTransaction = false
+    private var rangeQueries = 0
 
     @Before
     fun open() {
         // A file, not an in-memory database: WAL and the page cache behave as on a device.
         db = Room.databaseBuilder(RuntimeEnvironment.getApplication(), AppDb::class.java, File(tmp.root, "t.db").path)
             .allowMainThreadQueries()
+            .setQueryCallback(object : RoomDatabase.QueryCallback {
+                override fun onQuery(sqlQuery: String, bindArgs: List<Any?>) {
+                    if (expectRangeTransaction && sqlQuery.contains("FROM channel ch")) {
+                        assertTrue("Range reads must share the write transaction", db.inTransaction())
+                        rangeQueries++
+                    }
+                }
+            }, Executor { it.run() })
             .build()
         store = PlaylistStore(db)
     }
@@ -70,6 +84,68 @@ class PlaylistStoreTest {
     private fun rows(table: String) = db.openHelper.readableDatabase.query("SELECT COUNT(*) FROM $table").use {
         it.moveToFirst()
         it.getInt(0)
+    }
+
+    private fun applyHiddenRange(
+        f: ChannelFilter, start: String?, startOccurrence: Int, end: String, endOccurrence: Int, hidden: Boolean = true,
+    ) {
+        val queriesBefore = rangeQueries
+        expectRangeTransaction = true
+        try {
+            runBlocking {
+                Repository(RuntimeEnvironment.getApplication(), db)
+                    .setHiddenRange(f, start, startOccurrence, end, endOccurrence, hidden)
+            }
+        } finally {
+            expectRangeTransaction = false
+        }
+        assertTrue("The real Repository range path must read inside its transaction", rangeQueries > queriesBefore)
+    }
+
+    @Test fun hiddenRangeUsesSortOccurrencesAndMissingAnchorsAtomically() {
+        importSample(channels = listOf(
+            Channel("Echo", "e", "News"), Channel("Delta", "dup", "News"),
+            Channel("Alpha", "a", "News"), Channel("Bravo", "dup", "News"),
+            Channel("Charlie", "c", "News"), Channel("Outside", "x", "Other"),
+        ))
+        val f = ChannelFilter("k", ChannelGroup.Category("News"), sort = ChannelSort.NAME, visibility = Visibility.ALL)
+        // Delta is occurrence 0 in provider order, even though NAME sorting puts Bravo before it.
+        applyHiddenRange(f, "dup", 0, "e", 0)
+        assertEquals(listOf("Bravo", "Delta", "Echo"), names(f.copy(visibility = Visibility.HIDDEN)))
+        assertEquals(listOf("Alpha", "Charlie"), names(f.copy(visibility = Visibility.VISIBLE)))
+        assertEquals(listOf("Outside"), names(ChannelFilter("k", ChannelGroup.Category("Other"))))
+
+        applyHiddenRange(f.copy(visibility = Visibility.VISIBLE), "missing", 0, "c", 0)
+        assertEquals(listOf("Alpha"), names(f.copy(visibility = Visibility.VISIBLE)))
+        applyHiddenRange(f, "a", 0, "removed", 0)
+        assertEquals(listOf("Alpha"), names(f.copy(visibility = Visibility.VISIBLE)))
+        applyHiddenRange(f, null, 0, "dup", 1, hidden = false)
+        assertEquals(listOf("Alpha", "Bravo", "Delta"), names(f.copy(visibility = Visibility.VISIBLE)))
+    }
+
+    @Test fun hiddenRangeUsesManualSearchOrderAfterRefresh() {
+        val channels = listOf(
+            Channel("Keep1", "a", "News"), Channel("Ignore", "b", "News"),
+            Channel("Keep2", "c", "News"), Channel("Keep3", "d", "News"), Channel("Keep4", "e", "News"),
+            Channel("KeepOutside", "x", "Other"),
+        )
+        importSample(channels = channels)
+        val user = UserStore(db)
+        user.reorder("k", ChannelGroup.Category("News"), listOf("e", "c", "a", "b", "d"))
+        importSample(channels = listOf(Channel("New", "new", "News")) + channels)
+        val f = ChannelFilter("k", ChannelGroup.Category("News"), search = "Keep", visibility = Visibility.ALL)
+        assertEquals(listOf("Keep4", "Keep2", "Keep1", "Keep3"), names(f))
+        applyHiddenRange(f, "d", 0, "c", 0)
+        assertEquals(listOf("Keep2", "Keep1", "Keep3"), names(f.copy(visibility = Visibility.HIDDEN)))
+        assertEquals(listOf("New", "Ignore", "Keep4", "KeepOutside"), names(ChannelFilter("k")))
+
+        user.setHidden(listOf("a", "c", "d"), false)
+        importSample(channels = channels.filter { it.url != "c" })
+        applyHiddenRange(f, "c", 0, "a", 0)
+        assertEquals(listOf("Keep1"), names(f.copy(visibility = Visibility.HIDDEN)))
+        importSample(channels = channels.filter { it.url != "c" && it.url != "a" })
+        applyHiddenRange(f, "e", 0, "a", 0)
+        assertTrue(names(f.copy(visibility = Visibility.HIDDEN)).isEmpty())
     }
 
     @Test

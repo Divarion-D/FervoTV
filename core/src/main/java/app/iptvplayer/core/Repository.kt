@@ -463,6 +463,19 @@ class Repository(private val ctx: Context, private val db: AppDb = AppDb.get(ctx
     suspend fun setFavorite(s: Source, key: String, on: Boolean) = io { user.setFavorite(s.cacheKey(), key, on) }
     suspend fun toggleFavorite(s: Source, key: String): Boolean = io { user.toggleFavorite(s.cacheKey(), key) }
     suspend fun setHidden(keys: List<String>, hidden: Boolean) = io { user.setHidden(keys, hidden) }
+    suspend fun setHiddenRange(
+        f: ChannelFilter,
+        startKey: String?,
+        startOccurrence: Int,
+        endKey: String,
+        endOccurrence: Int,
+        hidden: Boolean,
+    ) = io {
+        db.runInTransaction {
+            val keys = store.keysBetween(f, startKey, startOccurrence, endKey, endOccurrence)
+            if (keys.isNotEmpty()) user.setHidden(keys, hidden)
+        }
+    }
     suspend fun rename(key: String, name: String?) = io { user.rename(key, name) }
     suspend fun setCategoriesHidden(s: Source, names: List<String>, hidden: Boolean) = io { user.setCategoriesHidden(s.cacheKey(), names, hidden) }
     suspend fun renameCategory(s: Source, name: String, title: String?) = io { user.renameCategory(s.cacheKey(), name, title) }

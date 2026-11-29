@@ -7,6 +7,5 @@
     <string name="filter_visible">Видимые</string>
     <string name="filter_hidden">Скрытые</string>
     <string name="collection_order">Порядок подборок</string>
-    <string name="manage_channels_hint">Нажмите «Скрыть» или «Показать» у канала.</string>
     <string name="reorder_too_large">Перемещение доступно для списков до %1$d каналов. Порядок не изменён.</string>
 </resources>

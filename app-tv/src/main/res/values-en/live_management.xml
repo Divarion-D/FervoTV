@@ -7,6 +7,5 @@
     <string name="filter_visible">Visible</string>
     <string name="filter_hidden">Hidden</string>
     <string name="collection_order">Collection order</string>
-    <string name="manage_channels_hint">Press Hide or Show next to a channel.</string>
     <string name="reorder_too_large">Moving is available for lists of up to %1$d channels. The order is unchanged.</string>
 </resources>

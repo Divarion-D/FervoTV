@@ -830,6 +830,7 @@ internal fun LiveManagementScreen(repo: Repository, source: Source, initialCateg
     var visibilityName by rememberSaveable { mutableStateOf(Visibility.ALL.name) }
     val visibility = Visibility.valueOf(visibilityName)
     var rangeStartKey by rememberSaveable(category, visibility) { mutableStateOf<String?>(null) }
+    var rangeStartOccurrence by rememberSaveable(category, visibility) { mutableStateOf(0) }
     var rename by remember { mutableStateOf<RenameTarget?>(null) }
 
     fun back() {
@@ -854,7 +855,7 @@ internal fun LiveManagementScreen(repo: Repository, source: Source, initialCateg
                 ) { visibilityName = choice.name }
             }
             Text(
-                stringResource(if (category == null) R.string.manage_range_hint else R.string.manage_channels_hint),
+                stringResource(R.string.manage_range_hint),
                 Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -899,16 +900,21 @@ internal fun LiveManagementScreen(repo: Repository, source: Source, initialCateg
                         val item = items[index]
                         ChannelManagementRow(
                             item = item,
-                            selected = item?.channel?.key == rangeStartKey,
+                            selected = item?.let { it.channel.key == rangeStartKey && it.occurrence == rangeStartOccurrence } == true,
                             onSelect = {
                                 item?.let {
                                     rangeStartKey = it.channel.key
+                                    rangeStartOccurrence = it.occurrence
                                 }
                             },
                             onRename = { item?.let { rename = RenameTarget.Channel(it.channel.key, it.channel.name) } },
-                            onVisibility = {
+                            onVisibility = { long ->
                                 val row = item ?: return@ChannelManagementRow
-                                scope.launch { repo.setHidden(listOf(row.channel.key), !row.hidden) }
+                                val startKey = rangeStartKey.takeIf { long }
+                                val startOccurrence = rangeStartOccurrence
+                                scope.launch {
+                                    repo.setHiddenRange(filter, startKey, startOccurrence, row.channel.key, row.occurrence, !row.hidden)
+                                }
                                 rangeStartKey = null
                             },
                         )
@@ -983,7 +989,7 @@ private fun ChannelManagementRow(
     selected: Boolean,
     onSelect: () -> Unit,
     onRename: () -> Unit,
-    onVisibility: () -> Unit,
+    onVisibility: (Boolean) -> Unit,
 ) {
     if (item == null) {
         Spacer(Modifier.fillMaxWidth().height(64.dp))
@@ -994,10 +1000,7 @@ private fun ChannelManagementRow(
         R.drawable.ic_tv, onSelect,
     ) {
         ManageButton(R.drawable.ic_edit, stringResource(R.string.rename), onRename)
-        ManageButton(
-            if (item.hidden) R.drawable.ic_visibility else R.drawable.ic_visibility_off,
-            stringResource(if (item.hidden) R.string.show else R.string.hide), onVisibility,
-        )
+        RangeButton(item.hidden, onVisibility)
     }
 }
 

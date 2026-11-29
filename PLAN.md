@@ -34,6 +34,11 @@ files: [core/src/main/java/app/iptvplayer/core/db/**, core/src/main/java/app/ipt
   from: roadmap
   tech: stable channel keys and stored source names resolve the first current-source match without deleting unmatched favorites
 
+- [x] Скрывать выбранный диапазон каналов одной транзакцией {#persistence-live-hidden-range}
+  by: codex
+  from: roadmap
+  tech: Repository.setHiddenRange, PlaylistStore.keysBetween и PlaylistStoreTest.hiddenRange*; фильтр, порядок, occurrence и пропавшие границы; 2 host-теста PASS, skip 0
+
 ## Navigate live, guide and library content {#experience}
 
 tech: the adaptive Compose shell in `app-tv` consumes home, search, guide and logo projections from `core`.
@@ -96,7 +101,7 @@ files: [core/src/main/java/app/iptvplayer/core/epg/**, core/src/main/java/app/ip
 - [!] Завершить перемещение и управление скрытыми каналами {#experience-live-management}
   by: codex
   from: roadmap
-  tech: FERVOTV-11; остаток — атомарный API диапазона каналов, вход из настроек и host-проверки после lock timeout; .task/HUMAN.md
+  tech: FERVOTV-11; A1 реализован; compile + 2 core + 6 ReorderMode PASS; Live 3/11 PASS, 8 селекторов исправлены, их повтор BLOCKED host-lock; вход из настроек назначен финализатору FERVOTV-10
 
 - [x] Перемещать каналы, избранное, категории и подборки через существующее хранилище {#experience-live-move-mode}
   by: codex
@@ -112,7 +117,7 @@ files: [core/src/main/java/app/iptvplayer/core/epg/**, core/src/main/java/app/ip
 
 - [x] Управлять видимостью категорий и каналов с фильтром {#experience-live-visibility-management}
   by: codex
-  tech: LiveParts; фильтр Все/Видимые/Скрытые, переименование, диапазоны категорий; каналы поштучно до общего atomic API; host/device PASS не заявляется
+  tech: LiveParts; фильтр Все/Видимые/Скрытые, переименование, диапазоны категорий и каналов; Repository.setHiddenRange атомарен; UI-regression требует повтора после host-lock timeout, device не запускался
 
 ## Play streams across supported formats {#playback}
 
@@ -225,6 +230,8 @@ files: [PLAN.md, AGENTS.md, CLAUDE.md, README.md, docs/**]
   tech: FERVOTV-8 already merged; FERVOTV-9 merged with --no-ff; both plans preserved; 9 runner tests, fake-ADB forced-TV forwarding, shell syntax and Make dry-run passed; Gradle/device acceptance not run
 
 ## decisions
+
+- 2026-11-29: По уточнению арбитра разрешён атомарный setHiddenRange/keysBetween в Repository/PlaylistStore и hiddenRange*-регрессии в PlaylistStoreTest; минимальный контракт читается из LIVE-012 20c0c7b. Настройки остаются финализатору FERVOTV-10. Назначен один последовательный bounded цикл проверок.
 
 - 2026-11-29: Rework A0 блокирует Back/Cancel/outside и повторный Save до завершения записи; A2 ограничивает черновик 2000 каналами с отказом целиком при превышении. A1 требует общего atomic API вне scope, остаётся арбитру.
 

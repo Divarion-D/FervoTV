@@ -246,9 +246,26 @@ class PlaylistStore(private val db: AppDb, private val clock: () -> Long = Syste
     /** The first [n] channels of the list, without their programmes (search results). */
     suspend fun first(f: ChannelFilter, n: Int): List<ChannelItem> = withContext(Dispatchers.IO) { rows(f, n, 0).map { it.item(null, null) } }
 
+    /** Resolve stable endpoints and their inclusive rows on the caller's transaction thread. */
+    internal fun keysBetween(
+        f: ChannelFilter,
+        startKey: String?,
+        startOccurrence: Int,
+        endKey: String,
+        endOccurrence: Int,
+    ): List<String> {
+        val end = indexOfNow(f, endKey, endOccurrence) ?: return emptyList()
+        val start = startKey?.let { indexOfNow(f, it, startOccurrence) } ?: end
+        return rows(f, kotlin.math.abs(end - start) + 1, minOf(start, end)).map { it.channel.key }.distinct()
+    }
+
     /** Position of the channel [key] in the list (LIVE-017: focus where the user left), null if it isn't there. */
     suspend fun indexOf(f: ChannelFilter, key: String, occurrence: Int? = null): Int? = withContext(Dispatchers.IO) {
-        db.query(f.query("ch.ckey, ch.sourceId, ch.position", order = true)).use { c ->
+        indexOfNow(f, key, occurrence)
+    }
+
+    private fun indexOfNow(f: ChannelFilter, key: String, occurrence: Int?): Int? {
+        return db.query(f.query("ch.ckey, ch.sourceId, ch.position", order = true)).use { c ->
             while (c.moveToNext()) if (c.getString(0) == key) {
                 if (occurrence == null) return@use c.position
                 val ordinal = db.query(SimpleSQLiteQuery(
