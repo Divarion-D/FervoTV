@@ -203,7 +203,14 @@ files: [PLAN.md, AGENTS.md, CLAUDE.md, README.md, docs/**]
   from: agent
   tech: FERVOTV-8 already merged; FERVOTV-9 merged with --no-ff; both plans preserved; 9 runner tests, fake-ADB forced-TV forwarding, shell syntax and Make dry-run passed; Gradle/device acceptance not run
 
+- [~] Влить и опубликовать только ветки первой волны FERVOTV-10 {#knowledge-fervotv10-w1-merge}
+  by: codex
+  from: agent
+  tech: feature/FERVOTV-11 и feature/FERVOTV-12 по одной --no-ff после merge-base --is-ancestor; сохранить открытые проверки из HUMAN.md
+
 ## decisions
+
+- 2026-11-29: По прямому назначению владельца интегрировать только W1 FERVOTV-10: feature/FERVOTV-11 (52ce3e6), затем feature/FERVOTV-12 (132685b), по одной --no-ff. Обе ещё не предки эпики. Прочие feature-ветки и dirty worktree F11 не менять; конфликты PLAN объединять с сохранением обеих задач. Push только epic/FERVOTV-10. Тестовую приёмку повторит конвейер.
 
 - 2026-11-29: W2 integration is limited to feature/FERVOTV-9 and feature/FERVOTV-8. Keep the existing FERVOTV-8 merge, merge only the missing FERVOTV-9 head, and publish epic/FERVOTV-5 after conflict resolution and focused checks.
 
