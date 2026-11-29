@@ -296,6 +296,11 @@ fun LiveScreen(
     var jumpBack by remember { mutableStateOf(false) } // Back from the list goes back where the jump came from
     var jumpPlay by remember { mutableStateOf(false) } // and so does closing the player it started
     var playIndex by remember { mutableIntStateOf(0) }
+    val epgReviews by repo.epgMatchReviews.collectAsState()
+    val epgReview = epgReviews[source.cacheKey()]
+    var reviewOpen by remember(source) { mutableStateOf(false) }
+    var bindingChannel by remember(source) { mutableStateOf<app.iptvplayer.core.model.Channel?>(null) }
+    var bindingSuggestions by remember(source) { mutableStateOf<List<app.iptvplayer.core.epg.Suggestion>?>(null) }
     var schedule by remember { mutableStateOf<List<Programme>>(emptyList()) }
     var scheduleMode by remember { mutableStateOf(false) }
     var sheet by remember { mutableStateOf<SheetSpec?>(null) }
@@ -307,6 +312,13 @@ fun LiveScreen(
     var toast by remember { mutableStateOf<Pair<String, Long>?>(null) }
     fun say(text: String) {
         toast = text to System.nanoTime()
+    }
+    LaunchedEffect(epgReview) {
+        epgReview?.result?.let {
+            say(str(R.string.guide_match_done, it.sure.size, it.unsure.size))
+            reviewOpen = it.unsure.isNotEmpty()
+        }
+        epgReview?.error?.let { say(str(R.string.guide_match_failed, it)) }
     }
     LaunchedEffect(toast) {
         if (toast != null) {
@@ -401,8 +413,9 @@ fun LiveScreen(
     }
 
     // The selected channel's programme (LIVE-006/007); Xtream without XMLTV asks the server's short EPG (EPG-002).
-    LaunchedEffect(selected?.channel?.key, now / 60_000) {
+    LaunchedEffect(source, selected?.channel?.key, now / 60_000, bindingChannel) {
         val ch = selected?.channel ?: return@LaunchedEffect
+        schedule = emptyList()
         delay(150)
         val t = System.currentTimeMillis()
         val from = t - if (ch.archiveDays > 0) Defaults.EPG_PAST_MS else 0
@@ -746,6 +759,10 @@ fun LiveScreen(
                     } else null,
                     if (item.favorite) SheetItem(R.drawable.ic_favorite_fill, str(R.string.favorite_remove)) { scope.launch { repo.setFavorite(source, ch.key, false) } }
                     else SheetItem(R.drawable.ic_favorite, str(R.string.favorite_add)) { scope.launch { repo.setFavorite(source, ch.key, true) } },
+                    SheetItem(R.drawable.ic_link, str(R.string.epg_binding_menu)) {
+                        bindingSuggestions = null
+                        bindingChannel = ch
+                    },
                     SheetItem(R.drawable.ic_playlist_add, str(R.string.collection_add)) { addToCollection(item) },
                     (g as? ChannelGroup.Collection)?.let { c ->
                         SheetItem(R.drawable.ic_playlist_remove, str(R.string.collection_remove)) { scope.launch { repo.removeFromCollection(c.id, ch.key) } }
@@ -995,18 +1012,11 @@ fun LiveScreen(
         }
     }
 
-    /** "Сопоставить" (EPG-005): sure pairs are bound at once; the review of the rest comes with the guide's screens. */
     fun autoMatch() {
-        scope.launch {
+        if (epgReview?.result?.unsure?.isNotEmpty() == true) reviewOpen = true
+        else {
             say(str(R.string.guide_matching))
-            try {
-                val r = repo.autoMatchEpg(source)
-                say(str(R.string.guide_match_done, r.sure.size, r.unsure.size))
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                say(str(R.string.guide_match_failed, errorText(ctx, e)))
-            }
+            repo.startEpgMatch(source)
         }
     }
 
@@ -1520,6 +1530,19 @@ fun LiveScreen(
                     toast?.let { (text, _) -> Toast(text, Modifier.align(Alignment.BottomCenter)) }
                 }
             }
+        }
+    }
+    if (reviewOpen && bindingChannel == null) {
+        val remaining = epgReview?.result?.unsure.orEmpty()
+        if (remaining.isNotEmpty()) EpgReviewDialog(remaining, { ch, candidates ->
+            bindingSuggestions = candidates
+            bindingChannel = ch
+        }) { reviewOpen = false }
+    }
+    bindingChannel?.let { ch ->
+        EpgBindingDialog(repo, ch, bindingSuggestions, onBound = { repo.acceptEpgReview(source, ch.key) }) {
+            bindingChannel = null
+            restoreFocus()
         }
     }
     dialog?.invoke()

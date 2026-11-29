@@ -250,6 +250,32 @@ class EpgStoreTest {
         assertEquals(emptyList<String>(), runBlocking { epg.sourceList() }.map { it.url }.filter { it.startsWith("xtream:") })
     }
 
+    @Test
+    fun reviewDoesNotBindAmbiguousShortGuideAndManualSurvivesRefresh() {
+        val channel = Channel("Alpha", "http://c", "All")
+        importPlaylist(listOf(channel))
+        val doc = """<tv><channel id="one"><display-name>Alpha One</display-name><icon src="http://logo"/></channel><channel id="two"><display-name>Alpha Two</display-name></channel></tv>"""
+        importGuide(doc)
+        epg.storeShortEpg(channel.key, listOf(Programme(now, now + 600_000, "Short")), now)
+        assertEquals(2, epg.suggestions("Unrelated").size)
+        val before = epg.binding("k", channel.key)
+        val result = epg.autoMatch("k").first
+        assertTrue(result.sure.isEmpty())
+        assertEquals(channel.key, result.unsure.single().first.key)
+        assertEquals(before, epg.binding("k", channel.key))
+        val entry = result.unsure.single().second.first().entry
+        epg.bind(listOf(Triple(channel.key, entry.xmltvId, entry.icon)), true)
+        UserStore(db).setEpgShift(channel.key, 15)
+        assertEquals(now, db.epg().programmes(listOf(before!!.epgId!!), now - 1, now + 600_001).single().start)
+        importPlaylist(listOf(channel))
+        importGuide(doc)
+        assertEquals(entry.xmltvId, db.user().epgBindings().single().epg)
+        assertEquals(15, runBlocking { UserStore(db).channelState(channel.key) }?.epgShift)
+        epg.bind(listOf(Triple(channel.key, null, null)), false)
+        assertTrue(db.user().epgBindings().isEmpty())
+        assertTrue(epg.needsShortEpg("k", channel.key))
+    }
+
     /**
      * EPG-005: "Сопоставить автоматически" for 400 channels against a 3 000-channel guide in ≤ 5 s
      * (sure pairs bound, the rest offered for review).

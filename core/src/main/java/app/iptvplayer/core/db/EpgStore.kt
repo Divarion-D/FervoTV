@@ -456,14 +456,20 @@ class EpgStore(private val db: AppDb) {
     fun autoMatch(sourceKey: String): Pair<AutoMatch, Set<Long>> {
         val sourceId = db.playlist().activeSource(sourceKey) ?: return AutoMatch(emptyList(), emptyList()) to emptySet()
         val unbound = ArrayList<Channel>()
-        forEachPage(sourceId) { page, current -> page.filterTo(unbound) { current[it.id] == null } }
+        val shortIds = dao.sourceByUrl(SHORT_EPG_URL)?.let { dao.channelKeys(it.id).map { ch -> ch.id }.toSet() }.orEmpty()
+        forEachPage(sourceId) { page, current -> page.filterTo(unbound) { current[it.id] == null || current[it.id] in shortIds } }
         val result = autoMatch(unbound.distinctBy { it.key }, entries(withShort = false))
         val refetch = bind(result.sure.map { (ch, e) -> Triple(ch.key, e.xmltvId, e.icon) }, takeLogo = false)
         return result to refetch
     }
 
     /** EPG-005 "Привязать телегид": candidates for one channel, the most similar first. */
-    fun suggestions(name: String): List<Suggestion> = suggestEpg(name, entries(withShort = false))
+    fun suggestions(name: String): List<Suggestion> {
+        val all = entries(withShort = false)
+        val ranked = suggestEpg(name, all)
+        val rankedIds = ranked.map { it.entry.id }.toSet()
+        return ranked + all.filter { it.id !in rankedIds }.map { Suggestion(it, 0.0) }
+    }
 
     /**
      * The user's bindings (key, XMLTV id or null to unbind, guide logo); see [bind]. Returns the guide sources that

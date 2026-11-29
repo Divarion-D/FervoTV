@@ -1,0 +1,14 @@
+<resources>
+    <string name="epg_binding_title">Bind guide: %1$s</string>
+    <string name="epg_binding_logo">Use guide logo too</string>
+    <string name="epg_binding_shift">Channel shift (min): %1$s</string>
+    <string name="epg_binding_auto">auto</string>
+    <string name="epg_binding_inherit">Auto shift</string>
+    <string name="epg_binding_save_shift">Save shift</string>
+    <string name="epg_binding_reset">Reset binding to auto</string>
+    <string name="epg_binding_empty">No matches</string>
+    <string name="epg_binding_apply">Bind</string>
+    <string name="epg_binding_close">Close</string>
+    <string name="epg_binding_review">Review matches</string>
+    <string name="epg_binding_menu">Bind guide</string>
+</resources>
