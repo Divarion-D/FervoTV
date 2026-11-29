@@ -143,7 +143,14 @@ files: [PLAN.md, AGENTS.md, CLAUDE.md, README.md, docs/**]
 - [x] Record release and device-acceptance boundaries separately from implementation {#knowledge-acceptance-records}
   tech: `docs/PRE_RELEASE.md`; `docs/P3_PLAYER_DEVICE_CHECKS.md`; `docs/P3_TV_DEVICE_CHECKS.md`
 
+- [x] Сверить 128 функций P0–P3 с main и историческими worktree {#knowledge-p0p3-audit}
+  by: codex
+  from: roadmap
+  tech: docs/P0_P3_BACKLOG.md и спецификации; код и device acceptance не меняются
+
 ## decisions
+
+- 2026-11-29: FERVOTV-7 фиксирует реализацию на cc03288 отдельно от приёмки; старые worktree читаются без переноса изменений. Отсутствующий docs/TESTING.md принадлежит runner соседней задачи и не создаётся здесь.
 
 - 2026-11-09: LIVE-006 production behavior already exists in `LiveScreen.kt`, `LiveParts.kt`, settings and player-session handoff. This task will add focused regression coverage for delayed focus playback and stream reuse instead of duplicating the feature; DL-009 and physical-TV acceptance stay separate.
 
