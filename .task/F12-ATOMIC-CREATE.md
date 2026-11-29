@@ -95,3 +95,20 @@ compileDebugKotlin PASS. Ровно3 теста PASS, failures0/errors0/skipped0
 - autoMatchKeepsReviewAfterRefreshFailureAndRemount: весь результат доступен до refetch и после503, dismissed/remount сохранены.
 
 Runner exit0/216.131s, live_descendants=[], cleanup_errors=[]. Evidence .gradle/scoped-check/run-u8vpdwaq/{result.json,output.log,TEST-app.iptvplayer.EpgBindingUiTest.xml,source-snapshot.json,tested.patch}. SHA256 проверенных исходников после завершения совпадает, git diff --check PASS. Повторов/ADB/полного набора/новых ревью/агентов/мержей не было. P1/A0 закрыт по host; device не заявлен. Далее обычный commit/push feature/FERVOTV-12 и In Review, не тестирование.
+
+
+## Rework P1/A0: обработанный сброс во время refetch
+
+Прочитаны новые REWORK.md/TASK.md, git log и diff от эпики 2a958537. До правок дерево содержало стороннее изменение .task/HUMAN.md; оно сохранено вне коммита. Решение и задача [~] с by сохранены до изменения. Проверены все обращения к кэшу/acceptEpgReview: callback EpgBindingDialog из LiveScreen, start/autoMatch/dismiss/refresh и потребитель EpgPendingReview.
+
+EpgMatchReview хранит handled — ключи каналов, обработанных пользователем в данном сопоставлении. acceptEpgReview сохраняет ключ даже при result=null. Инвалидация после успешного импорта оставляет handled, пересчёт пропускает такие каналы. Окончательная публикация через StateFlow.updateAndGet повторно фильтрует по последнему handled: принятие во время расчёта/CAS не может вернуть обработанный канал. startEpgMatch создаёт новый обзор с пустым handled; новая явная проверка может снова предложить канал. Сохранены прежние ограничения кандидатов, sure/dismissed и результат при HTTP failure. Новых lock/Repository/схем/зависимостей нет.
+
+Узкая регрессия resetDuringRefetchDoesNotRestoreHandledChannel детерминированно воспроизводит сигнал onBound сброса: после публикации результата слушатель Unconfined ждёт инвалидирования result=null на успешном HTTP refetch и вызывает тот же acceptEpgReview, проверяя, что канал остаётся непривязанным. После завершения канал не возвращается в unsure/диалог, handled содержит ключ; новый явный startEpgMatch очищает handled. Это host-проверка границы callback/кэша, не device-нажатие кнопки. Собственная coroutine слушателя завершается/cancelAndJoin в finally. Другие production/общие fixtures не менялись; локальный успешный стенд EpgBindingUiTest переиспользован двумя методами.
+
+Один scoped run-z8mu4xfa на head12a9c9d49d998d3f3b939101086a66bd53c3ad37 + tested.patch, общий host-lock, deadline720s, прежние heap/fork, no-daemon/max-workers1/in-process. Writable Android/Gradle/Java user.home, HOME не менялся. Точная команда:
+
+```sh
+JAVA_HOME=/home/divarion_d/.local/share/jdk-17 ANDROID_HOME=/home/divarion_d/Android/Sdk ANDROID_USER_HOME="$PWD/.gradle/android-user-home" GRADLE_USER_HOME="$PWD/.gradle/user-home" JAVA_TOOL_OPTIONS="-Duser.home=$PWD/.gradle/java-home" tools/run-scoped-check.sh --kind host --deadline 720 --filter 'EpgBindingUiTest: reset during refetch + successful refetch + failed refetch' -- ./gradlew --no-daemon --max-workers=1 -Pkotlin.compiler.execution.strategy=in-process --console=plain :app-tv:compileDebugKotlin :app-tv:testDebugUnitTest --tests app.iptvplayer.EpgBindingUiTest.resetDuringRefetchDoesNotRestoreHandledChannel --tests app.iptvplayer.EpgBindingUiTest.autoMatchKeepsFreshReviewAfterSuccessfulRefetch --tests app.iptvplayer.EpgBindingUiTest.autoMatchKeepsReviewAfterRefreshFailureAndRemount
+```
+
+compileDebugKotlin PASS. Ровно3 теста PASS, failures0/errors0/skipped0: resetDuringRefetchDoesNotRestoreHandledChannel; autoMatchKeepsFreshReviewAfterSuccessfulRefetch; autoMatchKeepsReviewAfterRefreshFailureAndRemount. Runner exit0/243.612s, live_descendants=[], cleanup_errors=[]. Evidence .gradle/scoped-check/run-z8mu4xfa/{result.json,output.log,TEST-app.iptvplayer.EpgBindingUiTest.xml,source-snapshot.json,tested.patch}. SHA256 проверенных исходников совпадает после завершения; git diff --check PASS. P1/A0 закрыт по этим host-проверкам; device не заявлен. Без retry/ADB/полного набора/ревью/агентов/мержей. Далее commit/push feature/FERVOTV-12 и In Review.

@@ -166,7 +166,11 @@ class EpgBindingUiTest {
         }
     }
 
-    @Test fun autoMatchKeepsFreshReviewAfterSuccessfulRefetch() {
+    @Test fun autoMatchKeepsFreshReviewAfterSuccessfulRefetch() = successfulRefetch(resetDuringRefetch = false)
+
+    @Test fun resetDuringRefetchDoesNotRestoreHandledChannel() = successfulRefetch(resetDuringRefetch = true)
+
+    private fun successfulRefetch(resetDuringRefetch: Boolean) {
         val source = Source.M3u("http://synthetic.invalid/list")
         val sure = Channel("International News Networ", "http://sure", "All")
         PlaylistStore(db).import(source.cacheKey(), userKey = "synthetic") { it.channel(channel); it.channel(sure) }
@@ -192,14 +196,33 @@ class EpgBindingUiTest {
         assertEquals(1, initial.sure.size)
         assertEquals(setOf("one", "two"), initial.unsure.single().second.map { it.entry.xmltvId }.toSet())
         compose.onNodeWithText("Alpha").assertExists()
-        releaseGuide.countDown()
-        compose.waitUntil(5000) { repo.epgMatchReviews.value[source.cacheKey()]?.running == false }
-        val refreshed = repo.epgMatchReviews.value[source.cacheKey()]!!
-        assertNull(refreshed.error)
-        val current = requireNotNull(refreshed.result)
-        assertEquals(1, current.sure.size)
-        assertEquals(setOf("three", "four"), current.unsure.single().second.map { it.entry.xmltvId }.toSet())
-        compose.onNodeWithText("Alpha").assertExists()
+        val reset = if (resetDuringRefetch) CoroutineScope(Dispatchers.Unconfined).launch(start = CoroutineStart.UNDISPATCHED) {
+            repo.epgMatchReviews.first { it[source.cacheKey()]?.let { review -> review.running && review.result == null } == true }
+            // Reset leaves the channel unbound; its onBound callback can arrive after invalidation.
+            assertNull(epg.binding(source.cacheKey(), channel.key)?.epgId)
+            repo.acceptEpgReview(source, channel.key)
+        } else null
+        try {
+            releaseGuide.countDown()
+            compose.waitUntil(5000) { repo.epgMatchReviews.value[source.cacheKey()]?.running == false }
+            val refreshed = repo.epgMatchReviews.value[source.cacheKey()]!!
+            assertNull(refreshed.error)
+            val current = requireNotNull(refreshed.result)
+            assertEquals(1, current.sure.size)
+            if (resetDuringRefetch) {
+                assertTrue(reset!!.isCompleted)
+                assertFalse(reset.isCancelled)
+                assertEquals(setOf(channel.key), refreshed.handled)
+                assertTrue(current.unsure.isEmpty())
+                compose.onNodeWithText("Alpha").assertDoesNotExist()
+                repo.startEpgMatch(source)
+                compose.waitUntil(5000) { repo.epgMatchReviews.value[source.cacheKey()]?.let { !it.running && it.result != null } == true }
+                assertTrue(repo.epgMatchReviews.value[source.cacheKey()]!!.handled.isEmpty())
+            } else {
+                assertEquals(setOf("three", "four"), current.unsure.single().second.map { it.entry.xmltvId }.toSet())
+                compose.onNodeWithText("Alpha").assertExists()
+            }
+        } finally { runBlocking { reset?.cancelAndJoin() } }
     }
 
     @Test fun autoMatchKeepsReviewAfterRefreshFailureAndRemount() {

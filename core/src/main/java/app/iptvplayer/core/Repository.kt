@@ -92,6 +92,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runInterruptible
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.sync.Mutex
@@ -105,7 +106,8 @@ import java.io.OutputStream
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.coroutines.coroutineContext
 
-data class EpgMatchReview(val running: Boolean = false, val result: AutoMatch? = null, val error: String? = null, val dismissed: Boolean = false)
+data class EpgMatchReview(val running: Boolean = false, val result: AutoMatch? = null, val error: String? = null,
+    val dismissed: Boolean = false, val handled: Set<String> = emptySet())
 
 /** Stores the source and settings, imports the playlist into the database and serves it. The one entry point for the apps. */
 class Repository(private val ctx: Context, private val db: AppDb = AppDb.get(ctx)) {
@@ -172,8 +174,8 @@ class Repository(private val ctx: Context, private val db: AppDb = AppDb.get(ctx
     fun acceptEpgReview(s: Source, channelKey: String) {
         matchReviews.update { states ->
             val state = states[s.cacheKey()] ?: return@update states
-            val result = state.result ?: return@update states
-            states + (s.cacheKey() to state.copy(result = AutoMatch(result.sure, result.unsure.filter { it.first.key != channelKey })))
+            states + (s.cacheKey() to state.copy(handled = state.handled + channelKey,
+                result = state.result?.let { AutoMatch(it.sure, it.unsure.filter { it.first.key != channelKey }) }))
         }
     }
 
@@ -871,18 +873,21 @@ class Repository(private val ctx: Context, private val db: AppDb = AppDb.get(ctx
         return withContext(Dispatchers.IO) { epgLock.withLock {
             val current = matchReviews.value[key] ?: return@withLock result
             val reviewed = current.result ?: AutoMatch(result.sure, result.unsure.mapNotNull { (channel, _) ->
+                if (channel.key in current.handled) return@mapNotNull null
                 val suggestions = epg.suggestions(channel.name)
                 val bound = epg.binding(key, channel.key)?.epgId
                 if (suggestions.any { it.entry.id == bound }) null
                 else suggestions.take(Defaults.EPG_MATCH_SUGGESTIONS).filter { it.score >= Defaults.EPG_MATCH_MIN }
                     .takeIf { it.isNotEmpty() }?.let { channel to it }
             })
-            matchReviews.update { states ->
-                val state = states[key] ?: return@update states
-                states + (key to state.copy(running = false, result = reviewed, error = errors.takeIf { it.isNotEmpty() }
+            val published = matchReviews.updateAndGet { states ->
+                val state = states[key] ?: return@updateAndGet states
+                val remaining = if (state.handled.isEmpty()) reviewed
+                    else AutoMatch(reviewed.sure, reviewed.unsure.filter { it.first.key !in state.handled })
+                states + (key to state.copy(running = false, result = remaining, error = errors.takeIf { it.isNotEmpty() }
                     ?.joinToString("; ") { it.message ?: it.javaClass.simpleName }))
             }
-            reviewed
+            published[key]?.result ?: reviewed
         } }
     }
 

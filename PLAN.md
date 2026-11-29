@@ -206,6 +206,11 @@ files: [core/src/main/java/app/iptvplayer/core/Defaults.kt, core/src/main/java/a
 - [x] Check, download and hand an APK to the Android installer {#configuration-updates}
   tech: `core/src/main/java/app/iptvplayer/core/update/AppUpdate.kt`; `app-tv/src/main/java/app/iptvplayer/MainActivity.kt` (`checkForUpdate`, `installUpdate`)
 
+- [x] Не возвращать обработанный канал после дозагрузки телегида {#configuration-epg-handled-during-refetch}
+  by: codex
+  from: agent
+  tech: handled в EpgMatchReview сохраняет принятый ключ при result=null; пересчёт и финальный StateFlow исключают обработанные каналы. run-z8mu4xfa: reset/success/failure PASS3/3, fail/error/skip0, compileDebugKotlin PASS, exit0/243.612s, cleanup чистый; .task/F12-ATOMIC-CREATE.md
+
 - [x] Сохранять ручной выбор после успешной дозагрузки телегида {#configuration-epg-refetch-review}
   by: codex
   from: agent
@@ -379,6 +384,8 @@ files: [PLAN.md, AGENTS.md, CLAUDE.md, README.md, docs/**]
   tech: merge8951731 (F16@6759bc2), merge990149b (F15@f450813), оба --no-ff; объединены PLAN и отчёты, кодовых конфликтов нет; ancestry/содержимое тестов/сохранность записей/маркеры/diff PASS; новые тесты не запускались
 
 ## decisions
+
+- 2026-11-29: P1/A0 очередного ревью: acceptEpgReview обязан сохранять обработанный ключ даже при result=null во время refetch. Хранить ключи в существующем EpgMatchReview до нового запуска сопоставления, исключать их при пересчёте и окончательной публикации с учётом последнего StateFlow. Добавить точную регрессию принятия сброса между инвалидированием и завершением refetch; остальные владельцы/fixtures не затрагиваются.
 
 - 2026-11-29: A0/P1 ревью F12: успешный refetch внутри autoMatchEpg инвалидирует прежний result, но завершение должно вернуть актуальных кандидатов ручного выбора. Под существующим epgLock пересчитать только оставшиеся непривязанные unsure через EpgStore.suggestions, без новых автопривязок/сетевых циклов. Ошибка без успешной замены сохраняет исходный result; dismissed и sure сохраняются. Проверить успешный refetch, внешний refresh и ошибку точными методами.
 
