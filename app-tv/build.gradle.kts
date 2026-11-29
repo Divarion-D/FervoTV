@@ -38,6 +38,10 @@ android {
         buildConfig = true
     }
     testOptions.unitTests.isIncludeAndroidResources = true
+    testOptions.unitTests.all {
+        it.maxHeapSize = "512m"
+        it.maxParallelForks = 1
+    }
     // UI-022: the language is switched inside the app, so every translation must be in the APK, not in Play splits.
     bundle { language { enableSplit = false } }
     compileOptions {

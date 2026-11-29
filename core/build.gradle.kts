@@ -20,6 +20,7 @@ android {
     testOptions.unitTests.all {
         // SRC-006: a 100 000-channel import must fit the heap of a mid-range TV box.
         it.maxHeapSize = "256m"
+        it.maxParallelForks = 1
     }
 }
 
