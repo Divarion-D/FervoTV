@@ -119,6 +119,11 @@ files: [core/src/main/java/app/iptvplayer/core/epg/**, core/src/main/java/app/ip
   by: codex
   tech: LiveParts; фильтр Все/Видимые/Скрытые, переименование, диапазоны категорий и каналов; Repository.setHiddenRange атомарен; UI-regression: назначенный прогон 8/8 FAIL на переходах, остаток в HUMAN.md; device не запускался
 
+- [x] Показывать качество и страну из тегов в строках каналов {#experience-live-badges}
+  by: codex
+  from: roadmap
+  tech: M3uParser, Channel, PlaylistStore, Room 7→8, LiveParts; parser/migration/UI tests добавлены, выполнение BLOCKED (host-lock, exit124, 0 tests); экспорт схемы 8 ожидает компиляции
+
 ## Play streams across supported formats {#playback}
 
 tech: `PlaybackEngine` and `PlayerSession` isolate the Compose controls from the Media3 `ExoEngine` and its bundled FFmpeg audio renderer.
@@ -329,3 +334,5 @@ files: [PLAN.md, AGENTS.md, CLAUDE.md, README.md, docs/**]
 - 2026-11-09: LIVE-015 keeps the existing reset implementation and adds one focused regression test because the menu, preview and transactional reset already exist; no duplicate reset path is introduced.
 - 2026-11-09: Assign the LIVE-015 reset proof to `persistence`, which owns its only changed artifact under `core/db`.
 - 2026-11-09: Split LIVE-008 ownership between persistence and experience so the component map assigns storage to core and favorite controls to app-tv.
+
+- 2026-11-29: FERVOTV-14 хранит только явные M3U tvg-quality/tvg-country (trim, пустое = null), без вывода из имени/URL. В модели и БД пути нет: добавить nullable quality/country и миграцию 7→8; Repository/LiveScreen не менять.
