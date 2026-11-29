@@ -148,7 +148,14 @@ files: [PLAN.md, AGENTS.md, CLAUDE.md, README.md, docs/**]
   from: roadmap
   tech: docs/P0_P3_BACKLOG.md и спецификации; код и device acceptance не меняются
 
+- [x] Согласовать число модулей в архитектурной спецификации {#knowledge-p0p3-modules}
+  by: codex
+  from: agent
+  tech: docs/spec/01-architecture.md; замечание A1 архитектурного ревью FERVOTV-7
+
 ## decisions
+
+- 2026-11-29: По A1 ревью FERVOTV-7 уточнить связанный контракт docs/spec/01-architecture.md: два действующих модуля, engine-mpv только проектируется. Код и сборка не меняются.
 
 - 2026-11-29: FERVOTV-7 фиксирует реализацию на cc03288 отдельно от приёмки; старые worktree читаются без переноса изменений. Отсутствующий docs/TESTING.md принадлежит runner соседней задачи и не создаётся здесь.
 
