@@ -124,15 +124,15 @@ files: [core/src/main/java/app/iptvplayer/core/Defaults.kt, core/src/main/java/a
 - [x] Check, download and hand an APK to the Android installer {#configuration-updates}
   tech: `core/src/main/java/app/iptvplayer/core/update/AppUpdate.kt`; `app-tv/src/main/java/app/iptvplayer/MainActivity.kt` (`checkForUpdate`, `installUpdate`)
 
-- [!] Управлять XMLTV-источниками, расписанием и сдвигом времени {#configuration-epg-settings}
+- [x] Управлять XMLTV-источниками, расписанием и сдвигом времени {#configuration-epg-settings}
   by: codex
   from: roadmap
-  tech: FERVOTV-12 rework: отмена исправлена и host PASS. Вне scope остаются подключение repo, реакция планировщика на расписание и атомарное сохранение полей; .task/HUMAN.md
+  tech: Общий repo подключён в MainActivity, ключ планировщика id/refresh/refreshDays, атомарное сохранение в EpgStore; назначенные host-проверки PASS, device/hardware не запускались
 
 - [x] Проверить настройки XMLTV на синтетическом Repository {#configuration-epg-checks}
   by: codex
   from: agent
-  tech: Rework: compileDebugKotlin PASS; 6 сценариев PASS по двум bounded-прогонам (5 + CRUD повтор), skip 0; exit 1/0, 125.496s/55.111s, cleanup чистый; .task/REPORT.md
+  tech: Арбитражный rework: compileDebugKotlin PASS; core-метод 1/1, UI-методы 3/3 с учётом точечного повтора fixture; skip 0, cleanup чистый; прежние успешные сценарии не повторялись; .task/REPORT.md
 
 - [x] Подготовить редактор XMLTV и общие настройки телегида {#configuration-epg-ui}
   by: codex
@@ -142,6 +142,16 @@ files: [core/src/main/java/app/iptvplayer/core/Defaults.kt, core/src/main/java/a
   by: codex
   from: agent
   tech: EpgSettings и SettingsScreen; тест savingBlocksCancelSystemBackAndToolbarBack PASS с остановленной записью; после завершения навигация доступна
+
+- [x] Сохранять настройки источника без потери результата импорта {#configuration-epg-atomic-save}
+  by: codex
+  from: agent
+  tech: EpgStore.updateSource читает актуальную строку в транзакции, сохраняет служебные поля и rebind; updateSourceSettingsPreservesImportState PASS; Repository/миграции не менялись
+
+- [x] Удерживать настройки открытыми при сохранении на телефоне {#configuration-epg-phone-save}
+  by: codex
+  from: agent
+  tech: A2 закрыт: SettingsScreen передаёт saving в MainActivity, close/нижняя навигация заблокированы на время save; host подтвердил передачу true/false, phone/device не запускались
 
 ## Build and ship one universal Android app {#delivery}
 
@@ -223,6 +233,8 @@ files: [PLAN.md, AGENTS.md, CLAUDE.md, README.md, docs/**]
   tech: FERVOTV-8 already merged; FERVOTV-9 merged with --no-ff; both plans preserved; 9 runner tests, fake-ADB forced-TV forwarding, shell syntax and Make dry-run passed; Gradle/device acceptance not run
 
 ## decisions
+
+- 2026-11-29: Арбитр расширил scope FERVOTV-12 на MainActivity (repo, ключ расписания), EpgStore и его targeted-тест. Сохранить настройки с чтением актуальной строки внутри существующей транзакции/rebind, не менять Repository/схему. A2 закрыть передачей saving в Activity и guard нижней навигации. Выполнить только назначенные core-метод и три UI-метода.
 
 - 2026-11-29: Rework FERVOTV-12 устраняет отмену во время сохранения в UI scope, включая родительский Back/заголовок. TASK.md по-прежнему запрещает MainActivity/Repository/DAO: подключение repo, перезапуск планировщика и атомарное обновление полей передать арбитру с точным контрактом, не объявлять исправленными. Новый запрос на rework разрешает один scoped-прогон после прошлого lock-timeout.
 

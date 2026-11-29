@@ -69,11 +69,8 @@ fun EpgSettings(repo: Repository, settings: Settings, onChange: (Settings) -> Un
             run(saving = true) {
                 val current = repo.epgSources().first()
                 require(current.none { it.id != draft.id && it.url == draft.url }) { ctx.getString(R.string.epg_settings_duplicate) }
-                val latest = if (draft.id == 0L) repo.addEpgSource(draft.url)
-                    else current.first { it.id == draft.id }
-                // shortcut: full-row API can race with imports; replace with atomic settings-only API at integration.
-                repo.updateEpgSource(latest.copy(url = draft.url, userAgent = draft.userAgent,
-                    refresh = draft.refresh, refreshDays = draft.refreshDays, shift = draft.shift))
+                val id = if (draft.id == 0L) repo.addEpgSource(draft.url).id else draft.id
+                repo.updateEpgSource(draft.copy(id = id))
                 editor = null
             }
         }

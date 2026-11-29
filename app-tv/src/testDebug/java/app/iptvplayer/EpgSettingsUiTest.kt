@@ -4,6 +4,10 @@ import android.app.UiModeManager
 import android.content.res.Configuration
 import android.view.KeyEvent
 import androidx.activity.ComponentActivity
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -55,6 +59,10 @@ class EpgSettingsUiTest {
     private val blockSave = AtomicBoolean(false)
     private val saveStarted = CountDownLatch(1)
     private val releaseSave = CountDownLatch(1)
+    @Volatile private var parentSaving = false
+    @Volatile private var scheduleRuns = 0
+    @Volatile private var scheduleWait: Long? = Long.MIN_VALUE
+    @Volatile private var observedAttempt: Long? = null
 
     @Before fun setup() {
         val mode = compose.activity.getSystemService(UiModeManager::class.java)
@@ -85,11 +93,20 @@ class EpgSettingsUiTest {
     private fun rows() = runBlocking { repo.epgSources().first() }
     private fun text(id: Int) = compose.activity.getString(id)
     private fun click(id: Int) = compose.onNodeWithText(text(id)).performScrollTo().performClick()
-    private fun open(repository: Repository? = repo) {
+    private fun open(repository: Repository? = repo, watchSchedule: Boolean = false) {
         compose.setContent {
             AppTheme {
+                if (watchSchedule) {
+                    val sources by remember(repo) { repo.epgSources() }.collectAsState(initial = emptyList())
+                    SideEffect { observedAttempt = sources.singleOrNull()?.attemptAt }
+                    LaunchedEffect(epgScheduleKey(sources)) {
+                        scheduleWait = repo.epgWaitMs()
+                        scheduleRuns++
+                    }
+                }
                 SettingsScreen(settings, "", "", "", false, { settings = it; repo.settings = it }, {}, {},
-                    "", false, false, null, {}, {}, {}, {}, {}, repo.playerMemory, {}, epgRepository = repository)
+                    "", false, false, null, {}, {}, {}, {}, {}, repo.playerMemory, {}, epgRepository = repository,
+                    onEpgSavingChange = { parentSaving = it })
             }
         }
         click(R.string.epg_settings_title)
@@ -126,6 +143,39 @@ class EpgSettingsUiTest {
         compose.onNode(hasText(text(R.string.epg_settings_delete)) and hasClickAction() and hasAnyAncestor(isDialog())).performClick()
         compose.onAllNodes(isDialog()).assertCountEquals(0)
         awaitSources(0)
+    }
+
+    @Test fun changingManualScheduleRestartsEffectWithoutImportStatusRestarts() {
+        val source = runBlocking { repo.addEpgSource("https://example.invalid/guide.xml") }
+        runBlocking { repo.updateEpgSource(source.copy(refresh = PlaylistRefresh.MANUAL)) }
+        open(watchSchedule = true)
+        compose.waitUntil(5000) { scheduleRuns > 0 && scheduleWait == null }
+        compose.onNodeWithText(source.url).assertExists()
+        val before = scheduleRuns
+        click(R.string.epg_settings_edit)
+        click(R.string.epg_settings_schedule)
+        compose.onNodeWithText(text(R.string.refresh_daily)).performScrollTo().performClick()
+        blockSave.set(true)
+        try {
+            click(R.string.epg_settings_save)
+            compose.waitUntil(5000) { saveStarted.count == 0L }
+            assertTrue(parentSaving)
+        } finally {
+            releaseSave.countDown()
+        }
+        compose.waitUntil(5000) { scheduleRuns > before && scheduleWait != null && !parentSaving }
+        assertTrue(scheduleWait!! <= 0)
+        assertEquals(PlaylistRefresh.DAILY, rows().single().refresh)
+
+        val afterSave = scheduleRuns
+        val now = System.currentTimeMillis()
+        db.epg().saved(source.id, now, "ok 0 0 0 0")
+        compose.waitUntil(5000) { observedAttempt == now }
+        compose.waitForIdle()
+        assertEquals(afterSave, scheduleRuns)
+        runBlocking { repo.updateEpgSource(rows().single().copy(refreshDays = 5)) }
+        compose.waitUntil(5000) { scheduleRuns > afterSave }
+        assertTrue(scheduleWait!! > 0)
     }
 
     @Test fun globalSettingsWorkBeforeRepositoryIntegration() {
@@ -226,7 +276,7 @@ class EpgSettingsUiTest {
         val imported = rows().single()
         fun programmeCount(): Int = db.openHelper.readableDatabase.query("SELECT COUNT(*) FROM programme").use { it.moveToFirst(); it.getInt(0) }
         assertEquals(1, programmeCount())
-        runBlocking { repo.updateEpgSource(imported.copy(status = "ok 1 1 0 0")) }
+        store.attempted(imported.id, now, "ok 1 1 0 0")
         open()
         compose.onNodeWithText(text(R.string.epg_settings_unmatched)).performScrollTo().assertExists()
         click(R.string.epg_settings_refresh)

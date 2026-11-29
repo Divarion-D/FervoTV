@@ -74,6 +74,7 @@ import app.iptvplayer.ui.BgTask
 import app.iptvplayer.ui.LiveScreen
 import app.iptvplayer.ui.LibraryScreen
 import app.iptvplayer.ui.librarySummary
+import app.iptvplayer.core.db.EpgSource
 import app.iptvplayer.core.db.LibraryState
 import app.iptvplayer.core.model.VodKind
 import kotlinx.coroutines.flow.flowOf
@@ -111,6 +112,8 @@ import kotlin.coroutines.cancellation.CancellationException
 
 internal fun shouldOfferContinueInBackground(source: Source, state: LibraryState?): Boolean =
     source is Source.Xtream && state is LibraryState.Running
+
+internal fun epgScheduleKey(sources: List<EpgSource>) = sources.map { Triple(it.id, it.refresh, it.refreshDays) }
 
 class MainActivity : ComponentActivity() {
     private var currentPlayer: PlayerSession? = null
@@ -484,7 +487,7 @@ private fun App(repo: Repository, onLanguage: (String) -> Unit, onPlayer: (Playe
 
     // Guide sources on their schedule (EPG-003), new ones right away; without network it waits for it.
     val epgIds by remember { repo.epgSources() }.collectAsState(initial = emptyList())
-    val epgKey = epgIds.map { it.id }
+    val epgKey = epgScheduleKey(epgIds)
     LaunchedEffect(ready, epgKey) {
         if (!ready || epgKey.isEmpty()) return@LaunchedEffect
         while (true) {
@@ -561,7 +564,8 @@ private fun App(repo: Repository, onLanguage: (String) -> Unit, onPlayer: (Playe
             },
         )
         settingsOpen -> screens.SaveableStateProvider("settings") {
-            val close = { settingsOpen = false; screens.removeState("settings") }
+            var epgSaving by remember { mutableStateOf(false) }
+            val close = { if (!epgSaving) { settingsOpen = false; screens.removeState("settings") } }
             val content: @Composable () -> Unit = {
                 SettingsScreen(
                     settings, src.label(LocalContext.current),
@@ -581,14 +585,18 @@ private fun App(repo: Repository, onLanguage: (String) -> Unit, onPlayer: (Playe
                     onLoadFile = file.load,
                     playerMemory = repo.playerMemory,
                     onClose = close,
+                    epgRepository = repo,
+                    onEpgSavingChange = { epgSaving = it },
                 )
             }
             // Phone: Настройки are the «Ещё» tab, over the same bottom navigation.
             if (wide) content() else Column(Modifier.fillMaxSize()) {
                 Box(Modifier.weight(1f).consumeWindowInsets(WindowInsets.navigationBars)) { content() }
                 PhoneNav(Section.More, libraryKinds, settings.homeVisible) { s ->
-                    close()
-                    go(s)
+                    if (!epgSaving) {
+                        close()
+                        go(s)
+                    }
                 }
             }
         }

@@ -155,6 +155,7 @@ fun SettingsScreen(
     playerMemory: PlayerMemory,
     onClose: () -> Unit,
     epgRepository: app.iptvplayer.core.Repository? = null,
+    onEpgSavingChange: (Boolean) -> Unit = {},
 ) {
     // Row to put the focus back on after a subpage, a dialog or the source editor (UI-005); saved across the editor.
     var lastRow by rememberSaveable { mutableStateOf("refresh") }
@@ -263,7 +264,7 @@ fun SettingsScreen(
                     EpgGeneralSettings(settings, onChange)
                     Text(stringResource(R.string.epg_settings_unavailable))
                 }
-                else EpgSettings(epgRepository, settings, onChange, onSavingChange = { epgSaving = it })
+                else EpgSettings(epgRepository, settings, onChange, onSavingChange = { epgSaving = it; onEpgSavingChange(it) })
             }
 
             // HOME-001, HOME-005

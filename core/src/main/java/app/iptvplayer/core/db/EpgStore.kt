@@ -288,7 +288,9 @@ class EpgStore(private val db: AppDb) {
     }
 
     fun updateSource(s: EpgSource) = db.runInTransaction {
-        dao.updateSource(s)
+        val current = dao.source(s.id) ?: throw CoreException(ErrorCode.EPG_SOURCE_GONE)
+        dao.updateSource(current.copy(url = s.url, userAgent = s.userAgent, refresh = s.refresh,
+            refreshDays = s.refreshDays, shift = s.shift))
         rebind()
     }
 
