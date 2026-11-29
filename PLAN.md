@@ -68,6 +68,16 @@ files: [core/src/main/java/app/iptvplayer/core/epg/**, core/src/main/java/app/ip
   from: roadmap
   tech: `NavigationUiTest.kt` contains touch `Live → More → Live` and DPAD focus movement between seeded channels; `make test-ui-build` compiles both routes, while device execution remains pending
 
+- [x] Восстанавливать настройки и очищать fixture после device-сценария {#experience-bounded-device-lifecycle}
+  by: codex
+  from: roadmap
+  tech: FERVOTV-9; BoundedDeviceRule с кооперативным дедлайном 240s, UiFixtures и четыре device-класса; player освобождает внутреннее Compose/Activity rule; Repository/AppDb lifecycle API остаётся блокером вне scope
+
+- [!] Подтвердить host-тесты и компиляцию instrumentation для FERVOTV-9 {#experience-bounded-device-checks}
+  by: codex
+  from: agent
+  tech: UiFixturesTest + UiTestPackageTest + compileUiTestAndroidTestKotlin; runner exit 124 после 30.057s ожидания общего host-lock; 0 tests, Gradle не запущен, cleanup без потомков; повтор запрещён TASK.md; device не запускался
+
 ## Play streams across supported formats {#playback}
 
 tech: `PlaybackEngine` and `PlayerSession` isolate the Compose controls from the Media3 `ExoEngine` and its bundled FFmpeg audio renderer.
@@ -169,6 +179,8 @@ files: [PLAN.md, AGENTS.md, CLAUDE.md, README.md, docs/**]
   tech: docs/spec/01-architecture.md; замечание A1 архитектурного ревью FERVOTV-7
 
 ## decisions
+
+- 2026-11-29: FERVOTV-9 добавляет lifecycle в существующий .uitest стенд. Activity/Compose остаются владельцами player; внешний runner владеет ADB/server и жёстким дедлайном. Режимы phone, tv и phone-forced-tv проверяются раздельно; отсутствующие контракты соседних задач фиксируются в .task/HUMAN.md.
 
 - 2026-11-29: W1 acceptance integrates only feature/FERVOTV-7 and feature/FERVOTV-6 after ancestry checks. Later waves and other feature branches remain outside this merge; publish only epic/FERVOTV-5.
 

@@ -1,6 +1,7 @@
 package app.iptvplayer
 
 import android.content.Context
+import android.content.SharedPreferences
 import app.iptvplayer.core.Repository
 import app.iptvplayer.core.db.AppDb
 import app.iptvplayer.core.db.LibraryStore
@@ -20,12 +21,61 @@ import java.net.URI
 internal object UiFixtures {
     private const val SAVED_AT = 1_700_000_000_000L
 
-    fun seed(context: Context, baseUrl: String) {
+    private val preferenceNames = listOf("iptv", "settings", "series", "player_memory", "broken_logos")
+
+    fun <T> withFixture(context: Context, baseUrl: String, db: AppDb, block: () -> T): T {
         requireUiTestPackage(context.packageName)
-        listOf("iptv", "settings", "series", "player_memory", "broken_logos").forEach { name ->
+        normalizedBaseUrl(baseUrl)
+        val saved = preferenceNames.associateWith { name ->
+            context.getSharedPreferences(name, Context.MODE_PRIVATE).all.toMap()
+        }
+        try {
+            seed(context, baseUrl, db)
+            return block()
+        } finally {
+            // Cancellation must not prevent restoring the next scenario's state.
+            val interrupted = Thread.interrupted()
+            try {
+                try {
+                    reset(context.packageName, db)
+                } finally {
+                    saved.forEach { (name, values) ->
+                        val editor = context.getSharedPreferences(name, Context.MODE_PRIVATE).edit().clear()
+                        values.forEach { (key, value) -> editor.restore(key, value) }
+                        check(editor.commit()) { "Cannot restore UI-test preferences: $name" }
+                    }
+                }
+            } finally {
+                if (interrupted) Thread.currentThread().interrupt()
+            }
+        }
+    }
+
+    private fun SharedPreferences.Editor.restore(key: String, value: Any?) {
+        when (value) {
+            null -> remove(key)
+            is String -> putString(key, value)
+            is Boolean -> putBoolean(key, value)
+            is Int -> putInt(key, value)
+            is Long -> putLong(key, value)
+            is Float -> putFloat(key, value)
+            is Set<*> -> putStringSet(key, value.map { it as String }.toSet())
+            else -> error("Unsupported preference: $key")
+        }
+    }
+
+    internal fun reset(packageName: String, db: AppDb) {
+        requireUiTestPackage(packageName)
+        db.clearAllTables()
+    }
+
+    fun seed(context: Context, baseUrl: String, database: AppDb? = null) {
+        requireUiTestPackage(context.packageName)
+        normalizedBaseUrl(baseUrl)
+        preferenceNames.forEach { name ->
             check(context.getSharedPreferences(name, Context.MODE_PRIVATE).edit().clear().commit())
         }
-        val db = AppDb.get(context)
+        val db = database ?: AppDb.get(context)
         val source = seed(context.packageName, db, baseUrl)
         Repository(context, db).apply {
             this.source = source
@@ -46,7 +96,7 @@ internal object UiFixtures {
         val sourceKey = source.cacheKey()
         val userKey = source.userKey()
 
-        db.clearAllTables()
+        reset(packageName, db)
         PlaylistStore(db).import(sourceKey, savedAt = SAVED_AT, userKey = userKey) { fixtureLive(root).forEach(it::channel) }
 
         val movieKey = "$userKey|movie|multi"
@@ -120,5 +170,45 @@ internal object UiFixtures {
             "UI fixture base URL must be an HTTP(S) origin without credentials, query or fragment"
         }
         return base
+    }
+}
+
+// A forced layout is evidence about app UI, never about television hardware.
+internal fun requireUiDeviceMode(expected: String?, rawTv: Boolean, leanback: Boolean, effectiveTv: Boolean): Boolean {
+    val mode = expected ?: if (rawTv) "tv" else "phone"
+    require(mode in setOf("phone", "tv", "phone-forced-tv")) {
+        "expectedMode must be phone, tv or phone-forced-tv"
+    }
+    check(rawTv == (mode == "tv")) { "Unexpected raw Android UI mode for $mode" }
+    check(effectiveTv == (mode != "phone")) { "Unexpected effective app UI mode for $mode" }
+    if (mode == "tv") check(leanback) { "Native TV image must expose Leanback" }
+    return effectiveTv
+}
+
+/** Interrupt cooperatively on the calling thread so Activity teardown cannot race fixture reset.
+ * The external runner owns the hard deadline for uninterruptible Android calls.
+ */
+internal fun <T> withUiDeadline(milliseconds: Long, block: () -> T): T {
+    require(milliseconds > 0)
+    val thread = Thread.currentThread()
+    val expired = java.util.concurrent.atomic.AtomicBoolean(false)
+    val timer = java.util.concurrent.Executors.newSingleThreadScheduledExecutor { runnable ->
+        Thread(runnable, "ui-scenario-deadline").apply { isDaemon = true }
+    }
+    val alarm = timer.schedule({
+        expired.set(true)
+        thread.interrupt()
+    }, milliseconds, java.util.concurrent.TimeUnit.MILLISECONDS)
+    try {
+        val result = block()
+        check(!expired.get()) { "UI scenario exceeded ${milliseconds}ms" }
+        return result
+    } finally {
+        val interrupted = Thread.interrupted()
+        alarm.cancel(false)
+        timer.shutdownNow()
+        check(timer.awaitTermination(5, java.util.concurrent.TimeUnit.SECONDS)) { "UI deadline timer did not stop" }
+        if (interrupted && !expired.get()) thread.interrupt()
+        if (expired.get()) Thread.interrupted()
     }
 }

@@ -1,5 +1,6 @@
 package app.iptvplayer
 
+import android.content.Context
 import androidx.room.Room
 import app.iptvplayer.core.db.AppDb
 import app.iptvplayer.core.db.ChannelFilter
@@ -15,6 +16,9 @@ import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -75,6 +79,63 @@ class UiFixturesTest {
         assertEquals(4, first.episodeKeys.size)
         assertEquals(30_000L, first.moviePosition)
         assertEquals(15_000L, first.episodePosition)
+    }
+
+    @Test
+    fun contextSeedRejectsUnsafeUrlBeforeClearingPreferences() {
+        val context = RuntimeEnvironment.getApplication()
+        val isolated = object : android.content.ContextWrapper(context) {
+            override fun getPackageName() = UI_TEST_PACKAGE
+        }
+        val prefs = isolated.getSharedPreferences("settings", Context.MODE_PRIVATE)
+        prefs.edit().clear().putString("sentinel", "keep").commit()
+        assertThrows(IllegalArgumentException::class.java) { UiFixtures.seed(isolated, "file:///tmp/media") }
+        assertEquals("keep", prefs.getString("sentinel", null))
+    }
+
+    @Test
+    fun fixtureRestoresPreferencesAndResetsDataAfterSuccessFailureAndCancellation() = runBlocking {
+        val context = object : android.content.ContextWrapper(RuntimeEnvironment.getApplication()) {
+            override fun getPackageName() = UI_TEST_PACKAGE
+        }
+        val prefs = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
+        prefs.edit().clear().putString("sentinel", "keep").putBoolean("flag", true)
+            .putInt("int", 2).putLong("long", 3).putFloat("float", 4f).putStringSet("set", setOf("a")).commit()
+        val saved = prefs.all.toMap()
+        val failures = listOf(null, AssertionError("expected"), java.util.concurrent.CancellationException("expected"))
+        failures.forEach { failure ->
+            try {
+                UiFixtures.withFixture(context, "http://127.0.0.1:8765", db) {
+                    assertEquals(24, snapshot(Source.M3u("http://127.0.0.1:8765/playlist-http.m3u")).channelKeys.size)
+                    prefs.edit().putString("changed", "remove").commit()
+                    if (failure != null) throw failure
+                }
+                assertNull(failure)
+            } catch (actual: Throwable) {
+                assertTrue(actual === failure)
+            }
+            assertEquals(saved, prefs.all)
+            assertNull(PlaylistStore(db).savedAt(Source.M3u("http://127.0.0.1:8765/playlist-http.m3u").cacheKey()))
+        }
+    }
+
+    @Test
+    fun resetIsRepeatableAndRejectsForeignPackages() = runBlocking {
+        val source = UiFixtures.seed(UI_TEST_PACKAGE, db, "http://127.0.0.1:8765")
+        assertThrows(IllegalArgumentException::class.java) { UiFixtures.reset("foreign", db) }
+        assertEquals(24, snapshot(source).channelKeys.size)
+        repeat(2) { UiFixtures.reset(UI_TEST_PACKAGE, db) }
+        assertNull(PlaylistStore(db).savedAt(source.cacheKey()))
+    }
+
+    @Test
+    fun deadlineInterruptsTheScenarioAndStopsItsTimer() {
+        assertThrows(InterruptedException::class.java) {
+            withUiDeadline(50) { java.util.concurrent.CountDownLatch(1).await() }
+        }
+        assertFalse(Thread.currentThread().isInterrupted)
+        assertEquals("done", withUiDeadline(1_000) { "done" })
+        assertFalse(Thread.getAllStackTraces().keys.any { it.name == "ui-scenario-deadline" && it.isAlive })
     }
 
     private fun snapshot(source: Source.M3u): Snapshot = runBlocking {
