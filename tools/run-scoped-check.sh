@@ -21,7 +21,7 @@ parser.add_argument('--kind', choices=['host', 'build', 'media', 'server', 'devi
 parser.add_argument('--deadline', type=int, required=True, help='seconds, including lock wait')
 parser.add_argument('--filter', required=True, help='test pattern, device Class#method, or all for broad human commands')
 parser.add_argument('--reverse', type=int, help='optional exclusive synthetic fixture TCP port')
-parser.add_argument('--mode', choices=['phone', 'tv'])
+parser.add_argument('--mode', choices=['phone', 'tv', 'phone-forced-tv'])
 parser.add_argument('command', nargs=argparse.REMAINDER)
 args = parser.parse_args()
 command = args.command[1:] if args.command[:1] == ['--'] else args.command

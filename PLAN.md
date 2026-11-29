@@ -78,6 +78,21 @@ files: [core/src/main/java/app/iptvplayer/core/epg/**, core/src/main/java/app/ip
   from: roadmap
   tech: `NavigationUiTest.kt` contains touch `Live → More → Live` and DPAD focus movement between seeded channels; `make test-ui-build` compiles both routes, while device execution remains pending
 
+- [x] Восстанавливать настройки и очищать fixture после device-сценария {#experience-bounded-device-lifecycle}
+  by: codex
+  from: roadmap
+  tech: FERVOTV-9; BoundedDeviceRule с кооперативным дедлайном 240s, UiFixtures и четыре device-класса; player освобождает внутреннее Compose/Activity rule; Repository/AppDb lifecycle API остаётся блокером вне scope
+
+- [x] Подтвердить host-тесты и компиляцию instrumentation для FERVOTV-9 {#experience-bounded-device-checks}
+  by: codex
+  from: agent
+  tech: Rework: UiFixturesTest 8 + UiTestPackageTest 2, failures/errors/skip 0; compileUiTestAndroidTestKotlin PASS; runner exit 0, 270.756s, cleanup без потомков; device не запускался
+
+- [x] Восстанавливать TV override после instrumentation-сценария {#experience-device-tv-override-cleanup}
+  by: codex
+  from: agent
+  tech: A2 ревью FERVOTV-9; контракт FERVOTV-8 tv-mode-override/forcedTv; runner остаётся интеграционным блокером вне scope
+
 ## Play streams across supported formats {#playback}
 
 tech: `PlaybackEngine` and `PlayerSession` isolate the Compose controls from the Media3 `ExoEngine` and its bundled FFmpeg audio renderer.
@@ -138,6 +153,11 @@ files: [settings.gradle.kts, build.gradle.kts, core/build.gradle.kts, app-tv/bui
   from: agent
   tech: optional host filter, separate bounded server lock, fake runner tests in UI CI; 9 fake tests passed, syntax/dry-runs passed, no Gradle/device runs
 
+- [x] Разрешить отдельный forced-TV режим во внешнем runner {#delivery-forced-tv-mode}
+  by: codex
+  from: agent
+  tech: Повторное A2 прямо требует добавить --mode phone-forced-tv в runner волны 1; существующий forwarding передаёт одноимённый expectedMode; Input/MainActivity соседней волны 2 не меняются
+
 ## Exercise media compatibility locally {#media-lab}
 
 tech: Python tools generate finite fixtures and launch on-demand FFmpeg processes for continuous HTTP streams with byte-range support.
@@ -178,10 +198,10 @@ files: [PLAN.md, AGENTS.md, CLAUDE.md, README.md, docs/**]
   from: agent
   tech: docs/spec/01-architecture.md; замечание A1 архитектурного ревью FERVOTV-7
 
-- [~] Integrate W2 candidates without merging other feature branches {#knowledge-fervotv5-w2-merge}
+- [x] Integrate W2 candidates without merging other feature branches {#knowledge-fervotv5-w2-merge}
   by: codex
   from: agent
-  tech: FERVOTV-8 already merged; merge FERVOTV-9 with --no-ff, preserve both plans and verify TV-mode test integration
+  tech: FERVOTV-8 already merged; FERVOTV-9 merged with --no-ff; both plans preserved; 9 runner tests, fake-ADB forced-TV forwarding, shell syntax and Make dry-run passed; Gradle/device acceptance not run
 
 ## decisions
 
@@ -190,6 +210,12 @@ files: [PLAN.md, AGENTS.md, CLAUDE.md, README.md, docs/**]
 - 2026-11-29: FERVOTV-8 A1 is an integration dependency owned by FERVOTV-9: NavigationUiTest and raw-mode/Leanback validation are explicitly assigned there. Commit 862c1bf already separates native TV from phone-forced-tv. Document the boundary here and ask the pipeline arbiter to verify it at wave integration; do not duplicate or merge sibling work.
 
 - 2026-11-29: FERVOTV-8 uses one debug/uiTest preference shared by Activity and targetContext, set before Composition by a launch extra; mode changes recreate Activity. Release ignores it. Device acceptance is outside this task.
+
+- 2026-11-29: Повторное REWORK A2 разрешает минимально дополнить choices runner волны 1 значением phone-forced-tv; прежнее решение оставить runner арбитру пересмотрено. Forwarding expectedMode и Make уже поддерживают строку без преобразований. Production-код FERVOTV-8 не переносится. Принятые Kotlin-тесты и compile не повторять: их код и контракт не меняются.
+
+- 2026-11-29: По A2 FERVOTV-9 применяет и восстанавливает tv-mode-override/forcedTv согласно уже опубликованному контракту FERVOTV-8. Input/MainActivity и runner не переносить из соседних веток; расширение --mode runner требует арбитража при мерже волны.
+
+- 2026-11-29: FERVOTV-9 добавляет lifecycle в существующий .uitest стенд. Activity/Compose остаются владельцами player; внешний runner владеет ADB/server и жёстким дедлайном. Режимы phone, tv и phone-forced-tv проверяются раздельно; отсутствующие контракты соседних задач фиксируются в .task/HUMAN.md.
 
 - 2026-11-29: W1 acceptance integrates only feature/FERVOTV-7 and feature/FERVOTV-6 after ancestry checks. Later waves and other feature branches remain outside this merge; publish only epic/FERVOTV-5.
 
