@@ -296,7 +296,7 @@ files: [PLAN.md, AGENTS.md, CLAUDE.md, README.md, docs/**, .task/HUMAN.md, .task
 - [x] Зафиксировать доступность телефона и готовность базы F10 для F15 {#knowledge-f15-adb-handoff}
   by: codex
   from: agent
-  tech: [отчёт F15](.task/REPORT.md); get-state=device, exit0/0.019s; база F15 2a95853, F10 HEAD af3452f после F12, F10 dirty, передача базы не подтверждена; сборок/методов 0, ожидание интеграции
+  tech: [отчёт F15](.task/REPORT.md); get-state=device, exit0/0.019s; база F15 2a95853, F10 HEAD af3452f после F12, F10 staged без unmerged-файлов, передача базы не подтверждена; сборок/методов 0, ожидание интеграции
 
 - [x] Backfill the component map from code, artifacts and recent Git history {#knowledge-backfill}
   by: codex
@@ -355,6 +355,8 @@ files: [PLAN.md, AGENTS.md, CLAUDE.md, README.md, docs/**, .task/HUMAN.md, .task
   tech: merge8951731 (F16@6759bc2), merge990149b (F15@f450813), оба --no-ff; объединены PLAN и отчёты, кодовых конфликтов нет; ancestry/содержимое тестов/сохранность записей/маркеры/diff PASS; новые тесты не запускались
 
 ## decisions
+
+- 2026-11-29: Оба ревью сняли замечание о ссылке; остаётся A2 device. В F10 больше нет unmerged-файлов, но интеграция ещё staged на af3452f, чистая база не передана. Сохраняем гейт F10 → F15, старую базу не запускаем.
 
 - 2026-11-29: По обоим ревью F15 доказательство ADB и ожидание базы хранятся в отслеживаемом .task/REPORT.md; ссылки на локальный неотслеживаемый handoff убрать. Проверки устройства по-прежнему ждут передачи базы F10.
 
