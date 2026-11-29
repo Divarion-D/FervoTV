@@ -39,10 +39,20 @@ files: [core/src/main/java/app/iptvplayer/core/db/**, core/src/main/java/app/ipt
 tech: the adaptive Compose shell in `app-tv` consumes home, search, guide and logo projections from `core`.
 needs: [ingestion, persistence]
 links: [playback, configuration]
-files: [core/src/main/java/app/iptvplayer/core/epg/**, core/src/main/java/app/iptvplayer/core/home/**, core/src/main/java/app/iptvplayer/core/search/**, core/src/main/java/app/iptvplayer/core/logos/**, app-tv/src/main/java/app/iptvplayer/MainActivity.kt, app-tv/src/main/java/app/iptvplayer/Input.kt, app-tv/src/main/java/app/iptvplayer/ui/HomeScreen.kt, app-tv/src/main/java/app/iptvplayer/ui/Live*.kt, app-tv/src/main/java/app/iptvplayer/ui/GuideGrid.kt, app-tv/src/main/java/app/iptvplayer/ui/LibraryScreen.kt, app-tv/src/main/java/app/iptvplayer/ui/SearchScreen.kt, app-tv/src/main/java/app/iptvplayer/ui/MoreScreen.kt, app-tv/src/main/java/app/iptvplayer/ui/VodPages.kt, app-tv/src/main/java/app/iptvplayer/ui/VodParts.kt, app-tv/src/main/java/app/iptvplayer/ui/Sections.kt, app-tv/src/main/java/app/iptvplayer/ui/ChannelLogo.kt, app-tv/src/main/res/**, app-tv/src/sharedUiTest/**, app-tv/src/testDebug/**, app-tv/src/androidTest/**]
+files: [core/src/main/java/app/iptvplayer/core/epg/**, core/src/main/java/app/iptvplayer/core/home/**, core/src/main/java/app/iptvplayer/core/search/**, core/src/main/java/app/iptvplayer/core/logos/**, app-tv/src/main/java/app/iptvplayer/MainActivity.kt, app-tv/src/main/java/app/iptvplayer/Input.kt, app-tv/src/main/java/app/iptvplayer/ui/HomeScreen.kt, app-tv/src/main/java/app/iptvplayer/ui/Live*.kt, app-tv/src/main/java/app/iptvplayer/ui/GuideGrid.kt, app-tv/src/main/java/app/iptvplayer/ui/LibraryScreen.kt, app-tv/src/main/java/app/iptvplayer/ui/SearchScreen.kt, app-tv/src/main/java/app/iptvplayer/ui/MoreScreen.kt, app-tv/src/main/java/app/iptvplayer/ui/VodPages.kt, app-tv/src/main/java/app/iptvplayer/ui/VodParts.kt, app-tv/src/main/java/app/iptvplayer/ui/Sections.kt, app-tv/src/main/java/app/iptvplayer/ui/ChannelLogo.kt, app-tv/src/main/res/**, app-tv/src/debug/**, app-tv/src/uiTest/**, app-tv/src/sharedUiTest/**, app-tv/src/testDebug/**, app-tv/src/androidTest/**]
 
 - [x] Route home, live TV, guide, VOD, search, favorites and history in one shell {#experience-route-sections}
   tech: `app-tv/src/main/java/app/iptvplayer/MainActivity.kt`; `ui/Sections.kt`; `ui/HomeScreen.kt`; `ui/LiveScreen.kt`; `ui/LibraryScreen.kt`; `ui/SearchScreen.kt`; `ui/MoreScreen.kt`
+- [x] Explain which navigation tests support forced TV on a phone {#experience-tv-override-review}
+  by: codex
+  from: agent
+  tech: src/debug/TV_MODE.md; A1 integration handoff in .task/HUMAN.md, NavigationUiTest belongs to FERVOTV-9
+
+- [x] Enable TV UI on a phone only for debug and UI tests {#experience-tv-override}
+  by: codex
+  from: roadmap
+  tech: Input.kt, MainActivity.kt, src/debug/TV_MODE.md and TvModeOverrideTest.kt; 8 host tests and compileUiTestKotlin passed; device/hardware not run
+
 - [x] Render remote-aware lists, grids, guide navigation and adaptive layouts {#experience-adaptive-navigation}
   tech: `app-tv/src/main/java/app/iptvplayer/Input.kt`; `ui/LiveParts.kt`; `ui/GuideGrid.kt`; `app-tv/src/testDebug/java/app/iptvplayer/LiveNavigationTest.kt`
 - [x] Show and toggle favorite channels across live surfaces {#experience-live-favorites}
@@ -169,6 +179,10 @@ files: [PLAN.md, AGENTS.md, CLAUDE.md, README.md, docs/**]
   tech: docs/spec/01-architecture.md; замечание A1 архитектурного ревью FERVOTV-7
 
 ## decisions
+
+- 2026-11-29: FERVOTV-8 A1 is an integration dependency owned by FERVOTV-9: NavigationUiTest and raw-mode/Leanback validation are explicitly assigned there. Commit 862c1bf already separates native TV from phone-forced-tv. Document the boundary here and ask the pipeline arbiter to verify it at wave integration; do not duplicate or merge sibling work.
+
+- 2026-11-29: FERVOTV-8 uses one debug/uiTest preference shared by Activity and targetContext, set before Composition by a launch extra; mode changes recreate Activity. Release ignores it. Device acceptance is outside this task.
 
 - 2026-11-29: W1 acceptance integrates only feature/FERVOTV-7 and feature/FERVOTV-6 after ancestry checks. Later waves and other feature branches remain outside this merge; publish only epic/FERVOTV-5.
 
