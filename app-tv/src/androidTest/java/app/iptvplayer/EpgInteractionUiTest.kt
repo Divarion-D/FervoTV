@@ -65,6 +65,7 @@ class EpgInteractionUiTest {
     private lateinit var channel: Channel
     private lateinit var boundChannel: Channel
     private val requests = CopyOnWriteArrayList<String>()
+    private val responses = CopyOnWriteArrayList<String>()
     private val serverErrors = CopyOnWriteArrayList<Throwable>()
     private val programmes = listOf(
         Programme(NOW - HOUR_MS / 2, NOW + HOUR_MS / 2, "Current bulletin", "Synthetic description"),
@@ -89,11 +90,17 @@ class EpgInteractionUiTest {
                     while (!input.readLine().isNullOrEmpty()) { }
                     requests += request
                     val error = request.contains("stream_id=43")
-                    val body = if (request.contains("/guide.xml")) xmltv() else """{"epg_listings":[]}"""
+                    val body = when {
+                        request.contains("/guide.xml") -> xmltv()
+                        // shortcut: fixed control ends in 2100; replace when LiveScreen accepts a test clock.
+                        request.contains("stream_id=44") -> """{"epg_listings":[{"title":"U2hvcnQgYnVsbGV0aW4=","start_timestamp":"1","stop_timestamp":"4102444800"}]}"""
+                        else -> """{"epg_listings":[]}"""
+                    }
                     val bytes = body.toByteArray(Charsets.UTF_8)
                     socket.getOutputStream().write(("HTTP/1.1 ${if (error) "503 Unavailable" else "200 OK"}\r\n" +
                         "Content-Length: ${bytes.size}\r\nConnection: close\r\n\r\n").toByteArray())
                     socket.getOutputStream().write(bytes)
+                    responses += request
                 }
             } catch (e: Exception) {
                 if (!server.isClosed) serverErrors += e
@@ -283,25 +290,47 @@ class EpgInteractionUiTest {
         val xtream = Source.Xtream(root, "synthetic", "synthetic")
         val empty = Channel("Empty short guide", "$root/empty", "Synthetic", key = "synthetic|42")
         val failed = Channel("Failed short guide", "$root/failed", "Synthetic", key = "synthetic|43")
-        PlaylistStore(db).import(xtream.cacheKey(), userKey = "synthetic") { it.channel(empty); it.channel(failed) }
-        io { repo.loadShortEpg(xtream, empty) }
-        val error = runCatching { io { repo.loadShortEpg(xtream, failed) } }.exceptionOrNull()
-        assertNotNull("503 must be reported to the caller", error)
-        assertTrue(error is app.iptvplayer.core.net.HttpException)
-        assertEquals(503, (error as app.iptvplayer.core.net.HttpException).code)
-        io { repo.loadShortEpg(xtream, empty); repo.loadShortEpg(xtream, failed) }
-        assertEquals(2, requests.count { it.contains("action=get_short_epg") && it.contains("limit=10") })
-        for (ch in listOf(empty, failed)) {
+        val populated = Channel("Populated short guide", "$root/populated", "Synthetic", key = "synthetic|44")
+        PlaylistStore(db).import(xtream.cacheKey(), userKey = "synthetic") {
+            it.channel(empty); it.channel(failed); it.channel(populated)
+        }
+        val settings = repo.settings.copy(preview = !fixture.tv, liveTiles = false)
+        val session = PlayerSession { ExoEngine(context) }.also { player = it }
+        mount { LiveScreen(repo, xtream, session, settings, true, null, {}) }
+
+        fun row(ch: Channel) = hasText(ch.name) and
+            SemanticsMatcher.keyIsDefined(androidx.compose.ui.semantics.SemanticsActions.OnLongClick)
+        fun select(ch: Channel, streamId: Int) {
+            compose.waitUntil(5000) { compose.onAllNodes(row(ch)).fetchSemanticsNodes().isNotEmpty() }
+            val node = compose.onNode(row(ch)).performScrollTo()
+            if (fixture.tv) {
+                node.performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.RequestFocus) { it() }
+                node.assertIsFocused()
+            } else node.performTouchInput { click() }
+            compose.waitUntil(5000) {
+                responses.any { it.contains("action=get_short_epg") && it.contains("stream_id=$streamId&") }
+            }
+        }
+        // A successful control must reach the screen: removing LiveScreen's request/read path must fail this test.
+        select(populated, 44)
+        compose.waitUntil(5000) {
+            compose.onAllNodes(row(populated) and hasText("Short bulletin")).fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNode(row(populated)).assertIsDisplayed()
+        for ((ch, id) in listOf(empty to 42, failed to 43)) {
+            select(ch, id)
+            compose.onNode(row(ch)).assertIsDisplayed()
+                .assert(hasText("Short bulletin").not())
+            if (fixture.tv) compose.onNodeWithText(context.getString(R.string.no_programme)).assertIsDisplayed()
             assertNull(EpgStore(db).binding(xtream.cacheKey(), ch.key)?.epgId)
             assertTrue(io { repo.schedule(xtream, ch.key, NOW - DAY, NOW + DAY) }.isEmpty())
         }
-        var selected by mutableStateOf(empty)
-        mount { DetailsPanel(item(selected), emptyList(), NOW, Modifier.fillMaxSize()) }
-        compose.onNodeWithText(empty.name).assertIsDisplayed()
-        compose.onNodeWithText(context.getString(R.string.no_programme)).assertIsDisplayed()
-        compose.runOnIdle { selected = failed }
-        compose.onNodeWithText(failed.name).assertIsDisplayed()
-        compose.onNodeWithText(context.getString(R.string.no_programme)).assertIsDisplayed()
+        // Only the cooldown check calls the repository directly, after the screen initiated both failed/empty requests.
+        io { repo.loadShortEpg(xtream, empty); repo.loadShortEpg(xtream, failed) }
+        assertEquals(3, requests.count { it.contains("action=get_short_epg") && it.contains("limit=10") })
+        for (id in 42..44) assertEquals(1, requests.count {
+            it.contains("action=get_short_epg") && it.contains("stream_id=$id&")
+        })
     }
 
     private companion object {

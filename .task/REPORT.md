@@ -9,7 +9,7 @@
 - gridNowGapAndNextDay: GuideGrid/GuideDetails, положение now на трети ширины; touch callback передачи/пустого промежутка или реальный DPAD с проверкой cursor/результата; следующий день и возврат now через общий GuideCursor.
 - guideHintsFollowRemoteAreaAndStayHiddenOnTouch: настоящий LiveScreen, подсказки области сетки, переход DPAD/Back, отсутствие TV-подсказок в touch.
 - manualBindingCancelLogoAndShiftSurviveRefresh: настоящий EpgBindingDialog, выбор/отмена без записи, ручная привязка и логотип/15 минут в UserStore; сдвиг канала важнее общего 60 минут; повторный XMLTV import сохраняет выбор; сброс возвращает пустую программу.
-- shortEpgEmptyAndErrorKeepNoProgrammeAndRespectCooldown: fake Xtream []/HTTP 503, тип/код ошибки, два запроса при повторных вызовах, отсутствие ложной привязки/программы и результат No programme в DetailsPanel.
+- shortEpgEmptyAndErrorKeepNoProgrammeAndRespectCooldown (rework A1): выбор каналов в настоящем LiveScreen через touch либо focus, экран сам инициирует fake Xtream запросы. Успешный контроль появляется в строке канала; []/503 не создают ложной привязки/программы, экран остаётся доступен, в TV-панели No programme. Проверка cooldown выполняется после запросов экрана: ровно по одному запросу для трёх каналов.
 
 Синтетический HTTP ServerSocket работает внутри instrumented процесса на Android loopback с динамическим портом; короткий XMLTV, 3 передачи, фиксированный epoch NOW=1800000000000, UTC в XMLTV. Реального интернета/аккаунтов/медиапотоков нет; ADB reverse не нужен и не создаётся. После сценария сервер закрывается, worker join ≤5 с с assert; Compose снимается, player release на UI-потоке, Activity завершается. BoundedDeviceRule отвечает за дедлайн и восстановление preferences/очистку .uitest после закрытия Activity. Singleton AppDb не закрывается.
 
@@ -31,4 +31,12 @@ Phone touch: BLOCKED. Phone forced-TV: BLOCKED. SDK adb devices -l вернул 
 
 ## Остаток приёмки
 
-Наличие исходного класса/компиляция не равны phone PASS. Управляемый now проверяется на production-компонентах; у LiveScreen отсутствует внедрение часов для сквозного ticker. Toolbar выбора дня/Now и все поверхности плеера EPG-006 не покрыты этими компонентными сценариями. Short EPG проверяет API + отображаемый результат, не автоматический запуск запроса при выборе в LiveScreen. Требуемое аппаратное выполнение и отсутствующий общий clock-контракт переданы арбитру в HUMAN.md; задача направляется только In Review.
+Наличие исходного класса/компиляция не равны phone PASS. Управляемый now проверяется на production-компонентах; у LiveScreen отсутствует внедрение часов для сквозного ticker. Toolbar выбора дня/Now и все поверхности плеера EPG-006 не покрыты этими компонентными сценариями. Rework A1 добавляет проверку автоматического запроса short EPG при выборе в LiveScreen и успешный контроль доставки до UI; её выполнение на телефоне ещё не подтверждено. Требуемое аппаратное выполнение и отсутствующий общий clock-контракт переданы арбитру в HUMAN.md; задача направляется только In Review.
+
+## Rework по двум ревью
+
+A1 исправлен в исходнике: удалён вызов DetailsPanel с подготовленным emptyList; запросы []/503 и успешного контроля запускает LiveScreen. Native touch использует строки с preview, forced-TV — фокус строки с отключённым playback. Прямые вызовы repo.loadShortEpg оставлены только для cooldown после запросов экрана. Источник successful control содержит фиксированный интервал 1970–2100, исключающий смену передачи во время сценария; ограничение подписано в коде.
+
+A2 остаётся BLOCKED: повторный SDK adb devices -l дал пустой список, десять device-прогонов не запускались. Действие для арбитра уже записано в HUMAN.md. Предсуществующие изменения конвейера (дополненный HUMAN.md и удалённый LESSONS-NEW.md) сохранены вне нового коммита.
+
+Проверка rework: та же единственная compile-команда выше, исходный HEAD 9994eeb8862b42bc8198a077785426e491defa08. Compile androidTest PASS, exit 0, elapsed 46.239 с; BUILD SUCCESSFUL in 45s (1 task executed, 40 up-to-date). Evidence: .gradle/scoped-check/run-tbx3vz86/output.log и result.json. Выполнено тестов 0, skipped tests 0 (компиляция без instrumentation). Runner live_descendants=[], cleanup_errors=[]; процесс завершён. Остальные принятые тесты не повторялись.
