@@ -143,7 +143,14 @@ files: [PLAN.md, AGENTS.md, CLAUDE.md, README.md, docs/**]
 - [x] Record release and device-acceptance boundaries separately from implementation {#knowledge-acceptance-records}
   tech: `docs/PRE_RELEASE.md`; `docs/P3_PLAYER_DEVICE_CHECKS.md`; `docs/P3_TV_DEVICE_CHECKS.md`
 
+- [~] Merge only W1 candidates into epic/FERVOTV-5 and publish the result {#knowledge-fervotv5-w1-merge}
+  by: codex
+  from: agent
+  tech: feature/FERVOTV-7 then feature/FERVOTV-6, separate --no-ff merges; preserve both plans and check runner integration
+
 ## decisions
+
+- 2026-11-29: W1 acceptance integrates only feature/FERVOTV-7 and feature/FERVOTV-6 after ancestry checks. Later waves and other feature branches remain outside this merge; publish only epic/FERVOTV-5.
 
 - 2026-11-09: LIVE-006 production behavior already exists in `LiveScreen.kt`, `LiveParts.kt`, settings and player-session handoff. This task will add focused regression coverage for delayed focus playback and stream reuse instead of duplicating the feature; DL-009 and physical-TV acceptance stay separate.
 
