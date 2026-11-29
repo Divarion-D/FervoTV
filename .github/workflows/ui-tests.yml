@@ -13,6 +13,7 @@ on:
       - gradle.properties
       - gradlew
       - Makefile
+      - tools/run-scoped-check.sh
   pull_request:
     paths:
       - app-tv/**
@@ -24,6 +25,7 @@ on:
       - gradle.properties
       - gradlew
       - Makefile
+      - tools/run-scoped-check.sh
   workflow_dispatch:
 
 permissions:
@@ -72,6 +74,9 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
 
+      - name: Build isolated UI APKs (12 minute deadline)
+        run: make test-ui-build CHECK_DEADLINE=720
+
       - name: Run UI tests
         uses: reactivecircus/android-emulator-runner@v2
         with:
@@ -81,7 +86,11 @@ jobs:
           profile: ${{ matrix.profile }}
           disable-animations: true
           emulator-options: -no-snapshot -no-window -noaudio -no-boot-anim -gpu swiftshader_indirect
-          script: ANDROID_SERIAL=emulator-5554 make test-ui-device TEST_ARGS="-Pandroid.testInstrumentationRunnerArguments.expectedMode=${{ matrix.mode }} -Pandroid.testInstrumentationRunnerArguments.class=app.iptvplayer.NavigationUiTest,app.iptvplayer.LiveGuideUiTest,app.iptvplayer.LibrarySearchHistoryUiTest,app.iptvplayer.SettingsUiTest"
+          script: |
+            ANDROID_SERIAL=emulator-5554 make test-ui-device DEVICE_DEADLINE=300 DEVICE_MODE=${{ matrix.mode }} TEST_FILTER=app.iptvplayer.NavigationUiTest#navigatesWithTheDeviceInputMode
+            ANDROID_SERIAL=emulator-5554 make test-ui-device DEVICE_DEADLINE=300 DEVICE_MODE=${{ matrix.mode }} TEST_FILTER=app.iptvplayer.LiveGuideUiTest#switchesBetweenLiveAndGuideWithTheDeviceInputMode
+            ANDROID_SERIAL=emulator-5554 make test-ui-device DEVICE_DEADLINE=300 DEVICE_MODE=${{ matrix.mode }} TEST_FILTER=app.iptvplayer.LibrarySearchHistoryUiTest#opensLibrarySearchAndHistoryWithTheDeviceInputMode
+            ANDROID_SERIAL=emulator-5554 make test-ui-device DEVICE_DEADLINE=300 DEVICE_MODE=${{ matrix.mode }} TEST_FILTER=app.iptvplayer.SettingsUiTest#opensSettingsAndReturnsWithTheDeviceInputMode
 
       - name: UI test artifacts
         if: always()
@@ -91,5 +100,5 @@ jobs:
           if-no-files-found: warn
           retention-days: 14
           path: |
-            app-tv/build/outputs/androidTest-results/connected/
-            app-tv/build/reports/androidTests/connected/
+            .gradle/scoped-check/
+          include-hidden-files: true

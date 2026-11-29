@@ -104,7 +104,7 @@ files: [core/src/main/java/app/iptvplayer/core/Defaults.kt, core/src/main/java/a
 tech: Gradle includes only `core` and the universal `app-tv`; Make and GitHub Actions build, test, sign and verify that APK.
 needs: [playback, configuration]
 links: [media-lab, knowledge]
-files: [settings.gradle.kts, build.gradle.kts, core/build.gradle.kts, app-tv/build.gradle.kts, gradle.properties, gradle/**, gradlew, gradlew.bat, Makefile, .github/workflows/**, app-tv/src/main/AndroidManifest.xml]
+files: [settings.gradle.kts, build.gradle.kts, core/build.gradle.kts, app-tv/build.gradle.kts, gradle.properties, gradle/**, gradlew, gradlew.bat, Makefile, tools/run-scoped-check.sh, tools/tests/test_scoped_check.py, .github/workflows/**, app-tv/src/main/AndroidManifest.xml]
 
 - [x] Assemble phone, tablet and TV support from the single `app-tv` module {#delivery-universal-app}
   tech: `settings.gradle.kts` includes `:core` and `:app-tv`; `app-tv/build.gradle.kts`; `app-tv/src/main/AndroidManifest.xml`
@@ -117,6 +117,11 @@ files: [settings.gradle.kts, build.gradle.kts, core/build.gradle.kts, app-tv/bui
 - [x] Expose safe host and device UI-test commands through Make {#delivery-ui-test-commands}
   by: codex
   tech: `Makefile` targets `test-ui-host`, `test-ui-build` and `test-ui-device`; device execution rejects a missing `ANDROID_SERIAL`
+
+- [x] Bound checks across worktrees and clean up only owned processes {#delivery-bounded-checks}
+  by: codex
+  from: roadmap
+  tech: shared host and serial locks, deadlines, JVM budgets, scoped Make and CI entrypoints; 6 fake-process tests plus the clean/evidence regression passed; Gradle/device checks not run
 
 ## Exercise media compatibility locally {#media-lab}
 
@@ -144,6 +149,8 @@ files: [PLAN.md, AGENTS.md, CLAUDE.md, README.md, docs/**]
   tech: `docs/PRE_RELEASE.md`; `docs/P3_PLAYER_DEVICE_CHECKS.md`; `docs/P3_TV_DEVICE_CHECKS.md`
 
 ## decisions
+
+- 2026-11-29: FERVOTV-6 adds one Linux runner to existing Make commands; device execution installs prebuilt isolated APKs and runs one method without Gradle. Keep broad human/CI commands, bound each invocation, and preserve Gradle 1g/core 256m. docs/TESTING.md is absent and requires pipeline arbitration.
 
 - 2026-11-09: LIVE-006 production behavior already exists in `LiveScreen.kt`, `LiveParts.kt`, settings and player-session handoff. This task will add focused regression coverage for delayed focus playback and stream reuse instead of duplicating the feature; DL-009 and physical-TV acceptance stay separate.
 

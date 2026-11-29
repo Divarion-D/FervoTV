@@ -6,7 +6,14 @@ ANDROID_HOME ?= $(HOME)/Android/Sdk
 export JAVA_HOME ANDROID_HOME
 export PATH := $(JAVA_HOME)/bin:$(PATH)
 
-GRADLE    := ./gradlew --no-daemon --max-workers=2 -Dkotlin.compiler.execution.strategy=in-process --console=plain
+GRADLE    := ./gradlew --no-daemon --max-workers=1 -Pkotlin.compiler.execution.strategy=in-process --console=plain
+# Scoped checks require TEST_FILTER; broad human commands explicitly use all.
+CHECK_DEADLINE ?= 720
+DEVICE_DEADLINE ?= 300
+TEST_FILTER ?=
+DEVICE_MODE ?=
+SCOPED = tools/run-scoped-check.sh --deadline $(CHECK_DEADLINE)
+HOST = $(SCOPED) --filter all --
 TEST_ARGS ?=
 ADB       := $(ANDROID_HOME)/platform-tools/adb
 APKSIGNER  = $(lastword $(sort $(wildcard $(ANDROID_HOME)/build-tools/*/apksigner)))
@@ -38,56 +45,56 @@ local.properties:
 # --- Тесты и проверки ---
 
 test: local.properties ## Все unit-тесты (debug и release, все модули)
-	$(GRADLE) test
+	$(HOST) $(GRADLE) test
 
 test-fast: local.properties ## Unit-тесты только ядра, debug — быстрый прогон
-	$(GRADLE) :core:testDebugUnitTest $(TEST_ARGS)
+	$(SCOPED) --filter "$(TEST_FILTER)" -- $(GRADLE) :core:testDebugUnitTest --tests "$(TEST_FILTER)" $(TEST_ARGS)
 
 test-ui: test-ui-host ## Совместимый псевдоним для test-ui-host
 
 test-ui-host: local.properties ## Host UI-тесты универсального app-tv, debug
-	$(GRADLE) :app-tv:testDebugUnitTest $(TEST_ARGS)
+	$(SCOPED) --filter "$(TEST_FILTER)" -- $(GRADLE) :app-tv:testDebugUnitTest --tests "$(TEST_FILTER)" $(TEST_ARGS)
 
 test-ui-build: local.properties ## Собрать изолированное .uitest-приложение и instrumentation APK без устройства
-	$(GRADLE) :app-tv:assembleUiTest :app-tv:assembleUiTestAndroidTest $(TEST_ARGS)
+	$(HOST) $(GRADLE) :app-tv:assembleUiTest :app-tv:assembleUiTestAndroidTest $(TEST_ARGS)
 
-test-ui-device: local.properties ## UI-тесты изолированного .uitest-приложения на выбранном устройстве
+test-ui-device: ## Один Class#method из TEST_FILTER, готовые APK; сначала test-ui-build
 	@test -n "$(strip $(ANDROID_SERIAL))" || { echo "Укажите устройство: make test-ui-device ANDROID_SERIAL=<serial>"; exit 2; }
-	ANDROID_SERIAL="$(ANDROID_SERIAL)" $(GRADLE) :app-tv:connectedUiTestAndroidTest $(TEST_ARGS)
+	ANDROID_SERIAL="$(ANDROID_SERIAL)" ADB="$(ADB)" tools/run-scoped-check.sh --kind device --deadline $(DEVICE_DEADLINE) --filter "$(TEST_FILTER)" $(if $(DEVICE_MODE),--mode $(DEVICE_MODE))
 
 lint: local.properties ## Lint всех модулей
-	$(GRADLE) lint
+	$(HOST) $(GRADLE) lint
 
 check: local.properties ## То же, что CI на каждый коммит: тесты + lint + debug-сборка
-	$(GRADLE) testDebugUnitTest lintDebug assembleDebug
+	$(HOST) $(GRADLE) testDebugUnitTest lintDebug assembleDebug
 
 test-media-fixtures: ## Тесты медиастенда с реальным кодированием и HTTP (нужны ffmpeg и ffprobe)
-	python3 -m unittest discover -s tools/tests -v
+	$(SCOPED) --kind media --filter all -- python3 -m unittest discover -s tools/tests -p 'test_media*.py' -v
 
 media-fixtures: ## Постоянный набор форматов видео, аудио и субтитров для проверок
-	python3 tools/media-fixtures.py --reuse-existing
+	$(SCOPED) --kind media --filter finite-fixtures -- python3 tools/media-fixtures.py --reuse-existing
 
 media-serve: media-fixtures ## HTTP-медиастенд с Range, MIME и проверкой заголовков (порт 8765)
-	python3 tools/media-test-server.py --bind $(MEDIA_BIND) --port $(MEDIA_PORT)
+	$(SCOPED) --kind media --filter http-fixtures -- python3 tools/media-test-server.py --bind $(MEDIA_BIND) --port $(MEDIA_PORT)
 
 ffmpeg-audio: ## Пересобрать Media3 FFmpeg AAR (NDK r26b, LGPL audio decoders)
-	tools/build-media3-ffmpeg.sh
+	$(HOST) tools/build-media3-ffmpeg.sh
 
 # --- Сборки ---
 
 debug: local.properties ## Универсальный debug APK для TV и телефонов
-	$(GRADLE) :app-tv:assembleDebug
+	$(HOST) $(GRADLE) :app-tv:assembleDebug
 	@ls -lh $(APK_DEBUG)
 
 release: local.properties ## Подписанный универсальный release APK → dist/
-	$(GRADLE) :app-tv:assembleRelease
+	$(HOST) $(GRADLE) :app-tv:assembleRelease
 	@test -f $(APK_RELEASE) || { echo "Нет подписанного APK: настройте ключ (README → «Ключ подписи»)"; exit 1; }
 	@mkdir -p $(DIST)
 	cp $(APK_RELEASE) $(DIST)/FervoTV-$(VERSION).apk
 	@ls -lh $(DIST)/*.apk
 
 bundle: local.properties ## AAB для Google Play (app-tv) → dist/
-	$(GRADLE) :app-tv:bundleRelease
+	$(HOST) $(GRADLE) :app-tv:bundleRelease
 	@mkdir -p $(DIST)
 	cp app-tv/build/outputs/bundle/release/app-tv-release.aab $(DIST)/FervoTV-$(VERSION).aab
 	@ls -lh $(DIST)/*.aab
@@ -95,7 +102,7 @@ bundle: local.properties ## AAB для Google Play (app-tv) → dist/
 dist: release bundle verify ## APK + AAB + проверка подписи → dist/
 
 ci-release: local.properties ## Как release.yml: тесты, lint, APK, проверка подписи → dist/
-	$(GRADLE) testReleaseUnitTest lintRelease
+	$(HOST) $(GRADLE) testReleaseUnitTest lintRelease
 	$(MAKE) release
 	$(MAKE) verify
 
@@ -112,7 +119,7 @@ install: release ## Собрать и поставить release на устро
 	$(ADB) install -r $(APK_RELEASE)
 
 install-debug: local.properties ## Собрать и поставить debug — отдельное приложение «Fervo TV debug» рядом с release
-	$(GRADLE) :app-tv:assembleDebug
+	$(HOST) $(GRADLE) :app-tv:assembleDebug
 	$(ADB) install -r $(APK_DEBUG)
 
 uninstall: ## Удалить приложение с устройства (вместе с данными!)
@@ -130,5 +137,5 @@ run-debug: ## Запустить debug-приложение на устройс�
 # --- Уборка ---
 
 clean: ## Удалить результаты сборки и dist/ (на NTFS gradle clean иногда не может удалить lint-cache — это не страшно)
-	-$(GRADLE) clean
+	-$(HOST) $(GRADLE) clean
 	rm -rf $(DIST)
