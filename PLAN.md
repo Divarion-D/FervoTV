@@ -145,6 +145,26 @@ files: [core/src/main/java/app/iptvplayer/core/epg/**, core/src/main/java/app/ip
 - [ ] Провести управляемое время через Activity и экран эфира {#experience-live-clock-contract}
   tech: Владелец — интегратор/финализатор FERVOTV-10. Реальный Activity/LiveScreen и пользовательские Day/Now должны работать с контролируемым временем; компонентный now в DetailsPanel критерия не закрывает. F16 владеет только EpgInteractionUiTest, без production/общих fixtures. Device F16 эскалирован: ADB пуст; сквозной phone PASS не подтверждён. Реализация и проверки сейчас не назначены.
 
+- [x] Добавить отдельные сценарии взаимодействия с EPG {#experience-epg-interaction-device}
+  by: codex
+  from: roadmap
+  tech: EpgInteractionUiTest.kt; 5 методов: контролируемое время, сетка, binding/logo/shift, short EPG и подсказки LiveScreen; compileUiTestAndroidTestKotlin PASS, exit 0, 253.905 с, cleanup чистый; выполненных тестов 0, устройство отсутствует
+
+- [!] Подтвердить EPG на телефоне в touch и forced-TV {#experience-epg-interaction-phone}
+  by: codex
+  from: roadmap
+  tech: ADB devices пуст; 5 методов × 2 режима не запущены; сквозной ticker/toolbar вне подтверждённого покрытия, .task/HUMAN.md
+
+- [x] Проверить short EPG через выбор канала в эфире {#experience-short-epg-screen}
+  by: codex
+  from: agent
+  tech: Rework A1; EpgInteractionUiTest; добавлены assertions LiveScreen → HTTP → UI с успешным контролем; compile PASS, exit 0, 46.239 с, cleanup чистый; A2 phone BLOCKED
+
+- [x] Отличать ошибку HTTP от пустой программы в тесте {#experience-short-epg-http-error}
+  by: codex
+  from: agent
+  tech: EpgInteractionUiTest; assertions типа/кода HttpException(503) и второго HTTP-запроса после cooldown; compile PASS, exit 0, 48.024 с, cleanup чистый; device BLOCKED
+
 ## Play streams across supported formats {#playback}
 
 tech: `PlaybackEngine` and `PlayerSession` isolate the Compose controls from the Media3 `ExoEngine` and its bundled FFmpeg audio renderer.
@@ -327,6 +347,12 @@ files: [PLAN.md, AGENTS.md, CLAUDE.md, README.md, docs/**]
 
 
 - 2026-11-29: Арбитр назначил только оставшиеся host-проверки F13 на aa0ced5. До нагрузки проверен свободный host-lock. Удалённый REPORT восстановлен из сохранённого журнала F13 01a227b5-9fa4-74e2-a885-35d5ad3f9c04: compile --offline, deadline720 и отдельные targeted core/UI. При busy/failure остановиться; F11/HTTP disconnect/вход из настроек остаются прежними остатками.
+
+- 2026-11-29: Rework FERVOTV-16 по двум ревью: после assertions cooldown отдельно проверить HttpException(503) на новом Repository с тем же fixture/db; instance-local cooldown не должен подавлять контрольный HTTP-запрос. UI-сценарий сохранить, production не менять.
+
+- 2026-11-29: Rework FERVOTV-16 A1: short EPG проверять выбором каналов в настоящем LiveScreen; добавить успешный ответ как контроль передачи данных до UI, затем []/503. Production и общие fixtures не менять. A2: ADB по-прежнему без устройств.
+
+- 2026-11-29: FERVOTV-16 добавляет только отдельный instrumentation-класс и отчёт. Переиспользует BoundedDeviceRule и production-компоненты с явным now; LiveScreen не имеет clock injection, автоматический ticker всей Activity не подменять. SDK ADB доступен, список устройств пуст: phone touch/forced-TV BLOCKED.
 
 - 2026-11-29: По прямому назначению владельца влить только недостающие W2 feature/FERVOTV-14@217e97c и feature/FERVOTV-13@3e96b1e в epic/FERVOTV-10. Обе ancestor exit1. Сначала сохранить незакоммиченную запись фактического PASS F12, затем выполнить два --no-ff, объединить планы и push только эпики. Ветки F15/F16 и прочие не менять; тестовую приёмку повторяет конвейер.
 
