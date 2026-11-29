@@ -148,9 +148,24 @@ files: [PLAN.md, AGENTS.md, CLAUDE.md, README.md, docs/**]
   from: agent
   tech: feature/FERVOTV-7 then feature/FERVOTV-6, separate --no-ff merges; preserve both plans and check runner integration
 
+- [x] Сверить 128 функций P0–P3 с main и историческими worktree {#knowledge-p0p3-audit}
+  by: codex
+  from: roadmap
+  tech: docs/P0_P3_BACKLOG.md и спецификации; код и device acceptance не меняются
+
+- [x] Согласовать число модулей в архитектурной спецификации {#knowledge-p0p3-modules}
+  by: codex
+  from: agent
+  tech: docs/spec/01-architecture.md; замечание A1 архитектурного ревью FERVOTV-7
+
 ## decisions
 
 - 2026-11-29: W1 acceptance integrates only feature/FERVOTV-7 and feature/FERVOTV-6 after ancestry checks. Later waves and other feature branches remain outside this merge; publish only epic/FERVOTV-5.
+
+
+- 2026-11-29: По A1 ревью FERVOTV-7 уточнить связанный контракт docs/spec/01-architecture.md: два действующих модуля, engine-mpv только проектируется. Код и сборка не меняются.
+
+- 2026-11-29: FERVOTV-7 фиксирует реализацию на cc03288 отдельно от приёмки; старые worktree читаются без переноса изменений. Отсутствующий docs/TESTING.md принадлежит runner соседней задачи и не создаётся здесь.
 
 - 2026-11-09: LIVE-006 production behavior already exists in `LiveScreen.kt`, `LiveParts.kt`, settings and player-session handoff. This task will add focused regression coverage for delayed focus playback and stream reuse instead of duplicating the feature; DL-009 and physical-TV acceptance stay separate.
 
