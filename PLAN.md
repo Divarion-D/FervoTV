@@ -44,7 +44,17 @@ files: [core/src/main/java/app/iptvplayer/core/db/**, core/src/main/java/app/ipt
 tech: the adaptive Compose shell in `app-tv` consumes home, search, guide and logo projections from `core`.
 needs: [ingestion, persistence]
 links: [playback, configuration]
+
 files: [core/src/main/java/app/iptvplayer/core/epg/**, core/src/main/java/app/iptvplayer/core/home/**, core/src/main/java/app/iptvplayer/core/search/**, core/src/main/java/app/iptvplayer/core/logos/**, app-tv/src/main/java/app/iptvplayer/MainActivity.kt, app-tv/src/main/java/app/iptvplayer/Input.kt, app-tv/src/main/java/app/iptvplayer/ui/HomeScreen.kt, app-tv/src/main/java/app/iptvplayer/ui/Live*.kt, app-tv/src/main/java/app/iptvplayer/ui/ReorderMode.kt, app-tv/src/main/java/app/iptvplayer/ui/GuideGrid.kt, app-tv/src/main/java/app/iptvplayer/ui/EpgBinding.kt, app-tv/src/main/java/app/iptvplayer/ui/LibraryScreen.kt, app-tv/src/main/java/app/iptvplayer/ui/SearchScreen.kt, app-tv/src/main/java/app/iptvplayer/ui/MoreScreen.kt, app-tv/src/main/java/app/iptvplayer/ui/VodPages.kt, app-tv/src/main/java/app/iptvplayer/ui/VodParts.kt, app-tv/src/main/java/app/iptvplayer/ui/Sections.kt, app-tv/src/main/java/app/iptvplayer/ui/ChannelLogo.kt, app-tv/src/main/res/**, app-tv/src/debug/**, app-tv/src/uiTest/**, app-tv/src/sharedUiTest/**, app-tv/src/testDebug/**, app-tv/src/androidTest/**]
+
+- [x] Дополнить телефонные маршруты эфира поиском, обновлением и пультовым вводом {#experience-f15-routes}
+  by: codex
+  from: roadmap
+  tech: FERVOTV-15; только NavigationUiTest, LiveGuideUiTest, LiveRefreshUiTest; native touch и phone-forced-tv отдельно
+- [!] Подтвердить новые маршруты ограниченными запусками на телефоне {#experience-f15-checks}
+  by: codex
+  from: roadmap
+  tech: FERVOTV-15 rework: A1 UI refresh через Settings вместо прямого repo.load; compileUiTestAndroidTestKotlin PASS exit0/201.144s, run-c8efgkv4; A1 снято повторным ревью; A2 phone/forced-TV BLOCKED (ADB devices повторно пуст); runner cleanup чистый; .task/REPORT.md и HUMAN.md
 
 - [x] Route home, live TV, guide, VOD, search, favorites and history in one shell {#experience-route-sections}
   tech: `app-tv/src/main/java/app/iptvplayer/MainActivity.kt`; `ui/Sections.kt`; `ui/HomeScreen.kt`; `ui/LiveScreen.kt`; `ui/LibraryScreen.kt`; `ui/SearchScreen.kt`; `ui/MoreScreen.kt`
@@ -353,6 +363,12 @@ files: [PLAN.md, AGENTS.md, CLAUDE.md, README.md, docs/**]
 - 2026-11-29: Rework FERVOTV-16 A1: short EPG проверять выбором каналов в настоящем LiveScreen; добавить успешный ответ как контроль передачи данных до UI, затем []/503. Production и общие fixtures не менять. A2: ADB по-прежнему без устройств.
 
 - 2026-11-29: FERVOTV-16 добавляет только отдельный instrumentation-класс и отчёт. Переиспользует BoundedDeviceRule и production-компоненты с явным now; LiveScreen не имеет clock injection, автоматический ticker всей Activity не подменять. SDK ADB доступен, список устройств пуст: phone touch/forced-TV BLOCKED.
+
+- 2026-11-29: Повторное ревью FERVOTV-15 сняло A1; остался только A2 (device). ADB devices вновь пуст, телефонные проверки BLOCKED. Код и ранее скомпилированный контракт не меняются, Gradle повторно не запускать; арбитру передать внешнюю зависимость в HUMAN.md.
+
+- 2026-11-29: Rework FERVOTV-15 A1: обновление в LiveRefreshUiTest запускать через More → Settings → Playlist → Update, проверять экранный результат успеха/503 и возвращаться к сохранённому списку; прямой repo.load допустим только для подготовки fixture. A2 требует реального ADB-телефона.
+
+- 2026-11-29: FERVOTV-15 расширяет только три разрешённых instrumentation-класса; общий fixture/rule и production не меняются. Недоступные контракты и воспроизведённые production-дефекты передаются арбитру. docs/TESTING.md читается из основного checkout, где он существует.
 
 - 2026-11-29: По прямому назначению владельца влить только недостающие W2 feature/FERVOTV-14@217e97c и feature/FERVOTV-13@3e96b1e в epic/FERVOTV-10. Обе ancestor exit1. Сначала сохранить незакоммиченную запись фактического PASS F12, затем выполнить два --no-ff, объединить планы и push только эпики. Ветки F15/F16 и прочие не менять; тестовую приёмку повторяет конвейер.
 
