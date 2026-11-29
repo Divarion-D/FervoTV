@@ -24,6 +24,8 @@ import app.iptvplayer.core.model.PlaylistRefresh
 import app.iptvplayer.core.model.Settings
 import app.iptvplayer.ui.AppTheme
 import app.iptvplayer.ui.SettingsScreen
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -59,6 +61,9 @@ class EpgSettingsUiTest {
     private val blockSave = AtomicBoolean(false)
     private val saveStarted = CountDownLatch(1)
     private val releaseSave = CountDownLatch(1)
+    private val releaseResponse = CountDownLatch(1)
+    @Volatile private var refreshCompleted = false
+    @Volatile private var refreshCancelled = false
     @Volatile private var parentSaving = false
     @Volatile private var scheduleRuns = 0
     @Volatile private var scheduleWait: Long? = Long.MIN_VALUE
@@ -82,6 +87,7 @@ class EpgSettingsUiTest {
 
     @After fun cleanup() {
         releaseSave.countDown()
+        releaseResponse.countDown()
         server?.close()
         serverThread?.join(5000)
         assertFalse(serverThread?.isAlive == true)
@@ -93,9 +99,20 @@ class EpgSettingsUiTest {
     private fun rows() = runBlocking { repo.epgSources().first() }
     private fun text(id: Int) = compose.activity.getString(id)
     private fun click(id: Int) = compose.onNodeWithText(text(id)).performScrollTo().performClick()
-    private fun open(repository: Repository? = repo, watchSchedule: Boolean = false) {
+    private fun open(repository: Repository? = repo, watchSchedule: Boolean = false, runSchedule: Boolean = false) {
         compose.setContent {
             AppTheme {
+                if (runSchedule) LaunchedEffect(repo) {
+                    runEpgSchedule(repo, flowOf(true)) {
+                        try {
+                            repo.refreshDueEpg()
+                            refreshCompleted = true
+                        } catch (e: CancellationException) {
+                            refreshCancelled = true
+                            throw e
+                        }
+                    }
+                }
                 if (watchSchedule) {
                     val sources by remember(repo) { repo.epgSources() }.collectAsState(initial = emptyList())
                     SideEffect { observedAttempt = sources.singleOrNull()?.attemptAt }
@@ -143,6 +160,48 @@ class EpgSettingsUiTest {
         compose.onNode(hasText(text(R.string.epg_settings_delete)) and hasClickAction() and hasAnyAncestor(isDialog())).performClick()
         compose.onAllNodes(isDialog()).assertCountEquals(0)
         awaitSources(0)
+    }
+
+    @Test fun changingScheduleDuringImportKeepsDownloadRunning() {
+        val listener = ServerSocket(0, 1, InetAddress.getByName("127.0.0.1")).also { server = it }
+        val started = CountDownLatch(1)
+        val prefix = "<tv>"
+        val suffix = "<channel id=\"demo\"><display-name>Demo</display-name></channel></tv>"
+        serverThread = Thread({
+            try {
+                listener.accept().use { socket ->
+                    socket.soTimeout = 5000
+                    val reader = socket.getInputStream().bufferedReader()
+                    while (!reader.readLine().isNullOrEmpty()) { }
+                    val output = socket.getOutputStream()
+                    output.write(("HTTP/1.1 200 OK\r\nContent-Length: ${(prefix + suffix).toByteArray().size}\r\nConnection: close\r\n\r\n" + prefix).toByteArray())
+                    output.flush()
+                    started.countDown()
+                    check(releaseResponse.await(30, TimeUnit.SECONDS))
+                    output.write(suffix.toByteArray())
+                    output.flush()
+                }
+            } catch (e: IOException) {
+                if (!listener.isClosed) throw e
+            }
+        }, "epg-slow-import-fixture").apply { isDaemon = true; start() }
+        runBlocking { repo.addEpgSource("http://127.0.0.1:${listener.localPort}/guide") }
+        open(runSchedule = true)
+        try {
+            compose.waitUntil(5000) { started.count == 0L }
+            click(R.string.epg_settings_edit)
+            click(R.string.epg_settings_schedule)
+            compose.onNodeWithText(text(R.string.refresh_weekly)).performScrollTo().performClick()
+            click(R.string.epg_settings_save)
+            compose.waitUntil(5000) { rows().single().refresh == PlaylistRefresh.WEEKLY && !parentSaving }
+            assertFalse(refreshCancelled)
+            assertFalse(refreshCompleted)
+        } finally {
+            releaseResponse.countDown()
+        }
+        compose.waitUntil(5000) { refreshCompleted && rows().single().savedAt != null }
+        assertFalse(refreshCancelled)
+        assertTrue(rows().single().status!!.startsWith("ok "))
     }
 
     @Test fun changingManualScheduleRestartsEffectWithoutImportStatusRestarts() {

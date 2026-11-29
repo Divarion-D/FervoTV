@@ -129,10 +129,10 @@ files: [core/src/main/java/app/iptvplayer/core/Defaults.kt, core/src/main/java/a
   from: roadmap
   tech: Общий repo подключён в MainActivity, ключ планировщика id/refresh/refreshDays, атомарное сохранение в EpgStore; назначенные host-проверки PASS, device/hardware не запускались
 
-- [x] Проверить настройки XMLTV на синтетическом Repository {#configuration-epg-checks}
+- [!] Проверить настройки XMLTV на синтетическом Repository {#configuration-epg-checks}
   by: codex
   from: agent
-  tech: Арбитражный rework: compileDebugKotlin PASS; core-метод 1/1, UI-методы 3/3 с учётом точечного повтора fixture; skip 0, cleanup чистый; прежние успешные сценарии не повторялись; .task/REPORT.md
+  tech: Предыдущие PASS относятся к 7683f72; новый scheduler не скомпилирован/не выполнен: run-ihcad9fq exit124 на host-lock, tests0, cleanup чистый. Автоповтор запрещён; .task/HUMAN.md
 
 - [x] Подготовить редактор XMLTV и общие настройки телегида {#configuration-epg-ui}
   by: codex
@@ -152,6 +152,11 @@ files: [core/src/main/java/app/iptvplayer/core/Defaults.kt, core/src/main/java/a
   by: codex
   from: agent
   tech: A2 закрыт: SettingsScreen передаёт saving в MainActivity, close/нижняя навигация заблокированы на время save; host подтвердил передачу true/false, phone/device не запускались
+
+- [!] Завершать загрузку телегида при изменении расписания {#configuration-epg-schedule-import}
+  by: codex
+  from: agent
+  tech: A2 реализован: один effect по ready, cancellable flow только для ожидания, import после first(); новый slow-HTTP тест. Проверка BLOCKED: lock timeout 30.032s/exit124, Gradle не запускался; .task/HUMAN.md
 
 ## Build and ship one universal Android app {#delivery}
 
@@ -233,6 +238,8 @@ files: [PLAN.md, AGENTS.md, CLAUDE.md, README.md, docs/**]
   tech: FERVOTV-8 already merged; FERVOTV-9 merged with --no-ff; both plans preserved; 9 runner tests, fake-ADB forced-TV forwarding, shell syntax and Make dry-run passed; Gradle/device acceptance not run
 
 ## decisions
+
+- 2026-11-29: A2 последнего ревью: изменения расписания должны будить только ожидание, не отменять текущий XMLTV import. MainActivity сохраняет один structured scheduler effect по ready, ожидание следит за ключом источников. Проверить новый сценарий медленного синтетического HTTP import и прежнюю регрессию ключа; принятые CRUD/core не повторять.
 
 - 2026-11-29: Арбитр расширил scope FERVOTV-12 на MainActivity (repo, ключ расписания), EpgStore и его targeted-тест. Сохранить настройки с чтением актуальной строки внутри существующей транзакции/rebind, не менять Repository/схему. A2 закрыть передачей saving в Activity и guard нижней навигации. Выполнить только назначенные core-метод и три UI-метода.
 

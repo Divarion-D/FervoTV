@@ -94,6 +94,11 @@ import app.iptvplayer.core.update.AppRelease
 import app.iptvplayer.core.update.checkLatestRelease
 import app.iptvplayer.core.net.httpStream
 import androidx.compose.runtime.collectAsState
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -114,6 +119,24 @@ internal fun shouldOfferContinueInBackground(source: Source, state: LibraryState
     source is Source.Xtream && state is LibraryState.Running
 
 internal fun epgScheduleKey(sources: List<EpgSource>) = sources.map { Triple(it.id, it.refresh, it.refreshDays) }
+
+@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+internal suspend fun runEpgSchedule(repo: Repository, online: Flow<Boolean>, refresh: suspend () -> Unit) {
+    while (true) {
+        combine(repo.epgSources().map(::epgScheduleKey).distinctUntilChanged(), online) { _, connected -> connected }
+            .transformLatest { connected ->
+                if (connected) {
+                    val wait = repo.epgWaitMs()
+                    if (wait != null) {
+                        if (wait > 0) delay(wait)
+                        emit(Unit)
+                    }
+                }
+            }.first()
+        // Schedule changes cancel the wait, never an import already in progress.
+        refresh()
+    }
+}
 
 class MainActivity : ComponentActivity() {
     private var currentPlayer: PlayerSession? = null
@@ -486,17 +509,9 @@ private fun App(repo: Repository, onLanguage: (String) -> Unit, onPlayer: (Playe
     }
 
     // Guide sources on their schedule (EPG-003), new ones right away; without network it waits for it.
-    val epgIds by remember { repo.epgSources() }.collectAsState(initial = emptyList())
-    val epgKey = epgScheduleKey(epgIds)
-    LaunchedEffect(ready, epgKey) {
-        if (!ready || epgKey.isEmpty()) return@LaunchedEffect
-        while (true) {
-            val wait = repo.epgWaitMs() ?: return@LaunchedEffect
-            if (wait > 0) {
-                delay(wait)
-                continue
-            }
-            onlineFlow.first { it }
+    LaunchedEffect(ready) {
+        if (!ready) return@LaunchedEffect
+        runEpgSchedule(repo, onlineFlow) {
             task = BgTask(ctx.getString(R.string.task_epg))
             val failed = try {
                 repo.refreshDueEpg().isNotEmpty()
