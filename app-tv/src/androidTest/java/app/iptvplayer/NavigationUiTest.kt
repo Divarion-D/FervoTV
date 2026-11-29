@@ -1,7 +1,5 @@
 package app.iptvplayer
 
-import android.content.Context
-import android.content.pm.PackageManager
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -23,13 +21,9 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.pressKey
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
-import org.junit.rules.TestWatcher
-import org.junit.runner.Description
 import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
@@ -38,14 +32,7 @@ class NavigationUiTest {
     private val context get() = InstrumentationRegistry.getInstrumentation().targetContext
 
     @get:Rule(order = 0)
-    val fixture = object : TestWatcher() {
-        override fun starting(description: Description) {
-            UiFixtures.seed(context, "http://127.0.0.1:8765")
-            @Suppress("DEPRECATION")
-            val version = context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty()
-            check(context.getSharedPreferences("settings", Context.MODE_PRIVATE).edit().putString("seenVersion", version).commit())
-        }
-    }
+    val fixture = BoundedDeviceRule()
 
     @get:Rule(order = 1)
     val compose = createAndroidComposeRule<MainActivity>()
@@ -58,13 +45,8 @@ class NavigationUiTest {
 
     @Test
     fun navigatesWithTheDeviceInputMode() {
-        val tv = context.isTv()
-        InstrumentationRegistry.getArguments().getString("expectedMode")?.let { expected ->
-            assertTrue("expectedMode must be phone or tv", expected in setOf("phone", "tv"))
-            assertEquals("AVD reported the wrong UI mode", expected == "tv", tv)
-        }
+        val tv = fixture.tv
         if (tv) {
-            assertTrue("TV image must expose Leanback", context.packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK))
             remoteMovesFocusBetweenLiveChannels()
         } else {
             touchMovesFromLiveToMoreAndBack()

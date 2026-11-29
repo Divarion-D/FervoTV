@@ -39,10 +39,20 @@ files: [core/src/main/java/app/iptvplayer/core/db/**, core/src/main/java/app/ipt
 tech: the adaptive Compose shell in `app-tv` consumes home, search, guide and logo projections from `core`.
 needs: [ingestion, persistence]
 links: [playback, configuration]
-files: [core/src/main/java/app/iptvplayer/core/epg/**, core/src/main/java/app/iptvplayer/core/home/**, core/src/main/java/app/iptvplayer/core/search/**, core/src/main/java/app/iptvplayer/core/logos/**, app-tv/src/main/java/app/iptvplayer/MainActivity.kt, app-tv/src/main/java/app/iptvplayer/Input.kt, app-tv/src/main/java/app/iptvplayer/ui/HomeScreen.kt, app-tv/src/main/java/app/iptvplayer/ui/Live*.kt, app-tv/src/main/java/app/iptvplayer/ui/GuideGrid.kt, app-tv/src/main/java/app/iptvplayer/ui/LibraryScreen.kt, app-tv/src/main/java/app/iptvplayer/ui/SearchScreen.kt, app-tv/src/main/java/app/iptvplayer/ui/MoreScreen.kt, app-tv/src/main/java/app/iptvplayer/ui/VodPages.kt, app-tv/src/main/java/app/iptvplayer/ui/VodParts.kt, app-tv/src/main/java/app/iptvplayer/ui/Sections.kt, app-tv/src/main/java/app/iptvplayer/ui/ChannelLogo.kt, app-tv/src/main/res/**, app-tv/src/sharedUiTest/**, app-tv/src/testDebug/**, app-tv/src/androidTest/**]
+files: [core/src/main/java/app/iptvplayer/core/epg/**, core/src/main/java/app/iptvplayer/core/home/**, core/src/main/java/app/iptvplayer/core/search/**, core/src/main/java/app/iptvplayer/core/logos/**, app-tv/src/main/java/app/iptvplayer/MainActivity.kt, app-tv/src/main/java/app/iptvplayer/Input.kt, app-tv/src/main/java/app/iptvplayer/ui/HomeScreen.kt, app-tv/src/main/java/app/iptvplayer/ui/Live*.kt, app-tv/src/main/java/app/iptvplayer/ui/GuideGrid.kt, app-tv/src/main/java/app/iptvplayer/ui/LibraryScreen.kt, app-tv/src/main/java/app/iptvplayer/ui/SearchScreen.kt, app-tv/src/main/java/app/iptvplayer/ui/MoreScreen.kt, app-tv/src/main/java/app/iptvplayer/ui/VodPages.kt, app-tv/src/main/java/app/iptvplayer/ui/VodParts.kt, app-tv/src/main/java/app/iptvplayer/ui/Sections.kt, app-tv/src/main/java/app/iptvplayer/ui/ChannelLogo.kt, app-tv/src/main/res/**, app-tv/src/debug/**, app-tv/src/uiTest/**, app-tv/src/sharedUiTest/**, app-tv/src/testDebug/**, app-tv/src/androidTest/**]
 
 - [x] Route home, live TV, guide, VOD, search, favorites and history in one shell {#experience-route-sections}
   tech: `app-tv/src/main/java/app/iptvplayer/MainActivity.kt`; `ui/Sections.kt`; `ui/HomeScreen.kt`; `ui/LiveScreen.kt`; `ui/LibraryScreen.kt`; `ui/SearchScreen.kt`; `ui/MoreScreen.kt`
+- [x] Explain which navigation tests support forced TV on a phone {#experience-tv-override-review}
+  by: codex
+  from: agent
+  tech: src/debug/TV_MODE.md; A1 integration handoff in .task/HUMAN.md, NavigationUiTest belongs to FERVOTV-9
+
+- [x] Enable TV UI on a phone only for debug and UI tests {#experience-tv-override}
+  by: codex
+  from: roadmap
+  tech: Input.kt, MainActivity.kt, src/debug/TV_MODE.md and TvModeOverrideTest.kt; 8 host tests and compileUiTestKotlin passed; device/hardware not run
+
 - [x] Render remote-aware lists, grids, guide navigation and adaptive layouts {#experience-adaptive-navigation}
   tech: `app-tv/src/main/java/app/iptvplayer/Input.kt`; `ui/LiveParts.kt`; `ui/GuideGrid.kt`; `app-tv/src/testDebug/java/app/iptvplayer/LiveNavigationTest.kt`
 - [x] Show and toggle favorite channels across live surfaces {#experience-live-favorites}
@@ -67,6 +77,21 @@ files: [core/src/main/java/app/iptvplayer/core/epg/**, core/src/main/java/app/ip
   by: codex
   from: roadmap
   tech: `NavigationUiTest.kt` contains touch `Live → More → Live` and DPAD focus movement between seeded channels; `make test-ui-build` compiles both routes, while device execution remains pending
+
+- [x] Восстанавливать настройки и очищать fixture после device-сценария {#experience-bounded-device-lifecycle}
+  by: codex
+  from: roadmap
+  tech: FERVOTV-9; BoundedDeviceRule с кооперативным дедлайном 240s, UiFixtures и четыре device-класса; player освобождает внутреннее Compose/Activity rule; Repository/AppDb lifecycle API остаётся блокером вне scope
+
+- [x] Подтвердить host-тесты и компиляцию instrumentation для FERVOTV-9 {#experience-bounded-device-checks}
+  by: codex
+  from: agent
+  tech: Rework: UiFixturesTest 8 + UiTestPackageTest 2, failures/errors/skip 0; compileUiTestAndroidTestKotlin PASS; runner exit 0, 270.756s, cleanup без потомков; device не запускался
+
+- [x] Восстанавливать TV override после instrumentation-сценария {#experience-device-tv-override-cleanup}
+  by: codex
+  from: agent
+  tech: A2 ревью FERVOTV-9; контракт FERVOTV-8 tv-mode-override/forcedTv; runner остаётся интеграционным блокером вне scope
 
 ## Play streams across supported formats {#playback}
 
@@ -104,7 +129,7 @@ files: [core/src/main/java/app/iptvplayer/core/Defaults.kt, core/src/main/java/a
 tech: Gradle includes only `core` and the universal `app-tv`; Make and GitHub Actions build, test, sign and verify that APK.
 needs: [playback, configuration]
 links: [media-lab, knowledge]
-files: [settings.gradle.kts, build.gradle.kts, core/build.gradle.kts, app-tv/build.gradle.kts, gradle.properties, gradle/**, gradlew, gradlew.bat, Makefile, .github/workflows/**, app-tv/src/main/AndroidManifest.xml]
+files: [settings.gradle.kts, build.gradle.kts, core/build.gradle.kts, app-tv/build.gradle.kts, gradle.properties, gradle/**, gradlew, gradlew.bat, Makefile, tools/run-scoped-check.sh, tools/tests/test_scoped_check.py, .github/workflows/**, app-tv/src/main/AndroidManifest.xml]
 
 - [x] Assemble phone, tablet and TV support from the single `app-tv` module {#delivery-universal-app}
   tech: `settings.gradle.kts` includes `:core` and `:app-tv`; `app-tv/build.gradle.kts`; `app-tv/src/main/AndroidManifest.xml`
@@ -117,6 +142,21 @@ files: [settings.gradle.kts, build.gradle.kts, core/build.gradle.kts, app-tv/bui
 - [x] Expose safe host and device UI-test commands through Make {#delivery-ui-test-commands}
   by: codex
   tech: `Makefile` targets `test-ui-host`, `test-ui-build` and `test-ui-device`; device execution rejects a missing `ANDROID_SERIAL`
+
+- [x] Bound checks across worktrees and clean up only owned processes {#delivery-bounded-checks}
+  by: codex
+  from: roadmap
+  tech: shared host and serial locks, deadlines, JVM budgets, scoped Make and CI entrypoints; 6 fake-process tests plus the clean/evidence regression passed; Gradle/device checks not run
+
+- [x] Preserve default test commands and let builds run beside the fixture server {#delivery-bounded-rework}
+  by: codex
+  from: agent
+  tech: optional host filter, separate bounded server lock, fake runner tests in UI CI; 9 fake tests passed, syntax/dry-runs passed, no Gradle/device runs
+
+- [x] Разрешить отдельный forced-TV режим во внешнем runner {#delivery-forced-tv-mode}
+  by: codex
+  from: agent
+  tech: Повторное A2 прямо требует добавить --mode phone-forced-tv в runner волны 1; существующий forwarding передаёт одноимённый expectedMode; Input/MainActivity соседней волны 2 не меняются
 
 ## Exercise media compatibility locally {#media-lab}
 
@@ -143,7 +183,61 @@ files: [PLAN.md, AGENTS.md, CLAUDE.md, README.md, docs/**]
 - [x] Record release and device-acceptance boundaries separately from implementation {#knowledge-acceptance-records}
   tech: `docs/PRE_RELEASE.md`; `docs/P3_PLAYER_DEVICE_CHECKS.md`; `docs/P3_TV_DEVICE_CHECKS.md`
 
+- [x] Merge only W1 candidates into epic/FERVOTV-5 and publish the result {#knowledge-fervotv5-w1-merge}
+  by: codex
+  from: agent
+  tech: feature/FERVOTV-7 then feature/FERVOTV-6, separate --no-ff merges; both plans preserved; 9 runner tests, shell syntax, Make dry-runs and conflict-marker checks passed; Gradle/device acceptance remains with the pipeline
+
+- [x] Сверить 128 функций P0–P3 с main и историческими worktree {#knowledge-p0p3-audit}
+  by: codex
+  from: roadmap
+  tech: docs/P0_P3_BACKLOG.md и спецификации; код и device acceptance не меняются
+
+- [x] Согласовать число модулей в архитектурной спецификации {#knowledge-p0p3-modules}
+  by: codex
+  from: agent
+  tech: docs/spec/01-architecture.md; замечание A1 архитектурного ревью FERVOTV-7
+
+- [x] Integrate W2 candidates without merging other feature branches {#knowledge-fervotv5-w2-merge}
+  by: codex
+  from: agent
+  tech: FERVOTV-8 already merged; FERVOTV-9 merged with --no-ff; both plans preserved; 9 runner tests, fake-ADB forced-TV forwarding, shell syntax and Make dry-run passed; Gradle/device acceptance not run
+
+- [x] Проверить всю эпику перед мержем и сверить стыки подзадач {#knowledge-fervotv5-final-review}
+  by: codex
+  from: agent
+  tech: полный diff main...57410bc (35 файлов), замечания подзадач закрыты; 9 runner-тестов PASS, bash syntax и diff-check PASS; README/PRE_RELEASE не передают обязательный TEST_FILTER, TV_MODE.md не отражает интегрированный expectedMode; Gradle/ADB/устройства не запускались
+
+- [x] Обновить команды приёмки и описание forced-TV после интеграции {#knowledge-fervotv5-review-docs}
+  by: codex
+  from: agent
+  tech: README.md, docs/PRE_RELEASE.md, app-tv/src/debug/TV_MODE.md; A2/A3 закрыты, 9 Make dry-runs (3 примера × 3 режима) и diff-check PASS; передача expectedMode и восстановление override сверены с кодом, Gradle/ADB не запускались
+
 ## decisions
+
+- 2026-11-29: Доработка финального ревью ограничена документацией: описать обязательный Class#method, отдельную сборку APK и действующий DEVICE_MODE/expectedMode. Проверить команды через Make dry-run; код и аппаратную приёмку не менять.
+
+- 2026-11-29: W2 integration is limited to feature/FERVOTV-9 and feature/FERVOTV-8. Keep the existing FERVOTV-8 merge, merge only the missing FERVOTV-9 head, and publish epic/FERVOTV-5 after conflict resolution and focused checks.
+
+- 2026-11-29: FERVOTV-8 A1 is an integration dependency owned by FERVOTV-9: NavigationUiTest and raw-mode/Leanback validation are explicitly assigned there. Commit 862c1bf already separates native TV from phone-forced-tv. Document the boundary here and ask the pipeline arbiter to verify it at wave integration; do not duplicate or merge sibling work.
+
+- 2026-11-29: FERVOTV-8 uses one debug/uiTest preference shared by Activity and targetContext, set before Composition by a launch extra; mode changes recreate Activity. Release ignores it. Device acceptance is outside this task.
+
+- 2026-11-29: Повторное REWORK A2 разрешает минимально дополнить choices runner волны 1 значением phone-forced-tv; прежнее решение оставить runner арбитру пересмотрено. Forwarding expectedMode и Make уже поддерживают строку без преобразований. Production-код FERVOTV-8 не переносится. Принятые Kotlin-тесты и compile не повторять: их код и контракт не меняются.
+
+- 2026-11-29: По A2 FERVOTV-9 применяет и восстанавливает tv-mode-override/forcedTv согласно уже опубликованному контракту FERVOTV-8. Input/MainActivity и runner не переносить из соседних веток; расширение --mode runner требует арбитража при мерже волны.
+
+- 2026-11-29: FERVOTV-9 добавляет lifecycle в существующий .uitest стенд. Activity/Compose остаются владельцами player; внешний runner владеет ADB/server и жёстким дедлайном. Режимы phone, tv и phone-forced-tv проверяются раздельно; отсутствующие контракты соседних задач фиксируются в .task/HUMAN.md.
+
+- 2026-11-29: W1 acceptance integrates only feature/FERVOTV-7 and feature/FERVOTV-6 after ancestry checks. Later waves and other feature branches remain outside this merge; publish only epic/FERVOTV-5.
+
+- 2026-11-29: По A1 ревью FERVOTV-7 уточнить связанный контракт docs/spec/01-architecture.md: два действующих модуля, engine-mpv только проектируется. Код и сборка не меняются.
+
+- 2026-11-29: FERVOTV-7 фиксирует реализацию на cc03288 отдельно от приёмки; старые worktree читаются без переноса изменений. Отсутствующий docs/TESTING.md принадлежит runner соседней задачи и не создаётся здесь.
+
+- 2026-11-29: Review rework restores unfiltered human test commands and adds runner self-checks to CI. Only the HTTP fixture server gets a separate lock; fixture generation/tests retain the shared host lock. Keep the server deadline per task and arbitration in .task/HUMAN.md. Read the untracked docs/TESTING.md from the primary checkout; no document restoration is needed.
+
+- 2026-11-29: FERVOTV-6 adds one Linux runner to existing Make commands; device execution installs prebuilt isolated APKs and runs one method without Gradle. Keep broad human/CI commands, bound each invocation, and preserve Gradle 1g/core 256m. docs/TESTING.md is absent and requires pipeline arbitration.
 
 - 2026-11-09: LIVE-006 production behavior already exists in `LiveScreen.kt`, `LiveParts.kt`, settings and player-session handoff. This task will add focused regression coverage for delayed focus playback and stream reuse instead of duplicating the feature; DL-009 and physical-TV acceptance stay separate.
 

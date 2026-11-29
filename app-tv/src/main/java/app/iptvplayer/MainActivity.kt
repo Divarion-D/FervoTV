@@ -116,6 +116,12 @@ internal fun shouldOfferContinueInBackground(source: Source, state: LibraryState
 class MainActivity : ComponentActivity() {
     private var currentPlayer: PlayerSession? = null
 
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        if (applyTvModeIntent(intent)) recreate()
+    }
+
     override fun onStart() {
         super.onStart()
         currentPlayer?.foreground()
@@ -141,6 +147,11 @@ class MainActivity : ComponentActivity() {
             navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
         )
         super.onCreate(savedInstanceState)
+        applyTvModeIntent(intent)
+        if (BuildConfig.BUILD_TYPE in listOf("debug", "uiTest")) {
+            val realDeviceMode = (getSystemService(Context.UI_MODE_SERVICE) as android.app.UiModeManager).currentModeType
+            android.util.Log.i("TvMode", "realDeviceMode=$realDeviceMode effectiveAppMode=${if (isTv()) "tv" else "phone"}")
+        }
         CrashLogger.install(applicationContext)
         val repo = Repository(applicationContext)
         // Android 13+: the language may have been changed in the system's app settings (UI-022).
