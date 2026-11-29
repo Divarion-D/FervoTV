@@ -127,16 +127,21 @@ files: [core/src/main/java/app/iptvplayer/core/Defaults.kt, core/src/main/java/a
 - [!] Управлять XMLTV-источниками, расписанием и сдвигом времени {#configuration-epg-settings}
   by: codex
   from: roadmap
-  tech: FERVOTV-12; UI и RU/EN готовы; общий сдвиг/дни работают. Источники требуют epgRepository = repo из MainActivity вне scope, см. .task/HUMAN.md
+  tech: FERVOTV-12 rework: отмена исправлена и host PASS. Вне scope остаются подключение repo, реакция планировщика на расписание и атомарное сохранение полей; .task/HUMAN.md
 
-- [!] Проверить настройки XMLTV на синтетическом Repository {#configuration-epg-checks}
+- [x] Проверить настройки XMLTV на синтетическом Repository {#configuration-epg-checks}
   by: codex
   from: agent
-  tech: compileDebugKotlin PASS; 3/5 host-сценариев PASS, два исправлены после failure, повтор не стартовал: lock timeout 30s, exit 124, cleanup чистый; .task/REPORT.md
+  tech: Rework: compileDebugKotlin PASS; 6 сценариев PASS по двум bounded-прогонам (5 + CRUD повтор), skip 0; exit 1/0, 125.496s/55.111s, cleanup чистый; .task/REPORT.md
 
 - [x] Подготовить редактор XMLTV и общие настройки телегида {#configuration-epg-ui}
   by: codex
   tech: SettingsScreen/EpgSettings, CRUD/подтверждение удаления, статусы, расписание, User-Agent, сдвиг ±14ч с шагом 15мин и RU/EN; parser/storage не менялись
+
+- [x] Запретить отмену сохранения XMLTV через кнопку и Back {#configuration-epg-save-guard}
+  by: codex
+  from: agent
+  tech: EpgSettings и SettingsScreen; тест savingBlocksCancelSystemBackAndToolbarBack PASS с остановленной записью; после завершения навигация доступна
 
 ## Build and ship one universal Android app {#delivery}
 
@@ -218,6 +223,8 @@ files: [PLAN.md, AGENTS.md, CLAUDE.md, README.md, docs/**]
   tech: FERVOTV-8 already merged; FERVOTV-9 merged with --no-ff; both plans preserved; 9 runner tests, fake-ADB forced-TV forwarding, shell syntax and Make dry-run passed; Gradle/device acceptance not run
 
 ## decisions
+
+- 2026-11-29: Rework FERVOTV-12 устраняет отмену во время сохранения в UI scope, включая родительский Back/заголовок. TASK.md по-прежнему запрещает MainActivity/Repository/DAO: подключение repo, перезапуск планировщика и атомарное обновление полей передать арбитру с точным контрактом, не объявлять исправленными. Новый запрос на rework разрешает один scoped-прогон после прошлого lock-timeout.
 
 - 2026-11-29: После exit 124 при ожидании общего host-lock FERVOTV-12 прекращает проверки согласно TASK.md. Не запускать Gradle повторно; два исправленных host-метода передать конвейеру, cleanup runner чистый.
 

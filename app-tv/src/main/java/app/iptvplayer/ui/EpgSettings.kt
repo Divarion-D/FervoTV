@@ -13,6 +13,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -39,7 +40,8 @@ import kotlinx.coroutines.launch
 
 /** Uses the application's repository so refreshes share its EPG lock and scheduling state. */
 @Composable
-fun EpgSettings(repo: Repository, settings: Settings, onChange: (Settings) -> Unit) {
+fun EpgSettings(repo: Repository, settings: Settings, onChange: (Settings) -> Unit, onSavingChange: (Boolean) -> Unit = {}) {
+    DisposableEffect(Unit) { onDispose { onSavingChange(false) } }
     val sources by remember(repo) { repo.epgSources() }.collectAsState(initial = emptyList())
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -47,28 +49,29 @@ fun EpgSettings(repo: Repository, settings: Settings, onChange: (Settings) -> Un
     var deleting by remember { mutableStateOf<EpgSource?>(null) }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
-    fun run(action: suspend () -> Unit) {
+    fun run(saving: Boolean = false, action: suspend () -> Unit) {
         if (busy) return
         busy = true
+        if (saving) onSavingChange(true)
         error = null
         scope.launch {
             try { action() }
             catch (e: CancellationException) { throw e }
             catch (e: Exception) { error = errorText(ctx, e) }
-            finally { busy = false }
+            finally { busy = false; if (saving) onSavingChange(false) }
         }
     }
 
     error?.let { Text(stringResource(R.string.epg_settings_error, it), color = MaterialTheme.colorScheme.error) }
     if (busy) Text(stringResource(R.string.epg_settings_working))
     editor?.let { source ->
-        EpgSourceEditor(source, settings.epgShift, busy, onCancel = { editor = null; error = null }) { draft ->
-            run {
+        EpgSourceEditor(source, settings.epgShift, busy, onCancel = { if (!busy) { editor = null; error = null } }) { draft ->
+            run(saving = true) {
                 val current = repo.epgSources().first()
                 require(current.none { it.id != draft.id && it.url == draft.url }) { ctx.getString(R.string.epg_settings_duplicate) }
                 val latest = if (draft.id == 0L) repo.addEpgSource(draft.url)
                     else current.first { it.id == draft.id }
-                // Preserve import timestamps/status if an automatic refresh finished while the editor was open.
+                // shortcut: full-row API can race with imports; replace with atomic settings-only API at integration.
                 repo.updateEpgSource(latest.copy(url = draft.url, userAgent = draft.userAgent,
                     refresh = draft.refresh, refreshDays = draft.refreshDays, shift = draft.shift))
                 editor = null
@@ -127,7 +130,7 @@ private fun EpgSourceEditor(source: EpgSource, globalShift: Int, busy: Boolean, 
     val address = runCatching { URI(url.trim()) }.getOrNull()
     val valid = address?.scheme?.lowercase() in listOf("http", "https") && !address?.host.isNullOrBlank()
     val validAgent = agent.none { it.isISOControl() }
-    BackHandler(onBack = onCancel)
+    BackHandler { if (!busy) onCancel() }
     OutlinedTextField(url, { url = it }, Modifier.fillMaxWidth().initialFocus(), label = { Text(stringResource(R.string.epg_settings_url)) },
         singleLine = true, enabled = !busy, isError = url.isNotEmpty() && !valid)
     if (url.isNotEmpty() && !valid) Text(stringResource(R.string.epg_settings_invalid_url))
@@ -145,7 +148,7 @@ private fun EpgSourceEditor(source: EpgSource, globalShift: Int, busy: Boolean, 
     shift?.let { EpgShift(it, enabled = !busy) { value -> shift = value } }
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Button(onClick = { onSave(source.copy(url = url.trim(), userAgent = agent.trim().ifEmpty { null }, refresh = refresh, refreshDays = refreshDays, shift = shift)) }, enabled = valid && validAgent && !busy) { Text(stringResource(R.string.epg_settings_save)) }
-        TextButton(onClick = onCancel) { Text(stringResource(R.string.cancel)) }
+        TextButton(onClick = onCancel, enabled = !busy) { Text(stringResource(R.string.cancel)) }
     }
 }
 

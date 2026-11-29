@@ -10,6 +10,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.room.Room
+import androidx.room.RoomDatabase
 import app.iptvplayer.core.Repository
 import app.iptvplayer.core.db.AppDb
 import app.iptvplayer.core.db.EpgStore
@@ -33,6 +34,10 @@ import org.robolectric.Shadows.shadowOf
 import java.net.InetAddress
 import java.net.ServerSocket
 import java.io.IOException
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.Executor
+import java.util.concurrent.atomic.AtomicBoolean
 import java.time.Instant
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
@@ -47,16 +52,28 @@ class EpgSettingsUiTest {
     private var server: ServerSocket? = null
     private var serverThread: Thread? = null
     private var originalMode = Configuration.UI_MODE_TYPE_NORMAL
+    private val blockSave = AtomicBoolean(false)
+    private val saveStarted = CountDownLatch(1)
+    private val releaseSave = CountDownLatch(1)
 
     @Before fun setup() {
         val mode = compose.activity.getSystemService(UiModeManager::class.java)
         originalMode = mode.currentModeType
         shadowOf(mode).setCurrentModeType(compose.activity.resources.configuration.uiMode and Configuration.UI_MODE_TYPE_MASK)
-        db = Room.inMemoryDatabaseBuilder(compose.activity, AppDb::class.java).allowMainThreadQueries().build()
+        db = Room.inMemoryDatabaseBuilder(compose.activity, AppDb::class.java).allowMainThreadQueries()
+            .setQueryCallback(object : RoomDatabase.QueryCallback {
+                override fun onQuery(sqlQuery: String, bindArgs: List<Any?>) {
+                    if (sqlQuery.startsWith("UPDATE") && sqlQuery.contains("epg_source") && blockSave.compareAndSet(true, false)) {
+                        saveStarted.countDown()
+                        check(releaseSave.await(30, TimeUnit.SECONDS))
+                    }
+                }
+            }, Executor { it.run() }).build()
         repo = Repository(compose.activity, db)
     }
 
     @After fun cleanup() {
+        releaseSave.countDown()
         server?.close()
         serverThread?.join(5000)
         assertFalse(serverThread?.isAlive == true)
@@ -106,7 +123,8 @@ class EpgSettingsUiTest {
         compose.onNodeWithText(text(R.string.cancel)).performClick()
         assertEquals(1, rows().size)
         click(R.string.epg_settings_delete)
-        compose.onAllNodesWithText(text(R.string.epg_settings_delete)).filter(hasAnyAncestor(isDialog())).onFirst().performClick()
+        compose.onNode(hasText(text(R.string.epg_settings_delete)) and hasClickAction() and hasAnyAncestor(isDialog())).performClick()
+        compose.onAllNodes(isDialog()).assertCountEquals(0)
         awaitSources(0)
     }
 
@@ -121,6 +139,29 @@ class EpgSettingsUiTest {
         compose.onNodeWithText(compose.activity.resources.getQuantityString(R.plurals.days, 1, 1)).performScrollTo().performClick()
         compose.onAllNodes(isDialog()).assertCountEquals(0)
         assertEquals(1, settings.epgDays)
+    }
+
+    @Test fun savingBlocksCancelSystemBackAndToolbarBack() {
+        runBlocking { repo.addEpgSource("https://example.invalid/guide.xml") }
+        open()
+        click(R.string.epg_settings_edit)
+        field(R.string.epg_settings_url, "https://example.invalid/saved.xml")
+        blockSave.set(true)
+        try {
+            click(R.string.epg_settings_save)
+            compose.waitUntil(5000) { saveStarted.count == 0L }
+            compose.onNodeWithText(text(R.string.cancel)).performScrollTo().assertIsNotEnabled()
+            back()
+            compose.onNodeWithText(text(R.string.epg_settings_url)).assertExists()
+            compose.onNodeWithContentDescription(text(R.string.back)).performClick()
+            compose.onNodeWithText(text(R.string.epg_settings_url)).assertExists()
+        } finally {
+            releaseSave.countDown()
+        }
+        compose.waitUntil(5000) { rows().single().url.endsWith("saved.xml") }
+        compose.onNodeWithText(text(R.string.epg_settings_edit)).assertExists()
+        back()
+        compose.onNodeWithText(text(R.string.settings_playlist)).assertExists()
     }
 
     @Test fun backDiscardsEditsAndReturnsToSettingsGroups() {

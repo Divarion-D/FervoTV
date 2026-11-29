@@ -173,7 +173,8 @@ fun SettingsScreen(
     var startDialog by remember { mutableStateOf(false) }
     var groupName by rememberSaveable { mutableStateOf<String?>(null) }
     val group = groupName?.let(SettingsGroup::valueOf)
-    BackHandler(onBack = { if (group == null) onClose() else groupName = null })
+    var epgSaving by remember { mutableStateOf(false) }
+    BackHandler(onBack = { if (!epgSaving) { if (group == null) onClose() else groupName = null } })
     val ctx = LocalContext.current
     val rows = remember { mutableMapOf<String, FocusRequester>() }
     fun Modifier.row(key: String) =
@@ -200,7 +201,7 @@ fun SettingsScreen(
     Column(Modifier.fillMaxSize().safeDrawingPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
         TopAppBar(
             title = { Text(stringResource(group.title)) },
-            navigationIcon = { BackButton { groupName = null } },
+            navigationIcon = { BackButton { if (!epgSaving) groupName = null } },
             colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
         )
         Column(
@@ -262,7 +263,7 @@ fun SettingsScreen(
                     EpgGeneralSettings(settings, onChange)
                     Text(stringResource(R.string.epg_settings_unavailable))
                 }
-                else EpgSettings(epgRepository, settings, onChange)
+                else EpgSettings(epgRepository, settings, onChange, onSavingChange = { epgSaving = it })
             }
 
             // HOME-001, HOME-005
