@@ -689,13 +689,14 @@ fun DetailsPanel(item: ChannelItem?, schedule: List<Programme>, now: Long, modif
 
 /**
  * The channel's schedule (LIVE-007): from the current programme on, rows of 48 dp with the focus fill; past ones
- * with archive get the archive mark. The focus starts on the current programme ([first]).
+ * with archive get the archive mark. The focus starts on the current programme ([first]) and returns to [focused].
  */
 @Composable
-fun ScheduleList(schedule: List<Programme>, archive: Boolean, now: Long, first: FocusRequester, state: LazyListState, modifier: Modifier, onFocus: (Programme) -> Unit, onClick: (Programme) -> Unit) {
+fun ScheduleList(schedule: List<Programme>, archive: Boolean, now: Long, first: FocusRequester, focused: Programme?, state: LazyListState, modifier: Modifier, onFocus: (Programme) -> Unit, onClick: (Programme) -> Unit) {
     val c = MaterialTheme.colorScheme
     val hm = rememberTimeFormat()
     val start = schedule.indexOfFirst { it.stop > now }.coerceAtLeast(0)
+    val target = schedule.indexOfFirst { it.start == focused?.start && it.stop == focused?.stop }.takeIf { it >= 0 } ?: start
     LazyColumn(modifier.background(c.surfaceContainerLow, RoundedCornerShape(24.dp)), state, contentPadding = PaddingValues(8.dp)) {
         itemsIndexed(schedule) { i, p ->
             val interaction = remember { MutableInteractionSource() }
@@ -708,7 +709,7 @@ fun ScheduleList(schedule: List<Programme>, archive: Boolean, now: Long, first: 
                     .height(48.dp)
                     .stateFill(focused, on, c.surfaceContainerHigh, RoundedCornerShape(12.dp))
                     .then(if (on) Modifier.progressLine(p.progress(now), if (focused) Ext.onFocusTrack else Ext.nowTrack, if (focused) Ext.onFocus else Ext.now, 2.dp) else Modifier)
-                    .then(if (i == start) Modifier.focusRequester(first) else Modifier)
+                    .then(if (i == target) Modifier.focusRequester(first) else Modifier)
                     .onFocusChanged { if (it.isFocused) onFocus(p) }
                     .clickable(interaction, indication = null) { onClick(p) }
                     .padding(horizontal = 10.dp),

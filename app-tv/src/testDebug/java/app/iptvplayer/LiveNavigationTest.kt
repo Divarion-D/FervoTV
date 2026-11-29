@@ -72,6 +72,7 @@ class LiveNavigationTest {
     private val pageStarted = CountDownLatch(1)
     private val pageReleased = CountDownLatch(1)
     private val pageDelayMs = AtomicLong(0)
+    private val ticks = MutableStateFlow(System.currentTimeMillis())
 
     @After fun close() {
         pageReleased.countDown()
@@ -128,6 +129,14 @@ class LiveNavigationTest {
                 ),
                 now,
             )
+            EpgStore(db).storeShortEpg(
+                "https://example.invalid/2",
+                listOf(
+                    Programme(now - 30 * 60_000, now + 30 * 60_000, "Channel 2 current"),
+                    Programme(now + 30 * 60_000, now + 90 * 60_000, "Channel 2 future"),
+                ),
+                now,
+            )
         }
         val player = PlayerSession { engine }
         compose.setContent {
@@ -135,7 +144,7 @@ class LiveNavigationTest {
                 if (search) SearchScreen(
                     repo, source, player, Settings(preview = false), true, null, emptySet(), null, {}, { _, _ -> }, null,
                 ) else LiveScreen(repo, source, player,
-                    settings, true, null, {})
+                    settings, true, null, {}, ticks = ticks)
             }
         }
         if (!search) compose.waitUntil(10_000) { compose.onAllNodesWithText("Channel 1").fetchSemanticsNodes().isNotEmpty() }
@@ -232,13 +241,30 @@ class LiveNavigationTest {
 
         compose.waitUntil(5_000) { compose.onAllNodesWithText("Future programme", substring = true).fetchSemanticsNodes().isNotEmpty() }
         compose.waitUntil(5_000) { compose.onAllNodes(hasText("Channel 1") and isFocused()).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText(compose.activity.getString(R.string.hint_schedule)).assertIsDisplayed()
         compose.onRoot().performKeyInput { pressKey(Key.DirectionRight) }
         val current = SemanticsMatcher.keyIsDefined(SemanticsActions.RequestFocus) and
             SemanticsMatcher.keyNotDefined(SemanticsActions.OnLongClick) and hasText("Current programme")
         compose.waitUntil(5_000) { compose.onAllNodes(current and isFocused()).fetchSemanticsNodes().isNotEmpty() }
+        ticks.value += 60_000
+        compose.waitForIdle()
+        compose.onNode(current).assertIsFocused()
         compose.onNode(current and isFocused()).performKeyInput { pressKey(Key.DirectionLeft) }
         compose.waitUntil(5_000) { compose.onAllNodes(hasText("Channel 1") and isFocused()).fetchSemanticsNodes().isNotEmpty() }
         compose.onNode(SemanticsMatcher.keyIsDefined(SemanticsActions.OnLongClick) and hasText("Channel 1")).assertIsFocused()
+    }
+
+    @Test fun rapidChannelChangeDoesNotOpenThePreviousSchedule() {
+        start(schedule = true)
+
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("Current programme", substring = true).fetchSemanticsNodes().isNotEmpty() }
+        compose.onRoot().performKeyInput { pressKey(Key.DirectionDown) }
+        val channel = compose.onNode(SemanticsMatcher.keyIsDefined(SemanticsActions.OnLongClick) and hasText("Channel 2"))
+        channel.assertIsFocused().performKeyInput { pressKey(Key.DirectionRight) }
+        compose.mainClock.advanceTimeBy(100)
+        compose.waitForIdle()
+        channel.assertIsFocused()
+        compose.onAllNodes(hasText("Current programme") and isFocused()).assertCountEquals(0)
     }
 
     @Test fun futureProgrammeOpensChannelMenu() {
@@ -258,6 +284,8 @@ class LiveNavigationTest {
             runCatching { compose.onNodeWithText(compose.activity.getString(R.string.watch_channel)).assertIsDisplayed() }.isSuccess
         }
         compose.onNodeWithText("Future details", substring = true, ignoreCase = true).assertIsDisplayed()
+        compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
+        compose.waitUntil(5_000) { compose.onAllNodes(programmeRow and hasText("Future programme") and isFocused()).fetchSemanticsNodes().isNotEmpty() }
     }
 
     @Test fun searchOpensOnlyOnOkAndBackClearsQueryToTheField() {
