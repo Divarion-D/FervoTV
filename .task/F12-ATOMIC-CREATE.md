@@ -112,3 +112,12 @@ JAVA_HOME=/home/divarion_d/.local/share/jdk-17 ANDROID_HOME=/home/divarion_d/And
 ```
 
 compileDebugKotlin PASS. Ровно3 теста PASS, failures0/errors0/skipped0: resetDuringRefetchDoesNotRestoreHandledChannel; autoMatchKeepsFreshReviewAfterSuccessfulRefetch; autoMatchKeepsReviewAfterRefreshFailureAndRemount. Runner exit0/243.612s, live_descendants=[], cleanup_errors=[]. Evidence .gradle/scoped-check/run-z8mu4xfa/{result.json,output.log,TEST-app.iptvplayer.EpgBindingUiTest.xml,source-snapshot.json,tested.patch}. SHA256 проверенных исходников совпадает после завершения; git diff --check PASS. P1/A0 закрыт по этим host-проверкам; device не заявлен. Без retry/ADB/полного набора/ревью/агентов/мержей. Далее commit/push feature/FERVOTV-12 и In Review.
+
+
+## Rework A1/P2: сохранность передач HUMAN
+
+Прочитаны новые REWORK.md/TASK.md, git log и diff от базы epic/FERVOTV-10@2a958537. Начальный head355c37bff6ca205a79567aa28001f5a52a59d1e7, дерево чистое. Коммит конвейера 355c37b включил ранее оставленную вне наших коммитов правку HUMAN: удалены записи эпики, оставлены два устаревших запроса о доработках F12. Оба замечания ревью приняты.
+
+В .task/HUMAN.md восстановлен весь базовый текст из 2a958537, без изменения содержания, под заголовком сохранённых передач эпики. Префикс явно сохраняет владельцев F10/следующих волн и отличает историю от новых требований. Устаревшие блокеры F12 о refetch/сбросе удалены, вместо них указан актуальный статус с коммитами и host-evidence; device PASS не заявлен. Никакие старые задачи других владельцев не объявлены выполненными. PLAN содержит решение и запись [~]/by до изменения, затем [x].
+
+Проверки: утверждение точного совпадения восстановленного раздела с git show 2a958537:.task/HUMAN.md PASS; git diff --check PASS. Изменены только HUMAN, PLAN и собственный отчёт; production/tests не менялись. Новых Gradle/JUnit/ADB запусков 0, counts/elapsed/cleanup тестового runner в этом ходе неприменимы. Принятые host-тесты не повторялись по разделу «Проверки» TASK.md. Дальше только обычный commit/push feature/FERVOTV-12 и In Review; новые агенты/ревью/мержи/accept-wave не запускались.
