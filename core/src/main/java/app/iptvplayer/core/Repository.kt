@@ -105,7 +105,7 @@ import java.io.OutputStream
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.coroutines.coroutineContext
 
-data class EpgMatchReview(val running: Boolean = false, val result: AutoMatch? = null, val error: String? = null)
+data class EpgMatchReview(val running: Boolean = false, val result: AutoMatch? = null, val error: String? = null, val dismissed: Boolean = false)
 
 /** Stores the source and settings, imports the playlist into the database and serves it. The one entry point for the apps. */
 class Repository(private val ctx: Context, private val db: AppDb = AppDb.get(ctx)) {
@@ -152,10 +152,20 @@ class Repository(private val ctx: Context, private val db: AppDb = AppDb.get(ctx
             matchReviews.update { it + (key to EpgMatchReview(running = true)) }
         }
         background.launch {
-            val state = try { EpgMatchReview(result = autoMatchEpg(s)) }
+            try { autoMatchEpg(s) }
             catch (e: CancellationException) { throw e }
-            catch (e: Exception) { EpgMatchReview(error = e.message ?: e.javaClass.simpleName) }
-            matchReviews.update { it + (key to state) }
+            catch (e: Exception) {
+                matchReviews.update { states -> states + (key to (states[key] ?: EpgMatchReview()).copy(
+                    running = false, error = e.message ?: e.javaClass.simpleName,
+                )) }
+            }
+        }
+    }
+
+    fun dismissEpgReview(s: Source, dismissed: Boolean = true) {
+        matchReviews.update { states ->
+            val state = states[s.cacheKey()] ?: return@update states
+            states + (s.cacheKey() to state.copy(dismissed = dismissed))
         }
     }
 
@@ -848,7 +858,14 @@ class Repository(private val ctx: Context, private val db: AppDb = AppDb.get(ctx
      */
     suspend fun autoMatchEpg(s: Source): AutoMatch {
         val (result, refetch) = withContext(Dispatchers.IO) { epgLock.withLock { epg.autoMatch(s.cacheKey()) } }
-        refetch.forEach { refreshEpg(it) }
+        val key = s.cacheKey()
+        matchReviews.update { it + (key to EpgMatchReview(running = true, result = result)) }
+        val errors = refreshBoundEpg(refetch)
+        matchReviews.update { states ->
+            val state = states[key] ?: return@update states
+            states + (key to state.copy(running = false, error = errors.takeIf { it.isNotEmpty() }
+                ?.joinToString("; ") { it.message ?: it.javaClass.simpleName }))
+        }
         return result
     }
 
@@ -857,13 +874,27 @@ class Repository(private val ctx: Context, private val db: AppDb = AppDb.get(ctx
 
     /**
      * The user's guide bindings (EPG-004/005; null entry = back to automatic), [takeLogo] = the guide's logo too.
-     * They win over automatic binding and survive refreshes. Guides missing the programmes are downloaded again.
+     * They win over automatic binding and survive refreshes. Optional shifts commit in the same transaction.
+     * Returns refresh errors separately from the saved edit.
      */
-    suspend fun bindEpg(bindings: List<Pair<String, EpgEntry?>>, takeLogo: Boolean = false) {
+    suspend fun bindEpg(
+        bindings: List<Pair<String, EpgEntry?>>, takeLogo: Boolean = false, shifts: Map<String, Int?> = emptyMap(),
+    ): List<Exception> {
         val refetch = withContext(Dispatchers.IO) {
-            epgLock.withLock { epg.bind(bindings.map { (key, e) -> Triple(key, e?.xmltvId, e?.icon) }, takeLogo) }
+            epgLock.withLock { epg.bind(bindings.map { (key, e) -> Triple(key, e?.xmltvId, e?.icon) }, takeLogo, shifts) }
         }
-        refetch.forEach { refreshEpg(it) }
+        return refreshBoundEpg(refetch)
+    }
+
+    /** Refresh failures don't undo a committed edit or hide the matching result. */
+    private suspend fun refreshBoundEpg(ids: Set<Long>): List<Exception> {
+        val errors = ArrayList<Exception>()
+        for (id in ids) {
+            try { refreshEpg(id) }
+            catch (e: CancellationException) { throw e }
+            catch (e: Exception) { errors += e }
+        }
+        return errors
     }
 
     /** The channel's own guide shift in minutes (EPG-007), null = the source's / global one. */

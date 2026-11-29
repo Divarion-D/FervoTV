@@ -251,6 +251,30 @@ class EpgStoreTest {
     }
 
     @Test
+    fun bindingAndShiftCommitOrRollbackTogether() {
+        importPlaylist()
+        importGuide()
+        val key = "http://c"
+        val edits = UserStore(db)
+        edits.rename(key, "Edited")
+        val before = runBlocking { edits.channelState(key) }
+        val entry = epg.suggestions("Второй").first().entry
+        db.openHelper.writableDatabase.execSQL("""CREATE TEMP TRIGGER fail_shift BEFORE UPDATE OF epgShift ON channel_state
+            WHEN NEW.epgShift = 15 BEGIN SELECT RAISE(ABORT, 'synthetic shift failure'); END""")
+        try {
+            epg.bind(listOf(Triple(key, entry.xmltvId, "http://logo")), true, mapOf(key to 15))
+            org.junit.Assert.fail("shift failure must roll back binding and logo")
+        } catch (_: android.database.sqlite.SQLiteException) { }
+        assertEquals(before, runBlocking { edits.channelState(key) })
+        db.openHelper.writableDatabase.execSQL("DROP TRIGGER fail_shift")
+        epg.bind(listOf(Triple(key, entry.xmltvId, "http://logo")), true, mapOf(key to 15))
+        val after = runBlocking { edits.channelState(key) }!!
+        assertEquals(entry.xmltvId, after.epg)
+        assertEquals(15, after.epgShift)
+        assertEquals("http://logo", after.logo)
+    }
+
+    @Test
     fun reviewDoesNotBindAmbiguousShortGuideAndManualSurvivesRefresh() {
         val channel = Channel("Alpha", "http://c", "All")
         importPlaylist(listOf(channel))
@@ -264,8 +288,7 @@ class EpgStoreTest {
         assertEquals(channel.key, result.unsure.single().first.key)
         assertEquals(before, epg.binding("k", channel.key))
         val entry = result.unsure.single().second.first().entry
-        epg.bind(listOf(Triple(channel.key, entry.xmltvId, entry.icon)), true)
-        UserStore(db).setEpgShift(channel.key, 15)
+        epg.bind(listOf(Triple(channel.key, entry.xmltvId, entry.icon)), true, mapOf(channel.key to 15))
         assertEquals(now, db.epg().programmes(listOf(before!!.epgId!!), now - 1, now + 600_001).single().start)
         importPlaylist(listOf(channel))
         importGuide(doc)

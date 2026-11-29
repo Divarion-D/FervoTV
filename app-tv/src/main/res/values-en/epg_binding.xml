@@ -11,4 +11,6 @@
     <string name="epg_binding_close">Close</string>
     <string name="epg_binding_review">Review matches</string>
     <string name="epg_binding_menu">Bind guide</string>
+    <string name="epg_binding_saved_refresh_failed">Binding and shift saved. Guide refresh failed: %1$s</string>
+    <string name="epg_binding_refresh_failed">Matching saved. Guide refresh failed: %1$s</string>
 </resources>

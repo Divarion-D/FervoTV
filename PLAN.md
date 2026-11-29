@@ -123,10 +123,14 @@ files: [core/src/main/java/app/iptvplayer/core/epg/**, core/src/main/java/app/ip
   by: codex
   from: roadmap
   tech: LiveScreen/EpgBinding, Repository/EpgStore; новые targeted-регрессии, host-приёмка не подтверждена
+- [x] Сохранять выбор EPG целиком и сохранять проверку при сбое загрузки {#experience-epg-binding-rework}
+  by: codex
+  from: agent
+  tech: A0 atomic binding/shift и publish-before-refetch; A1 dismissed review; scoped регрессии
 - [!] Подтвердить компиляцию и новые EPG-регрессии {#experience-epg-binding-checks}
   by: codex
   from: agent
-  tech: build exit 124 при ожидании общего host-lock, 30.033 с; Gradle не стартовал, cleanup чистый; .task/HUMAN.md и REPORT.md
+  tech: rework build exit 124 при ожидании общего host-lock, 30.047 с; Gradle не стартовал, cleanup чистый; .task/HUMAN.md и REPORT.md
 
 ## Play streams across supported formats {#playback}
 
@@ -278,6 +282,8 @@ files: [PLAN.md, AGENTS.md, CLAUDE.md, README.md, docs/**]
   tech: merge 1ac9784 (F11 52ce3e6), c4169ae (F12 132685b), оба --no-ff; конфликт только PLAN.md, все записи сохранены; ancestry/отсутствие маркеров/точное содержимое файлов/XML/diff --check PASS; тесты не повторялись
 
 ## decisions
+
+- 2026-11-29: Rework FERVOTV-13: binding/logo/shift сохраняются одной транзакцией до refetch; результат auto публикуется до refetch и сохраняется при ошибке. Закрытие review хранится вместе с результатом в Repository. Новый запрос rework разрешает один последовательный scoped цикл.
 
 - 2026-11-29: FERVOTV-13 после timeout общего host-lock (exit 124) прекращает нагрузку без повторов. Компиляция и targeted host-тесты BLOCKED. Мгновенный disconnect синхронного Xtream HTTP требует контракта вне scope; арбитраж в .task/HUMAN.md.
 

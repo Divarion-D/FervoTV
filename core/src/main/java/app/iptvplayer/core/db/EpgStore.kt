@@ -475,8 +475,14 @@ class EpgStore(private val db: AppDb) {
      * The user's bindings (key, XMLTV id or null to unbind, guide logo); see [bind]. Returns the guide sources that
      * have the newly bound channels but not their programmes (stored only for channels that were wanted at import).
      */
-    fun bind(bindings: List<Triple<String, String?, String?>>, takeLogo: Boolean): Set<Long> = db.runInTransaction<Set<Long>> {
-        UserStore(db).bindEpg(bindings, takeLogo) // nested transaction
+    fun bind(
+        bindings: List<Triple<String, String?, String?>>, takeLogo: Boolean, shifts: Map<String, Int?> = emptyMap(),
+    ): Set<Long> = db.runInTransaction<Set<Long>> {
+        require(shifts.keys.all { key -> bindings.any { it.first == key } })
+        require(shifts.values.all { it == null || (it in -840..840 && it % 15 == 0) })
+        val edits = UserStore(db)
+        edits.bindEpg(bindings, takeLogo) // nested transaction
+        shifts.forEach { (key, minutes) -> edits.setEpgShift(key, minutes) }
         rebind()
         val ids = bindings.mapNotNull { it.second?.lowercase() }.toSet()
         dao.allChannels().filter { it.xmltvId.lowercase() in ids && dao.lastStop(it.id) == null }.map { it.sourceId }.toSet()

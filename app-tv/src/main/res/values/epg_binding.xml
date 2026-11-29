@@ -11,4 +11,6 @@
     <string name="epg_binding_close">Закрыть</string>
     <string name="epg_binding_review">Проверить совпадения</string>
     <string name="epg_binding_menu">Привязать телегид</string>
+    <string name="epg_binding_saved_refresh_failed">Привязка и сдвиг сохранены. Не удалось обновить телегид: %1$s</string>
+    <string name="epg_binding_refresh_failed">Сопоставление сохранено. Не удалось обновить телегид: %1$s</string>
 </resources>

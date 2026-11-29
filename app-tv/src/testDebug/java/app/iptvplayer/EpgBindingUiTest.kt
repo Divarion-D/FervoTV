@@ -14,6 +14,7 @@ import app.iptvplayer.ui.*
 import app.iptvplayer.core.model.Source
 import app.iptvplayer.core.source.cacheKey
 import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.first
 import java.net.ServerSocket
 import java.net.InetAddress
 import java.util.concurrent.CountDownLatch
@@ -34,16 +35,39 @@ class EpgBindingUiTest {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
     private lateinit var db: AppDb
     private lateinit var repo: Repository
+    private var guideServer: ServerSocket? = null
+    private var guideWorker: Thread? = null
+    private val guideStarted = CountDownLatch(1)
+    private val releaseGuide = CountDownLatch(1)
     private val channel = Channel("Alpha", "http://stream", "All")
     @Before fun setup() {
         db = Room.inMemoryDatabaseBuilder(compose.activity, AppDb::class.java).allowMainThreadQueries().build()
         repo = Repository(compose.activity, db)
         PlaylistStore(db).import("k", userKey = "u") { it.channel(channel) }
         val epg = EpgStore(db)
-        epg.import(epg.addSource("http://fixture").id,
+        val server = ServerSocket(0, 1, InetAddress.getByName("127.0.0.1"))
+        guideServer = server
+        guideWorker = Thread {
+            try {
+                server.accept().use { socket ->
+                    socket.soTimeout = 5000
+                    val reader = socket.getInputStream().bufferedReader()
+                    while (!reader.readLine().isNullOrEmpty()) { }
+                    guideStarted.countDown()
+                    check(releaseGuide.await(10, TimeUnit.SECONDS))
+                    socket.getOutputStream().write("HTTP/1.1 503 Unavailable\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".toByteArray())
+                }
+            } catch (_: java.io.IOException) { }
+        }.also { it.start() }
+        epg.import(epg.addSource("http://127.0.0.1:${server.localPort}/guide.xml").id,
             """<tv><channel id="one"><display-name>Alpha One</display-name><icon src="http://logo"/></channel></tv>""".byteInputStream(), 1)
     }
     @After fun cleanup() {
+        releaseGuide.countDown()
+        guideServer?.close()
+        guideWorker?.join(5000)
+        assertFalse(guideWorker?.isAlive == true)
+        runBlocking { withTimeout(5000) { repo.epgMatchReviews.first { states -> states.values.none { it.running } } } }
         compose.runOnUiThread { compose.activity.finish() }
         db.close()
     }
@@ -56,11 +80,17 @@ class EpgBindingUiTest {
         compose.onNode(isToggleable()).performScrollTo().performClick()
         compose.onNodeWithText("+15").performScrollTo().performClick()
         click(R.string.epg_binding_apply)
-        compose.waitUntil(5000) { !open }
+        compose.waitUntil(5000) { guideStarted.count == 0L }
+        // The edit is complete before the response (and its failure) arrives.
         val state = runBlocking { UserStore(db).channelState(channel.key) }!!
         assertEquals("one", state.epg)
         assertEquals("http://logo", state.logo)
         assertEquals(15, state.epgShift)
+        releaseGuide.countDown()
+        compose.waitUntil(5000) { compose.onAllNodesWithText("Binding and shift saved. Guide refresh failed:", substring = true).fetchSemanticsNodes().isNotEmpty() }
+        assertTrue(open)
+        click(R.string.epg_binding_close)
+        compose.waitUntil(5000) { !open }
         compose.runOnIdle { open = true }
         compose.waitUntil(5000) { compose.onAllNodesWithText("Alpha One · one").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText(compose.activity.getString(R.string.epg_binding_reset)).performScrollTo().performClick()
@@ -82,6 +112,43 @@ class EpgBindingUiTest {
         click(R.string.epg_binding_close)
         assertTrue(db.user().epgBindings().isEmpty())
     }
+    @Test fun autoMatchKeepsReviewAfterRefreshFailureAndRemount() {
+        val source = Source.M3u("http://synthetic.invalid/list")
+        val sure = Channel("International News Networ", "http://sure", "All")
+        PlaylistStore(db).import(source.cacheKey(), userKey = "synthetic") { it.channel(channel); it.channel(sure) }
+        val epg = EpgStore(db)
+        val id = runBlocking { epg.sourceList() }.single().id
+        epg.import(id, """<tv>
+            <channel id="one"><display-name>Alpha One</display-name></channel>
+            <channel id="two"><display-name>Alpha Two</display-name></channel>
+            <channel id="sure"><display-name>International News Network</display-name></channel>
+            </tv>""".byteInputStream(), 1)
+        var visible by mutableStateOf(true)
+        compose.setContent { AppTheme { if (visible) EpgPendingReview(repo, source) { _, _ -> } } }
+        repo.startEpgMatch(source)
+        compose.waitUntil(5000) { guideStarted.count == 0L }
+        val beforeFailure = repo.epgMatchReviews.value[source.cacheKey()]!!
+        assertTrue(beforeFailure.running)
+        val result = requireNotNull(beforeFailure.result)
+        assertEquals(1, result.sure.size)
+        assertEquals(channel.key, result.unsure.single().first.key)
+        compose.onNodeWithText("Alpha").assertExists()
+        click(R.string.epg_binding_close)
+        assertTrue(repo.epgMatchReviews.value[source.cacheKey()]!!.dismissed)
+        releaseGuide.countDown()
+        compose.waitUntil(5000) { repo.epgMatchReviews.value[source.cacheKey()]?.running == false }
+        val failed = repo.epgMatchReviews.value[source.cacheKey()]!!
+        assertNotNull(failed.error)
+        assertEquals(channel.key, failed.result!!.unsure.single().first.key)
+        assertTrue(failed.dismissed)
+        compose.runOnIdle { visible = false }
+        compose.waitForIdle()
+        compose.runOnIdle { visible = true }
+        compose.onNodeWithText(compose.activity.getString(R.string.epg_binding_review)).assertDoesNotExist()
+        compose.runOnIdle { repo.dismissEpgReview(source, dismissed = false) }
+        compose.onNodeWithText("Alpha").assertExists()
+    }
+
     @Test fun cancelledShortEpgDoesNotWriteOrRequestAgain() {
         val server = ServerSocket(0, 1, InetAddress.getByName("127.0.0.1"))
         val started = CountDownLatch(1)

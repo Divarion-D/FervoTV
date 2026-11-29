@@ -298,7 +298,6 @@ fun LiveScreen(
     var playIndex by remember { mutableIntStateOf(0) }
     val epgReviews by repo.epgMatchReviews.collectAsState()
     val epgReview = epgReviews[source.cacheKey()]
-    var reviewOpen by remember(source) { mutableStateOf(false) }
     var bindingChannel by remember(source) { mutableStateOf<app.iptvplayer.core.model.Channel?>(null) }
     var bindingSuggestions by remember(source) { mutableStateOf<List<app.iptvplayer.core.epg.Suggestion>?>(null) }
     var schedule by remember { mutableStateOf<List<Programme>>(emptyList()) }
@@ -316,9 +315,8 @@ fun LiveScreen(
     LaunchedEffect(epgReview) {
         epgReview?.result?.let {
             say(str(R.string.guide_match_done, it.sure.size, it.unsure.size))
-            reviewOpen = it.unsure.isNotEmpty()
         }
-        epgReview?.error?.let { say(str(R.string.guide_match_failed, it)) }
+        epgReview?.error?.let { say(str(if (epgReview.result != null) R.string.epg_binding_refresh_failed else R.string.guide_match_failed, it)) }
     }
     LaunchedEffect(toast) {
         if (toast != null) {
@@ -1013,7 +1011,7 @@ fun LiveScreen(
     }
 
     fun autoMatch() {
-        if (epgReview?.result?.unsure?.isNotEmpty() == true) reviewOpen = true
+        if (epgReview?.result?.unsure?.isNotEmpty() == true) repo.dismissEpgReview(source, dismissed = false)
         else {
             say(str(R.string.guide_matching))
             repo.startEpgMatch(source)
@@ -1532,12 +1530,9 @@ fun LiveScreen(
             }
         }
     }
-    if (reviewOpen && bindingChannel == null) {
-        val remaining = epgReview?.result?.unsure.orEmpty()
-        if (remaining.isNotEmpty()) EpgReviewDialog(remaining, { ch, candidates ->
-            bindingSuggestions = candidates
-            bindingChannel = ch
-        }) { reviewOpen = false }
+    if (bindingChannel == null) EpgPendingReview(repo, source) { ch, candidates ->
+        bindingSuggestions = candidates
+        bindingChannel = ch
     }
     bindingChannel?.let { ch ->
         EpgBindingDialog(repo, ch, bindingSuggestions, onBound = { repo.acceptEpgReview(source, ch.key) }) {
