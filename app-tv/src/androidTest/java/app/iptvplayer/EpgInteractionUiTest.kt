@@ -325,12 +325,17 @@ class EpgInteractionUiTest {
             assertNull(EpgStore(db).binding(xtream.cacheKey(), ch.key)?.epgId)
             assertTrue(io { repo.schedule(xtream, ch.key, NOW - DAY, NOW + DAY) }.isEmpty())
         }
-        // Only the cooldown check calls the repository directly, after the screen initiated both failed/empty requests.
+        // Check cooldown only after the screen initiated both failed/empty requests.
         io { repo.loadShortEpg(xtream, empty); repo.loadShortEpg(xtream, failed) }
         assertEquals(3, requests.count { it.contains("action=get_short_epg") && it.contains("limit=10") })
         for (id in 42..44) assertEquals(1, requests.count {
             it.contains("action=get_short_epg") && it.contains("stream_id=$id&")
         })
+        // A fresh instance has no cooldown entry, so this must make a real request and propagate HTTP 503.
+        val error = runCatching { io { Repository(context, db).loadShortEpg(xtream, failed) } }.exceptionOrNull()
+        assertTrue("HTTP 503 must reach the caller", error is app.iptvplayer.core.net.HttpException)
+        assertEquals(503, (error as app.iptvplayer.core.net.HttpException).code)
+        assertEquals(2, requests.count { it.contains("action=get_short_epg") && it.contains("stream_id=43&") })
     }
 
     private companion object {

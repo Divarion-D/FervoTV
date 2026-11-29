@@ -157,6 +157,11 @@ files: [core/src/main/java/app/iptvplayer/core/epg/**, core/src/main/java/app/ip
   from: agent
   tech: Rework A1; EpgInteractionUiTest; добавлены assertions LiveScreen → HTTP → UI с успешным контролем; compile PASS, exit 0, 46.239 с, cleanup чистый; A2 phone BLOCKED
 
+- [x] Отличать ошибку HTTP от пустой программы в тесте {#experience-short-epg-http-error}
+  by: codex
+  from: agent
+  tech: EpgInteractionUiTest; assertions типа/кода HttpException(503) и второго HTTP-запроса после cooldown; compile PASS, exit 0, 48.024 с, cleanup чистый; device BLOCKED
+
 ## Play streams across supported formats {#playback}
 
 tech: `PlaybackEngine` and `PlayerSession` isolate the Compose controls from the Media3 `ExoEngine` and its bundled FFmpeg audio renderer.
@@ -317,6 +322,8 @@ files: [PLAN.md, AGENTS.md, CLAUDE.md, README.md, docs/**]
   tech: merge1db87bb (F14@217e97c), merged3b4c64 (F13@3e96b1e), оба --no-ff; конфликт только PLAN, записи обеих задач и результаты F12 сохранены; ancestry/содержимое файлов/XML/JSON/маркеры/diff PASS; новые тесты не запускались
 
 ## decisions
+
+- 2026-11-29: Rework FERVOTV-16 по двум ревью: после assertions cooldown отдельно проверить HttpException(503) на новом Repository с тем же fixture/db; instance-local cooldown не должен подавлять контрольный HTTP-запрос. UI-сценарий сохранить, production не менять.
 
 - 2026-11-29: Rework FERVOTV-16 A1: short EPG проверять выбором каналов в настоящем LiveScreen; добавить успешный ответ как контроль передачи данных до UI, затем []/503. Production и общие fixtures не менять. A2: ADB по-прежнему без устройств.
 

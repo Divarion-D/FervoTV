@@ -35,8 +35,16 @@ Phone touch: BLOCKED. Phone forced-TV: BLOCKED. SDK adb devices -l вернул 
 
 ## Rework по двум ревью
 
-A1 исправлен в исходнике: удалён вызов DetailsPanel с подготовленным emptyList; запросы []/503 и успешного контроля запускает LiveScreen. Native touch использует строки с preview, forced-TV — фокус строки с отключённым playback. Прямые вызовы repo.loadShortEpg оставлены только для cooldown после запросов экрана. Источник successful control содержит фиксированный интервал 1970–2100, исключающий смену передачи во время сценария; ограничение подписано в коде.
+A1 исправлен в исходнике: удалён вызов DetailsPanel с подготовленным emptyList; запросы []/503 и успешного контроля запускает LiveScreen. Native touch использует строки с preview, forced-TV — фокус строки с отключённым playback. Прямые вызовы repo.loadShortEpg проверяют cooldown после запросов экрана; последующее ревью добавило отдельный контроль исключения 503 на новом Repository. Источник successful control содержит фиксированный интервал 1970–2100, исключающий смену передачи во время сценария; ограничение подписано в коде.
 
 A2 остаётся BLOCKED: повторный SDK adb devices -l дал пустой список, десять device-прогонов не запускались. Действие для арбитра уже записано в HUMAN.md. Предсуществующие изменения конвейера (дополненный HUMAN.md и удалённый LESSONS-NEW.md) сохранены вне нового коммита.
 
 Проверка rework: та же единственная compile-команда выше, исходный HEAD 9994eeb8862b42bc8198a077785426e491defa08. Compile androidTest PASS, exit 0, elapsed 46.239 с; BUILD SUCCESSFUL in 45s (1 task executed, 40 up-to-date). Evidence: .gradle/scoped-check/run-tbx3vz86/output.log и result.json. Выполнено тестов 0, skipped tests 0 (компиляция без instrumentation). Runner live_descendants=[], cleanup_errors=[]; процесс завершён. Остальные принятые тесты не повторялись.
+
+## Повторный rework: контракт HTTP 503
+
+Замечания обоих ревью подтверждены: предыдущие повторные вызовы не доходили до HTTP из-за cooldown. После проверки исходных трёх запросов добавлен новый Repository с той же БД и fixture; отдельный запрос проверяет HttpException и code=503, затем подтверждает второй фактический HTTP-запрос stream_id=43. Проверка выбора канала через LiveScreen сохранена. Production не изменён.
+
+Повторный SDK adb devices -l: пустой список. Phone touch/forced-TV BLOCKED, device tests выполнено 0; нужное действие уже записано в HUMAN.md. Предсуществующие изменения HUMAN.md и удаление LESSONS-NEW.md не включаются в коммит. Новых уроков нет.
+
+Проверка повторного rework: та же compile-команда и фильтр app.iptvplayer.EpgInteractionUiTest, deadline 720 с. HEAD f1add681b6c5c626b0b27f921454ef45e9428a18. Compile androidTest PASS, exit 0, elapsed 48.024 с; BUILD SUCCESSFUL in 47s (1 task executed, 40 up-to-date). Evidence: .gradle/scoped-check/run-esw0vm6i/output.log и result.json. Тестов выполнено 0, skipped tests 0 (только компиляция); runner live_descendants=[], cleanup_errors=[]. Проверка завершена, фоновых тестов не осталось.
