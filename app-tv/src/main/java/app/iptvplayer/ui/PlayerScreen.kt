@@ -123,10 +123,15 @@ fun PlayerScreen(
         }
     }
 
+    val latestFind by rememberUpdatedState(find)
     fun jump(zap: Zap) {
         scope.launch {
-            find(zap)?.let { index = it; reopen++ }
+            latestFind(zap)?.let { index = it; reopen++ }
         }
+    }
+    DisposableEffect(player) {
+        player.setMediaNavigationHandlers({ jump(Zap.Previous) }, null)
+        onDispose { player.setMediaNavigationHandlers(null, null) }
     }
 
     // Number dialing (LIVE-009): OK switches at once, otherwise the dial does by itself; Back cancels.
@@ -162,7 +167,7 @@ fun PlayerScreen(
                 Action.PlayPause -> player.togglePause()
                 Action.Play -> player.setPaused(false)
                 Action.Pause -> player.setPaused(true)
-                Action.Recall -> jump(Zap.Previous)
+                Action.Recall, Action.MediaPrevious -> jump(Zap.Previous)
                 Action.Left, Action.Right -> latestSide(a) // channel list / recent channels (LIVE-019/020)
             }
         }
@@ -235,7 +240,7 @@ fun PlayerScreen(
         if (controls) PlayerControls(
             player,
             shown?.let { onFavorite?.let { action -> { action(it) } } },
-            onChannelStep = { handle(if (it < 0) Action.Down else Action.Up) },
+            onChannelStep = { handle(if (it < 0) Action.Recall else Action.Up) },
             modifier = Modifier.align(Alignment.BottomCenter),
         )
         // The dialed number at the top right (LIVE-009); no clock in the player (UI-009, owner's decision).
