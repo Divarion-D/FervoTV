@@ -1,0 +1,4 @@
+<resources>
+    <string name="channel_quality">Quality: %1$s</string>
+    <string name="channel_country">Country: %1$s</string>
+</resources>

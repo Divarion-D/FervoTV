@@ -91,6 +91,8 @@ private fun toEntry(info: String?, extGroup: String?, url: String, baseUrl: Stri
         referer = referer,
         drmLicenseUrl = drmLicense?.let { clearKeyLicense(drmScheme, it) },
         drmScheme = drmScheme,
+        quality = attrs["tvg-quality"]?.trim()?.ifBlank { null },
+        country = attrs["tvg-country"]?.trim()?.ifBlank { null },
     )
     return M3uEntry(channel, (attrs["type"] ?: attrs["tvg-type"])?.ifBlank { null })
 }

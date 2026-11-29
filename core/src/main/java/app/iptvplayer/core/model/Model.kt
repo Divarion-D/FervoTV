@@ -27,6 +27,9 @@ data class Channel(
     val referer: String? = null,
     val drmLicenseUrl: String? = null,
     val drmScheme: String? = null,
+    /** Explicit M3U tvg-quality / tvg-country values; no inference from names or URLs. */
+    val quality: String? = null,
+    val country: String? = null,
 )
 
 /** One programme of the guide; times are epoch ms with the guide's time shift already applied. */

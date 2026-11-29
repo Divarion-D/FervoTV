@@ -46,9 +46,41 @@ class MigrationTest {
     }
 
     private fun open(file: File) = Room.databaseBuilder(RuntimeEnvironment.getApplication(), AppDb::class.java, file.path)
-        .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7)
+        .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8)
         .allowMainThreadQueries()
         .build()
+
+    @Test fun version7To8PreservesUserDataAndStoresBadges() {
+        val file = oldDatabase(7) { db ->
+            db.execSQL("INSERT INTO source(id, sourceKey, savedAt, epgUrls) VALUES (1, 'k', 42, '')")
+            db.execSQL("INSERT INTO category(id, sourceId, name, position, ckey) VALUES (1, 1, 'News', 0, 'k|News')")
+            db.execSQL("INSERT INTO channel(id, sourceId, categoryId, position, name, url, ckey) VALUES (1, 1, 1, 0, 'News', 'http://a', 'http://a')")
+            db.execSQL("INSERT INTO channel_state(ckey, name, favorite) VALUES ('http://a', 'My news', 0)")
+            db.execSQL("INSERT INTO recent(ckey, watchedAt) VALUES ('http://a', 1000)")
+        }
+        val db = open(file)
+        try {
+            val store = PlaylistStore(db)
+            fun favorite() = runBlocking {
+                loadPage { store.itemSource(ChannelFilter("k", ChannelGroup.Favorites), 0) }.data.single()
+            }
+            val before = favorite()
+            assertEquals("My news", before.channel.name)
+            assertEquals(null, before.channel.quality)
+            assertEquals(null, before.channel.country)
+            val tagged = app.iptvplayer.core.source.m3u.parseM3u(
+                "#EXTINF:-1 tvg-quality=\"HD\" tvg-country=\"RU\" group-title=\"News\",News\nhttp://a"
+            ).single()
+            store.import("k") { it.channel(tagged) }
+            assertEquals("HD" to "RU", favorite().channel.let { it.quality to it.country })
+            assertEquals("My news", favorite().channel.name)
+            assertEquals(before.channel.key, favorite().channel.key)
+            assertEquals(listOf("http://a"), runBlocking { UserStore(db).recentKeys("k") })
+            assertEquals("HD" to "RU", store.allChannels("k").single().let { it.quality to it.country })
+        } finally {
+            db.close()
+        }
+    }
 
     @Test
     fun version1To2KeepsSavedChannels() {
