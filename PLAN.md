@@ -123,6 +123,11 @@ files: [settings.gradle.kts, build.gradle.kts, core/build.gradle.kts, app-tv/bui
   from: roadmap
   tech: shared host and serial locks, deadlines, JVM budgets, scoped Make and CI entrypoints; 6 fake-process tests plus the clean/evidence regression passed; Gradle/device checks not run
 
+- [x] Preserve default test commands and let builds run beside the fixture server {#delivery-bounded-rework}
+  by: codex
+  from: agent
+  tech: optional host filter, separate bounded server lock, fake runner tests in UI CI; 9 fake tests passed, syntax/dry-runs passed, no Gradle/device runs
+
 ## Exercise media compatibility locally {#media-lab}
 
 tech: Python tools generate finite fixtures and launch on-demand FFmpeg processes for continuous HTTP streams with byte-range support.
@@ -149,6 +154,8 @@ files: [PLAN.md, AGENTS.md, CLAUDE.md, README.md, docs/**]
   tech: `docs/PRE_RELEASE.md`; `docs/P3_PLAYER_DEVICE_CHECKS.md`; `docs/P3_TV_DEVICE_CHECKS.md`
 
 ## decisions
+
+- 2026-11-29: Review rework restores unfiltered human test commands and adds runner self-checks to CI. Only the HTTP fixture server gets a separate lock; fixture generation/tests retain the shared host lock. Keep the server deadline per task and arbitration in .task/HUMAN.md. Read the untracked docs/TESTING.md from the primary checkout; no document restoration is needed.
 
 - 2026-11-29: FERVOTV-6 adds one Linux runner to existing Make commands; device execution installs prebuilt isolated APKs and runs one method without Gradle. Keep broad human/CI commands, bound each invocation, and preserve Gradle 1g/core 256m. docs/TESTING.md is absent and requires pipeline arbitration.
 

@@ -14,6 +14,7 @@ on:
       - gradlew
       - Makefile
       - tools/run-scoped-check.sh
+      - tools/tests/test_scoped_check.py
   pull_request:
     paths:
       - app-tv/**
@@ -26,6 +27,7 @@ on:
       - gradlew
       - Makefile
       - tools/run-scoped-check.sh
+      - tools/tests/test_scoped_check.py
   workflow_dispatch:
 
 permissions:
@@ -59,6 +61,9 @@ jobs:
 
     steps:
       - uses: actions/checkout@v7
+
+      - name: Check runner with fake processes (90 second deadline)
+        run: timeout --signal=TERM --kill-after=20s 90s python3 tools/tests/test_scoped_check.py
 
       - uses: actions/setup-java@v6
         with:

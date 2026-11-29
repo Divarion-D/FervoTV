@@ -17,7 +17,7 @@ import tempfile
 import time
 
 parser = argparse.ArgumentParser(description='Bound one check; never retry. Logs: .gradle/scoped-check/.')
-parser.add_argument('--kind', choices=['host', 'build', 'media', 'device'], default='host')
+parser.add_argument('--kind', choices=['host', 'build', 'media', 'server', 'device'], default='host')
 parser.add_argument('--deadline', type=int, required=True, help='seconds, including lock wait')
 parser.add_argument('--filter', required=True, help='test pattern, device Class#method, or all for broad human commands')
 parser.add_argument('--reverse', type=int, help='optional exclusive synthetic fixture TCP port')
@@ -162,7 +162,9 @@ code = 0
 cleanup_errors = []
 try:
     if args.kind != 'device':
-        lock('/tmp/fervotv-p0p3-host.lock')
+        # The bounded HTTP server must not monopolize the Gradle/test lock.
+        lock('/tmp/fervotv-p0p3-media-server.lock' if args.kind == 'server'
+             else '/tmp/fervotv-p0p3-host.lock')
         run(command)
     else:
         key = hashlib.sha256(serial.encode()).hexdigest()

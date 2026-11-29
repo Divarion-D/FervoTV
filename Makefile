@@ -7,7 +7,7 @@ export JAVA_HOME ANDROID_HOME
 export PATH := $(JAVA_HOME)/bin:$(PATH)
 
 GRADLE    := ./gradlew --no-daemon --max-workers=1 -Pkotlin.compiler.execution.strategy=in-process --console=plain
-# Scoped checks require TEST_FILTER; broad human commands explicitly use all.
+# Agents set TEST_FILTER; ordinary human commands retain their full test selection.
 CHECK_DEADLINE ?= 720
 DEVICE_DEADLINE ?= 300
 TEST_FILTER ?=
@@ -48,12 +48,12 @@ test: local.properties ## Все unit-тесты (debug и release, все мо�
 	$(HOST) $(GRADLE) test
 
 test-fast: local.properties ## Unit-тесты только ядра, debug — быстрый прогон
-	$(SCOPED) --filter "$(TEST_FILTER)" -- $(GRADLE) :core:testDebugUnitTest --tests "$(TEST_FILTER)" $(TEST_ARGS)
+	$(SCOPED) --filter "$(if $(strip $(TEST_FILTER)),$(TEST_FILTER),all)" -- $(GRADLE) :core:testDebugUnitTest $(if $(strip $(TEST_FILTER)),--tests "$(TEST_FILTER)") $(TEST_ARGS)
 
 test-ui: test-ui-host ## Совместимый псевдоним для test-ui-host
 
 test-ui-host: local.properties ## Host UI-тесты универсального app-tv, debug
-	$(SCOPED) --filter "$(TEST_FILTER)" -- $(GRADLE) :app-tv:testDebugUnitTest --tests "$(TEST_FILTER)" $(TEST_ARGS)
+	$(SCOPED) --filter "$(if $(strip $(TEST_FILTER)),$(TEST_FILTER),all)" -- $(GRADLE) :app-tv:testDebugUnitTest $(if $(strip $(TEST_FILTER)),--tests "$(TEST_FILTER)") $(TEST_ARGS)
 
 test-ui-build: local.properties ## Собрать изолированное .uitest-приложение и instrumentation APK без устройства
 	$(HOST) $(GRADLE) :app-tv:assembleUiTest :app-tv:assembleUiTestAndroidTest $(TEST_ARGS)
@@ -74,8 +74,8 @@ test-media-fixtures: ## Тесты медиастенда с реальным к
 media-fixtures: ## Постоянный набор форматов видео, аудио и субтитров для проверок
 	$(SCOPED) --kind media --filter finite-fixtures -- python3 tools/media-fixtures.py --reuse-existing
 
-media-serve: media-fixtures ## HTTP-медиастенд с Range, MIME и проверкой заголовков (порт 8765)
-	$(SCOPED) --kind media --filter http-fixtures -- python3 tools/media-test-server.py --bind $(MEDIA_BIND) --port $(MEDIA_PORT)
+media-serve: media-fixtures ## HTTP-медиастенд на CHECK_DEADLINE секунд, отдельный lock (порт 8765)
+	$(SCOPED) --kind server --filter http-fixtures -- python3 tools/media-test-server.py --bind $(MEDIA_BIND) --port $(MEDIA_PORT)
 
 ffmpeg-audio: ## Пересобрать Media3 FFmpeg AAR (NDK r26b, LGPL audio decoders)
 	$(HOST) tools/build-media3-ffmpeg.sh

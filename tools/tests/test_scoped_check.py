@@ -25,9 +25,9 @@ class ScopedCheckTest(unittest.TestCase):
                 proc.communicate(timeout=25)
         self.temp.cleanup()
 
-    def start(self, source, deadline=5, cwd=None):
+    def start(self, source, deadline=5, cwd=None, kind='host'):
         proc = subprocess.Popen(
-            [str(RUNNER), '--deadline', str(deadline), '--filter', 'fake',
+            [str(RUNNER), '--kind', kind, '--deadline', str(deadline), '--filter', 'fake',
              '--', sys.executable, '-c', source], cwd=cwd or self.cwd,
             stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
         self.runners.append(proc)
@@ -104,6 +104,38 @@ class ScopedCheckTest(unittest.TestCase):
         first.terminate()
         self.finish(first, 143)
         self.finish(self.start("print('lock released')", cwd=other), 0)
+
+    def test_server_lock_allows_host_checks_but_excludes_another_server(self):
+        server = self.start(self.child_source('time.sleep(60)'), kind='server')
+        self.ready(self.cwd / 'child')
+        self.finish(self.start("print('host remains available')"), 0)
+        other = self.cwd / 'other-server'
+        other.mkdir()
+        self.finish(self.start("open('should-not-run','w').close()", deadline=1,
+                               cwd=other, kind='server'), 124)
+        self.assertFalse((other / 'should-not-run').exists())
+        server.terminate()
+        self.finish(server, 143)
+        self.assert_gone(self.cwd / 'child')
+        self.finish(self.start("print('server lock released')", cwd=other, kind='server'), 0)
+        (self.cwd / 'child').unlink()
+        self.finish(self.start(self.child_source('time.sleep(60)'), deadline=1, kind='server'), 124)
+        self.assert_gone(self.cwd / 'child')
+
+    def test_default_and_filtered_make_commands_select_expected_tests(self):
+        for target in ('test-fast', 'test-ui-host', 'test-ui'):
+            for pattern in ('', 'app.iptvplayer.Fake.testMethod'):
+                with self.subTest(target=target, pattern=pattern):
+                    result = subprocess.run(
+                        ['make', '-n', target, 'TEST_FILTER=' + pattern, 'TEST_ARGS='],
+                        cwd=RUNNER.parent.parent, text=True, capture_output=True, timeout=5)
+                    self.assertEqual(0, result.returncode, result.stderr)
+                    if pattern:
+                        self.assertIn('--filter "' + pattern + '"', result.stdout)
+                        self.assertIn('--tests "' + pattern + '"', result.stdout)
+                    else:
+                        self.assertIn('--filter "all"', result.stdout)
+                        self.assertNotIn('--tests', result.stdout)
 
     def test_command_can_clean_build_without_losing_evidence(self):
         self.finish(self.start("from pathlib import Path; import shutil; "
