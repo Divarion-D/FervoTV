@@ -44,7 +44,7 @@ files: [core/src/main/java/app/iptvplayer/core/db/**, core/src/main/java/app/ipt
 tech: the adaptive Compose shell in `app-tv` consumes home, search, guide and logo projections from `core`.
 needs: [ingestion, persistence]
 links: [playback, configuration]
-files: [core/src/main/java/app/iptvplayer/core/epg/**, core/src/main/java/app/iptvplayer/core/home/**, core/src/main/java/app/iptvplayer/core/search/**, core/src/main/java/app/iptvplayer/core/logos/**, app-tv/src/main/java/app/iptvplayer/MainActivity.kt, app-tv/src/main/java/app/iptvplayer/Input.kt, app-tv/src/main/java/app/iptvplayer/ui/HomeScreen.kt, app-tv/src/main/java/app/iptvplayer/ui/Live*.kt, app-tv/src/main/java/app/iptvplayer/ui/ReorderMode.kt, app-tv/src/main/java/app/iptvplayer/ui/GuideGrid.kt, app-tv/src/main/java/app/iptvplayer/ui/LibraryScreen.kt, app-tv/src/main/java/app/iptvplayer/ui/SearchScreen.kt, app-tv/src/main/java/app/iptvplayer/ui/MoreScreen.kt, app-tv/src/main/java/app/iptvplayer/ui/VodPages.kt, app-tv/src/main/java/app/iptvplayer/ui/VodParts.kt, app-tv/src/main/java/app/iptvplayer/ui/Sections.kt, app-tv/src/main/java/app/iptvplayer/ui/ChannelLogo.kt, app-tv/src/main/res/**, app-tv/src/debug/**, app-tv/src/uiTest/**, app-tv/src/sharedUiTest/**, app-tv/src/testDebug/**, app-tv/src/androidTest/**]
+files: [core/src/main/java/app/iptvplayer/core/epg/**, core/src/main/java/app/iptvplayer/core/home/**, core/src/main/java/app/iptvplayer/core/search/**, core/src/main/java/app/iptvplayer/core/logos/**, app-tv/src/main/java/app/iptvplayer/MainActivity.kt, app-tv/src/main/java/app/iptvplayer/Input.kt, app-tv/src/main/java/app/iptvplayer/ui/HomeScreen.kt, app-tv/src/main/java/app/iptvplayer/ui/Live*.kt, app-tv/src/main/java/app/iptvplayer/ui/ReorderMode.kt, app-tv/src/main/java/app/iptvplayer/ui/GuideGrid.kt, app-tv/src/main/java/app/iptvplayer/ui/EpgBinding.kt, app-tv/src/main/java/app/iptvplayer/ui/LibraryScreen.kt, app-tv/src/main/java/app/iptvplayer/ui/SearchScreen.kt, app-tv/src/main/java/app/iptvplayer/ui/MoreScreen.kt, app-tv/src/main/java/app/iptvplayer/ui/VodPages.kt, app-tv/src/main/java/app/iptvplayer/ui/VodParts.kt, app-tv/src/main/java/app/iptvplayer/ui/Sections.kt, app-tv/src/main/java/app/iptvplayer/ui/ChannelLogo.kt, app-tv/src/main/res/**, app-tv/src/debug/**, app-tv/src/uiTest/**, app-tv/src/sharedUiTest/**, app-tv/src/testDebug/**, app-tv/src/androidTest/**]
 
 - [x] Route home, live TV, guide, VOD, search, favorites and history in one shell {#experience-route-sections}
   tech: `app-tv/src/main/java/app/iptvplayer/MainActivity.kt`; `ui/Sections.kt`; `ui/HomeScreen.kt`; `ui/LiveScreen.kt`; `ui/LibraryScreen.kt`; `ui/SearchScreen.kt`; `ui/MoreScreen.kt`
@@ -128,6 +128,19 @@ files: [core/src/main/java/app/iptvplayer/core/epg/**, core/src/main/java/app/ip
   by: codex
   from: agent
   tech: LiveParts, LiveBadgesUiTest: 280 dp, оба тега/значка, доступная ширина названия >=60 dp; UI 6/6 PASS, core 2/2 PASS, schema 8.json
+
+- [x] Проверять сомнительные привязки, выбирать логотип и сдвиг канала {#experience-epg-binding}
+  by: codex
+  from: roadmap
+  tech: LiveScreen/EpgBinding, Repository/EpgStore; новые targeted-регрессии, host-приёмка не подтверждена
+- [x] Сохранять выбор EPG целиком и сохранять проверку при сбое загрузки {#experience-epg-binding-rework}
+  by: codex
+  from: agent
+  tech: A0 atomic binding/shift и publish-before-refetch; A1 dismissed review; scoped регрессии
+- [!] Подтвердить компиляцию и новые EPG-регрессии {#experience-epg-binding-checks}
+  by: codex
+  from: agent
+  tech: rework build exit 124 при ожидании общего host-lock, 30.047 с; Gradle не стартовал, cleanup чистый; .task/HUMAN.md и REPORT.md
 
 ## Play streams across supported formats {#playback}
 
@@ -293,6 +306,12 @@ files: [PLAN.md, AGENTS.md, CLAUDE.md, README.md, docs/**]
 - 2026-11-29: По прямому назначению владельца влить только недостающие W2 feature/FERVOTV-14@217e97c и feature/FERVOTV-13@3e96b1e в epic/FERVOTV-10. Обе ancestor exit1. Сначала сохранить незакоммиченную запись фактического PASS F12, затем выполнить два --no-ff, объединить планы и push только эпики. Ветки F15/F16 и прочие не менять; тестовую приёмку повторяет конвейер.
 
 - 2026-11-29: Новое назначение арбитра ограничено проверкой F12 на текущей эпике ebc1827. Точная команда восстановления найдена в сохранённом журнале сессии F12 01a22775-b1c8-7862-99cc-05e1bdf58478; исходный worktree/REPORT удалены после W1. Один bounded запуск compileDebugKotlin и двух scheduler-тестов, без повторов/новых фиксов/F11/W2.
+
+- 2026-11-29: Rework FERVOTV-13: binding/logo/shift сохраняются одной транзакцией до refetch; результат auto публикуется до refetch и сохраняется при ошибке. Закрытие review хранится вместе с результатом в Repository. Новый запрос rework разрешает один последовательный scoped цикл.
+
+- 2026-11-29: FERVOTV-13 после timeout общего host-lock (exit 124) прекращает нагрузку без повторов. Компиляция и targeted host-тесты BLOCKED. Мгновенный disconnect синхронного Xtream HTTP требует контракта вне scope; арбитраж в .task/HUMAN.md.
+
+- 2026-11-29: FERVOTV-13 использует существующие binding/shift/short API; результат сопоставления хранит Repository, чтобы проверка ждала возврата в эфир. UTC в базе не меняются; short-запрос отменяется при смене выбора и ограничен существующим cooldown.
 
 - 2026-11-29: W1 объединена строго по коммитам веток. Незакоммиченные LiveNavigationTest/PLAN в F11 сохранены вне интеграции: ранее полученные 6 PASS/2 FAIL и две последующие непроверенные правки относятся к dirty F11, не к опубликованному дереву эпики. Приёмка тестов и вход в управление из настроек остаются открытыми; review clean не заменяет результаты прогонов.
 
