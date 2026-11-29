@@ -799,6 +799,8 @@ class Repository(private val ctx: Context, private val db: AppDb = AppDb.get(ctx
             try {
                 httpStream(src.url, src.userAgent ?: Defaults.USER_AGENT) { input ->
                     epg.import(id, unpacked(input), settings.epgDays, now) { job.ensureActive() }
+                }.also {
+                    matchReviews.update { states -> states.mapValues { (_, state) -> state.copy(result = null, error = null) } }
                 }
             } catch (e: CancellationException) {
                 throw e
@@ -859,9 +861,12 @@ class Repository(private val ctx: Context, private val db: AppDb = AppDb.get(ctx
      * returned for review. Guides that now have to provide programmes for more channels are downloaded again.
      */
     suspend fun autoMatchEpg(s: Source): AutoMatch {
-        val (result, refetch) = withContext(Dispatchers.IO) { epgLock.withLock { epg.autoMatch(s.cacheKey()) } }
         val key = s.cacheKey()
-        matchReviews.update { it + (key to EpgMatchReview(running = true, result = result)) }
+        val (result, refetch) = withContext(Dispatchers.IO) { epgLock.withLock {
+            epg.autoMatch(key).also { (result, _) ->
+                matchReviews.update { it + (key to EpgMatchReview(running = true, result = result)) }
+            }
+        } }
         val errors = refreshBoundEpg(refetch)
         matchReviews.update { states ->
             val state = states[key] ?: return@update states

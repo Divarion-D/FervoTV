@@ -206,6 +206,11 @@ files: [core/src/main/java/app/iptvplayer/core/Defaults.kt, core/src/main/java/a
 - [x] Check, download and hand an APK to the Android installer {#configuration-updates}
   tech: `core/src/main/java/app/iptvplayer/core/update/AppUpdate.kt`; `app-tv/src/main/java/app/iptvplayer/MainActivity.kt` (`checkForUpdate`, `installUpdate`)
 
+- [x] Обновлять кандидатов сопоставления после замены XMLTV {#configuration-epg-refresh-candidates}
+  by: codex
+  from: agent
+  tech: Repository.matchReviews/refreshEpg, LiveScreen.autoMatch; успешный импорт очищает result, ошибка сохраняет; публикация под epgLock. run-3il1qnz1: compileDebugKotlin и два точных EpgBindingUiTest PASS2/2, fail/error/skip0, exit0/234.855s, cleanup чистый; .task/F12-ATOMIC-CREATE.md
+
 - [x] Добавлять пустой XMLTV без обхода существующих каналов {#configuration-epg-create-without-rebind}
   by: codex
   from: agent
@@ -369,6 +374,10 @@ files: [PLAN.md, AGENTS.md, CLAUDE.md, README.md, docs/**]
   tech: merge8951731 (F16@6759bc2), merge990149b (F15@f450813), оба --no-ff; объединены PLAN и отчёты, кодовых конфликтов нет; ancestry/содержимое тестов/сохранность записей/маркеры/diff PASS; новые тесты не запускались
 
 ## decisions
+
+- 2026-11-29: Для A1 публикация рассчитанных matchReviews выполняется под тем же epgLock, что autoMatch и успешный импорт: иначе старый расчёт может опубликоваться после инвалидирования. Успешный refresh очищает result/error всех обзоров (гиды общие), сохраняя running до завершения текущего задания; ошибка refresh кэш не очищает. LiveScreen.autoMatch читает актуальный StateFlow при действии.
+
+- 2026-11-29: Арбитр назначил F12 владельцем A1 и разрешил только Repository.matchReviews/refreshEpg, LiveScreen.autoMatch и узкую регрессию. Инвалидировать устаревшие кандидаты после успешной замены XMLTV; сохранить публикацию результата до refetch и доступность при сетевой ошибке по контракту F13. F10 idle; прочие production/fixtures не менять. A1 закрывается только после точных host-проверок и компиляции.
 
 - 2026-11-29: A2 ревью F12: новый XMLTV ещё не содержит каналов, поэтому addSource не должен запускать полный rebind. Удалить только этот обход; атомарный INSERT выбранных полей и дедупликация остаются, rebind при update/import сохраняется. Проверить только затронутые atomic-create/CRUD и compileDebugKotlin.
 

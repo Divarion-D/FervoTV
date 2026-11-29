@@ -1011,7 +1011,7 @@ fun LiveScreen(
     }
 
     fun autoMatch() {
-        if (epgReview?.result?.unsure?.isNotEmpty() == true) repo.dismissEpgReview(source, dismissed = false)
+        if (repo.epgMatchReviews.value[source.cacheKey()]?.result?.unsure?.isNotEmpty() == true) repo.dismissEpgReview(source, dismissed = false)
         else {
             say(str(R.string.guide_matching))
             repo.startEpgMatch(source)

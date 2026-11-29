@@ -54,3 +54,22 @@ tools/run-scoped-check.sh --kind host --deadline 720 --filter 'EpgStoreTest.addS
 compileDebugKotlin PASS. JUnit: core atomic-create 1 PASS, UI touchCrudScheduleAndCancelledDeletion 1 PASS; всего2/failures0/errors0/skipped0. live_descendants=[], cleanup_errors=[]. Оба XML скопированы в evidence .gradle/scoped-check/run-_whbdnr5 рядом с result.json/output.log/source-snapshot.json/tested.patch; SHA256 проверенных исходников сверены после завершения. git diff --check PASS. Автоматических повторов не было.
 
 A2 устранён. Прежний A1 подтверждён ревью как дефект базы и остаётся переданным арбитру в .task/HUMAN.md; в этом ходе новых действий человека не требуется. ADB/device/полный набор/FFmpeg/агенты/ревью/мержи не запускались. Публикация только feature/FERVOTV-12, статус In Review (не тестирование).
+
+
+## A1: исполнено явное расширение scope арбитром
+
+Решение и задача [~] с by: codex сохранены в PLAN.md до диагностики и правок. Диагностированы все обращения к matchReviews/epgMatchReviews: start/autoMatch/dismiss/accept, refreshEpg и его callers refreshDueEpg/refreshBoundEpg/EpgSettings, LiveScreen.autoMatch/эффект сообщений и EpgPendingReview. Новых Repository/lock/зависимостей нет.
+
+После успешного refreshEpg очищаются result/error всех обзоров: XMLTV используется всеми плейлистами, поэтому результаты любого из них могут устареть. running сохраняется до завершения текущего задания, чтобы не допустить повторное сопоставление поверх выполняющегося refetch. При HTTP/import error очистки нет: результат доступен до refetch и после его сетевого провала. Публикация результата autoMatch перенесена внутрь существующего epgLock, чтобы успешное обновление гида не могло предшествовать публикации рассчитанных по старым данным кандидатов. Завершение autoMatch только обновляет running/error текущего состояния и не восстанавливает очищенный result. LiveScreen.autoMatch читает актуальный StateFlow при действии, а не снимок последней Composition.
+
+Изменены только Repository (кэш/refreshEpg и публикация кэша), LiveScreen.autoMatch, EpgBindingUiTest, PLAN.md и этот отчёт. Удаление .task/HUMAN.md присутствует вне наших правок; файл не восстанавливался и удаление не включается в коммит. Исторические требования F10/следующих волн не копировались. Новый человеческий блокер отсутствует; прежнее назначение владельца A1 исполнено.
+
+Проверка: один scoped run-3il1qnz1 на head 7b8038190f22eaf14f7e0dc0a10c59faf47f9760 с tested.patch, deadline720s, общий host-lock, no-daemon/max-workers1/Kotlin in-process, прежние heap/fork. Локальные writable Android/Gradle/Java user.home, HOME не менялся. Команда:
+
+```sh
+JAVA_HOME=/home/divarion_d/.local/share/jdk-17 ANDROID_HOME=/home/divarion_d/Android/Sdk ANDROID_USER_HOME="$PWD/.gradle/android-user-home" GRADLE_USER_HOME="$PWD/.gradle/user-home" JAVA_TOOL_OPTIONS="-Duser.home=$PWD/.gradle/java-home" tools/run-scoped-check.sh --kind host --deadline 720 --filter 'EpgBindingUiTest.successfulXmltvReplacementInvalidatesReviewCandidates + autoMatchKeepsReviewAfterRefreshFailureAndRemount' -- ./gradlew --no-daemon --max-workers=1 -Pkotlin.compiler.execution.strategy=in-process --console=plain :app-tv:compileDebugKotlin :app-tv:testDebugUnitTest --tests app.iptvplayer.EpgBindingUiTest.successfulXmltvReplacementInvalidatesReviewCandidates --tests app.iptvplayer.EpgBindingUiTest.autoMatchKeepsReviewAfterRefreshFailureAndRemount
+```
+
+Результат: compileDebugKotlin PASS, ровно2 теста/failures0/errors0/skipped0, exit0/234.855s. successfulXmltvReplacementInvalidatesReviewCandidates подтверждает замену one/two на three/four через реальный синтетический HTTP refresh, инвалидирование кэша, отсутствие старого диалога и только новых кандидатов при повторном сопоставлении. autoMatchKeepsReviewAfterRefreshFailureAndRemount подтверждает публикацию до ответа503, сохранение всего результата и dismissed, доступность после remount. A1 закрыт по этим host-проверкам; device PASS не заявлен.
+
+Evidence: .gradle/scoped-check/run-3il1qnz1/{result.json,output.log,TEST-app.iptvplayer.EpgBindingUiTest.xml,source-snapshot.json,tested.patch}. SHA256 исходников после проверки совпадает; git diff --check PASS. live_descendants=[], cleanup_errors=[]. Без retry/ADB/массовых тестов/агентов/нового ревью/мержей/force/accept-wave. Далее только обычный commit/push feature/FERVOTV-12 и In Review.
