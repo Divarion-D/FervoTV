@@ -219,16 +219,17 @@ private fun RailItem(e: RailEntry, expanded: Boolean, up: FocusRequester?, down:
 
 /** Round tool button of a bar: tonal at rest, orange fill in focus; 48 dp touch target on a phone. */
 @Composable
-fun ToolButton(@DrawableRes icon: Int, description: String, modifier: Modifier = Modifier, size: Dp = 40.dp, onClick: () -> Unit) {
+fun ToolButton(@DrawableRes icon: Int, description: String, modifier: Modifier = Modifier, size: Dp = 40.dp, enabled: Boolean = true, onClick: () -> Unit) {
     val interaction = remember { MutableInteractionSource() }
     val focused by interaction.collectIsFocusedAsState()
     val c = MaterialTheme.colorScheme
     Box(
         modifier
+            .alpha(if (enabled) 1f else 0.38f)
             .size(size)
             .background(if (focused) Ext.focus else c.surfaceContainerHigh, CircleShape)
             .clip(CircleShape)
-            .clickable(interaction, ripple(), onClick = onClick),
+            .clickable(interaction, ripple(), enabled = enabled, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         Icon(painterResource(icon), description, tint = if (focused) Ext.onFocus else c.onSurfaceVariant, modifier = Modifier.size(20.dp))

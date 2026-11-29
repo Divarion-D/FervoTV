@@ -15,6 +15,8 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.Executor
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
+import java.util.concurrent.atomic.AtomicInteger
+import app.iptvplayer.ui.MAX_REORDER_CHANNELS
 import kotlinx.coroutines.*
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -72,8 +74,13 @@ class LiveNavigationTest {
     private val pageStarted = CountDownLatch(1)
     private val pageReleased = CountDownLatch(1)
     private val pageDelayMs = AtomicLong(0)
+    private val blockOrder = AtomicBoolean(false)
+    private val orderStarted = CountDownLatch(1)
+    private val orderReleased = CountDownLatch(1)
+    private val orderWrites = AtomicInteger(0)
 
     @After fun close() {
+        orderReleased.countDown()
         pageReleased.countDown()
         runBlocking { background.coroutineContext[Job]?.cancelAndJoin() }
         compose.runOnUiThread {
@@ -102,6 +109,13 @@ class LiveNavigationTest {
             .allowMainThreadQueries()
             .setQueryCallback(object : RoomDatabase.QueryCallback {
                 override fun onQuery(sqlQuery: String, bindArgs: List<Any?>) {
+                    if (sqlQuery.startsWith("DELETE FROM channel_order")) {
+                        orderWrites.incrementAndGet()
+                        if (blockOrder.compareAndSet(true, false)) {
+                            orderStarted.countDown()
+                            check(orderReleased.await(20, TimeUnit.SECONDS))
+                        }
+                    }
                     if (sqlQuery.contains("FROM channel ch")) {
                         if (blockPage.compareAndSet(true, false)) {
                             pageStarted.countDown()
@@ -258,6 +272,47 @@ class LiveNavigationTest {
         // A new Repository uses persisted Room order instead of any UI draft.
         val reopened = Repository(compose.activity, database!!)
         assertEquals("Channel 2", runBlocking { reopened.firstChannels(filter, 1).single().channel.name })
+    }
+
+    @Test fun manualSaveBlocksBackCancelAndDuplicateWrites() {
+        start(channels = 3)
+        compose.onNode(hasTextExactly("News") and hasClickAction()).performClick()
+        val channel = hasText("Channel 1") and SemanticsMatcher.keyIsDefined(SemanticsActions.OnLongClick)
+        compose.onNode(channel).performSemanticsAction(SemanticsActions.RequestFocus)
+        compose.onRoot().performKeyInput { pressKey(Key.Menu) }
+        compose.onNode(hasTextExactly(compose.activity.getString(R.string.fav_move)) and hasClickAction()).performClick()
+        compose.waitUntil(10_000) { compose.onAllNodes(isDialog()).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNode(isDialog()).performKeyInput { pressKey(Key.DirectionDown); pressKey(Key.DirectionCenter) }
+        blockOrder.set(true)
+        try {
+            compose.onNodeWithContentDescription(compose.activity.getString(R.string.save)).performClick()
+            compose.waitUntil(5_000) { orderStarted.count == 0L }
+            compose.onNodeWithContentDescription(compose.activity.getString(R.string.save)).assertIsNotEnabled().performClick()
+            compose.onNodeWithContentDescription(compose.activity.getString(R.string.cancel)).assertIsNotEnabled().performClick()
+            compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
+            compose.onNode(isDialog()).assertExists()
+        } finally {
+            orderReleased.countDown()
+        }
+        compose.waitUntil(10_000) { compose.onAllNodes(isDialog()).fetchSemanticsNodes().isEmpty() }
+        assertEquals(1, orderWrites.get())
+        val filter = app.iptvplayer.core.db.ChannelFilter(source.cacheKey(), app.iptvplayer.core.db.ChannelGroup.Category("News"))
+        assertEquals(listOf("Channel 2", "Channel 1", "Channel 3"), runBlocking { repo.firstChannels(filter, 3).map { it.channel.name } })
+    }
+
+    @Test fun manualOversizedListCannotSaveATruncatedOrder() {
+        start(channels = MAX_REORDER_CHANNELS + 1)
+        compose.onNode(hasTextExactly("News") and hasClickAction()).performClick()
+        val channel = hasText("Channel 1") and SemanticsMatcher.keyIsDefined(SemanticsActions.OnLongClick)
+        compose.onNode(channel).performSemanticsAction(SemanticsActions.RequestFocus)
+        compose.onRoot().performKeyInput { pressKey(Key.Menu) }
+        compose.onNode(hasTextExactly(compose.activity.getString(R.string.fav_move)) and hasClickAction()).performClick()
+        val message = compose.activity.getString(R.string.reorder_too_large, MAX_REORDER_CHANNELS)
+        compose.waitUntil(10_000) { compose.onAllNodesWithText(message).fetchSemanticsNodes().isNotEmpty() }
+        compose.onAllNodes(isDialog()).assertCountEquals(0)
+        assertEquals(0, orderWrites.get())
+        val filter = app.iptvplayer.core.db.ChannelFilter(source.cacheKey(), app.iptvplayer.core.db.ChannelGroup.Category("News"))
+        assertEquals(0, runBlocking { repo.indexOf(filter, "https://example.invalid/1") })
     }
 
     @Test fun manualManagementFiltersHiddenChannels() {

@@ -300,6 +300,7 @@ fun LiveScreen(
     var scheduleMode by remember { mutableStateOf(false) }
     var sheet by remember { mutableStateOf<SheetSpec?>(null) }
     var reorder by remember { mutableStateOf<ReorderSpec?>(null) }
+    var reorderSaving by remember { mutableStateOf(false) }
     var management by remember { mutableStateOf(false) }
     var managementCategory by remember { mutableStateOf<String?>(null) }
     var dialog by remember { mutableStateOf<(@Composable () -> Unit)?>(null) }
@@ -641,10 +642,14 @@ fun LiveScreen(
         if (list !is ChannelGroup.Category && list !is ChannelGroup.Collection && list != ChannelGroup.Favorites) return
         scope.launch {
             val f = filterFor(list).copy(search = "", sort = ChannelSort.PROVIDER, visibility = Visibility.ALL, guideOnly = false)
-            val rows = repo.firstChannels(f, repo.channelCount(f)).distinctBy { it.channel.key }
+            val rows = repo.firstChannels(f, MAX_REORDER_CHANNELS + 1)
+            if (rows.size > MAX_REORDER_CHANNELS) {
+                say(str(R.string.reorder_too_large, MAX_REORDER_CHANNELS))
+                return@launch
+            }
             reorder = ReorderSpec(
                 groupsAll?.find { it.group == list }?.title ?: str(R.string.channel_order),
-                rows.map { ReorderEntry(it.channel.key, it.channel.name) }, item.channel.key,
+                rows.distinctBy { it.channel.key }.map { ReorderEntry(it.channel.key, it.channel.name) }, item.channel.key,
                 save = { keys ->
                     repo.reorder(source, list, keys)
                     if (settings.channelSort != ChannelSort.PROVIDER) onSettings(settings.copy(channelSort = ChannelSort.PROVIDER))
@@ -1482,25 +1487,35 @@ fun LiveScreen(
             }
         }
         reorder?.let { r ->
+            val cancel = { if (!reorderSaving) { reorder = null; restoreFocus() } }
             Dialog(
-                onDismissRequest = { reorder = null; restoreFocus() },
-                properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
+                onDismissRequest = cancel,
+                properties = DialogProperties(
+                    usePlatformDefaultWidth = false, decorFitsSystemWindows = false,
+                    dismissOnBackPress = !reorderSaving, dismissOnClickOutside = !reorderSaving,
+                ),
             ) {
                 Box(Modifier.fillMaxSize()) {
                     ReorderMode(
                         r.title, r.items, r.startKey,
-                        onSave = { keys -> scope.launch {
-                            try {
-                                r.save(keys)
-                                reorder = null
-                                r.restore()
-                            } catch (e: CancellationException) {
-                                throw e
-                            } catch (e: Exception) {
-                                say(errorText(ctx, e))
+                        onSave = { keys -> if (!reorderSaving) {
+                            reorderSaving = true
+                            scope.launch {
+                                try {
+                                    r.save(keys)
+                                    reorder = null
+                                    r.restore()
+                                } catch (e: CancellationException) {
+                                    throw e
+                                } catch (e: Exception) {
+                                    say(errorText(ctx, e))
+                                } finally {
+                                    reorderSaving = false
+                                }
                             }
                         } },
-                        onCancel = { reorder = null; restoreFocus() },
+                        onCancel = cancel,
+                        saving = reorderSaving,
                     )
                     toast?.let { (text, _) -> Toast(text, Modifier.align(Alignment.BottomCenter)) }
                 }

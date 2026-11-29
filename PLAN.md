@@ -102,6 +102,14 @@ files: [core/src/main/java/app/iptvplayer/core/epg/**, core/src/main/java/app/ip
   by: codex
   tech: ReorderMode с черновиком, OK, Save/Back, CH± и touch drag; LiveScreen и новые host-регрессии; выполнение проверок BLOCKED
 
+- [x] Исключить отмену и повторный Save во время записи порядка {#experience-live-order-saving}
+  by: codex
+  tech: Rework A0; синхронный guard перед coroutine, busy в Dialog/BackHandler/кнопках/черновике, finally восстанавливает управление; регрессии подготовлены, host BLOCKED
+
+- [x] Ограничить память черновика без усечения списка {#experience-live-order-size}
+  by: codex
+  tech: Rework A2; запрос не более 2001 строки, отказ целиком для списка >2000 каналов, локализованное объяснение; регрессия подготовлена, host BLOCKED
+
 - [x] Управлять видимостью категорий и каналов с фильтром {#experience-live-visibility-management}
   by: codex
   tech: LiveParts; фильтр Все/Видимые/Скрытые, переименование, диапазоны категорий; каналы поштучно до общего atomic API; host/device PASS не заявляется
@@ -217,6 +225,8 @@ files: [PLAN.md, AGENTS.md, CLAUDE.md, README.md, docs/**]
   tech: FERVOTV-8 already merged; FERVOTV-9 merged with --no-ff; both plans preserved; 9 runner tests, fake-ADB forced-TV forwarding, shell syntax and Make dry-run passed; Gradle/device acceptance not run
 
 ## decisions
+
+- 2026-11-29: Rework A0 блокирует Back/Cancel/outside и повторный Save до завершения записи; A2 ограничивает черновик 2000 каналами с отказом целиком при превышении. A1 требует общего atomic API вне scope, остаётся арбитру.
 
 - 2026-11-29: Экраны управления и перемещения открываются в полноэкранном Compose Dialog, чтобы фокус пульта и touch не попадали в перекрытый эфир; host-регрессии обращаются к активному диалогу.
 

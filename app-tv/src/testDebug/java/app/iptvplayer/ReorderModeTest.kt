@@ -5,6 +5,12 @@ import android.content.res.Configuration
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -77,6 +83,31 @@ class ReorderModeTest {
         assertTrue(cancelled)
         assertTrue(saved.isEmpty())
         assertEquals(listOf("a", "b", "c", "d"), items.map { it.key })
+    }
+
+    @Test fun savingBlocksCancelAndRepeatedSaveUntilAttemptFinishes() {
+        var saving by mutableStateOf(false)
+        var saves = 0
+        var cancelled = false
+        shadowOf(compose.activity.getSystemService(UiModeManager::class.java))
+            .setCurrentModeType(Configuration.UI_MODE_TYPE_TELEVISION)
+        compose.setContent {
+            AppTheme {
+                ReorderMode("Order", items, "a", { saves++; saving = true }, { cancelled = true }, saving)
+            }
+        }
+        compose.onNodeWithContentDescription("Save").performClick()
+        compose.onNodeWithContentDescription("Save").assertIsNotEnabled().performClick()
+        compose.onNodeWithContentDescription("Cancel").assertIsNotEnabled().performClick()
+        compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
+        assertEquals(1, saves)
+        assertFalse(cancelled)
+
+        compose.runOnIdle { saving = false }
+        compose.onNodeWithContentDescription("Save").assertIsEnabled()
+        compose.onNodeWithText("a").assertIsFocused()
+        compose.onNodeWithContentDescription("Cancel").performClick()
+        assertTrue(cancelled)
     }
 
     @Test
