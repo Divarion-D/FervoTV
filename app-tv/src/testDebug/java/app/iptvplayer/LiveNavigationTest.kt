@@ -33,6 +33,8 @@ import androidx.compose.ui.input.key.Key
 import app.iptvplayer.core.Defaults
 import app.iptvplayer.core.source.cacheKey
 import app.iptvplayer.core.Repository
+import app.iptvplayer.core.db.EpgStore
+import app.iptvplayer.core.model.Programme
 import app.iptvplayer.core.model.Settings
 import app.iptvplayer.core.model.Source
 import app.iptvplayer.core.player.PlayerSession
@@ -42,6 +44,7 @@ import app.iptvplayer.core.player.PlayItem
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import app.iptvplayer.ui.AppTheme
+import app.iptvplayer.ui.LiveManagementScreen
 import app.iptvplayer.ui.LiveScreen
 import app.iptvplayer.ui.SearchScreen
 import kotlinx.coroutines.runBlocking
@@ -78,6 +81,7 @@ class LiveNavigationTest {
     private val orderStarted = CountDownLatch(1)
     private val orderReleased = CountDownLatch(1)
     private val orderWrites = AtomicInteger(0)
+    private val ticks = MutableStateFlow(System.currentTimeMillis())
 
     @After fun close() {
         orderReleased.countDown()
@@ -96,6 +100,8 @@ class LiveNavigationTest {
         settings: Settings = Settings(preview = false, rememberLive = false, liveTiles = false),
         favorite: Int? = null,
         search: Boolean = false,
+        schedule: Boolean = false,
+        management: Boolean = false,
     ) {
         shadowOf(compose.activity.getSystemService(UiModeManager::class.java)).setCurrentModeType(if (tv) Configuration.UI_MODE_TYPE_TELEVISION else Configuration.UI_MODE_TYPE_NORMAL)
         val file = tmp.newFile("live.m3u")
@@ -131,18 +137,43 @@ class LiveNavigationTest {
             repo.load(source)
             favorite?.let { repo.setFavorite(source, "https://example.invalid/$it", true) }
         }
+        if (schedule) {
+            val now = System.currentTimeMillis()
+            EpgStore(db).storeShortEpg(
+                "https://example.invalid/1",
+                listOf(
+                    Programme(now - 30 * 60_000, now + 30 * 60_000, "Current programme"),
+                    Programme(now + 30 * 60_000, now + 90 * 60_000, "Future programme", "Future details"),
+                ),
+                now,
+            )
+            EpgStore(db).storeShortEpg(
+                "https://example.invalid/2",
+                listOf(
+                    Programme(now - 30 * 60_000, now + 30 * 60_000, "Channel 2 current"),
+                    Programme(now + 30 * 60_000, now + 90 * 60_000, "Channel 2 future"),
+                ),
+                now,
+            )
+        }
         val player = PlayerSession { engine }
         compose.setContent {
             AppTheme {
-                if (search) SearchScreen(
+                if (management) LiveManagementScreen(repo, source, onClose = {})
+                else if (search) SearchScreen(
                     repo, source, player, Settings(preview = false), true, null, emptySet(), null, {}, { _, _ -> }, null,
                 ) else LiveScreen(repo, source, player,
-                    settings, true, null, {})
+                    settings, true, null, {}, ticks = ticks)
             }
         }
-        if (!search) compose.waitUntil(10_000) { compose.onAllNodesWithText("Channel 1").fetchSemanticsNodes().isNotEmpty() }
+        if (!search && !management) compose.waitUntil(10_000) { compose.onAllNodesWithText("Channel 1").fetchSemanticsNodes().isNotEmpty() }
         compose.mainClock.advanceTimeBy(500)
         compose.waitForIdle()
+    }
+
+    @Test fun managementStartsOnAVisibleRemoteTarget() {
+        start(channels = 1, management = true)
+        compose.onNodeWithContentDescription(compose.activity.getString(R.string.back)).assertIsFocused()
     }
 
     @Test fun favoriteTileShowsHeart() {
@@ -434,13 +465,104 @@ class LiveNavigationTest {
 
         compose.mainClock.advanceTimeBy(100)
         compose.runOnIdle { assertEquals(listOf("https://example.invalid/3"), engine.played.map { it.url }) }
+        compose.mainClock.autoAdvance = true
         compose.onRoot().performKeyInput { pressKey(Key.DirectionCenter) }
-        compose.mainClock.advanceTimeByFrame()
         compose.runOnIdle {
+            assertTrue(engine.view is SurfaceView)
             assertEquals(1, engine.played.size)
             assertEquals(0, engine.stops)
             assertEquals(0, engine.releases)
         }
+    }
+
+    @Test fun rightOpensScheduleAndLeftReturnsToTheSameChannel() {
+        start(schedule = true)
+
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("Future programme", substring = true).fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntil(5_000) { compose.onAllNodes(hasText("Channel 1") and isFocused()).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText(compose.activity.getString(R.string.hint_schedule)).assertIsDisplayed()
+        compose.onRoot().performKeyInput { pressKey(Key.DirectionRight) }
+        val current = SemanticsMatcher.keyIsDefined(SemanticsActions.RequestFocus) and
+            SemanticsMatcher.keyNotDefined(SemanticsActions.OnLongClick) and hasText("Current programme")
+        compose.waitUntil(5_000) { compose.onAllNodes(current and isFocused()).fetchSemanticsNodes().isNotEmpty() }
+        ticks.value += 60_000
+        compose.waitForIdle()
+        compose.onNode(current).assertIsFocused()
+        compose.onNode(current and isFocused()).performKeyInput { pressKey(Key.DirectionLeft) }
+        compose.waitUntil(5_000) { compose.onAllNodes(hasText("Channel 1") and isFocused()).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNode(SemanticsMatcher.keyIsDefined(SemanticsActions.OnLongClick) and hasText("Channel 1")).assertIsFocused()
+    }
+
+    @Test fun rapidChannelChangeDoesNotOpenThePreviousSchedule() {
+        start(schedule = true)
+
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("Current programme", substring = true).fetchSemanticsNodes().isNotEmpty() }
+        compose.onRoot().performKeyInput { pressKey(Key.DirectionDown) }
+        val channel = compose.onNode(SemanticsMatcher.keyIsDefined(SemanticsActions.OnLongClick) and hasText("Channel 2"))
+        channel.assertIsFocused().performKeyInput { pressKey(Key.DirectionRight) }
+        compose.mainClock.advanceTimeBy(100)
+        compose.waitForIdle()
+        channel.assertIsFocused()
+        compose.onAllNodes(hasText("Current programme") and isFocused()).assertCountEquals(0)
+    }
+
+    @Test fun futureProgrammeOpensChannelMenu() {
+        start(schedule = true)
+
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("Future programme", substring = true).fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntil(5_000) { compose.onAllNodes(hasText("Channel 1") and isFocused()).fetchSemanticsNodes().isNotEmpty() }
+        compose.onRoot().performKeyInput { pressKey(Key.DirectionRight) }
+        val programmeRow = SemanticsMatcher.keyIsDefined(SemanticsActions.RequestFocus) and
+            SemanticsMatcher.keyNotDefined(SemanticsActions.OnLongClick)
+        val current = programmeRow and hasText("Current programme") and isFocused()
+        compose.waitUntil(5_000) { compose.onAllNodes(current).fetchSemanticsNodes().isNotEmpty() }
+        val future = compose.onNode(programmeRow and hasText("Future programme"))
+        future.performSemanticsAction(SemanticsActions.RequestFocus)
+        future.assertIsFocused().performKeyInput { pressKey(Key.DirectionCenter) }
+        compose.waitUntil(5_000) {
+            runCatching { compose.onNodeWithText(compose.activity.getString(R.string.watch_channel)).assertIsDisplayed() }.isSuccess
+        }
+        compose.onNodeWithText("Future details", substring = true, ignoreCase = true).assertIsDisplayed()
+        compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
+        compose.waitUntil(5_000) { compose.onAllNodes(programmeRow and hasText("Future programme") and isFocused()).fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    @Test fun mediaPreviousKeepsPagingOutsideFullscreen() {
+        start(channels = 30)
+        compose.runOnUiThread {
+            compose.activity.dispatchKeyEvent(AndroidKeyEvent(AndroidKeyEvent.ACTION_DOWN, AndroidKeyEvent.KEYCODE_MEDIA_PREVIOUS))
+            compose.activity.dispatchKeyEvent(AndroidKeyEvent(AndroidKeyEvent.ACTION_UP, AndroidKeyEvent.KEYCODE_MEDIA_PREVIOUS))
+        }
+        val target = hasText("Channel ${Defaults.LIST_PAGE + 1}") and isFocused()
+        compose.waitUntil(5_000) { compose.onAllNodes(target).fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    @Test fun nativeMediaPreviousRecallsBetweenTwoPlayingChannels() {
+        start(channels = 3)
+        compose.onRoot().performKeyInput { pressKey(Key.DirectionCenter) }
+        compose.onRoot().performKeyInput { pressKey(Key.DirectionUp) }
+        compose.waitUntil(5_000) { engine.played.lastOrNull()?.url == "https://example.invalid/2" }
+        fun previous() = compose.runOnUiThread {
+            compose.activity.dispatchKeyEvent(AndroidKeyEvent(AndroidKeyEvent.ACTION_DOWN, AndroidKeyEvent.KEYCODE_MEDIA_PREVIOUS))
+            compose.activity.dispatchKeyEvent(AndroidKeyEvent(AndroidKeyEvent.ACTION_UP, AndroidKeyEvent.KEYCODE_MEDIA_PREVIOUS))
+        }
+        previous()
+        compose.waitUntil(5_000) { engine.played.lastOrNull()?.url == "https://example.invalid/1" }
+        previous()
+        compose.waitUntil(5_000) { engine.played.lastOrNull()?.url == "https://example.invalid/2" }
+    }
+
+    @Test fun mediaSessionPreviousRecallsChannelAndClearsOnExit() {
+        start(channels = 3)
+        compose.onRoot().performKeyInput { pressKey(Key.DirectionCenter) }
+        compose.waitUntil(5_000) { engine.previousHandler != null }
+        compose.onRoot().performKeyInput { pressKey(Key.DirectionUp) }
+        compose.waitUntil(5_000) { engine.played.lastOrNull()?.url == "https://example.invalid/2" }
+
+        compose.runOnUiThread { engine.previousHandler?.invoke() }
+        compose.waitUntil(5_000) { engine.played.lastOrNull()?.url == "https://example.invalid/1" }
+        compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
+        compose.waitUntil(5_000) { engine.previousHandler == null }
     }
 
     @Test fun searchOpensOnlyOnOkAndBackClearsQueryToTheField() {
@@ -594,6 +716,8 @@ class LiveNavigationTest {
         override fun setMuted(muted: Boolean) = Unit
         var view: View? = null
         override fun setVideoView(view: View?) { this.view = view }
+        var previousHandler: (() -> Unit)? = null
+        override fun setMediaNavigationHandlers(previous: (() -> Unit)?, next: (() -> Unit)?) { previousHandler = previous }
         var releases = 0
         override fun release() { releases++ }
     }

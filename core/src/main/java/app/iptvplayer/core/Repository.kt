@@ -110,11 +110,11 @@ data class EpgMatchReview(val running: Boolean = false, val result: AutoMatch? =
     val dismissed: Boolean = false, val handled: Set<String> = emptySet())
 
 /** Stores the source and settings, imports the playlist into the database and serves it. The one entry point for the apps. */
-class Repository(private val ctx: Context, private val db: AppDb = AppDb.get(ctx)) {
+class Repository(private val ctx: Context, private val db: AppDb = AppDb.get(ctx), val clock: StateFlow<Long>? = null) {
     private val prefs = ctx.getSharedPreferences("iptv", Context.MODE_PRIVATE)
     private val settingsPrefs = ctx.getSharedPreferences("settings", Context.MODE_PRIVATE)
     private val seriesPrefs = ctx.getSharedPreferences("series", Context.MODE_PRIVATE)
-    private val store = PlaylistStore(db)
+    private val store = PlaylistStore(db) { clock?.value ?: System.currentTimeMillis() }
     private val epg = EpgStore(db)
     private val user = UserStore(db)
     private val library = LibraryStore(db)
@@ -474,11 +474,10 @@ class Repository(private val ctx: Context, private val db: AppDb = AppDb.get(ctx
     fun channels(f: ChannelFilter): Flow<PagingData<Channel>> = store.channels(f)
 
     /** Live rows with now/next (EPG-006); the shift of [settings] is applied. */
-    fun items(f: ChannelFilter): Flow<PagingData<ChannelItem>> = store.items(f, settings.epgShift)
-
+    fun items(f: ChannelFilter): Flow<PagingData<ChannelItem>> = store.items(f, settings.epgShift, clock ?: app.iptvplayer.core.db.minuteTicks())
     /** Programme grid rows for [from, to) (EPG-008); the first page starts at row [initialKey]. */
     fun guide(f: ChannelFilter, from: Long, to: Long, initialKey: Int? = null): Flow<PagingData<GuideRow>> =
-        store.guide(f, settings.epgShift, from, to, initialKey)
+        store.guide(f, settings.epgShift, from, to, initialKey, clock ?: app.iptvplayer.core.db.minuteTicks())
 
     /** EPG-010 "Поиск" in the grid: programmes of the list by title, from [from] on, soonest first (channel key, programme). */
     suspend fun findProgrammes(f: ChannelFilter, text: String, from: Long): List<ProgrammeHit> =
@@ -489,7 +488,7 @@ class Repository(private val ctx: Context, private val db: AppDb = AppDb.get(ctx
     suspend fun schedule(s: Source, key: String, from: Long, to: Long): List<Programme> =
         store.schedule(s.cacheKey(), key, settings.epgShift, from, to)
 
-    suspend fun channelAt(f: ChannelFilter, index: Int): Channel? = store.channelAt(f, index)
+    suspend fun channelAt(f: ChannelFilter, index: Int): ChannelItem? = store.channelAt(f, index)
 
     suspend fun firstChannels(f: ChannelFilter, n: Int): List<ChannelItem> = store.first(f, n)
 

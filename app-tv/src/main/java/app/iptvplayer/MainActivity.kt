@@ -59,6 +59,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextAlign
 import app.iptvplayer.ui.IconLabel
 import app.iptvplayer.ui.focusRing
+import androidx.compose.runtime.key
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -104,6 +105,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
 import app.iptvplayer.ui.SettingsScreen
+import app.iptvplayer.ui.LiveManagementScreen
 import app.iptvplayer.ui.HomeScreen
 import app.iptvplayer.ui.SearchScreen
 import app.iptvplayer.ui.MoreScreen
@@ -181,16 +183,22 @@ class MainActivity : ComponentActivity() {
         val repo = Repository(applicationContext)
         // Android 13+: the language may have been changed in the system's app settings (UI-022).
         platformLanguage(this)?.let { if (it != repo.settings.language) repo.settings = repo.settings.copy(language = it) }
+        showApp(repo)
+        // The root Surface paints the whole screen anyway: a window background under it is one more full-screen fill per frame.
+        window.setBackgroundDrawable(null)
+    }
+
+    internal fun showApp(repo: Repository) {
         setContent {
-            var language by remember { mutableStateOf(repo.settings.language) }
-            Localized(language) {
-                AppTheme {
-                    Surface(Modifier.fillMaxSize()) { App(repo, onLanguage = { language = it }, onPlayer = { currentPlayer = it }) }
+            key(repo) {
+                var language by remember { mutableStateOf(repo.settings.language) }
+                Localized(language) {
+                    AppTheme {
+                        Surface(Modifier.fillMaxSize()) { App(repo, onLanguage = { language = it }, onPlayer = { currentPlayer = it }) }
+                    }
                 }
             }
         }
-        // The root Surface paints the whole screen anyway: a window background under it is one more full-screen fill per frame.
-        window.setBackgroundDrawable(null)
     }
 }
 
@@ -206,6 +214,8 @@ private fun App(repo: Repository, onLanguage: (String) -> Unit, onPlayer: (Playe
     var attempt by remember { mutableIntStateOf(0) }
     var settings by remember { mutableStateOf(repo.settings) }
     var settingsOpen by remember { mutableStateOf(false) }
+    var liveManagement by rememberSaveable { mutableStateOf(false) }
+    var liveManagementCategory by rememberSaveable { mutableStateOf<String?>(null) }
     var logoStatus by remember { mutableStateOf<Txt?>(null) }
     var logosFound by remember { mutableStateOf<Pair<Int, Int>?>(null) }
     var refreshing by remember { mutableStateOf(false) }
@@ -578,6 +588,10 @@ private fun App(repo: Repository, onLanguage: (String) -> Unit, onPlayer: (Playe
                 go(startSection)
             },
         )
+        liveManagement -> LiveManagementScreen(repo, src, liveManagementCategory) {
+            liveManagement = false
+            liveManagementCategory = null
+        }
         settingsOpen -> screens.SaveableStateProvider("settings") {
             var epgSaving by remember { mutableStateOf(false) }
             val close = { if (!epgSaving) { settingsOpen = false; screens.removeState("settings") } }
@@ -599,6 +613,7 @@ private fun App(repo: Repository, onLanguage: (String) -> Unit, onPlayer: (Playe
                     onSaveFile = file.save,
                     onLoadFile = file.load,
                     playerMemory = repo.playerMemory,
+                    onManageLive = { liveManagement = true },
                     onClose = close,
                     epgRepository = repo,
                     onEpgSavingChange = { epgSaving = it },
@@ -691,6 +706,7 @@ private fun App(repo: Repository, onLanguage: (String) -> Unit, onPlayer: (Playe
                 onSection = { go(it) },
                 jump = jump, onJumpDone = { jump = null }, onBack = sectionBack,
                 continueItem = continueItem, onContinue = onContinue,
+                ticks = repo.clock,
             )
         }
     }
@@ -701,7 +717,7 @@ private fun App(repo: Repository, onLanguage: (String) -> Unit, onPlayer: (Playe
         PlaybackContent.SERIES -> section != Section.Series
         null -> false
     }
-    NowPlaying(player, playingElsewhere || settingsOpen)
+    NowPlaying(player, playingElsewhere || settingsOpen || liveManagement)
 
     if (changelogOffer && availableUpdate == null) {
         val shape = RoundedCornerShape(50)

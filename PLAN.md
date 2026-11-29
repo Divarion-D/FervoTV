@@ -47,6 +47,11 @@ links: [playback, configuration]
 
 files: [core/src/main/java/app/iptvplayer/core/epg/**, core/src/main/java/app/iptvplayer/core/home/**, core/src/main/java/app/iptvplayer/core/search/**, core/src/main/java/app/iptvplayer/core/logos/**, app-tv/src/main/java/app/iptvplayer/MainActivity.kt, app-tv/src/main/java/app/iptvplayer/Input.kt, app-tv/src/main/java/app/iptvplayer/ui/HomeScreen.kt, app-tv/src/main/java/app/iptvplayer/ui/Live*.kt, app-tv/src/main/java/app/iptvplayer/ui/ReorderMode.kt, app-tv/src/main/java/app/iptvplayer/ui/GuideGrid.kt, app-tv/src/main/java/app/iptvplayer/ui/EpgBinding.kt, app-tv/src/main/java/app/iptvplayer/ui/LibraryScreen.kt, app-tv/src/main/java/app/iptvplayer/ui/SearchScreen.kt, app-tv/src/main/java/app/iptvplayer/ui/MoreScreen.kt, app-tv/src/main/java/app/iptvplayer/ui/VodPages.kt, app-tv/src/main/java/app/iptvplayer/ui/VodParts.kt, app-tv/src/main/java/app/iptvplayer/ui/Sections.kt, app-tv/src/main/java/app/iptvplayer/ui/ChannelLogo.kt, app-tv/src/main/res/**, app-tv/src/debug/**, app-tv/src/uiTest/**, app-tv/src/sharedUiTest/**, app-tv/src/testDebug/**, app-tv/src/androidTest/**]
 
+- [x] Свести main с эфиром и провести единое время через Activity и телегид {#knowledge-f10-main-clock-step2}
+  by: codex
+  from: agent
+  tech: шаг 2 после F12; main 6bba669 интегрирована только в epic; compile core/app/uiTest/AndroidTest успешна; 2 core + 6 UI + Settings route + строгий Activity/Day/Now clock = 10 принятых host-методов; последний run-2ai7w2d2 exit0, cleanup чистый. docs/F10_MAIN_CLOCK.md сохраняет также все FAIL и единичный Compose-сбой. Device 7/20 остаётся FAIL; F15 первым, F16 ждёт телефон; ADB/acceptance не запускались
+
 - [x] Дополнить телефонные маршруты эфира поиском, обновлением и пультовым вводом {#experience-f15-routes}
   by: codex
   from: roadmap
@@ -152,8 +157,9 @@ files: [core/src/main/java/app/iptvplayer/core/epg/**, core/src/main/java/app/ip
   from: agent
   tech: на эпике aa0ced5 compile core/app PASS run-nrx1j6pb; перед core-тестом lock busy, exit75 до запуска Gradle, два метода и EpgBindingUiTest остаются BLOCKED; .task/F13-CHECK.md
 
-- [ ] Провести управляемое время через Activity и экран эфира {#experience-live-clock-contract}
-  tech: Владелец — интегратор/финализатор FERVOTV-10. Реальный Activity/LiveScreen и пользовательские Day/Now должны работать с контролируемым временем; компонентный now в DetailsPanel критерия не закрывает. F16 владеет только EpgInteractionUiTest, без production/общих fixtures. Device F16 эскалирован: ADB пуст; сквозной phone PASS не подтверждён. Реализация и проверки сейчас не назначены.
+- [~] Провести управляемое время через Activity и экран эфира {#experience-live-clock-contract}
+  by: codex
+  tech: Шаг 2 назначен арбитром F10; общий StateFlow через Repository/Paging и MainActivity.showApp в LiveScreen/Day/Now. ActivityGuideClockTest проверяет реальный shell; scoped host-проверка идёт. Телефон доступен, его приёмка остаётся последовательно за F15/F16 и пока не подтверждена.
 
 - [x] Добавить отдельные сценарии взаимодействия с EPG {#experience-epg-interaction-device}
   by: codex
@@ -322,6 +328,7 @@ tech: component boundaries and status rules are defined in `AGENTS.md` and `CLAU
 links: [delivery, experience, playback]
 files: [PLAN.md, AGENTS.md, CLAUDE.md, README.md, docs/**]
 
+
 - [x] Сохранить передачи эпики и убрать закрытые блокеры F12 {#knowledge-f12-human-handoff}
   by: codex
   from: agent
@@ -389,6 +396,8 @@ files: [PLAN.md, AGENTS.md, CLAUDE.md, README.md, docs/**]
   tech: merge8951731 (F16@6759bc2), merge990149b (F15@f450813), оба --no-ff; объединены PLAN и отчёты, кодовых конфликтов нет; ancestry/содержимое тестов/сохранность записей/маркеры/diff PASS; новые тесты не запускались
 
 ## decisions
+
+- 2026-11-29: Прямое назначение арбитра разрешает шаг 2: merge main 6bba669 в epic после принятого F12 af3452f, разрешение конфликтов без потери обоих контрактов, единый управляемый clock Activity→LiveScreen→Day/Now и узкие host-проверки. Исходные dirty PLAN/HUMAN архивированы и сохранены отдельно в stash; в новый коммит не включать их как свою работу. F15 первым после передачи базы, F16 только после освобождения телефона; никаких ADB, других агентов или acceptance/final-review сейчас.
 
 - 2026-11-29: A1/P2 документационного ревью: коммит конвейера 355c37b сократил HUMAN до устаревших блокеров F12 и удалил передачи эпики. Восстановить записи из базы 2a958537 без изменения содержания как историческую передачу прежним владельцам F10/следующих волн; убрать закрытые блокеры F12, указать evidence. Production/tests не менять и принятые проверки не повторять.
 
@@ -458,6 +467,19 @@ files: [PLAN.md, AGENTS.md, CLAUDE.md, README.md, docs/**]
 - 2026-11-29: После exit 124 при ожидании общего host-lock FERVOTV-12 прекращает проверки согласно TASK.md. Не запускать Gradle повторно; два исправленных host-метода передать конвейеру, cleanup runner чистый.
 
 - 2026-11-29: FERVOTV-12 использует существующие EPG API через параметр SettingsScreen. MainActivity вне разрешённого scope: передачу общего Repository оставить интегратору в HUMAN.md; отдельный Repository с независимым epgLock не создавать.
+- [x] Проверить всю эпику перед мержем и сверить стыки подзадач {#knowledge-fervotv5-final-review}
+  by: codex
+  from: agent
+  tech: полный diff main...57410bc (35 файлов), замечания подзадач закрыты; 9 runner-тестов PASS, bash syntax и diff-check PASS; README/PRE_RELEASE не передают обязательный TEST_FILTER, TV_MODE.md не отражает интегрированный expectedMode; Gradle/ADB/устройства не запускались
+
+- [x] Обновить команды приёмки и описание forced-TV после интеграции {#knowledge-fervotv5-review-docs}
+  by: codex
+  from: agent
+  tech: README.md, docs/PRE_RELEASE.md, app-tv/src/debug/TV_MODE.md; A2/A3 закрыты, 9 Make dry-runs (3 примера × 3 режима) и diff-check PASS; передача expectedMode и восстановление override сверены с кодом, Gradle/ADB не запускались
+
+## decisions
+
+- 2026-11-29: Доработка финального ревью ограничена документацией: описать обязательный Class#method, отдельную сборку APK и действующий DEVICE_MODE/expectedMode. Проверить команды через Make dry-run; код и аппаратную приёмку не менять.
 
 - 2026-11-29: W2 integration is limited to feature/FERVOTV-9 and feature/FERVOTV-8. Keep the existing FERVOTV-8 merge, merge only the missing FERVOTV-9 head, and publish epic/FERVOTV-5 after conflict resolution and focused checks.
 

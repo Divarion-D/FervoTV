@@ -107,7 +107,7 @@ internal fun ReorderMode(
             Spacer(Modifier.width(8.dp))
             ToolButton(R.drawable.ic_save, stringResource(R.string.save), enabled = !saving) { if (!saving) onSave(state.items.map { it.key }) }
         }
-        Text(stringResource(R.string.fav_move_hint), style = TvType.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(stringResource(R.string.reorder_hint), style = TvType.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         LazyColumn(
             Modifier.fillMaxSize().remoteKeys { action, long ->
                 if (saving) return@remoteKeys true

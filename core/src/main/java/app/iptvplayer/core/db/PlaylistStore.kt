@@ -240,14 +240,16 @@ class PlaylistStore(private val db: AppDb, private val clock: () -> Long = Syste
         listSource(f) { limit, offset, now -> guidePage(rows(f, limit, offset), shift, from, to, now) }
 
     /** The [index]-th channel of the filtered list (player: next/previous channel). */
-    suspend fun channelAt(f: ChannelFilter, index: Int): Channel? = withContext(Dispatchers.IO) {
-        rows(f, 1, index).firstOrNull()?.channel
+    suspend fun channelAt(f: ChannelFilter, index: Int): ChannelItem? = withContext(Dispatchers.IO) {
+        rows(f, 1, index).firstOrNull()?.item(null, null)
     }
 
     /** The first [n] channels of the list, without their programmes (search results). */
     suspend fun first(f: ChannelFilter, n: Int): List<ChannelItem> = withContext(Dispatchers.IO) { rows(f, n, 0).map { it.item(null, null) } }
 
-    /** Resolve stable endpoints and their inclusive rows on the caller's transaction thread. */
+    /** Stable keys of an inclusive block in the filtered list (LIVE-012 range actions). */
+    suspend fun keys(f: ChannelFilter, range: IntRange): List<String> = withContext(Dispatchers.IO) { keysNow(f, range) }
+
     internal fun keysBetween(
         f: ChannelFilter,
         startKey: String?,
@@ -257,15 +259,18 @@ class PlaylistStore(private val db: AppDb, private val clock: () -> Long = Syste
     ): List<String> {
         val end = indexOfNow(f, endKey, endOccurrence) ?: return emptyList()
         val start = startKey?.let { indexOfNow(f, it, startOccurrence) } ?: end
-        return rows(f, kotlin.math.abs(end - start) + 1, minOf(start, end)).map { it.channel.key }.distinct()
+        return keysNow(f, minOf(start, end)..maxOf(start, end))
     }
+
+    private fun keysNow(f: ChannelFilter, range: IntRange): List<String> =
+        if (range.isEmpty()) emptyList() else rows(f, range.last - range.first + 1, range.first).map { it.channel.key }.distinct()
 
     /** Position of the channel [key] in the list (LIVE-017: focus where the user left), null if it isn't there. */
     suspend fun indexOf(f: ChannelFilter, key: String, occurrence: Int? = null): Int? = withContext(Dispatchers.IO) {
         indexOfNow(f, key, occurrence)
     }
 
-    private fun indexOfNow(f: ChannelFilter, key: String, occurrence: Int?): Int? {
+    private fun indexOfNow(f: ChannelFilter, key: String, occurrence: Int? = null): Int? {
         return db.query(f.query("ch.ckey, ch.sourceId, ch.position", order = true)).use { c ->
             while (c.moveToNext()) if (c.getString(0) == key) {
                 if (occurrence == null) return@use c.position

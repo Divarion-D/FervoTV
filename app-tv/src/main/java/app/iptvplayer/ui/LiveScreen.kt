@@ -122,6 +122,7 @@ import app.iptvplayer.remoteKeys
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlin.coroutines.cancellation.CancellationException
@@ -170,6 +171,7 @@ fun LiveScreen(
     online: Boolean,
     task: BgTask?,
     onSettings: (Settings) -> Unit,
+    ticks: Flow<Long>? = null,
     guide: Boolean = false,
     onGuide: (Boolean) -> Unit = {},
     library: Set<VodKind> = emptySet(),
@@ -180,6 +182,7 @@ fun LiveScreen(
     continueItem: ContinueItem? = null,
     onContinue: (ContinueItem) -> Unit = {},
 ) {
+    fun currentTime() = repo.clock?.value ?: System.currentTimeMillis()
     val ctx = LocalContext.current
     val tv = remember { ctx.isTv() }
     val conf = LocalConfiguration.current
@@ -236,7 +239,7 @@ fun LiveScreen(
     val currentFilter by rememberUpdatedState(filter)
     val items = remember(filter, settings.epgShift) { repo.items(filter) }.collectAsLazyPagingItems()
     val currentItems by rememberUpdatedState(items)
-    val now by remember { minuteTicks() }.collectAsState(System.currentTimeMillis()) // one tick for all rows
+    val now by remember(ticks, repo) { ticks ?: repo.clock ?: minuteTicks() }.collectAsState(currentTime()) // one tick for all rows
 
     // --- Focus ---
     val listState = rememberLazyListState()
@@ -265,7 +268,7 @@ fun LiveScreen(
     var selected by remember { mutableStateOf<ChannelItem?>(null) } // focused (TV) or tapped (phone) channel
 
     // --- Programme grid (EPG-008…011) ---
-    val cursor = rememberSaveable(saver = GuideCursor.Saver) { GuideCursor(openingView(System.currentTimeMillis(), 4 * HOUR_MS)) }
+    val cursor = rememberSaveable(saver = GuideCursor.Saver) { GuideCursor(openingView(currentTime(), 4 * HOUR_MS)) }
     val gridFocus = remember { FocusRequester() }
     val guideListState = rememberLazyListState()
     val previewHeight = remember { intArrayOf(0) } // phone: the window over the list, px (read in a layout callback)
@@ -300,7 +303,7 @@ fun LiveScreen(
     val epgReview = epgReviews[source.cacheKey()]
     var bindingChannel by remember(source) { mutableStateOf<app.iptvplayer.core.model.Channel?>(null) }
     var bindingSuggestions by remember(source) { mutableStateOf<List<app.iptvplayer.core.epg.Suggestion>?>(null) }
-    var schedule by remember { mutableStateOf<List<Programme>>(emptyList()) }
+    var schedule by remember { mutableStateOf<Pair<String, List<Programme>>?>(null) }
     var scheduleMode by remember { mutableStateOf(false) }
     var sheet by remember { mutableStateOf<SheetSpec?>(null) }
     var reorder by remember { mutableStateOf<ReorderSpec?>(null) }
@@ -318,6 +321,7 @@ fun LiveScreen(
         }
         epgReview?.error?.let { say(str(if (epgReview.result != null) R.string.epg_binding_refresh_failed else R.string.guide_match_failed, it)) }
     }
+    fun scheduleFor(key: String?) = schedule?.takeIf { it.first == key }?.second.orEmpty()
     LaunchedEffect(toast) {
         if (toast != null) {
             delay(Defaults.TOAST_MS)
@@ -413,15 +417,17 @@ fun LiveScreen(
     // The selected channel's programme (LIVE-006/007); Xtream without XMLTV asks the server's short EPG (EPG-002).
     LaunchedEffect(source, selected?.channel?.key, now / 60_000, bindingChannel) {
         val ch = selected?.channel ?: return@LaunchedEffect
-        schedule = emptyList()
+        if (schedule?.first != ch.key) schedule = null
         delay(150)
-        val t = System.currentTimeMillis()
+        val t = currentTime()
         val from = t - if (ch.archiveDays > 0) Defaults.EPG_PAST_MS else 0
         val to = t + Defaults.SCHEDULE_HOURS * 3_600_000L
-        schedule = repo.schedule(source, ch.key, from, to)
+        val cached = repo.schedule(source, ch.key, from, to)
+        if (selected?.channel?.key == ch.key) schedule = ch.key to cached
         try {
             repo.loadShortEpg(source, ch)
-            schedule = repo.schedule(source, ch.key, from, to)
+            val loaded = repo.schedule(source, ch.key, from, to)
+            if (selected?.channel?.key == ch.key) schedule = ch.key to loaded
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -519,12 +525,27 @@ fun LiveScreen(
 
     fun focusSelectedCategory() = focusCategory(groups.indexOfFirst { it.group == group }.coerceAtLeast(0))
 
+    fun enterSchedule() {
+        if (scheduleFor(selected?.channel?.key).isEmpty()) return
+        focusedProgramme = null
+        scheduleMode = true
+        scope.launch {
+            withFrameNanos {}
+            runCatching { scheduleFocus.requestFocus() }
+        }
+    }
+
     /** After a sheet or a dialog: back on the element it was opened on (UI-011). */
     fun restoreFocus() {
         if (!tv) return
+        val targetArea = area
         scope.launch {
             withFrameNanos {}
-            if (area == Area.Categories) focusCategory(focusedCat[0]) else focusRow(focusedRow[0])
+            when (targetArea) {
+                Area.Categories -> focusCategory(focusedCat[0])
+                Area.Schedule -> runCatching { scheduleFocus.requestFocus() }
+                else -> focusRow(focusedRow[0])
+            }
         }
     }
 
@@ -748,13 +769,7 @@ fun LiveScreen(
             listOf(
                 str(R.string.menu_watching) to listOf(SheetItem(R.drawable.ic_play_arrow, str(R.string.watch)) { watch(index, item) }),
                 str(R.string.menu_channel) to listOfNotNull(
-                    if (schedule.isNotEmpty()) SheetItem(R.drawable.ic_schedule, str(R.string.hint_schedule)) {
-                        scheduleMode = true
-                        scope.launch {
-                            withFrameNanos {}
-                            runCatching { scheduleFocus.requestFocus() }
-                        }
-                    } else null,
+                    if (scheduleFor(ch.key).isNotEmpty()) SheetItem(R.drawable.ic_schedule, str(R.string.hint_schedule), onClick = ::enterSchedule) else null,
                     if (item.favorite) SheetItem(R.drawable.ic_favorite_fill, str(R.string.favorite_remove)) { scope.launch { repo.setFavorite(source, ch.key, false) } }
                     else SheetItem(R.drawable.ic_favorite, str(R.string.favorite_add)) { scope.launch { repo.setFavorite(source, ch.key, true) } },
                     SheetItem(R.drawable.ic_link, str(R.string.epg_binding_menu)) {
@@ -887,7 +902,7 @@ fun LiveScreen(
     fun gridProgramme(index: Int, item: ChannelItem, p: Programme?, long: Boolean) {
         if (p == null) return gridChannel(index, item, long)
         focusedRow[0] = index
-        val t = System.currentTimeMillis()
+        val t = currentTime()
         if (!long && p.start <= t && t < p.stop) watch(index, item) else programmeMenu(item, p, index)
     }
 
@@ -901,14 +916,14 @@ fun LiveScreen(
     fun today(t: Long) = floorTo(t, DAY_MS, zoneOffset(t))
 
     fun guideNowView() {
-        val t = System.currentTimeMillis()
+        val t = currentTime()
         cursor.placed = true
         cursor.show(t, t, settings.epgDays)
     }
 
     /** "День": yesterday … the guide's last day; another day opens at the same time of day. */
     fun daySheet(shown: Long) {
-        val t = System.currentTimeMillis()
+        val t = currentTime()
         val today = today(t)
         sheet = SheetSpec(
             str(R.string.guide_day), null,
@@ -968,7 +983,7 @@ fun LiveScreen(
             val i = repo.indexOf(currentFilter, key) ?: run { say(str(R.string.guide_not_in_list)); return@launch }
             focusedRow[0] = i
             if (at != null) {
-                val t = System.currentTimeMillis()
+                val t = currentTime()
                 cursor.placed = true
                 cursor.show(maxOf(at, t), t, settings.epgDays)
                 cursor.inRow = true
@@ -983,7 +998,7 @@ fun LiveScreen(
             TextDialog(str(R.string.guide_search), "", str(R.string.guide_search_hint), { text ->
                 val q = text.trim()
                 if (q.isNotEmpty()) scope.launch {
-                    val t = System.currentTimeMillis()
+                    val t = currentTime()
                     val f = currentFilter
                     val channels = repo.firstChannels(f.copy(search = q), Defaults.LIST_PAGE)
                     val programmes = repo.findProgrammes(f, q, t)
@@ -1043,7 +1058,7 @@ fun LiveScreen(
                 true
             }
             Action.Left -> if (!wide || tilesNow) false else { focusSelectedCategory(); true }
-            Action.Right -> if (!wide || tilesNow) false else true
+            Action.Right -> if (!wide || tilesNow) false else { enterSchedule(); true }
             else -> false
         }
     }
@@ -1064,8 +1079,10 @@ fun LiveScreen(
     }
 
     fun leaveSchedule() {
-        scheduleMode = false
-        scope.launch { focusRow(focusedRow[0]) }
+        scope.launch {
+            focusRow(focusedRow[0])
+            scheduleMode = false
+        }
     }
 
     fun scheduleKeys(a: Action, long: Boolean): Boolean {
@@ -1073,7 +1090,7 @@ fun LiveScreen(
         return when (a) {
             Action.Ok, Action.Menu -> {
                 val p = focusedProgramme ?: return true
-                if (!long && a == Action.Ok && p.start <= System.currentTimeMillis()) watch(focusedRow[0], item) else programmeMenu(item, p, focusedRow[0])
+                if (!long && a == Action.Ok && p.start <= currentTime()) watch(focusedRow[0], item) else programmeMenu(item, p, focusedRow[0])
                 true
             }
             Action.Left -> { leaveSchedule(); true }
@@ -1320,12 +1337,13 @@ fun LiveScreen(
                             )
                             Spacer(Modifier.height(12.dp))
                             val item = selected ?: preview
-                            if (scheduleMode && item != null) ScheduleList(
-                                schedule, item.channel.archiveDays > 0, now, scheduleFocus, scheduleState,
+                            val itemSchedule = scheduleFor(item?.channel?.key)
+                            if (scheduleMode && item != null && itemSchedule.isNotEmpty()) ScheduleList(
+                                itemSchedule, item.channel.archiveDays > 0, now, scheduleFocus, focusedProgramme, scheduleState,
                                 Modifier.weight(1f).fillMaxWidth().onFocusChanged { if (it.hasFocus) area = Area.Schedule }.remoteKeys(::scheduleKeys),
                                 onFocus = { focusedProgramme = it },
-                            ) { p -> if (p.start <= System.currentTimeMillis()) watch(focusedRow[0], item) else programmeMenu(item, p, focusedRow[0]) }
-                            else DetailsPanel(item, schedule, now, Modifier.weight(1f).fillMaxWidth())
+                            ) { p -> if (p.start <= currentTime()) watch(focusedRow[0], item) else programmeMenu(item, p, focusedRow[0]) }
+                            else DetailsPanel(item, itemSchedule, now, Modifier.weight(1f).fillMaxWidth())
                         }
                     }
                     // Key hints (TV) and the background task
@@ -1336,7 +1354,7 @@ fun LiveScreen(
                             @Composable fun h(key: String, action: Int) = key to stringResource(action)
                             Hints(
                                 when (area) {
-                                    Area.List -> listOf(h(ok, R.string.hint_watch), h("◀", R.string.hint_categories), h(longOk, R.string.hint_actions))
+                                    Area.List -> listOf(h(ok, R.string.hint_watch), h("◀", R.string.hint_categories), h("▶", R.string.hint_schedule), h(longOk, R.string.hint_actions))
                                     Area.Categories -> listOf(h(ok, R.string.hint_select), h("▶", R.string.hint_channels), h("◀", R.string.hint_menu), h(longOk, R.string.hint_actions))
                                     Area.Schedule -> listOf(h(ok, R.string.hint_watch_or_details), h("◀", R.string.hint_to_channel))
                                     Area.Rail -> listOf(h(ok, R.string.hint_open), h("▶", R.string.hint_back), h(stringResource(R.string.key_back), R.string.hint_exit))
@@ -1409,7 +1427,7 @@ fun LiveScreen(
                     VideoWindow(
                         p, playingKey == p.channel.key, player, !online, null, Modifier.padding(top = 8.dp), ::openPreviewFull,
                     )
-                    val cur = schedule.firstOrNull { it.start <= now && it.stop > now } ?: p.now?.takeIf { it.stop > now }
+                    val cur = scheduleFor(p.channel.key).firstOrNull { it.start <= now && it.stop > now } ?: p.now?.takeIf { it.stop > now }
                     if (cur != null) Column(Modifier.fillMaxWidth().padding(top = 8.dp)) {
                         Text(stringResource(R.string.programme_left, cur.title, cur.minutesLeft(now)), style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Spacer(Modifier.fillMaxWidth().height(6.dp).progressLine(cur.progress(now), Ext.nowTrack, Ext.now, 2.dp))
