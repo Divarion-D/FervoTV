@@ -39,6 +39,8 @@ class PlaylistStoreTest {
     private lateinit var store: PlaylistStore
     @Volatile private var expectRangeTransaction = false
     private var rangeQueries = 0
+    private val rangeWriteSizes = mutableListOf<Int>()
+    @Volatile private var failRangeWriteAt: Int? = null
 
     @Before
     fun open() {
@@ -47,6 +49,12 @@ class PlaylistStoreTest {
             .allowMainThreadQueries()
             .setQueryCallback(object : RoomDatabase.QueryCallback {
                 override fun onQuery(sqlQuery: String, bindArgs: List<Any?>) {
+                    if (expectRangeTransaction && sqlQuery.startsWith("UPDATE channel_state SET hidden")) {
+                        assertTrue(db.inTransaction())
+                        assertTrue("One hidden bind plus at most 500 keys", bindArgs.size <= 501)
+                        rangeWriteSizes += bindArgs.size
+                        check(rangeWriteSizes.size != failRangeWriteAt) { "Injected range batch failure" }
+                    }
                     if (expectRangeTransaction && sqlQuery.contains("FROM channel ch")) {
                         assertTrue("Range reads must share the write transaction", db.inTransaction())
                         rangeQueries++
@@ -100,6 +108,25 @@ class PlaylistStoreTest {
             expectRangeTransaction = false
         }
         assertTrue("The real Repository range path must read inside its transaction", rangeQueries > queriesBefore)
+    }
+
+    @Test fun hiddenRangeChunksLargeUpdatesAndRollsBackTogether() {
+        importSample(channels = (0..1000).map { Channel("Channel $it", "key$it", "News") })
+        val f = ChannelFilter("k", ChannelGroup.Category("News"), visibility = Visibility.ALL)
+        applyHiddenRange(f, "key0", 0, "key1000", 0)
+        assertEquals(listOf(501, 501, 2), rangeWriteSizes)
+        assertEquals(1001, runBlocking { store.countOf(f.copy(visibility = Visibility.HIDDEN)) })
+
+        rangeWriteSizes.clear()
+        applyHiddenRange(f, "key1000", 0, "key0", 0, hidden = false)
+        assertEquals(listOf(501, 501, 2), rangeWriteSizes)
+        assertEquals(1001, runBlocking { store.countOf(f.copy(visibility = Visibility.VISIBLE)) })
+
+        rangeWriteSizes.clear()
+        failRangeWriteAt = 2
+        val failure = runCatching { applyHiddenRange(f, "key0", 0, "key1000", 0) }.exceptionOrNull()
+        assertTrue(failure is IllegalStateException && failure.message == "Injected range batch failure")
+        assertEquals(0, runBlocking { store.countOf(f.copy(visibility = Visibility.HIDDEN)) })
     }
 
     @Test fun hiddenRangeUsesSortOccurrencesAndMissingAnchorsAtomically() {

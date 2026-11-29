@@ -37,7 +37,7 @@ files: [core/src/main/java/app/iptvplayer/core/db/**, core/src/main/java/app/ipt
 - [x] Скрывать выбранный диапазон каналов одной транзакцией {#persistence-live-hidden-range}
   by: codex
   from: roadmap
-  tech: Repository.setHiddenRange, PlaylistStore.keysBetween и PlaylistStoreTest.hiddenRange*; фильтр, порядок, occurrence и пропавшие границы; 2 host-теста PASS, skip 0
+  tech: Repository.setHiddenRange/PlaylistStore.keysBetween; фильтр, порядок, occurrence; SQL-запись по 500 ключей внутри общей транзакции; прежние 2 core-теста PASS, новая регрессия 1001 ключа/отката не запущена по назначению 16:54
 
 ## Navigate live, guide and library content {#experience}
 
@@ -101,7 +101,7 @@ files: [core/src/main/java/app/iptvplayer/core/epg/**, core/src/main/java/app/ip
 - [!] Завершить перемещение и управление скрытыми каналами {#experience-live-management}
   by: codex
   from: roadmap
-  tech: FERVOTV-11; A1 реализован; compile + 2 core + 6 ReorderMode PASS; Live 3/11 PASS, 8 селекторов исправлены, их повтор BLOCKED host-lock; вход из настроек назначен финализатору FERVOTV-10
+  tech: FERVOTV-11; A1 и SQL-limit исправлены; ранее compile + 2 core + 6 ReorderMode PASS; назначенный повтор Live дал 8/8 FAIL (переходы категорий/меню), остаток в HUMAN.md; вход из настроек — финализатор FERVOTV-10
 
 - [x] Перемещать каналы, избранное, категории и подборки через существующее хранилище {#experience-live-move-mode}
   by: codex
@@ -117,7 +117,7 @@ files: [core/src/main/java/app/iptvplayer/core/epg/**, core/src/main/java/app/ip
 
 - [x] Управлять видимостью категорий и каналов с фильтром {#experience-live-visibility-management}
   by: codex
-  tech: LiveParts; фильтр Все/Видимые/Скрытые, переименование, диапазоны категорий и каналов; Repository.setHiddenRange атомарен; UI-regression требует повтора после host-lock timeout, device не запускался
+  tech: LiveParts; фильтр Все/Видимые/Скрытые, переименование, диапазоны категорий и каналов; Repository.setHiddenRange атомарен; UI-regression: назначенный прогон 8/8 FAIL на переходах, остаток в HUMAN.md; device не запускался
 
 ## Play streams across supported formats {#playback}
 
@@ -230,6 +230,8 @@ files: [PLAN.md, AGENTS.md, CLAUDE.md, README.md, docs/**]
   tech: FERVOTV-8 already merged; FERVOTV-9 merged with --no-ff; both plans preserved; 9 runner tests, fake-ADB forced-TV forwarding, shell syntax and Make dry-run passed; Gradle/device acceptance not run
 
 ## decisions
+
+- 2026-11-29: Rework SQL-limit: setHiddenRange записывает порциями по 500 ключей внутри исходной транзакции (ещё один bind занимает hidden). Добавить hiddenRange-регрессию 1001 ключа/отката; по назначению 16:54 запускать только восемь UI-методов, новую core-регрессию передать арбитру.
 
 - 2026-11-29: По уточнению арбитра разрешён атомарный setHiddenRange/keysBetween в Repository/PlaylistStore и hiddenRange*-регрессии в PlaylistStoreTest; минимальный контракт читается из LIVE-012 20c0c7b. Настройки остаются финализатору FERVOTV-10. Назначен один последовательный bounded цикл проверок.
 

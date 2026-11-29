@@ -473,7 +473,8 @@ class Repository(private val ctx: Context, private val db: AppDb = AppDb.get(ctx
     ) = io {
         db.runInTransaction {
             val keys = store.keysBetween(f, startKey, startOccurrence, endKey, endOccurrence)
-            if (keys.isNotEmpty()) user.setHidden(keys, hidden)
+            // Leave room for the hidden bind on Android SQLite versions limited to 999 variables.
+            keys.chunked(500).forEach { user.setHidden(it, hidden) }
         }
     }
     suspend fun rename(key: String, name: String?) = io { user.rename(key, name) }
