@@ -44,7 +44,17 @@ files: [core/src/main/java/app/iptvplayer/core/db/**, core/src/main/java/app/ipt
 tech: the adaptive Compose shell in `app-tv` consumes home, search, guide and logo projections from `core`.
 needs: [ingestion, persistence]
 links: [playback, configuration]
+
 files: [core/src/main/java/app/iptvplayer/core/epg/**, core/src/main/java/app/iptvplayer/core/home/**, core/src/main/java/app/iptvplayer/core/search/**, core/src/main/java/app/iptvplayer/core/logos/**, app-tv/src/main/java/app/iptvplayer/MainActivity.kt, app-tv/src/main/java/app/iptvplayer/Input.kt, app-tv/src/main/java/app/iptvplayer/ui/HomeScreen.kt, app-tv/src/main/java/app/iptvplayer/ui/Live*.kt, app-tv/src/main/java/app/iptvplayer/ui/ReorderMode.kt, app-tv/src/main/java/app/iptvplayer/ui/GuideGrid.kt, app-tv/src/main/java/app/iptvplayer/ui/EpgBinding.kt, app-tv/src/main/java/app/iptvplayer/ui/LibraryScreen.kt, app-tv/src/main/java/app/iptvplayer/ui/SearchScreen.kt, app-tv/src/main/java/app/iptvplayer/ui/MoreScreen.kt, app-tv/src/main/java/app/iptvplayer/ui/VodPages.kt, app-tv/src/main/java/app/iptvplayer/ui/VodParts.kt, app-tv/src/main/java/app/iptvplayer/ui/Sections.kt, app-tv/src/main/java/app/iptvplayer/ui/ChannelLogo.kt, app-tv/src/main/res/**, app-tv/src/debug/**, app-tv/src/uiTest/**, app-tv/src/sharedUiTest/**, app-tv/src/testDebug/**, app-tv/src/androidTest/**]
+
+- [x] Дополнить телефонные маршруты эфира поиском, обновлением и пультовым вводом {#experience-f15-routes}
+  by: codex
+  from: roadmap
+  tech: FERVOTV-15; только NavigationUiTest, LiveGuideUiTest, LiveRefreshUiTest; native touch и phone-forced-tv отдельно
+- [!] Подтвердить новые маршруты ограниченными запусками на телефоне {#experience-f15-checks}
+  by: codex
+  from: roadmap
+  tech: FERVOTV-15 BLOCKED: ADB devices пуст; compile не достиг Kotlin (локальный кэш, затем host-lock exit124/30s); .task/REPORT.md и HUMAN.md, runner cleanup чистый
 
 - [x] Route home, live TV, guide, VOD, search, favorites and history in one shell {#experience-route-sections}
   tech: `app-tv/src/main/java/app/iptvplayer/MainActivity.kt`; `ui/Sections.kt`; `ui/HomeScreen.kt`; `ui/LiveScreen.kt`; `ui/LibraryScreen.kt`; `ui/SearchScreen.kt`; `ui/MoreScreen.kt`
@@ -302,6 +312,8 @@ files: [PLAN.md, AGENTS.md, CLAUDE.md, README.md, docs/**]
   tech: merge1db87bb (F14@217e97c), merged3b4c64 (F13@3e96b1e), оба --no-ff; конфликт только PLAN, записи обеих задач и результаты F12 сохранены; ancestry/содержимое файлов/XML/JSON/маркеры/diff PASS; новые тесты не запускались
 
 ## decisions
+
+- 2026-11-29: FERVOTV-15 расширяет только три разрешённых instrumentation-класса; общий fixture/rule и production не меняются. Недоступные контракты и воспроизведённые production-дефекты передаются арбитру. docs/TESTING.md читается из основного checkout, где он существует.
 
 - 2026-11-29: По прямому назначению владельца влить только недостающие W2 feature/FERVOTV-14@217e97c и feature/FERVOTV-13@3e96b1e в epic/FERVOTV-10. Обе ancestor exit1. Сначала сохранить незакоммиченную запись фактического PASS F12, затем выполнить два --no-ff, объединить планы и push только эпики. Ветки F15/F16 и прочие не менять; тестовую приёмку повторяет конвейер.
 
