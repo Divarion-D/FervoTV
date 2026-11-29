@@ -140,7 +140,10 @@ files: [core/src/main/java/app/iptvplayer/core/epg/**, core/src/main/java/app/ip
 - [!] Подтвердить компиляцию и новые EPG-регрессии {#experience-epg-binding-checks}
   by: codex
   from: agent
-  tech: rework build exit 124 при ожидании общего host-lock, 30.047 с; Gradle не стартовал, cleanup чистый; .task/HUMAN.md и REPORT.md
+  tech: на эпике aa0ced5 compile core/app PASS run-nrx1j6pb; перед core-тестом lock busy, exit75 до запуска Gradle, два метода и EpgBindingUiTest остаются BLOCKED; .task/F13-CHECK.md
+
+- [ ] Провести управляемое время через Activity и экран эфира {#experience-live-clock-contract}
+  tech: Владелец — интегратор/финализатор FERVOTV-10. Реальный Activity/LiveScreen и пользовательские Day/Now должны работать с контролируемым временем; компонентный now в DetailsPanel критерия не закрывает. F16 владеет только EpgInteractionUiTest, без production/общих fixtures. Device F16 эскалирован: ADB пуст; сквозной phone PASS не подтверждён. Реализация и проверки сейчас не назначены.
 
 ## Play streams across supported formats {#playback}
 
@@ -301,7 +304,29 @@ files: [PLAN.md, AGENTS.md, CLAUDE.md, README.md, docs/**]
   from: agent
   tech: merge1db87bb (F14@217e97c), merged3b4c64 (F13@3e96b1e), оба --no-ff; конфликт только PLAN, записи обеих задач и результаты F12 сохранены; ancestry/содержимое файлов/XML/JSON/маркеры/diff PASS; новые тесты не запускались
 
+- [!] Проверить сохранение привязки EPG и обработку ошибок обновления {#knowledge-fervotv13-host-check}
+  by: codex
+  from: agent
+  tech: aa0ced5, compile core/app PASS run-nrx1j6pb exit0/146.987s/cleanup чистый; preflight первого core-теста busy exit75, Gradle не запускался, все3 тестовых фильтра BLOCKED, без повторов; .task/F13-CHECK.md
+
+- [x] Зафиксировать владельца времени и границу сквозной приёмки {#knowledge-live-clock-handoff}
+  by: codex
+  from: agent
+  tech: назначение арбитра для финализатора F10; PLAN.md, .task/REPORT.md и HUMAN.md
+
+- [~] Влить ветки третьей волны FERVOTV-10 {#knowledge-fervotv10-w3-merge}
+  by: codex
+  from: agent
+  tech: только feature/FERVOTV-16 и feature/FERVOTV-15, по одной --no-ff; сохранить clock/phone/device и прежние остатки
+
 ## decisions
+
+- 2026-11-29: По прямому назначению владельца влить только недостающие W3 feature/FERVOTV-16@6759bc2, затем feature/FERVOTV-15@f450813, по одной --no-ff. Сохранить dirty PLAN с host-результатами F13 и clock-owner. F16 включает .task/HUMAN.md и REPORT.md, поэтому перед merge сохранить и закоммитить местные отчёты финализатора, затем объединить их с F16 без потери границ приёмки. Push только epic/FERVOTV-10; новых проверок/волн не запускать.
+
+- 2026-11-29: Арбитр назначил владельцем сквозного clock-контракта Activity/LiveScreen интегратора/финализатора FERVOTV-10. F16 владеет только EpgInteractionUiTest и не меняет production/общие fixtures. Управляемое время должно пройти через реальный Activity/LiveScreen и пользовательские Day/Now; компонентный now в DetailsPanel не закрывает этот критерий. Device F16 уже эскалирован из-за пустого ADB; сквозной phone PASS не подтверждён. Сейчас только запись остатка, без production/W3/проверок/волн.
+
+
+- 2026-11-29: Арбитр назначил только оставшиеся host-проверки F13 на aa0ced5. До нагрузки проверен свободный host-lock. Удалённый REPORT восстановлен из сохранённого журнала F13 01a227b5-9fa4-74e2-a885-35d5ad3f9c04: compile --offline, deadline720 и отдельные targeted core/UI. При busy/failure остановиться; F11/HTTP disconnect/вход из настроек остаются прежними остатками.
 
 - 2026-11-29: По прямому назначению владельца влить только недостающие W2 feature/FERVOTV-14@217e97c и feature/FERVOTV-13@3e96b1e в epic/FERVOTV-10. Обе ancestor exit1. Сначала сохранить незакоммиченную запись фактического PASS F12, затем выполнить два --no-ff, объединить планы и push только эпики. Ветки F15/F16 и прочие не менять; тестовую приёмку повторяет конвейер.
 
