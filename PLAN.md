@@ -117,12 +117,26 @@ files: [core/src/main/java/app/iptvplayer/core/player/**, core/src/main/java/app
 tech: settings are persisted in the core model, serialized by `SettingsFile`, and presented by the setup/settings Compose screens.
 needs: [persistence]
 links: [experience, delivery]
-files: [core/src/main/java/app/iptvplayer/core/Defaults.kt, core/src/main/java/app/iptvplayer/core/Qr.kt, core/src/main/java/app/iptvplayer/core/backup/**, core/src/main/java/app/iptvplayer/core/update/**, core/src/test/java/app/iptvplayer/core/backup/**, core/src/test/java/app/iptvplayer/core/update/**, app-tv/src/main/java/app/iptvplayer/Language.kt, app-tv/src/main/java/app/iptvplayer/ui/SettingsFile.kt, app-tv/src/main/java/app/iptvplayer/ui/SettingsScreen.kt, app-tv/src/main/java/app/iptvplayer/ui/SetupScreen.kt]
+files: [core/src/main/java/app/iptvplayer/core/Defaults.kt, core/src/main/java/app/iptvplayer/core/Qr.kt, core/src/main/java/app/iptvplayer/core/backup/**, core/src/main/java/app/iptvplayer/core/update/**, core/src/test/java/app/iptvplayer/core/backup/**, core/src/test/java/app/iptvplayer/core/update/**, app-tv/src/main/java/app/iptvplayer/Language.kt, app-tv/src/main/java/app/iptvplayer/ui/SettingsFile.kt, app-tv/src/main/java/app/iptvplayer/ui/SettingsScreen.kt, app-tv/src/main/java/app/iptvplayer/ui/EpgSettings.kt, app-tv/src/main/res/values/epg_settings.xml, app-tv/src/main/res/values-en/epg_settings.xml, app-tv/src/testDebug/java/app/iptvplayer/EpgSettingsUiTest.kt, app-tv/src/main/java/app/iptvplayer/ui/SetupScreen.kt]
 
 - [x] Persist settings and move them between devices in a validated backup file {#configuration-backup}
   tech: `core/src/main/java/app/iptvplayer/core/backup/SettingsFile.kt`; `Repository.kt` (`backup`, `saveSettingsFile`, `restore`); `core/src/test/java/app/iptvplayer/core/backup/SettingsFileTest.kt`
 - [x] Check, download and hand an APK to the Android installer {#configuration-updates}
   tech: `core/src/main/java/app/iptvplayer/core/update/AppUpdate.kt`; `app-tv/src/main/java/app/iptvplayer/MainActivity.kt` (`checkForUpdate`, `installUpdate`)
+
+- [!] Управлять XMLTV-источниками, расписанием и сдвигом времени {#configuration-epg-settings}
+  by: codex
+  from: roadmap
+  tech: FERVOTV-12; UI и RU/EN готовы; общий сдвиг/дни работают. Источники требуют epgRepository = repo из MainActivity вне scope, см. .task/HUMAN.md
+
+- [!] Проверить настройки XMLTV на синтетическом Repository {#configuration-epg-checks}
+  by: codex
+  from: agent
+  tech: compileDebugKotlin PASS; 3/5 host-сценариев PASS, два исправлены после failure, повтор не стартовал: lock timeout 30s, exit 124, cleanup чистый; .task/REPORT.md
+
+- [x] Подготовить редактор XMLTV и общие настройки телегида {#configuration-epg-ui}
+  by: codex
+  tech: SettingsScreen/EpgSettings, CRUD/подтверждение удаления, статусы, расписание, User-Agent, сдвиг ±14ч с шагом 15мин и RU/EN; parser/storage не менялись
 
 ## Build and ship one universal Android app {#delivery}
 
@@ -204,6 +218,10 @@ files: [PLAN.md, AGENTS.md, CLAUDE.md, README.md, docs/**]
   tech: FERVOTV-8 already merged; FERVOTV-9 merged with --no-ff; both plans preserved; 9 runner tests, fake-ADB forced-TV forwarding, shell syntax and Make dry-run passed; Gradle/device acceptance not run
 
 ## decisions
+
+- 2026-11-29: После exit 124 при ожидании общего host-lock FERVOTV-12 прекращает проверки согласно TASK.md. Не запускать Gradle повторно; два исправленных host-метода передать конвейеру, cleanup runner чистый.
+
+- 2026-11-29: FERVOTV-12 использует существующие EPG API через параметр SettingsScreen. MainActivity вне разрешённого scope: передачу общего Repository оставить интегратору в HUMAN.md; отдельный Repository с независимым epgLock не создавать.
 
 - 2026-11-29: W2 integration is limited to feature/FERVOTV-9 and feature/FERVOTV-8. Keep the existing FERVOTV-8 merge, merge only the missing FERVOTV-9 head, and publish epic/FERVOTV-5 after conflict resolution and focused checks.
 
