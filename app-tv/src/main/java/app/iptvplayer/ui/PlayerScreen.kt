@@ -50,6 +50,8 @@ import androidx.compose.ui.input.key.type
 import app.iptvplayer.core.input.NumberDial
 import app.iptvplayer.core.input.keyDigit
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import app.iptvplayer.core.Defaults
 import app.iptvplayer.core.input.Action
 import app.iptvplayer.core.model.Channel
@@ -112,9 +114,11 @@ fun PlayerScreen(
     LaunchedEffect(index, reopen) {
         showInfo = true
         val next = channelAt(index) ?: return@LaunchedEffect
-        item = next
-        onIndexChange(index, next.channel)
-        player.open(next.channel.playItem()) // the preview's stream goes on as is
+        withContext(Dispatchers.Main.immediate) {
+            item = next
+            onIndexChange(index, next.channel)
+            player.open(next.channel.playItem()) // the preview's stream goes on as is
+        }
     }
     LaunchedEffect(index, showInfo) {
         if (showInfo) {
@@ -253,7 +257,12 @@ fun PlayerScreen(
         overlay(::jump)
     }
     // Back from a panel: the remote is the player's again.
-    LaunchedEffect(panelOpen) { if (!panelOpen) runCatching { focus.requestFocus() } }
+    LaunchedEffect(panelOpen, controls) {
+        if (!panelOpen && !controls) {
+            androidx.compose.runtime.withFrameNanos {}
+            runCatching { focus.requestFocus() }
+        }
+    }
 
     // Full-screen video: hide system bars while the player is open (swipe from the edge shows them briefly).
     val view = LocalView.current

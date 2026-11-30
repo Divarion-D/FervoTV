@@ -90,6 +90,9 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runInterruptible
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.sync.Mutex
@@ -103,12 +106,15 @@ import java.io.OutputStream
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.coroutines.coroutineContext
 
+data class EpgMatchReview(val running: Boolean = false, val result: AutoMatch? = null, val error: String? = null,
+    val dismissed: Boolean = false, val handled: Set<String> = emptySet())
+
 /** Stores the source and settings, imports the playlist into the database and serves it. The one entry point for the apps. */
-class Repository(private val ctx: Context, private val db: AppDb = AppDb.get(ctx)) {
+class Repository(private val ctx: Context, private val db: AppDb = AppDb.get(ctx), val clock: StateFlow<Long>? = null) {
     private val prefs = ctx.getSharedPreferences("iptv", Context.MODE_PRIVATE)
     private val settingsPrefs = ctx.getSharedPreferences("settings", Context.MODE_PRIVATE)
     private val seriesPrefs = ctx.getSharedPreferences("series", Context.MODE_PRIVATE)
-    private val store = PlaylistStore(db)
+    private val store = PlaylistStore(db) { clock?.value ?: System.currentTimeMillis() }
     private val epg = EpgStore(db)
     private val user = UserStore(db)
     private val library = LibraryStore(db)
@@ -137,6 +143,43 @@ class Repository(private val ctx: Context, private val db: AppDb = AppDb.get(ctx
 
     /** Short EPG asked in this run (channel key → time): a channel the server has no guide for isn't asked every time. */
     private val shortEpgAsked = ConcurrentHashMap<String, Long>()
+    private val shortEpgLock = Mutex()
+    private val matchReviews = MutableStateFlow<Map<String, EpgMatchReview>>(emptyMap())
+    val epgMatchReviews: StateFlow<Map<String, EpgMatchReview>> = matchReviews.asStateFlow()
+
+    fun startEpgMatch(s: Source) {
+        val key = s.cacheKey()
+        synchronized(matchReviews) {
+            if (matchReviews.value[key]?.running == true) return
+            matchReviews.update { it + (key to EpgMatchReview(running = true)) }
+        }
+        background.launch {
+            try { autoMatchEpg(s) }
+            catch (e: CancellationException) { throw e }
+            catch (e: Exception) {
+                matchReviews.update { states -> states + (key to (states[key] ?: EpgMatchReview()).copy(
+                    running = false, error = e.message ?: e.javaClass.simpleName,
+                )) }
+            }
+        }
+    }
+
+    fun dismissEpgReview(s: Source, dismissed: Boolean = true) {
+        matchReviews.update { states ->
+            val state = states[s.cacheKey()] ?: return@update states
+            states + (s.cacheKey() to state.copy(dismissed = dismissed))
+        }
+    }
+
+    fun acceptEpgReview(s: Source, channelKey: String) {
+        matchReviews.update { states ->
+            val state = states[s.cacheKey()] ?: return@update states
+            states + (s.cacheKey() to state.copy(handled = state.handled + channelKey,
+                result = state.result?.let { AutoMatch(it.sure, it.unsure.filter { it.first.key != channelKey }) }))
+        }
+    }
+
+    suspend fun channelEpgShift(key: String): Int? = user.channelState(key)?.epgShift
 
     var source: Source?
         get() = when (prefs.getString("type", null)) {
@@ -431,10 +474,10 @@ class Repository(private val ctx: Context, private val db: AppDb = AppDb.get(ctx
     fun channels(f: ChannelFilter): Flow<PagingData<Channel>> = store.channels(f)
 
     /** Live rows with now/next (EPG-006); the shift of [settings] is applied. */
-    fun items(f: ChannelFilter): Flow<PagingData<ChannelItem>> = store.items(f, settings.epgShift)
+    fun items(f: ChannelFilter): Flow<PagingData<ChannelItem>> = store.items(f, settings.epgShift, clock ?: app.iptvplayer.core.db.minuteTicks())
     /** Programme grid rows for [from, to) (EPG-008); the first page starts at row [initialKey]. */
     fun guide(f: ChannelFilter, from: Long, to: Long, initialKey: Int? = null): Flow<PagingData<GuideRow>> =
-        store.guide(f, settings.epgShift, from, to, initialKey)
+        store.guide(f, settings.epgShift, from, to, initialKey, clock ?: app.iptvplayer.core.db.minuteTicks())
 
     /** EPG-010 "Поиск" in the grid: programmes of the list by title, from [from] on, soonest first (channel key, programme). */
     suspend fun findProgrammes(f: ChannelFilter, text: String, from: Long): List<ProgrammeHit> =
@@ -472,7 +515,8 @@ class Repository(private val ctx: Context, private val db: AppDb = AppDb.get(ctx
     ) = io {
         db.runInTransaction {
             val keys = store.keysBetween(f, startKey, startOccurrence, endKey, endOccurrence)
-            if (keys.isNotEmpty()) user.setHidden(keys, hidden)
+            // Leave room for the hidden bind on Android SQLite versions limited to 999 variables.
+            keys.chunked(500).forEach { user.setHidden(it, hidden) }
         }
     }
     suspend fun rename(key: String, name: String?) = io { user.rename(key, name) }
@@ -736,6 +780,8 @@ class Repository(private val ctx: Context, private val db: AppDb = AppDb.get(ctx
     /** Adds a guide source; it is downloaded by [refreshEpg] / [refreshDueEpg], not here (the user agrees first). */
     suspend fun addEpgSource(url: String): EpgSource = io { epg.addSource(url) }
 
+    suspend fun addEpgSource(source: EpgSource): EpgSource = io { epg.addSource(source) }
+
     /** User-Agent, schedule, shift, priority of a source. */
     suspend fun updateEpgSource(s: EpgSource) = io { epg.updateSource(s) }
 
@@ -754,6 +800,8 @@ class Repository(private val ctx: Context, private val db: AppDb = AppDb.get(ctx
             try {
                 httpStream(src.url, src.userAgent ?: Defaults.USER_AGENT) { input ->
                     epg.import(id, unpacked(input), settings.epgDays, now) { job.ensureActive() }
+                }.also {
+                    matchReviews.update { states -> states.mapValues { (_, state) -> state.copy(result = null, error = null) } }
                 }
             } catch (e: CancellationException) {
                 throw e
@@ -794,12 +842,19 @@ class Repository(private val ctx: Context, private val db: AppDb = AppDb.get(ctx
      * the user is looking at (preview, player).
      */
     suspend fun loadShortEpg(s: Source, ch: Channel) = withContext(Dispatchers.IO) {
-        if (s !is Source.Xtream || !epg.needsShortEpg(s.cacheKey(), ch.key)) return@withContext
-        val now = System.currentTimeMillis()
-        if (now - (shortEpgAsked[ch.key] ?: 0) < Defaults.SHORT_EPG_AHEAD_MS) return@withContext
-        shortEpgAsked[ch.key] = now
-        val list = loadShortEpg(s, xtreamStreamId(ch.key), Defaults.SHORT_EPG_LIMIT)
-        if (list.isNotEmpty()) epgLock.withLock { epg.storeShortEpg(ch.key, list, now) }
+        shortEpgLock.withLock {
+            coroutineContext.ensureActive()
+            if (s !is Source.Xtream || !epg.needsShortEpg(s.cacheKey(), ch.key)) return@withLock
+            val now = System.currentTimeMillis()
+            if (now - (shortEpgAsked[ch.key] ?: 0) < Defaults.SHORT_EPG_AHEAD_MS) return@withLock
+            shortEpgAsked[ch.key] = now
+            val list = runInterruptible { loadShortEpg(s, xtreamStreamId(ch.key), Defaults.SHORT_EPG_LIMIT) }
+            coroutineContext.ensureActive()
+            if (list.isNotEmpty()) epgLock.withLock {
+                coroutineContext.ensureActive()
+                epg.storeShortEpg(ch.key, list, now)
+            }
+        }
     }
 
     /**
@@ -807,9 +862,32 @@ class Repository(private val ctx: Context, private val db: AppDb = AppDb.get(ctx
      * returned for review. Guides that now have to provide programmes for more channels are downloaded again.
      */
     suspend fun autoMatchEpg(s: Source): AutoMatch {
-        val (result, refetch) = withContext(Dispatchers.IO) { epgLock.withLock { epg.autoMatch(s.cacheKey()) } }
-        refetch.forEach { refreshEpg(it) }
-        return result
+        val key = s.cacheKey()
+        val (result, refetch) = withContext(Dispatchers.IO) { epgLock.withLock {
+            epg.autoMatch(key).also { (result, _) ->
+                matchReviews.update { it + (key to EpgMatchReview(running = true, result = result)) }
+            }
+        } }
+        val errors = refreshBoundEpg(refetch)
+        return withContext(Dispatchers.IO) { epgLock.withLock {
+            val current = matchReviews.value[key] ?: return@withLock result
+            val reviewed = current.result ?: AutoMatch(result.sure, result.unsure.mapNotNull { (channel, _) ->
+                if (channel.key in current.handled) return@mapNotNull null
+                val suggestions = epg.suggestions(channel.name)
+                val bound = epg.binding(key, channel.key)?.epgId
+                if (suggestions.any { it.entry.id == bound }) null
+                else suggestions.take(Defaults.EPG_MATCH_SUGGESTIONS).filter { it.score >= Defaults.EPG_MATCH_MIN }
+                    .takeIf { it.isNotEmpty() }?.let { channel to it }
+            })
+            val published = matchReviews.updateAndGet { states ->
+                val state = states[key] ?: return@updateAndGet states
+                val remaining = if (state.handled.isEmpty()) reviewed
+                    else AutoMatch(reviewed.sure, reviewed.unsure.filter { it.first.key !in state.handled })
+                states + (key to state.copy(running = false, result = remaining, error = errors.takeIf { it.isNotEmpty() }
+                    ?.joinToString("; ") { it.message ?: it.javaClass.simpleName }))
+            }
+            published[key]?.result ?: reviewed
+        } }
     }
 
     /** "Привязать телегид": all guide channels, the most similar to [name] first. */
@@ -817,17 +895,34 @@ class Repository(private val ctx: Context, private val db: AppDb = AppDb.get(ctx
 
     /**
      * The user's guide bindings (EPG-004/005; null entry = back to automatic), [takeLogo] = the guide's logo too.
-     * They win over automatic binding and survive refreshes. Guides missing the programmes are downloaded again.
+     * They win over automatic binding and survive refreshes. Optional shifts commit in the same transaction.
+     * Returns refresh errors separately from the saved edit.
      */
-    suspend fun bindEpg(bindings: List<Pair<String, EpgEntry?>>, takeLogo: Boolean = false) {
+    suspend fun bindEpg(
+        bindings: List<Pair<String, EpgEntry?>>, takeLogo: Boolean = false, shifts: Map<String, Int?> = emptyMap(),
+    ): List<Exception> {
         val refetch = withContext(Dispatchers.IO) {
-            epgLock.withLock { epg.bind(bindings.map { (key, e) -> Triple(key, e?.xmltvId, e?.icon) }, takeLogo) }
+            epgLock.withLock { epg.bind(bindings.map { (key, e) -> Triple(key, e?.xmltvId, e?.icon) }, takeLogo, shifts) }
         }
-        refetch.forEach { refreshEpg(it) }
+        return refreshBoundEpg(refetch)
+    }
+
+    /** Refresh failures don't undo a committed edit or hide the matching result. */
+    private suspend fun refreshBoundEpg(ids: Set<Long>): List<Exception> {
+        val errors = ArrayList<Exception>()
+        for (id in ids) {
+            try { refreshEpg(id) }
+            catch (e: CancellationException) { throw e }
+            catch (e: Exception) { errors += e }
+        }
+        return errors
     }
 
     /** The channel's own guide shift in minutes (EPG-007), null = the source's / global one. */
-    suspend fun setEpgShift(key: String, minutes: Int?) = io { user.setEpgShift(key, minutes) }
+    suspend fun setEpgShift(key: String, minutes: Int?) = io {
+        require(minutes == null || (minutes in -840..840 && minutes % 15 == 0))
+        user.setEpgShift(key, minutes)
+    }
 
     // --- Settings file (BAK-011) ---
 

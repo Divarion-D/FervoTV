@@ -59,6 +59,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextAlign
 import app.iptvplayer.ui.IconLabel
 import app.iptvplayer.ui.focusRing
+import androidx.compose.runtime.key
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -74,6 +75,7 @@ import app.iptvplayer.ui.BgTask
 import app.iptvplayer.ui.LiveScreen
 import app.iptvplayer.ui.LibraryScreen
 import app.iptvplayer.ui.librarySummary
+import app.iptvplayer.core.db.EpgSource
 import app.iptvplayer.core.db.LibraryState
 import app.iptvplayer.core.model.VodKind
 import kotlinx.coroutines.flow.flowOf
@@ -93,6 +95,11 @@ import app.iptvplayer.core.update.AppRelease
 import app.iptvplayer.core.update.checkLatestRelease
 import app.iptvplayer.core.net.httpStream
 import androidx.compose.runtime.collectAsState
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -112,6 +119,26 @@ import kotlin.coroutines.cancellation.CancellationException
 
 internal fun shouldOfferContinueInBackground(source: Source, state: LibraryState?): Boolean =
     source is Source.Xtream && state is LibraryState.Running
+
+internal fun epgScheduleKey(sources: List<EpgSource>) = sources.map { Triple(it.id, it.refresh, it.refreshDays) }
+
+@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+internal suspend fun runEpgSchedule(repo: Repository, online: Flow<Boolean>, refresh: suspend () -> Unit) {
+    while (true) {
+        combine(repo.epgSources().map(::epgScheduleKey).distinctUntilChanged(), online) { _, connected -> connected }
+            .transformLatest { connected ->
+                if (connected) {
+                    val wait = repo.epgWaitMs()
+                    if (wait != null) {
+                        if (wait > 0) delay(wait)
+                        emit(Unit)
+                    }
+                }
+            }.first()
+        // Schedule changes cancel the wait, never an import already in progress.
+        refresh()
+    }
+}
 
 class MainActivity : ComponentActivity() {
     private var currentPlayer: PlayerSession? = null
@@ -156,16 +183,22 @@ class MainActivity : ComponentActivity() {
         val repo = Repository(applicationContext)
         // Android 13+: the language may have been changed in the system's app settings (UI-022).
         platformLanguage(this)?.let { if (it != repo.settings.language) repo.settings = repo.settings.copy(language = it) }
+        showApp(repo)
+        // The root Surface paints the whole screen anyway: a window background under it is one more full-screen fill per frame.
+        window.setBackgroundDrawable(null)
+    }
+
+    internal fun showApp(repo: Repository) {
         setContent {
-            var language by remember { mutableStateOf(repo.settings.language) }
-            Localized(language) {
-                AppTheme {
-                    Surface(Modifier.fillMaxSize()) { App(repo, onLanguage = { language = it }, onPlayer = { currentPlayer = it }) }
+            key(repo) {
+                var language by remember { mutableStateOf(repo.settings.language) }
+                Localized(language) {
+                    AppTheme {
+                        Surface(Modifier.fillMaxSize()) { App(repo, onLanguage = { language = it }, onPlayer = { currentPlayer = it }) }
+                    }
                 }
             }
         }
-        // The root Surface paints the whole screen anyway: a window background under it is one more full-screen fill per frame.
-        window.setBackgroundDrawable(null)
     }
 }
 
@@ -406,7 +439,9 @@ private fun App(repo: Repository, onLanguage: (String) -> Unit, onPlayer: (Playe
             } else {
                 playlistStatus = Txt(R.string.playlist_update_failed, errorText(ctx, e))
                 task = BgTask(ctx.getString(R.string.task_playlist_failed), ok = false)
-                Toast.makeText(ctx, ctx.getString(R.string.refresh_failed_toast), Toast.LENGTH_LONG).show()
+                withContext(Dispatchers.Main.immediate) {
+                    Toast.makeText(ctx, ctx.getString(R.string.refresh_failed_toast), Toast.LENGTH_LONG).show()
+                }
             }
             return
         } finally {
@@ -486,17 +521,9 @@ private fun App(repo: Repository, onLanguage: (String) -> Unit, onPlayer: (Playe
     }
 
     // Guide sources on their schedule (EPG-003), new ones right away; without network it waits for it.
-    val epgIds by remember { repo.epgSources() }.collectAsState(initial = emptyList())
-    val epgKey = epgIds.map { it.id }
-    LaunchedEffect(ready, epgKey) {
-        if (!ready || epgKey.isEmpty()) return@LaunchedEffect
-        while (true) {
-            val wait = repo.epgWaitMs() ?: return@LaunchedEffect
-            if (wait > 0) {
-                delay(wait)
-                continue
-            }
-            onlineFlow.first { it }
+    LaunchedEffect(ready) {
+        if (!ready) return@LaunchedEffect
+        runEpgSchedule(repo, onlineFlow) {
             task = BgTask(ctx.getString(R.string.task_epg))
             val failed = try {
                 repo.refreshDueEpg().isNotEmpty()
@@ -568,7 +595,8 @@ private fun App(repo: Repository, onLanguage: (String) -> Unit, onPlayer: (Playe
             liveManagementCategory = null
         }
         settingsOpen -> screens.SaveableStateProvider("settings") {
-            val close = { settingsOpen = false; screens.removeState("settings") }
+            var epgSaving by remember { mutableStateOf(false) }
+            val close = { if (!epgSaving) { settingsOpen = false; screens.removeState("settings") } }
             val content: @Composable () -> Unit = {
                 SettingsScreen(
                     settings, src.label(LocalContext.current),
@@ -589,14 +617,18 @@ private fun App(repo: Repository, onLanguage: (String) -> Unit, onPlayer: (Playe
                     playerMemory = repo.playerMemory,
                     onManageLive = { liveManagement = true },
                     onClose = close,
+                    epgRepository = repo,
+                    onEpgSavingChange = { epgSaving = it },
                 )
             }
             // Phone: Настройки are the «Ещё» tab, over the same bottom navigation.
             if (wide) content() else Column(Modifier.fillMaxSize()) {
                 Box(Modifier.weight(1f).consumeWindowInsets(WindowInsets.navigationBars)) { content() }
                 PhoneNav(Section.More, libraryKinds, settings.homeVisible) { s ->
-                    close()
-                    go(s)
+                    if (!epgSaving) {
+                        close()
+                        go(s)
+                    }
                 }
             }
         }
@@ -676,7 +708,7 @@ private fun App(repo: Repository, onLanguage: (String) -> Unit, onPlayer: (Playe
                 onSection = { go(it) },
                 jump = jump, onJumpDone = { jump = null }, onBack = sectionBack,
                 continueItem = continueItem, onContinue = onContinue,
-                onManage = { category -> liveManagementCategory = category; liveManagement = true },
+                ticks = repo.clock,
             )
         }
     }

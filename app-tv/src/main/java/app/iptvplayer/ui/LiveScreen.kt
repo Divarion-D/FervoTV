@@ -2,6 +2,8 @@ package app.iptvplayer.ui
 
 import app.iptvplayer.findActivity
 import androidx.activity.compose.BackHandler
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.widthIn
@@ -123,6 +125,8 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlin.coroutines.cancellation.CancellationException
 
 /** Where the remote's focus is: decides Back, the key hints and where ▶ from the rail goes back to. */
@@ -136,6 +140,7 @@ private class ReorderSpec(
     val items: List<ReorderEntry>,
     val startKey: String,
     val save: suspend (List<String>) -> Unit,
+    val restore: suspend () -> Unit,
 )
 
 private val GroupSaver = Saver<ChannelGroup, String>({ it.encode() }, ::decodeGroup)
@@ -178,9 +183,10 @@ fun LiveScreen(
     onBack: (() -> Unit)? = null,
     continueItem: ContinueItem? = null,
     onContinue: (ContinueItem) -> Unit = {},
-    onManage: (String?) -> Unit = {},
 ) {
+    fun currentTime() = repo.clock?.value ?: System.currentTimeMillis()
     val ctx = LocalContext.current
+    val backDispatcher = androidx.activity.compose.LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
     val tv = remember { ctx.isTv() }
     val conf = LocalConfiguration.current
     // Wide layout: TV, and any screen from 600 dp held in landscape (tablet, phone on its side); a phone in landscape
@@ -201,12 +207,15 @@ fun LiveScreen(
     var query by rememberSaveable { mutableStateOf("") }
     var search by remember { mutableStateOf(query.trim()) } // query after the input delay
     var groupQuery by rememberSaveable { mutableStateOf("") }
-    val groupsRaw by remember(source) { repo.groups(source) }.collectAsState(initial = null)
+    var showHidden by rememberSaveable { mutableStateOf(false) }
+    val groupsRaw by remember(source, showHidden) { repo.groups(source, showHidden) }.collectAsState(initial = null)
     val groupsAll = groupsRaw?.let { remember(it, ctx, conf) { it.named(ctx) } } // UI-022: the service lists named here
     val searchGroups = (groupsAll?.size ?: 0) >= Defaults.CATEGORY_SEARCH_MIN
     val groups = remember(groupsAll, groupQuery, searchGroups) {
         groupsAll.orEmpty().filter { !searchGroups || matchesWords(it.title, groupQuery) }
     }
+    val currentGroupsAll by rememberUpdatedState(groupsAll)
+    val currentGroups by rememberUpdatedState(groups)
     val groupTitle = groupsAll?.find { it.group == group }?.title ?: stringResource(R.string.group_all)
 
     // The list the section opens on (LIVE-017 / SET-011): the remembered one, or else the first one with channels.
@@ -226,13 +235,14 @@ fun LiveScreen(
     }
     // By source key and list, not row ids: the same filter keeps working when a refresh replaces the rows.
     fun filterFor(g: ChannelGroup, s: String = "") = ChannelFilter(
-        source.cacheKey(), g, s, settings.channelSort, Visibility.VISIBLE,
+        source.cacheKey(), g, s, settings.channelSort, if (showHidden) Visibility.ALL else Visibility.VISIBLE,
         guideOnly = guide && !settings.guideEmpty,
     )
     val filter = filterFor(group, search)
     val currentFilter by rememberUpdatedState(filter)
     val items = remember(filter, settings.epgShift) { repo.items(filter) }.collectAsLazyPagingItems()
-    val now by remember(ticks) { ticks ?: minuteTicks() }.collectAsState(System.currentTimeMillis()) // one tick for all rows
+    val currentItems by rememberUpdatedState(items)
+    val now by remember(ticks, repo) { ticks ?: repo.clock ?: minuteTicks() }.collectAsState(currentTime()) // one tick for all rows
 
     // --- Focus ---
     val listState = rememberLazyListState()
@@ -241,7 +251,7 @@ fun LiveScreen(
     val catState = rememberLazyListState()
     var returnKey by rememberSaveable { mutableStateOf<String?>(null) } // the channel to put the focus back on
     var listTarget by rememberSaveable { mutableIntStateOf(0) } // the row the list's focus requester sits on
-    var refocus by remember { mutableStateOf(true) } // on start, after the player and after Настройки
+    var refocus by rememberSaveable { mutableStateOf(true) } // on start, after the player and after Настройки
     val listFocus = remember { FocusRequester() }
     val catFocus = remember { FocusRequester() }
     var catTarget by remember { mutableIntStateOf(0) }
@@ -261,7 +271,7 @@ fun LiveScreen(
     var selected by remember { mutableStateOf<ChannelItem?>(null) } // focused (TV) or tapped (phone) channel
 
     // --- Programme grid (EPG-008…011) ---
-    val cursor = rememberSaveable(saver = GuideCursor.Saver) { GuideCursor(openingView(System.currentTimeMillis(), 4 * HOUR_MS)) }
+    val cursor = rememberSaveable(saver = GuideCursor.Saver) { GuideCursor(openingView(currentTime(), 4 * HOUR_MS)) }
     val gridFocus = remember { FocusRequester() }
     val guideListState = rememberLazyListState()
     val previewHeight = remember { intArrayOf(0) } // phone: the window over the list, px (read in a layout callback)
@@ -292,14 +302,27 @@ fun LiveScreen(
     var jumpBack by remember { mutableStateOf(false) } // Back from the list goes back where the jump came from
     var jumpPlay by remember { mutableStateOf(false) } // and so does closing the player it started
     var playIndex by remember { mutableIntStateOf(0) }
+    val epgReviews by repo.epgMatchReviews.collectAsState()
+    val epgReview = epgReviews[source.cacheKey()]
+    var bindingChannel by remember(source) { mutableStateOf<app.iptvplayer.core.model.Channel?>(null) }
+    var bindingSuggestions by remember(source) { mutableStateOf<List<app.iptvplayer.core.epg.Suggestion>?>(null) }
     var schedule by remember { mutableStateOf<Pair<String, List<Programme>>?>(null) }
     var scheduleMode by remember { mutableStateOf(false) }
     var sheet by remember { mutableStateOf<SheetSpec?>(null) }
     var reorder by remember { mutableStateOf<ReorderSpec?>(null) }
+    var reorderSaving by remember { mutableStateOf(false) }
+    var management by remember { mutableStateOf(false) }
+    var managementCategory by remember { mutableStateOf<String?>(null) }
     var dialog by remember { mutableStateOf<(@Composable () -> Unit)?>(null) }
     var toast by remember { mutableStateOf<Pair<String, Long>?>(null) }
     fun say(text: String) {
         toast = text to System.nanoTime()
+    }
+    LaunchedEffect(epgReview) {
+        epgReview?.result?.let {
+            say(str(R.string.guide_match_done, it.sure.size, it.unsure.size))
+        }
+        epgReview?.error?.let { say(str(if (epgReview.result != null) R.string.epg_binding_refresh_failed else R.string.guide_match_failed, it)) }
     }
     fun scheduleFor(key: String?) = schedule?.takeIf { it.first == key }?.second.orEmpty()
     LaunchedEffect(toast) {
@@ -395,11 +418,11 @@ fun LiveScreen(
     }
 
     // The selected channel's programme (LIVE-006/007); Xtream without XMLTV asks the server's short EPG (EPG-002).
-    LaunchedEffect(selected?.channel?.key, now / 60_000) {
+    LaunchedEffect(source, selected?.channel?.key, now / 60_000, bindingChannel) {
         val ch = selected?.channel ?: return@LaunchedEffect
         if (schedule?.first != ch.key) schedule = null
         delay(150)
-        val t = System.currentTimeMillis()
+        val t = currentTime()
         val from = t - if (ch.archiveDays > 0) Defaults.EPG_PAST_MS else 0
         val to = t + Defaults.SCHEDULE_HOURS * 3_600_000L
         val cached = repo.schedule(source, ch.key, from, to)
@@ -416,19 +439,19 @@ fun LiveScreen(
     }
 
     // --- Moving the focus from code ---
-    suspend fun focusRow(index: Int, wanted: () -> Boolean = { true }) {
+    suspend fun focusRow(index: Int, wanted: () -> Boolean = { true }) = withContext(Dispatchers.Main.immediate) {
         val generation = inputGeneration[0]
         val request = ++focusGeneration
         val i = index.coerceIn(0, (items.itemCount - 1).coerceAtLeast(0))
         val rowId = items.itemSnapshotList.getOrNull(i)?.channel?.id
         val stillWanted = {
-            wanted() && generation == inputGeneration[0] && request == focusGeneration && i < items.itemCount &&
+            wanted() && !fullscreen && sheet == null && dialog == null && bindingChannel == null && reorder == null && !management && generation == inputGeneration[0] && request == focusGeneration && i < items.itemCount &&
                 (rowId == null || items.itemSnapshotList.getOrNull(i)?.channel?.id == rowId)
         }
-        if (!stillWanted()) return
+        if (!stillWanted()) return@withContext
         // A database lookup can resume off-thread in tests; remeasure the list on its next UI frame.
         withFrameNanos {}
-        if (!stillWanted()) return
+        if (!stillWanted()) return@withContext
         listTarget = i
         if (guideNow) {
             cursor.row = i
@@ -436,28 +459,28 @@ fun LiveScreen(
                 withFrameNanos {}
                 runCatching { gridFocus.requestFocus() }
             }
-            return
+            return@withContext
         }
         if (tilesNow) gridState.scrollToItem(i) else listState.scrollToItem(i, -listCenterOffset)
         if (tv) {
             items[i]
             snapshotFlow { !stillWanted() || items.itemSnapshotList.getOrNull(i) != null }.first { it }
-            if (!stillWanted()) return
+            if (!stillWanted()) return@withContext
             // Older TV devices can compose the first lazy row a frame later than the scroll request.
             repeat(2) {
                 withFrameNanos {}
-                if (!stillWanted()) return
+                if (!stillWanted()) return@withContext
                 runCatching { listFocus.requestFocus() }
             }
             delay(120)
-            if (!stillWanted()) return
+            if (!stillWanted()) return@withContext
             runCatching { listFocus.requestFocus() }
         }
         if (!tilesNow) listState.scrollToItem(i, -listCenterOffset)
     }
 
-    LaunchedEffect(selected?.channel?.key, fullscreen, guideNow, tilesNow, listCenterOffset, area) {
-        if (tv && !fullscreen && !guideNow && !tilesNow && selected != null && area == Area.List) focusRow(focusedRow[0])
+    LaunchedEffect(selected?.channel?.key, fullscreen, guideNow, tilesNow, listCenterOffset, area, refocus) {
+        if (!refocus && tv && !fullscreen && !guideNow && !tilesNow && selected != null && area == Area.List) focusRow(focusedRow[0]) { area == Area.List }
     }
 
     // Replacing database rows can move focus to the rail before the refreshed page is composed.
@@ -487,23 +510,26 @@ fun LiveScreen(
         }
     }
 
-    var enteredList by remember { mutableStateOf(false) }
-    LaunchedEffect(items.itemCount) {
-        if (enteredList || !tv || items.itemCount == 0) return@LaunchedEffect
-        enteredList = true
-        focusRow(returnKey?.let { repo.indexOf(currentFilter, it) } ?: listTarget)
+    LaunchedEffect(Unit) {
+        if (tv) refocus = true
     }
 
     fun focusCategory(index: Int) {
-        scope.launch {
-            catTarget = index.coerceIn(0, (groups.size - 1).coerceAtLeast(0))
+        val generation = inputGeneration[0]
+        val request = ++focusGeneration
+        scope.launch(Dispatchers.Main.immediate) {
+            area = Area.Categories
+            catTarget = index.coerceIn(0, (currentGroups.size - 1).coerceAtLeast(0))
             catState.scrollToItem(catTarget)
-            withFrameNanos {}
-            runCatching { catFocus.requestFocus() }
+            repeat(2) {
+                withFrameNanos {}
+                if (generation != inputGeneration[0] || request != focusGeneration || fullscreen || sheet != null || dialog != null || bindingChannel != null || reorder != null || management) return@launch
+                runCatching { catFocus.requestFocus() }
+            }
         }
     }
 
-    fun focusSelectedCategory() = focusCategory(groups.indexOfFirst { it.group == group }.coerceAtLeast(0))
+    fun focusSelectedCategory() = focusCategory(currentGroups.indexOfFirst { it.group == group }.coerceAtLeast(0))
 
     fun enterSchedule() {
         if (scheduleFor(selected?.channel?.key).isEmpty()) return
@@ -654,11 +680,50 @@ fun LiveScreen(
         if (list !is ChannelGroup.Category && list !is ChannelGroup.Collection && list != ChannelGroup.Favorites) return
         scope.launch {
             val f = filterFor(list).copy(search = "", sort = ChannelSort.PROVIDER, visibility = Visibility.ALL, guideOnly = false)
-            val rows = repo.firstChannels(f, repo.channelCount(f)).distinctBy { it.channel.key }
+            val rows = repo.firstChannels(f, MAX_REORDER_CHANNELS + 1)
+            if (rows.size > MAX_REORDER_CHANNELS) {
+                say(str(R.string.reorder_too_large, MAX_REORDER_CHANNELS))
+                return@launch
+            }
             reorder = ReorderSpec(
                 groupsAll?.find { it.group == list }?.title ?: str(R.string.channel_order),
-                rows.map { ReorderEntry(it.channel.key, it.channel.name) }, item.channel.key,
-            ) { keys -> repo.reorder(source, list, keys) }
+                rows.distinctBy { it.channel.key }.map { ReorderEntry(it.channel.key, it.channel.name) }, item.channel.key,
+                save = { keys ->
+                    repo.reorder(source, list, keys)
+                    if (settings.channelSort != ChannelSort.PROVIDER) onSettings(settings.copy(channelSort = ChannelSort.PROVIDER))
+                },
+                restore = {
+                    val at = repo.indexOf(currentFilter, item.channel.key, item.occurrence)
+                    if (at != null) {
+                        currentItems.refresh()
+                        kotlinx.coroutines.withTimeoutOrNull(5_000) {
+                            snapshotFlow {
+                                val page = currentItems
+                                if (at < page.itemCount) page[at]?.channel?.key == item.channel.key && page.loadState.refresh is LoadState.NotLoading else false
+                            }.first { it }
+                            focusRow(at)
+                        }
+                    }
+                },
+            )
+        }
+    }
+
+    fun startCollectionOrder(gc: GroupCount) {
+        val collection = gc.group as? ChannelGroup.Collection ?: return
+        scope.launch {
+            val rows = repo.collections().first()
+            reorder = ReorderSpec(
+                str(R.string.collection_order), rows.map { ReorderEntry(it.id.toString(), it.name) }, collection.id.toString(),
+                save = { ids -> repo.reorderCollections(ids.map(String::toLong)) },
+                restore = {
+                    val ordered = repo.groups(source, showHidden).first()
+                    kotlinx.coroutines.withTimeoutOrNull(5_000) {
+                        snapshotFlow { currentGroupsAll == ordered.named(ctx) }.first { it }
+                        focusCategory(currentGroups.indexOfFirst { it.group == gc.group })
+                    }
+                },
+            )
         }
     }
 
@@ -668,7 +733,15 @@ fun LiveScreen(
             val rows = repo.categories(source, withHidden = true).first()
             reorder = ReorderSpec(
                 str(R.string.reset_category_order), rows.map { ReorderEntry(it.name, it.title) }, category.name,
-            ) { names -> repo.reorderCategories(source, names) }
+                save = { names -> repo.reorderCategories(source, names) },
+                restore = {
+                    val ordered = repo.groups(source, showHidden).first()
+                    kotlinx.coroutines.withTimeoutOrNull(5_000) {
+                        snapshotFlow { currentGroupsAll == ordered.named(ctx) }.first { it }
+                        focusCategory(currentGroups.indexOfFirst { it.group == gc.group })
+                    }
+                },
+            )
         }
     }
 
@@ -705,6 +778,10 @@ fun LiveScreen(
                     if (scheduleFor(ch.key).isNotEmpty()) SheetItem(R.drawable.ic_schedule, str(R.string.hint_schedule), onClick = ::enterSchedule) else null,
                     if (item.favorite) SheetItem(R.drawable.ic_favorite_fill, str(R.string.favorite_remove)) { scope.launch { repo.setFavorite(source, ch.key, false) } }
                     else SheetItem(R.drawable.ic_favorite, str(R.string.favorite_add)) { scope.launch { repo.setFavorite(source, ch.key, true) } },
+                    SheetItem(R.drawable.ic_link, str(R.string.epg_binding_menu)) {
+                        bindingSuggestions = null
+                        bindingChannel = ch
+                    },
                     SheetItem(R.drawable.ic_playlist_add, str(R.string.collection_add)) { addToCollection(item) },
                     (g as? ChannelGroup.Collection)?.let { c ->
                         SheetItem(R.drawable.ic_playlist_remove, str(R.string.collection_remove)) { scope.launch { repo.removeFromCollection(c.id, ch.key) } }
@@ -717,7 +794,8 @@ fun LiveScreen(
                             TextDialog(str(R.string.channel_name), ch.name, str(R.string.name_reset_hint), { scope.launch { repo.rename(ch.key, it) } }) { closeDialog() }
                         }
                     },
-                    SheetItem(R.drawable.ic_visibility_off, str(R.string.hide), danger = true) { scope.launch { repo.setHidden(listOf(ch.key), true) } },
+                    if (item.hidden) SheetItem(R.drawable.ic_visibility, str(R.string.show)) { scope.launch { repo.setHidden(listOf(ch.key), false) } }
+                    else SheetItem(R.drawable.ic_visibility_off, str(R.string.hide), danger = true) { scope.launch { repo.setHidden(listOf(ch.key), true) } },
                 ),
             ),
         )
@@ -734,11 +812,12 @@ fun LiveScreen(
                         TextDialog(str(R.string.category_name), gc.title, str(R.string.name_reset_hint), { scope.launch { repo.renameCategory(source, g.name, it) } }) { closeDialog() }
                     }
                 }
-                lines += SheetItem(R.drawable.ic_visibility_off, str(R.string.category_hide), danger = true) { scope.launch { repo.setCategoriesHidden(source, listOf(g.name), true) } }
-                lines += SheetItem(R.drawable.ic_category, str(R.string.manage_live)) { onManage(g.name) }
+                lines += if (gc.hidden) SheetItem(R.drawable.ic_visibility, str(R.string.category_show)) { scope.launch { repo.setCategoriesHidden(source, listOf(g.name), false) } }
+                else SheetItem(R.drawable.ic_visibility_off, str(R.string.category_hide), danger = true) { scope.launch { repo.setCategoriesHidden(source, listOf(g.name), true) } }
                 lines += SheetItem(R.drawable.ic_replay, str(R.string.reset_category)) { resetEdits(g.name, gc.title) }
             }
             is ChannelGroup.Collection -> {
+                lines += SheetItem(R.drawable.ic_swap_vert, str(R.string.fav_move)) { startCollectionOrder(gc) }
                 lines += SheetItem(R.drawable.ic_edit, str(R.string.collection_rename)) {
                     dialog = {
                         TextDialog(str(R.string.collection_name), gc.title, null, { if (it.isNotBlank()) scope.launch { repo.renameCollection(g.id, it) } }) { closeDialog() }
@@ -753,8 +832,13 @@ fun LiveScreen(
             ChannelGroup.All -> lines += SheetItem(R.drawable.ic_replay, str(R.string.reset_all)) { resetEdits(null, null) }
             else -> {}
         }
+        lines += SheetItem(R.drawable.ic_category, str(R.string.manage_live)) {
+            managementCategory = (g as? ChannelGroup.Category)?.name
+            management = true
+        }
         lines += SheetItem(R.drawable.ic_new_label, str(R.string.collection_new)) { newCollection(null) }
-        lines += SheetItem(R.drawable.ic_visibility, str(R.string.show_hidden)) { onManage(null) }
+        lines += if (showHidden) SheetItem(R.drawable.ic_visibility_off, str(R.string.hide_hidden)) { showHidden = false }
+        else SheetItem(R.drawable.ic_visibility, str(R.string.show_hidden)) { showHidden = true }
         sheet = SheetSpec(gc.title, null, listOf(null to lines))
     }
 
@@ -824,7 +908,7 @@ fun LiveScreen(
     fun gridProgramme(index: Int, item: ChannelItem, p: Programme?, long: Boolean) {
         if (p == null) return gridChannel(index, item, long)
         focusedRow[0] = index
-        val t = System.currentTimeMillis()
+        val t = currentTime()
         if (!long && p.start <= t && t < p.stop) watch(index, item) else programmeMenu(item, p, index)
     }
 
@@ -838,14 +922,14 @@ fun LiveScreen(
     fun today(t: Long) = floorTo(t, DAY_MS, zoneOffset(t))
 
     fun guideNowView() {
-        val t = System.currentTimeMillis()
+        val t = currentTime()
         cursor.placed = true
         cursor.show(t, t, settings.epgDays)
     }
 
     /** "День": yesterday … the guide's last day; another day opens at the same time of day. */
     fun daySheet(shown: Long) {
-        val t = System.currentTimeMillis()
+        val t = currentTime()
         val today = today(t)
         sheet = SheetSpec(
             str(R.string.guide_day), null,
@@ -905,7 +989,7 @@ fun LiveScreen(
             val i = repo.indexOf(currentFilter, key) ?: run { say(str(R.string.guide_not_in_list)); return@launch }
             focusedRow[0] = i
             if (at != null) {
-                val t = System.currentTimeMillis()
+                val t = currentTime()
                 cursor.placed = true
                 cursor.show(maxOf(at, t), t, settings.epgDays)
                 cursor.inRow = true
@@ -920,7 +1004,7 @@ fun LiveScreen(
             TextDialog(str(R.string.guide_search), "", str(R.string.guide_search_hint), { text ->
                 val q = text.trim()
                 if (q.isNotEmpty()) scope.launch {
-                    val t = System.currentTimeMillis()
+                    val t = currentTime()
                     val f = currentFilter
                     val channels = repo.firstChannels(f.copy(search = q), Defaults.LIST_PAGE)
                     val programmes = repo.findProgrammes(f, q, t)
@@ -947,18 +1031,11 @@ fun LiveScreen(
         }
     }
 
-    /** "Сопоставить" (EPG-005): sure pairs are bound at once; the review of the rest comes with the guide's screens. */
     fun autoMatch() {
-        scope.launch {
+        if (repo.epgMatchReviews.value[source.cacheKey()]?.result?.unsure?.isNotEmpty() == true) repo.dismissEpgReview(source, dismissed = false)
+        else {
             say(str(R.string.guide_matching))
-            try {
-                val r = repo.autoMatchEpg(source)
-                say(str(R.string.guide_match_done, r.sure.size, r.unsure.size))
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                say(str(R.string.guide_match_failed, errorText(ctx, e)))
-            }
+            repo.startEpgMatch(source)
         }
     }
 
@@ -994,14 +1071,14 @@ fun LiveScreen(
 
     fun categoryKeys(a: Action, long: Boolean): Boolean {
         val i = focusedCat[0]
-        val g = groups.getOrNull(i)
+        val g = currentGroups.getOrNull(i)
         return when (a) {
             Action.Ok, Action.Menu -> {
                 if (g != null) { if (long || a == Action.Menu) groupMenu(g) else group = g.group }
                 true
             }
             // CH± only move the focus here; OK opens (LIVE-021).
-            Action.ChannelUp, Action.ChannelDown -> { focusCategory(page(a == Action.ChannelDown, long, i, groups.size, 1)); true }
+            Action.ChannelUp, Action.ChannelDown -> { focusCategory(page(a == Action.ChannelDown, long, i, currentGroups.size, 1)); true }
             Action.Right -> { scope.launch { focusRow(focusedRow[0]) }; true }
             else -> false
         }
@@ -1019,7 +1096,7 @@ fun LiveScreen(
         return when (a) {
             Action.Ok, Action.Menu -> {
                 val p = focusedProgramme ?: return true
-                if (!long && a == Action.Ok && p.start <= System.currentTimeMillis()) watch(focusedRow[0], item) else programmeMenu(item, p, focusedRow[0])
+                if (!long && a == Action.Ok && p.start <= currentTime()) watch(focusedRow[0], item) else programmeMenu(item, p, focusedRow[0])
                 true
             }
             Action.Left -> { leaveSchedule(); true }
@@ -1108,7 +1185,10 @@ fun LiveScreen(
                 var rowFocused by remember { mutableStateOf(false) }
                 val onFocus = {
                     focusedRow[0] = i
-                    if (item != null) selected = item
+                    if (item != null) {
+                        selected = item
+                        returnKey = item.channel.key
+                    }
                 }
                 LaunchedEffect(item, rowFocused) {
                     if (rowFocused && item != null) onFocus()
@@ -1262,7 +1342,8 @@ fun LiveScreen(
                         Column(Modifier.width(if (compact) 240.dp else 272.dp).fillMaxHeight()) {
                             if (!fullscreen) VideoWindow(
                                 preview, playingKey != null && playingKey == preview?.channel?.key, player, !online,
-                                if (!settings.preview) stringResource(R.string.preview_off) else null, Modifier, ::openPreviewFull,
+                                if (!settings.preview) stringResource(R.string.preview_off) else null,
+                                if (conf.screenHeightDp < 480) Modifier.height(72.dp) else Modifier, ::openPreviewFull,
                             )
                             Spacer(Modifier.height(12.dp))
                             val item = selected ?: preview
@@ -1271,7 +1352,7 @@ fun LiveScreen(
                                 itemSchedule, item.channel.archiveDays > 0, now, scheduleFocus, focusedProgramme, scheduleState,
                                 Modifier.weight(1f).fillMaxWidth().onFocusChanged { if (it.hasFocus) area = Area.Schedule }.remoteKeys(::scheduleKeys),
                                 onFocus = { focusedProgramme = it },
-                            ) { p -> if (p.start <= System.currentTimeMillis()) watch(focusedRow[0], item) else programmeMenu(item, p, focusedRow[0]) }
+                            ) { p -> if (p.start <= currentTime()) watch(focusedRow[0], item) else programmeMenu(item, p, focusedRow[0]) }
                             else DetailsPanel(item, itemSchedule, now, Modifier.weight(1f).fillMaxWidth())
                         }
                     }
@@ -1380,7 +1461,11 @@ fun LiveScreen(
     Box(Modifier.fillMaxSize()
         .onPreviewKeyEvent { event ->
             if (event.type == KeyEventType.KeyDown) inputGeneration[0]++
-            false
+            // Focusable Compose children otherwise consume TV Back before BackHandler sees it.
+            if (tv && event.nativeKeyEvent.keyCode == android.view.KeyEvent.KEYCODE_BACK && backDispatcher != null) {
+                if (event.type == KeyEventType.KeyUp) backDispatcher.onBackPressed()
+                true
+            } else false
         }
         .pointerInput(Unit) {
             awaitEachGesture {
@@ -1432,12 +1517,59 @@ fun LiveScreen(
         toast?.let { (text, _) ->
             Toast(text, Modifier.align(Alignment.BottomCenter).then(if (wide) Modifier.padding(bottom = 84.dp) else Modifier.navigationBarsPadding().padding(bottom = 136.dp))) // over the task pill
         }
+        if (management) Dialog(
+            onDismissRequest = { management = false; restoreFocus() },
+            properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
+        ) {
+            LiveManagementScreen(repo, source, managementCategory) {
+                management = false
+                restoreFocus()
+            }
+        }
         reorder?.let { r ->
-            ReorderMode(
-                r.title, r.items, r.startKey,
-                onSave = { keys -> scope.launch { r.save(keys); reorder = null; restoreFocus() } },
-                onCancel = { reorder = null; restoreFocus() },
-            )
+            val cancel = { if (!reorderSaving) { reorder = null; restoreFocus() } }
+            Dialog(
+                onDismissRequest = cancel,
+                properties = DialogProperties(
+                    usePlatformDefaultWidth = false, decorFitsSystemWindows = false,
+                    dismissOnBackPress = !reorderSaving, dismissOnClickOutside = !reorderSaving,
+                ),
+            ) {
+                Box(Modifier.fillMaxSize()) {
+                    ReorderMode(
+                        r.title, r.items, r.startKey,
+                        onSave = { keys -> if (!reorderSaving) {
+                            reorderSaving = true
+                            scope.launch {
+                                try {
+                                    r.save(keys)
+                                    reorder = null
+                                    r.restore()
+                                } catch (e: CancellationException) {
+                                    throw e
+                                } catch (e: Exception) {
+                                    say(errorText(ctx, e))
+                                } finally {
+                                    reorderSaving = false
+                                }
+                            }
+                        } },
+                        onCancel = cancel,
+                        saving = reorderSaving,
+                    )
+                    toast?.let { (text, _) -> Toast(text, Modifier.align(Alignment.BottomCenter)) }
+                }
+            }
+        }
+    }
+    if (bindingChannel == null) EpgPendingReview(repo, source) { ch, candidates ->
+        bindingSuggestions = candidates
+        bindingChannel = ch
+    }
+    bindingChannel?.let { ch ->
+        EpgBindingDialog(repo, ch, bindingSuggestions, onBound = { repo.acceptEpgReview(source, ch.key) }) {
+            bindingChannel = null
+            restoreFocus()
         }
     }
     dialog?.invoke()

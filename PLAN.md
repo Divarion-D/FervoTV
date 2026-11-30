@@ -34,12 +34,45 @@ files: [core/src/main/java/app/iptvplayer/core/db/**, core/src/main/java/app/ipt
   from: roadmap
   tech: stable channel keys and stored source names resolve the first current-source match without deleting unmatched favorites
 
+- [x] Скрывать выбранный диапазон каналов одной транзакцией {#persistence-live-hidden-range}
+  by: codex
+  from: roadmap
+  tech: Repository.setHiddenRange/PlaylistStore.keysBetween; фильтр, порядок, occurrence; SQL-запись по 500 ключей внутри общей транзакции; прежние 2 core-теста PASS, новая регрессия 1001 ключа/отката не запущена по назначению 16:54
+
 ## Navigate live, guide and library content {#experience}
 
 tech: the adaptive Compose shell in `app-tv` consumes home, search, guide and logo projections from `core`.
 needs: [ingestion, persistence]
 links: [playback, configuration]
-files: [core/src/main/java/app/iptvplayer/core/epg/**, core/src/main/java/app/iptvplayer/core/home/**, core/src/main/java/app/iptvplayer/core/search/**, core/src/main/java/app/iptvplayer/core/logos/**, app-tv/src/main/java/app/iptvplayer/MainActivity.kt, app-tv/src/main/java/app/iptvplayer/Input.kt, app-tv/src/main/java/app/iptvplayer/ui/HomeScreen.kt, app-tv/src/main/java/app/iptvplayer/ui/Live*.kt, app-tv/src/main/java/app/iptvplayer/ui/GuideGrid.kt, app-tv/src/main/java/app/iptvplayer/ui/LibraryScreen.kt, app-tv/src/main/java/app/iptvplayer/ui/SearchScreen.kt, app-tv/src/main/java/app/iptvplayer/ui/MoreScreen.kt, app-tv/src/main/java/app/iptvplayer/ui/VodPages.kt, app-tv/src/main/java/app/iptvplayer/ui/VodParts.kt, app-tv/src/main/java/app/iptvplayer/ui/Sections.kt, app-tv/src/main/java/app/iptvplayer/ui/ChannelLogo.kt, app-tv/src/main/res/**, app-tv/src/debug/**, app-tv/src/uiTest/**, app-tv/src/sharedUiTest/**, app-tv/src/testDebug/**, app-tv/src/androidTest/**]
+
+files: [core/src/main/java/app/iptvplayer/core/epg/**, core/src/main/java/app/iptvplayer/core/home/**, core/src/main/java/app/iptvplayer/core/search/**, core/src/main/java/app/iptvplayer/core/logos/**, app-tv/src/main/java/app/iptvplayer/MainActivity.kt, app-tv/src/main/java/app/iptvplayer/Input.kt, app-tv/src/main/java/app/iptvplayer/ui/HomeScreen.kt, app-tv/src/main/java/app/iptvplayer/ui/Live*.kt, app-tv/src/main/java/app/iptvplayer/ui/ReorderMode.kt, app-tv/src/main/java/app/iptvplayer/ui/GuideGrid.kt, app-tv/src/main/java/app/iptvplayer/ui/EpgBinding.kt, app-tv/src/main/java/app/iptvplayer/ui/LibraryScreen.kt, app-tv/src/main/java/app/iptvplayer/ui/SearchScreen.kt, app-tv/src/main/java/app/iptvplayer/ui/MoreScreen.kt, app-tv/src/main/java/app/iptvplayer/ui/VodPages.kt, app-tv/src/main/java/app/iptvplayer/ui/VodParts.kt, app-tv/src/main/java/app/iptvplayer/ui/Sections.kt, app-tv/src/main/java/app/iptvplayer/ui/ChannelLogo.kt, app-tv/src/main/res/**, app-tv/src/debug/**, app-tv/src/uiTest/**, app-tv/src/sharedUiTest/**, app-tv/src/testDebug/**, app-tv/src/androidTest/**]
+
+- [x] Свести main с эфиром и провести единое время через Activity и телегид {#knowledge-f10-main-clock-step2}
+  by: codex
+  from: agent
+  tech: шаг 2 после F12; main 6bba669 интегрирована только в epic; compile core/app/uiTest/AndroidTest успешна; 2 core + 6 UI + Settings route + строгий Activity/Day/Now clock = 10 принятых host-методов; последний run-2ai7w2d2 exit0, cleanup чистый. docs/F10_MAIN_CLOCK.md сохраняет также все FAIL и единичный Compose-сбой. Device 7/20 остаётся FAIL; F15 первым, F16 ждёт телефон; ADB/acceptance не запускались
+
+- [x] Исправить подтверждённые ошибки телефонной матрицы {#experience-f10-device-fixes}
+  by: codex
+  from: agent
+  tech: 11 FAIL на26c4571; сохранить смысл assertions и пользовательские маршруты, исправлять причины в production/fixtures по evidence, проверять только затронутые методы последовательно под locks; без commit/push/приёмочных гейтов
+  tech: 2026-11-30: общая матрица cycle-22-final-matrix:20/20 PASS (phone10, phone-forced-tv10),0 skipped/infra; source/APK hashes, locks, forcedTv, исходные sleep/rotation/stay-on/reverse проверены. Landscape только у тестовой Activity. История19/1 и остановки15/20 из-за старого rotation fixture сохранена; исходные настройки восстановлены. Host8/8 PASS (run-iosbyy02), обе подписи и исходный keystore проверены. Device runtime/fixture/APK после20/20 неизменны; позже исправлен только host-тест (ожидания UI/main-loop и селектор меню). Итог в .task/F10-DEVICE-CHECK.md, JSON/JUnit/патчи/логи сохранены. Commit/push/гейтов нет.
+
+- [x] Выполнить телефонную матрицу W3 и сохранить ошибки по каждому методу {#experience-f10-phone-matrix-20261129}
+  by: codex
+  from: agent
+  tech: Два .uitest APK PASS; 20 device-запусков, 7 PASS/13 FAIL/0 skip. Phone6/10, forced-TV1/10; cleanup без потомков, TV override восстановлен. .task/F10-DEVICE-CHECK.md и .gradle/scoped-check/epic-device-matrix-20261129/junit.xml. Приёмка остаётся FAIL.
+
+- [x] Дополнить телефонные маршруты эфира поиском, обновлением и пультовым вводом {#experience-f15-routes}
+  by: codex
+  from: roadmap
+  tech: FERVOTV-15; только NavigationUiTest, LiveGuideUiTest, LiveRefreshUiTest; native touch и phone-forced-tv отдельно
+- [x] Подтвердить новые маршруты ограниченными запусками на телефоне {#experience-f15-checks}
+  by: codex
+  from: roadmap
+  tech: 2026-11-30: на рабочем дереве epic26c4571 с исправлениями все5 методов в phone и phone-forced-tv PASS (10/10); единая матрица cycle-22-final-matrix и финальная сверка cleanup/settings чистые. Это device-проверка; конвейерные гейты не запускались.
+  tech: История FERVOTV-10@2a95853: device выполнены 5 методов × 2 режима; phone PASS4/FAIL1, forced-TV PASS0/FAIL5. Refresh phone: Updated 40 не виден после refresh (строка180); forced-TV: ожидание focus. Приёмка FAIL; .task/F10-DEVICE-CHECK.md.
+  tech: Исторический снимок владельца до передачи базы: 2026-11-29 USB ADB доступен (get-state=device); новый блокер — чистая обновлённая база F10 ещё не передана, база F15 2a95853, F10 HEAD af3452f после F12; [отчёт F15](.task/REPORT.md). Исторически: FERVOTV-15 rework: A1 UI refresh через Settings вместо прямого repo.load; compileUiTestAndroidTestKotlin PASS exit0/201.144s, run-c8efgkv4; A1 снято повторным ревью; A2 phone/forced-TV BLOCKED (ADB devices повторно пуст); runner cleanup чистый; .task/REPORT.md и HUMAN.md
 
 - [x] Route home, live TV, guide, VOD, search, favorites and history in one shell {#experience-route-sections}
   tech: `app-tv/src/main/java/app/iptvplayer/MainActivity.kt`; `ui/Sections.kt`; `ui/HomeScreen.kt`; `ui/LiveScreen.kt`; `ui/LibraryScreen.kt`; `ui/SearchScreen.kt`; `ui/MoreScreen.kt`
@@ -93,6 +126,76 @@ files: [core/src/main/java/app/iptvplayer/core/epg/**, core/src/main/java/app/ip
   from: agent
   tech: A2 ревью FERVOTV-9; контракт FERVOTV-8 tv-mode-override/forcedTv; runner остаётся интеграционным блокером вне scope
 
+- [!] Завершить перемещение и управление скрытыми каналами {#experience-live-management}
+  by: codex
+  from: roadmap
+  tech: FERVOTV-11; A1 и SQL-limit исправлены; ранее compile + 2 core + 6 ReorderMode PASS; назначенный повтор Live дал 8/8 FAIL (переходы категорий/меню), остаток в HUMAN.md; вход из настроек — финализатор FERVOTV-10
+
+- [x] Перемещать каналы, избранное, категории и подборки через существующее хранилище {#experience-live-move-mode}
+  by: codex
+  tech: ReorderMode с черновиком, OK, Save/Back, CH± и touch drag; LiveScreen и новые host-регрессии; выполнение проверок BLOCKED
+
+- [x] Исключить отмену и повторный Save во время записи порядка {#experience-live-order-saving}
+  by: codex
+  tech: Rework A0; синхронный guard перед coroutine, busy в Dialog/BackHandler/кнопках/черновике, finally восстанавливает управление; регрессии подготовлены, host BLOCKED
+
+- [x] Ограничить память черновика без усечения списка {#experience-live-order-size}
+  by: codex
+  tech: Rework A2; запрос не более 2001 строки, отказ целиком для списка >2000 каналов, локализованное объяснение; регрессия подготовлена, host BLOCKED
+
+- [x] Управлять видимостью категорий и каналов с фильтром {#experience-live-visibility-management}
+  by: codex
+  tech: LiveParts; фильтр Все/Видимые/Скрытые, переименование, диапазоны категорий и каналов; Repository.setHiddenRange атомарен; UI-regression: назначенный прогон 8/8 FAIL на переходах, остаток в HUMAN.md; device не запускался
+
+- [x] Показывать качество и страну из тегов в строках каналов {#experience-live-badges}
+  by: codex
+  from: roadmap
+  tech: M3uParser, Channel, PlaylistStore, Room 7→8, LiveParts; rework: compile core/app-tv, parser 1 + migration 1 + UI 6 PASS, schema 8 экспортирована KSP
+
+- [x] Сохранять название канала при длинных метках в мини-гиде {#experience-live-badges-width}
+  by: codex
+  from: agent
+  tech: LiveParts, LiveBadgesUiTest: 280 dp, оба тега/значка, доступная ширина названия >=60 dp; UI 6/6 PASS, core 2/2 PASS, schema 8.json
+
+- [x] Проверять сомнительные привязки, выбирать логотип и сдвиг канала {#experience-epg-binding}
+  by: codex
+  from: roadmap
+  tech: LiveScreen/EpgBinding, Repository/EpgStore; новые targeted-регрессии, host-приёмка не подтверждена
+- [x] Сохранять выбор EPG целиком и сохранять проверку при сбое загрузки {#experience-epg-binding-rework}
+  by: codex
+  from: agent
+  tech: A0 atomic binding/shift и publish-before-refetch; A1 dismissed review; scoped регрессии
+- [!] Подтвердить компиляцию и новые EPG-регрессии {#experience-epg-binding-checks}
+  by: codex
+  from: agent
+  tech: на эпике aa0ced5 compile core/app PASS run-nrx1j6pb; перед core-тестом lock busy, exit75 до запуска Gradle, два метода и EpgBindingUiTest остаются BLOCKED; .task/F13-CHECK.md
+
+- [~] Провести управляемое время через Activity и экран эфира {#experience-live-clock-contract}
+  by: codex
+  tech: Шаг 2 назначен арбитром F10; общий StateFlow через Repository/Paging и MainActivity.showApp в LiveScreen/Day/Now. ActivityGuideClockTest проверяет реальный shell; scoped host-проверка идёт. Телефон доступен, его приёмка остаётся последовательно за F15/F16 и пока не подтверждена.
+
+- [x] Добавить отдельные сценарии взаимодействия с EPG {#experience-epg-interaction-device}
+  by: codex
+  from: roadmap
+  tech: EpgInteractionUiTest.kt; 5 методов: контролируемое время, сетка, binding/logo/shift, short EPG и подсказки LiveScreen; compileUiTestAndroidTestKotlin PASS, exit 0, 253.905 с, cleanup чистый; выполненных тестов 0, устройство отсутствует
+
+- [x] Подтвердить EPG на телефоне в touch и forced-TV {#experience-epg-interaction-phone}
+  by: codex
+  from: roadmap
+  tech: 2026-11-30: на рабочем дереве epic26c4571 с исправлениями все5 методов в phone и phone-forced-tv PASS (10/10); единая матрица cycle-22-final-matrix и финальная сверка cleanup/settings чистые. Это device-проверка; конвейерные гейты не запускались.
+  tech: История FERVOTV-10@2a95853: 5 методов × 2 режима выполнены; phone PASS2/FAIL3, forced-TV PASS1/FAIL4. Ошибки grid/day, scroll, focus/visibility и No compose hierarchies; cleanup чистый. ADB-блокер снят, device acceptance FAIL; .task/F10-DEVICE-CHECK.md.
+  tech: Исторический снимок владельца до передачи базы: 2026-11-29: USB device доступен; REWORK требует передачи исправленной базы F10 и освобождения телефона F15. feature/FERVOTV-16 остаётся на 2a95853, epic на af3452f; передача не зафиксирована. В этом ходе тестов 0; .task/HUMAN.md и REPORT.md.
+
+- [x] Проверить short EPG через выбор канала в эфире {#experience-short-epg-screen}
+  by: codex
+  from: agent
+  tech: Rework A1; EpgInteractionUiTest; добавлены assertions LiveScreen → HTTP → UI с успешным контролем; compile PASS, exit 0, 46.239 с, cleanup чистый; A2 phone BLOCKED
+
+- [x] Отличать ошибку HTTP от пустой программы в тесте {#experience-short-epg-http-error}
+  by: codex
+  from: agent
+  tech: EpgInteractionUiTest; assertions типа/кода HttpException(503) и второго HTTP-запроса после cooldown; compile PASS, exit 0, 48.024 с, cleanup чистый; device BLOCKED
+
 ## Play streams across supported formats {#playback}
 
 tech: `PlaybackEngine` and `PlayerSession` isolate the Compose controls from the Media3 `ExoEngine` and its bundled FFmpeg audio renderer.
@@ -117,12 +220,75 @@ files: [core/src/main/java/app/iptvplayer/core/player/**, core/src/main/java/app
 tech: settings are persisted in the core model, serialized by `SettingsFile`, and presented by the setup/settings Compose screens.
 needs: [persistence]
 links: [experience, delivery]
-files: [core/src/main/java/app/iptvplayer/core/Defaults.kt, core/src/main/java/app/iptvplayer/core/Qr.kt, core/src/main/java/app/iptvplayer/core/backup/**, core/src/main/java/app/iptvplayer/core/update/**, core/src/test/java/app/iptvplayer/core/backup/**, core/src/test/java/app/iptvplayer/core/update/**, app-tv/src/main/java/app/iptvplayer/Language.kt, app-tv/src/main/java/app/iptvplayer/ui/SettingsFile.kt, app-tv/src/main/java/app/iptvplayer/ui/SettingsScreen.kt, app-tv/src/main/java/app/iptvplayer/ui/SetupScreen.kt]
+files: [core/src/main/java/app/iptvplayer/core/Defaults.kt, core/src/main/java/app/iptvplayer/core/Qr.kt, core/src/main/java/app/iptvplayer/core/backup/**, core/src/main/java/app/iptvplayer/core/update/**, core/src/test/java/app/iptvplayer/core/backup/**, core/src/test/java/app/iptvplayer/core/update/**, app-tv/src/main/java/app/iptvplayer/Language.kt, app-tv/src/main/java/app/iptvplayer/ui/SettingsFile.kt, app-tv/src/main/java/app/iptvplayer/ui/SettingsScreen.kt, app-tv/src/main/java/app/iptvplayer/ui/EpgSettings.kt, app-tv/src/main/res/values/epg_settings.xml, app-tv/src/main/res/values-en/epg_settings.xml, app-tv/src/testDebug/java/app/iptvplayer/EpgSettingsUiTest.kt, app-tv/src/main/java/app/iptvplayer/ui/SetupScreen.kt]
 
 - [x] Persist settings and move them between devices in a validated backup file {#configuration-backup}
   tech: `core/src/main/java/app/iptvplayer/core/backup/SettingsFile.kt`; `Repository.kt` (`backup`, `saveSettingsFile`, `restore`); `core/src/test/java/app/iptvplayer/core/backup/SettingsFileTest.kt`
 - [x] Check, download and hand an APK to the Android installer {#configuration-updates}
   tech: `core/src/main/java/app/iptvplayer/core/update/AppUpdate.kt`; `app-tv/src/main/java/app/iptvplayer/MainActivity.kt` (`checkForUpdate`, `installUpdate`)
+
+- [x] Не возвращать обработанный канал после дозагрузки телегида {#configuration-epg-handled-during-refetch}
+  by: codex
+  from: agent
+  tech: handled в EpgMatchReview сохраняет принятый ключ при result=null; пересчёт и финальный StateFlow исключают обработанные каналы. run-z8mu4xfa: reset/success/failure PASS3/3, fail/error/skip0, compileDebugKotlin PASS, exit0/243.612s, cleanup чистый; .task/F12-ATOMIC-CREATE.md
+
+- [x] Сохранять ручной выбор после успешной дозагрузки телегида {#configuration-epg-refetch-review}
+  by: codex
+  from: agent
+  tech: Repository.autoMatchEpg пересчитывает инвалидированные unsure по текущему гиду, исключает привязанные XMLTV, сохраняет sure/dismissed; run-u8vpdwaq: три точных EpgBindingUiTest PASS3/3, fail/error/skip0, compileDebugKotlin PASS, exit0/216.131s, cleanup чистый; .task/F12-ATOMIC-CREATE.md
+
+- [x] Обновлять кандидатов сопоставления после замены XMLTV {#configuration-epg-refresh-candidates}
+  by: codex
+  from: agent
+  tech: Repository.matchReviews/refreshEpg, LiveScreen.autoMatch; успешный импорт очищает result, ошибка сохраняет; публикация под epgLock. run-3il1qnz1: compileDebugKotlin и два точных EpgBindingUiTest PASS2/2, fail/error/skip0, exit0/234.855s, cleanup чистый; .task/F12-ATOMIC-CREATE.md
+
+- [x] Добавлять пустой XMLTV без обхода существующих каналов {#configuration-epg-create-without-rebind}
+  by: codex
+  from: agent
+  tech: A2, удалён только rebind из EpgStore.addSource; run-_whbdnr5 на 3069398: atomic-create/CRUD PASS2/2, fail/error/skip0, compileDebugKotlin PASS, exit0/314.071s, cleanup чистый; rebind при update/import сохранён
+
+- [x] Создавать XMLTV сразу с выбранными настройками {#configuration-epg-atomic-create}
+  by: codex
+  from: agent
+  tech: Repository.addEpgSource/EpgStore.addSource и EpgSettings; дедупликация URL, атомарный INSERT без промежуточного DAILY; A2: rebind только при update/import, не для пустого источника
+- [x] Проверить атомарное создание и затронутый CRUD {#configuration-epg-atomic-create-checks}
+  by: codex
+  from: agent
+  tech: run-pnw0f1lc на 2a958537; compileDebugKotlin + EpgStoreTest.addSourcePublishesSelectedSettingsAtomically и touchCrudScheduleAndCancelledDeletion PASS2/2, fail/error/skip0, exit0/324.166s, cleanup чистый; .task/F12-ATOMIC-CREATE.md; device не запускался
+
+- [x] Управлять XMLTV-источниками, расписанием и сдвигом времени {#configuration-epg-settings}
+  by: codex
+  from: roadmap
+  tech: Общий repo подключён в MainActivity, ключ планировщика id/refresh/refreshDays, атомарное сохранение в EpgStore; назначенные host-проверки PASS, device/hardware не запускались
+
+- [x] Проверить настройки XMLTV на синтетическом Repository {#configuration-epg-checks}
+  by: codex
+  from: agent
+  tech: Последующее прямое назначение арбитра: на epic/FERVOTV-10@ebc1827 compileDebugKotlin и два scheduler-метода PASS2/2, run-aegt7b1i, exit0/258.866s, cleanup чистый; device/остальные проверки не повторялись; .task/F12-CHECK.md
+
+- [x] Подготовить редактор XMLTV и общие настройки телегида {#configuration-epg-ui}
+  by: codex
+  tech: SettingsScreen/EpgSettings, CRUD/подтверждение удаления, статусы, расписание, User-Agent, сдвиг ±14ч с шагом 15мин и RU/EN; parser/storage не менялись
+
+- [x] Запретить отмену сохранения XMLTV через кнопку и Back {#configuration-epg-save-guard}
+  by: codex
+  from: agent
+  tech: EpgSettings и SettingsScreen; тест savingBlocksCancelSystemBackAndToolbarBack PASS с остановленной записью; после завершения навигация доступна
+
+- [x] Сохранять настройки источника без потери результата импорта {#configuration-epg-atomic-save}
+  by: codex
+  from: agent
+  tech: EpgStore.updateSource читает актуальную строку в транзакции, сохраняет служебные поля и rebind; updateSourceSettingsPreservesImportState PASS; Repository/миграции не менялись
+
+- [x] Удерживать настройки открытыми при сохранении на телефоне {#configuration-epg-phone-save}
+  by: codex
+  from: agent
+  tech: A2 закрыт: SettingsScreen передаёт saving в MainActivity, close/нижняя навигация заблокированы на время save; host подтвердил передачу true/false, phone/device не запускались
+
+- [!] Завершать загрузку телегида при изменении расписания {#configuration-epg-schedule-import}
+  by: codex
+  from: agent
+  tech: A2 реализован: один effect по ready, cancellable flow только для ожидания, import после first(); новый slow-HTTP тест. Проверка BLOCKED: lock timeout 30.032s/exit124, Gradle не запускался; .task/HUMAN.md
 
 ## Build and ship one universal Android app {#delivery}
 
@@ -175,7 +341,47 @@ files: [tools/media-fixtures.py, tools/media-fixtures.sh, tools/media-test-serve
 kind: knowledge
 tech: component boundaries and status rules are defined in `AGENTS.md` and `CLAUDE.md`; supporting specifications and acceptance records live under `docs`.
 links: [delivery, experience, playback]
-files: [PLAN.md, AGENTS.md, CLAUDE.md, README.md, docs/**]
+files: [PLAN.md, AGENTS.md, CLAUDE.md, README.md, docs/**, .task/HUMAN.md, .task/REPORT.md]
+
+
+- [x] Сохранить передачи эпики и убрать закрытые блокеры F12 {#knowledge-f12-human-handoff}
+  by: codex
+  from: agent
+  tech: .task/HUMAN.md; базовые записи 2a958537 восстановлены побайтно под отдельным заголовком, закрытые блокеры F12 заменены статусом/evidence; содержимое сверено, diff --check PASS; production/tests не менялись
+
+- [x] Разобрать замечание об устаревших кандидатах телегида {#knowledge-f12-review-a1}
+  by: codex
+  from: agent
+  tech: diff F12 от 2a958537 — 7 файлов; A1 относится к LiveScreen/Repository из F13, вне scope; передан арбитру в .task/HUMAN.md, не исправлен; подробности .task/F12-ATOMIC-CREATE.md; production/tests не менялись, повторов нет
+- [x] Зафиксировать доступность телефона и готовность базы F10 для F15 {#knowledge-f15-adb-handoff}
+  by: codex
+  from: agent
+  tech: [отчёт F15](.task/REPORT.md); get-state=device, exit0/0.019s; база F15 2a95853, F10 HEAD af3452f после F12, F10 staged без unmerged-файлов, передача базы не подтверждена; сборок/методов 0, ожидание интеграции
+
+- [x] Влить оставшиеся изменения W3 и опубликовать эпику {#knowledge-f10-w3-current-merge}
+  by: codex
+  from: agent
+  tech: F15 7fda261 и F16 440d5de приняты последовательными --no-ff; записи F10/F15/F16 сохранены; публикация epic после diff/ancestry/сохранности документов; новых device-проверок нет
+
+- [x] Влить новые коммиты W1 и опубликовать ветку эпики {#knowledge-f10-w1-rework-merge}
+  by: codex
+  from: agent
+  tech: F12 d3fa1d3 влита --no-ff merge af3452f37c420cccc6b0759ed89ee93c1f15f7c2 и push epic/FERVOTV-10 подтверждён. F11 52ce3e6 уже предок; её ветки локально/на origin отсутствуют. Dirty PLAN/HUMAN возвращены: конфликт PLAN объединён, 85 исходных и 89 входящих ID сохранены; HUMAN исходный целиком. Backup .gradle/w1-merge-backup/20261129T165028Z + stash a876f976. Product tree совпадает с F12; unmerged/маркеры/diff --check чисто; остальные refs не менялись. Новых Gradle/device/accept/final-review нет, приёмку повторяет владелец.
+
+- [x] Вернуть владельцам незакрытые исправления и сохранить доказательства приёмки {#knowledge-f10-rework-recovery}
+  by: codex
+  from: agent
+  tech: backup .gradle/rework-recovery/20261129T154256Z (dirty PLAN/HUMAN, refs, 238 log files); F12 In Progress, worktree восстановлен prepare-only от 2a95853, rework-task запрос забран и агент running; F15/F16 To Do, worktrees/REWORK.md подготовлены без запуска. Очередь F12 → F10 integration/clock → F15 → F16 в .task/F10-REWORK-OWNERS.md. Исправления и приёмка ещё не завершены; accept-wave/final-review не запускались.
+
+- [ ] Свести main и clock-контракт после передачи проверенного исправления F12 {#knowledge-f10-rework-integration}
+  by: codex
+  from: agent
+  tech: дождаться окончания владения F12; сохранить dirty PLAN/HUMAN; устранить конфликты/дубли в epic, сохранить Settings route и пультовые регрессии main; затем передать чистую базу F15/F16
+
+- [x] Проверить весь дифф эпики перед слиянием и сверить остатки подзадач {#knowledge-f10-final-review}
+  by: codex
+  from: agent
+  tech: merge-base c77d951...epic 2a95853 (38 файлов), current main 6bba669..epic (55 файлов); merge-tree подтвердил конфликты в 9 файлах и дублирование LiveManagementScreen/rangeBetween в автоматически объединённом LiveParts. Другие замечания: неатомарное создание XMLTV до UA/расписания, отсутствующий вход управления из настроек, незакрытый Activity/LiveScreen clock-контракт. diff --check/XML RU-EN/schema 7→8 PASS; targeted LiveNavigationTest остановлен до сценария из-за read-only ~/.robolectric-download-lock, run-usu_xdg4 exit1/65.895s, cleanup чистый. ADB-телефон доступен; чужая текущая device-приёмка не изменена. Вердикт ревью: нужны доработки.
 
 - [x] Backfill the component map from code, artifacts and recent Git history {#knowledge-backfill}
   by: codex
@@ -203,6 +409,137 @@ files: [PLAN.md, AGENTS.md, CLAUDE.md, README.md, docs/**]
   from: agent
   tech: FERVOTV-8 already merged; FERVOTV-9 merged with --no-ff; both plans preserved; 9 runner tests, fake-ADB forced-TV forwarding, shell syntax and Make dry-run passed; Gradle/device acceptance not run
 
+- [x] Влить только ветки первой волны FERVOTV-10 {#knowledge-fervotv10-w1-merge}
+  by: codex
+  from: agent
+  tech: merge 1ac9784 (F11 52ce3e6), c4169ae (F12 132685b), оба --no-ff; конфликт только PLAN.md, все записи сохранены; ancestry/отсутствие маркеров/точное содержимое файлов/XML/diff --check PASS; тесты не повторялись
+
+- [x] Проверить смену расписания XMLTV без отмены импорта {#knowledge-fervotv12-scheduler-check}
+  by: codex
+  from: agent
+  tech: epic/FERVOTV-10@ebc1827, run-aegt7b1i: compileDebugKotlin PASS + два точных метода EpgSettingsUiTest PASS2/2; fail/error/skip0, exit0/258.866s, cleanup чистый; F11/W2/device не запускались
+
+- [x] Влить ветки второй волны FERVOTV-10 {#knowledge-fervotv10-w2-merge}
+  by: codex
+  from: agent
+  tech: merge1db87bb (F14@217e97c), merged3b4c64 (F13@3e96b1e), оба --no-ff; конфликт только PLAN, записи обеих задач и результаты F12 сохранены; ancestry/содержимое файлов/XML/JSON/маркеры/diff PASS; новые тесты не запускались
+
+- [!] Проверить сохранение привязки EPG и обработку ошибок обновления {#knowledge-fervotv13-host-check}
+  by: codex
+  from: agent
+  tech: aa0ced5, compile core/app PASS run-nrx1j6pb exit0/146.987s/cleanup чистый; preflight первого core-теста busy exit75, Gradle не запускался, все3 тестовых фильтра BLOCKED, без повторов; .task/F13-CHECK.md
+
+- [x] Зафиксировать владельца времени и границу сквозной приёмки {#knowledge-live-clock-handoff}
+  by: codex
+  from: agent
+  tech: назначение арбитра для финализатора F10; PLAN.md, .task/REPORT.md и HUMAN.md
+
+- [x] Влить ветки третьей волны FERVOTV-10 {#knowledge-fervotv10-w3-merge}
+  by: codex
+  from: agent
+  tech: merge8951731 (F16@6759bc2), merge990149b (F15@f450813), оба --no-ff; объединены PLAN и отчёты, кодовых конфликтов нет; ancestry/содержимое тестов/сохранность записей/маркеры/diff PASS; новые тесты не запускались
+
+## decisions
+
+- 2026-11-30: По прямому назначению пользователя сохранить проверенные device-исправления локальным коммитом. Исходные dirty-записи PLAN от предыдущей проверки остаются вне коммита; .task/.gradle отчёты и логи сохраняются локально. Push и конвейерные гейты не запускать.
+
+- 2026-11-30: Итог device-доработки: глобальный UiAutomation rotation freeze исключён из fixture после измеренных ошибок восстановления; landscape запрашивает только тестовая Activity. Финальные20 device и8 host PASS; исходные FAIL/infra сохранены, данные основного приложения не тронуты. Product/AndroidTest источники после device-матрицы не менялись; host-only ожидания main-loop проверены отдельным чистым запуском.
+
+- 2026-11-29: Новый device-loop дошёл до настоящих UI-ошибок после repo IO: Toast и ExoPlayer вызываются с DefaultDispatcher-worker. Исправить MainActivity.refresh и PlayerScreen границей Dispatchers.Main.immediate. Для тестов сохранить один ряд допуска, измеряя реальный шаг соседних строк; TV rail проверять по устойчивому accessible label, двигаться к скрытым пунктам настоящими клавишами. Binding/дневной touch диагностировать через состояние диалога/события, не менять ожидание результата.
+
+- 2026-11-29: Диагностика physical forced-TV дала нулевую ширину канала в портретном TV-layout. Стенд phone-forced-tv будет явно горизонтальным через UiAutomation rotation с UNFREEZE после Activity; phone не вращать. Refresh проверять по unclipped геометрии полной строки, сохраняя допустимое смещение не более одной строки; проверка факта обновления/503/фокуса остаётся. Системную шторку закрывать и подтверждать Awake до instrumentation.
+
+- 2026-11-29: Пользователь назначил исправить11 device FAIL. Разрешены минимальные изменения LiveScreen (восстановление viewport/focus) и существующих instrumentation helper/fixtures (touch/remote mode, scroll и геометрия), без ослабления проверок и подмены экранного refresh прямым API. Espresso callback-сбой исследуется по первому InterruptedException, сетевой onlineFlow без evidence не менять. Исходный dirty PLAN/отчёт архивированы; одна общая последовательная проверка, без параллельных агентов/ADB, commit/push и конвейерных гейтов.
+
+- 2026-11-29: FERVOTV-16 сохраняет очередь REWORK: до явной передачи исправленной базы F10 и устройства F15 не менять EpgInteractionUiTest, не сливать промежуточную epic и не запускать Gradle/instrumentation. По текущему запросу пользователя публикуется только отчёт блокера, статус In Review; приёмка не пройдена.
+
+- 2026-11-29: F15 проверяет только доступность USB ADB и передачу базы по F10-REWORK-OWNERS.md. До чистой обновлённой базы F10 сборка и device-прогоны запрещены; матрица на 2a95853 остаётся историческим результатом.
+
+- 2026-11-29: Повторное назначение F15 разрешает commit/push и issue to-review даже при внешнем блокере. A1 снято; A2 остаётся открытым до передачи чистой базы F10 после интеграции main/clock. F12 уже в epic@af3452f, но это не передача базы F15; старые APK не запускать.
+
+- 2026-11-29: По обоим ревью F15 доказательство ADB и ожидание базы хранятся в отслеживаемом .task/REPORT.md; ссылки на локальный неотслеживаемый handoff убрать. Проверки устройства по-прежнему ждут передачи базы F10.
+
+- 2026-11-29: Оба ревью сняли замечание о ссылке; остаётся A2 device. В F10 больше нет unmerged-файлов, но интеграция ещё staged на af3452f, чистая база не передана. Сохраняем гейт F10 → F15, старую базу не запускаем.
+
+- 2026-11-29: По прямому назначению владельца принять только отсутствующие головы W3: F15 7fda261, затем F16 440d5de. Изменения входящих веток ограничены PLAN/HUMAN/REPORT; объединить записи с актуальной передачей main/clock без потери истории. Другие feature/main, ADB, новые приёмочные гейты не трогать; push только epic/FERVOTV-10.
+
+- 2026-11-29: Прямое назначение арбитра разрешает шаг 2: merge main 6bba669 в epic после принятого F12 af3452f, разрешение конфликтов без потери обоих контрактов, единый управляемый clock Activity→LiveScreen→Day/Now и узкие host-проверки. Исходные dirty PLAN/HUMAN архивированы и сохранены отдельно в stash; в новый коммит не включать их как свою работу. F15 первым после передачи базы, F16 только после освобождения телефона; никаких ADB, других агентов или acceptance/final-review сейчас.
+
+- 2026-11-29: A1/P2 документационного ревью: коммит конвейера 355c37b сократил HUMAN до устаревших блокеров F12 и удалил передачи эпики. Восстановить записи из базы 2a958537 без изменения содержания как историческую передачу прежним владельцам F10/следующих волн; убрать закрытые блокеры F12, указать evidence. Production/tests не менять и принятые проверки не повторять.
+
+- 2026-11-29: P1/A0 очередного ревью: acceptEpgReview обязан сохранять обработанный ключ даже при result=null во время refetch. Хранить ключи в существующем EpgMatchReview до нового запуска сопоставления, исключать их при пересчёте и окончательной публикации с учётом последнего StateFlow. Добавить точную регрессию принятия сброса между инвалидированием и завершением refetch; остальные владельцы/fixtures не затрагиваются.
+
+- 2026-11-29: A0/P1 ревью F12: успешный refetch внутри autoMatchEpg инвалидирует прежний result, но завершение должно вернуть актуальных кандидатов ручного выбора. Под существующим epgLock пересчитать только оставшиеся непривязанные unsure через EpgStore.suggestions, без новых автопривязок/сетевых циклов. Ошибка без успешной замены сохраняет исходный result; dismissed и sure сохраняются. Проверить успешный refetch, внешний refresh и ошибку точными методами.
+
+- 2026-11-29: Для A1 публикация рассчитанных matchReviews выполняется под тем же epgLock, что autoMatch и успешный импорт: иначе старый расчёт может опубликоваться после инвалидирования. Успешный refresh очищает result/error всех обзоров (гиды общие), сохраняя running до завершения текущего задания; ошибка refresh кэш не очищает. LiveScreen.autoMatch читает актуальный StateFlow при действии.
+
+- 2026-11-29: Арбитр назначил F12 владельцем A1 и разрешил только Repository.matchReviews/refreshEpg, LiveScreen.autoMatch и узкую регрессию. Инвалидировать устаревшие кандидаты после успешной замены XMLTV; сохранить публикацию результата до refetch и доступность при сетевой ошибке по контракту F13. F10 idle; прочие production/fixtures не менять. A1 закрывается только после точных host-проверок и компиляции.
+
+- 2026-11-29: A2 ревью F12: новый XMLTV ещё не содержит каналов, поэтому addSource не должен запускать полный rebind. Удалить только этот обход; атомарный INSERT выбранных полей и дедупликация остаются, rebind при update/import сохраняется. Проверить только затронутые atomic-create/CRUD и compileDebugKotlin.
+
+- 2026-11-29: Rework F12: единственное A1 относится к LiveScreen.autoMatch и сохранённому Repository.matchReviews из базы F13, вне разрешённого scope атомарного создания. Не менять production соседнего владельца: передать арбитру назначение владельца сброса кандидатов после успешной замены XMLTV. Это открытый остаток, не исправленный дефект; принятые проверки неизменённого кода не повторять.
+
+- 2026-11-29: Прямое назначение владельца FERVOTV-12 разрешает только API добавления Repository, EpgStore, EpgSettings и их узкие тесты. Новый XMLTV сохраняется с UA/расписанием/сдвигом одной транзакцией до публикации; URL API и дедупликация сохранены. MainActivity/общие fixtures и root-планы F10 не менять.
+- 2026-11-29: По прямому назначению владельца влить только ещё не слитые кандидаты W1 (--no-ff), затем push epic/FERVOTV-10. F12 d3fa1d3 не предок, F11 последний опубликованный 52ce3e6 уже предок; отсутствующую ветку F11 не воссоздавать. Dirty PLAN/HUMAN сохраняются отдельно и возвращаются после мержа; ветки F13–F16, другие feature и main не менять. Новые тесты/accept-wave/final-review не запускать: приёмку повторит владелец.
+
+- 2026-11-29: Доработка после финального ревью: сначала штатное восстановление закрытых подзадач через источник задач и prepare-only окружения от epic/FERVOTV-10; затем последовательное владение общими файлами: F12 (атомарное создание XMLTV), F10 (интеграция main и clock-контракт), F15 (live/navigation device), F16 (EPG device). Старые волны и отсутствие ADB не дают PASS; фактическая матрица 7 PASS/13 FAIL. Force, merge в main и final-review до исправлений/чистых scoped-проверок запрещены.
+
+- 2026-11-29: Финальное ревью сверяет и merge-base c77d951...epic 2a95853 (38 файлов), и текущую main 6bba669..epic (55 файлов): main содержит дополнительные live-интеграции. Перенос/merge не выполняется; расхождения проверяются как риск интеграции.
+
+- 2026-11-29: Владелец назначил device-проверки FERVOTV-10 после подключения USB-телефона. Собрать отдельные .uitest APK на текущей ветке эпики, затем выполнить методы Navigation/LiveGuide/LiveRefresh/EpgInteraction по одному в phone и phone-forced-tv с serial lock и deadline 300. Пользовательские пакеты и production не менять; результаты записать отдельно от незакрытого clock-контракта.
+
+- 2026-11-29: По прямому назначению владельца влить только недостающие W3 feature/FERVOTV-16@6759bc2, затем feature/FERVOTV-15@f450813, по одной --no-ff. Сохранить dirty PLAN с host-результатами F13 и clock-owner. F16 включает .task/HUMAN.md и REPORT.md, поэтому перед merge сохранить и закоммитить местные отчёты финализатора, затем объединить их с F16 без потери границ приёмки. Push только epic/FERVOTV-10; новых проверок/волн не запускать.
+
+- 2026-11-29: Арбитр назначил владельцем сквозного clock-контракта Activity/LiveScreen интегратора/финализатора FERVOTV-10. F16 владеет только EpgInteractionUiTest и не меняет production/общие fixtures. Управляемое время должно пройти через реальный Activity/LiveScreen и пользовательские Day/Now; компонентный now в DetailsPanel не закрывает этот критерий. Device F16 уже эскалирован из-за пустого ADB; сквозной phone PASS не подтверждён. Сейчас только запись остатка, без production/W3/проверок/волн.
+
+
+- 2026-11-29: Арбитр назначил только оставшиеся host-проверки F13 на aa0ced5. До нагрузки проверен свободный host-lock. Удалённый REPORT восстановлен из сохранённого журнала F13 01a227b5-9fa4-74e2-a885-35d5ad3f9c04: compile --offline, deadline720 и отдельные targeted core/UI. При busy/failure остановиться; F11/HTTP disconnect/вход из настроек остаются прежними остатками.
+
+- 2026-11-29: Rework FERVOTV-16 по двум ревью: после assertions cooldown отдельно проверить HttpException(503) на новом Repository с тем же fixture/db; instance-local cooldown не должен подавлять контрольный HTTP-запрос. UI-сценарий сохранить, production не менять.
+
+- 2026-11-29: Rework FERVOTV-16 A1: short EPG проверять выбором каналов в настоящем LiveScreen; добавить успешный ответ как контроль передачи данных до UI, затем []/503. Production и общие fixtures не менять. A2: ADB по-прежнему без устройств.
+
+- 2026-11-29: FERVOTV-16 добавляет только отдельный instrumentation-класс и отчёт. Переиспользует BoundedDeviceRule и production-компоненты с явным now; LiveScreen не имеет clock injection, автоматический ticker всей Activity не подменять. SDK ADB доступен, список устройств пуст: phone touch/forced-TV BLOCKED.
+
+- 2026-11-29: Повторное ревью FERVOTV-15 сняло A1; остался только A2 (device). ADB devices вновь пуст, телефонные проверки BLOCKED. Код и ранее скомпилированный контракт не меняются, Gradle повторно не запускать; арбитру передать внешнюю зависимость в HUMAN.md.
+
+- 2026-11-29: Rework FERVOTV-15 A1: обновление в LiveRefreshUiTest запускать через More → Settings → Playlist → Update, проверять экранный результат успеха/503 и возвращаться к сохранённому списку; прямой repo.load допустим только для подготовки fixture. A2 требует реального ADB-телефона.
+
+- 2026-11-29: FERVOTV-15 расширяет только три разрешённых instrumentation-класса; общий fixture/rule и production не меняются. Недоступные контракты и воспроизведённые production-дефекты передаются арбитру. docs/TESTING.md читается из основного checkout, где он существует.
+
+- 2026-11-29: По прямому назначению владельца влить только недостающие W2 feature/FERVOTV-14@217e97c и feature/FERVOTV-13@3e96b1e в epic/FERVOTV-10. Обе ancestor exit1. Сначала сохранить незакоммиченную запись фактического PASS F12, затем выполнить два --no-ff, объединить планы и push только эпики. Ветки F15/F16 и прочие не менять; тестовую приёмку повторяет конвейер.
+
+- 2026-11-29: Новое назначение арбитра ограничено проверкой F12 на текущей эпике ebc1827. Точная команда восстановления найдена в сохранённом журнале сессии F12 01a22775-b1c8-7862-99cc-05e1bdf58478; исходный worktree/REPORT удалены после W1. Один bounded запуск compileDebugKotlin и двух scheduler-тестов, без повторов/новых фиксов/F11/W2.
+
+- 2026-11-29: Rework FERVOTV-13: binding/logo/shift сохраняются одной транзакцией до refetch; результат auto публикуется до refetch и сохраняется при ошибке. Закрытие review хранится вместе с результатом в Repository. Новый запрос rework разрешает один последовательный scoped цикл.
+
+- 2026-11-29: FERVOTV-13 после timeout общего host-lock (exit 124) прекращает нагрузку без повторов. Компиляция и targeted host-тесты BLOCKED. Мгновенный disconnect синхронного Xtream HTTP требует контракта вне scope; арбитраж в .task/HUMAN.md.
+
+- 2026-11-29: FERVOTV-13 использует существующие binding/shift/short API; результат сопоставления хранит Repository, чтобы проверка ждала возврата в эфир. UTC в базе не меняются; short-запрос отменяется при смене выбора и ограничен существующим cooldown.
+
+- 2026-11-29: W1 объединена строго по коммитам веток. Незакоммиченные LiveNavigationTest/PLAN в F11 сохранены вне интеграции: ранее полученные 6 PASS/2 FAIL и две последующие непроверенные правки относятся к dirty F11, не к опубликованному дереву эпики. Приёмка тестов и вход в управление из настроек остаются открытыми; review clean не заменяет результаты прогонов.
+
+- 2026-11-29: По прямому назначению владельца интегрировать только W1 FERVOTV-10: feature/FERVOTV-11 (52ce3e6), затем feature/FERVOTV-12 (132685b), по одной --no-ff. Обе ещё не предки эпики. Прочие feature-ветки и dirty worktree F11 не менять; конфликты PLAN объединять с сохранением обеих задач. Push только epic/FERVOTV-10. Тестовую приёмку повторит конвейер.
+- 2026-11-29: Rework SQL-limit: setHiddenRange записывает порциями по 500 ключей внутри исходной транзакции (ещё один bind занимает hidden). Добавить hiddenRange-регрессию 1001 ключа/отката; по назначению 16:54 запускать только восемь UI-методов, новую core-регрессию передать арбитру.
+
+- 2026-11-29: По уточнению арбитра разрешён атомарный setHiddenRange/keysBetween в Repository/PlaylistStore и hiddenRange*-регрессии в PlaylistStoreTest; минимальный контракт читается из LIVE-012 20c0c7b. Настройки остаются финализатору FERVOTV-10. Назначен один последовательный bounded цикл проверок.
+
+- 2026-11-29: Rework A0 блокирует Back/Cancel/outside и повторный Save до завершения записи; A2 ограничивает черновик 2000 каналами с отказом целиком при превышении. A1 требует общего atomic API вне scope, остаётся арбитру.
+
+- 2026-11-29: Экраны управления и перемещения открываются в полноэкранном Compose Dialog, чтобы фокус пульта и touch не попадали в перекрытый эфир; host-регрессии обращаются к активному диалогу.
+
+- 2026-11-29: FERVOTV-11 не переносит отсутствующий Repository.setHiddenRange через UI-обход: диапазоны каналов и вход из настроек требуют расширения scope арбитром. Доступны диапазоны категорий и поштучное управление каналами.
+
+- 2026-11-29: FERVOTV-11 сравнивает старые LIVE worktree только на чтение и завершает управление через существующие Repository/UserStore API; проверки ограничены task scope.
+- 2026-11-29: A2 последнего ревью: изменения расписания должны будить только ожидание, не отменять текущий XMLTV import. MainActivity сохраняет один structured scheduler effect по ready, ожидание следит за ключом источников. Проверить новый сценарий медленного синтетического HTTP import и прежнюю регрессию ключа; принятые CRUD/core не повторять.
+
+- 2026-11-29: Арбитр расширил scope FERVOTV-12 на MainActivity (repo, ключ расписания), EpgStore и его targeted-тест. Сохранить настройки с чтением актуальной строки внутри существующей транзакции/rebind, не менять Repository/схему. A2 закрыть передачей saving в Activity и guard нижней навигации. Выполнить только назначенные core-метод и три UI-метода.
+
+- 2026-11-29: Rework FERVOTV-12 устраняет отмену во время сохранения в UI scope, включая родительский Back/заголовок. TASK.md по-прежнему запрещает MainActivity/Repository/DAO: подключение repo, перезапуск планировщика и атомарное обновление полей передать арбитру с точным контрактом, не объявлять исправленными. Новый запрос на rework разрешает один scoped-прогон после прошлого lock-timeout.
+
+- 2026-11-29: После exit 124 при ожидании общего host-lock FERVOTV-12 прекращает проверки согласно TASK.md. Не запускать Gradle повторно; два исправленных host-метода передать конвейеру, cleanup runner чистый.
+
+- 2026-11-29: FERVOTV-12 использует существующие EPG API через параметр SettingsScreen. MainActivity вне разрешённого scope: передачу общего Repository оставить интегратору в HUMAN.md; отдельный Repository с независимым epgLock не создавать.
 - [x] Проверить всю эпику перед мержем и сверить стыки подзадач {#knowledge-fervotv5-final-review}
   by: codex
   from: agent
@@ -252,3 +589,7 @@ files: [PLAN.md, AGENTS.md, CLAUDE.md, README.md, docs/**]
 - 2026-11-09: LIVE-015 keeps the existing reset implementation and adds one focused regression test because the menu, preview and transactional reset already exist; no duplicate reset path is introduced.
 - 2026-11-09: Assign the LIVE-015 reset proof to `persistence`, which owns its only changed artifact under `core/db`.
 - 2026-11-09: Split LIVE-008 ownership between persistence and experience so the component map assigns storage to core and favorite controls to app-tv.
+
+- 2026-11-29: FERVOTV-14 хранит только явные M3U tvg-quality/tvg-country (trim, пустое = null), без вывода из имени/URL. В модели и БД пути нет: добавить nullable quality/country и миграцию 7→8; Repository/LiveScreen не менять.
+
+- 2026-11-29: Rework FERVOTV-14 ограничивает группу меток одной третью остатка ширины после логотипа/номера/значков; название сохраняет две трети даже в мини-гиде 280 dp. Экспорт 8.json получить через KSP.

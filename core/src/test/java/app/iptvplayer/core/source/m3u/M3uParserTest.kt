@@ -7,6 +7,20 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class M3uParserTest {
+    @Test fun explicitQualityAndCountryOnly() {
+        val channels = parseM3u("""
+            #EXTINF:-1 TVG-QUALITY=" HD " tvg-country=" RU ",Tagged
+            http://s/one
+            #EXTINF:-1 tvg-quality=" " tvg-country="",US 4K
+            http://s/two
+            #EXTINF:-1,UK HD
+            http://s/three
+        """.trimIndent())
+        assertEquals(listOf("HD", null, null), channels.map { it.quality })
+        assertEquals(listOf("RU", null, null), channels.map { it.country })
+        assertEquals(listOf("http://s/one", "http://s/two", "http://s/three"), channels.map { it.key })
+    }
+
     @Test
     fun attributesAndNameWithComma() {
         val ch = parseM3u(

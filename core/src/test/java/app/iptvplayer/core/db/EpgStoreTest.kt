@@ -1,6 +1,9 @@
 package app.iptvplayer.core.db
 
 import androidx.room.Room
+import app.iptvplayer.core.CoreException
+import app.iptvplayer.core.ErrorCode
+import app.iptvplayer.core.model.PlaylistRefresh
 import app.iptvplayer.core.SyntheticXmltv
 import app.iptvplayer.core.epg.unpacked
 import app.iptvplayer.core.gzipped
@@ -11,7 +14,10 @@ import app.iptvplayer.core.model.Programme
 import app.iptvplayer.core.usedHeap
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.async
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -150,6 +156,54 @@ class EpgStoreTest {
         assertEquals("Второй сейчас", items(shift = 0)[1].now?.title) // other channels keep the source's shift
     }
 
+    @Test
+    fun addSourcePublishesSelectedSettingsAtomically() = runBlocking {
+        val draft = EpgSource(url = " http://e/manual.xml ", userAgent = "Selected UA",
+            refresh = PlaylistRefresh.MANUAL, refreshDays = 3, shift = -45,
+            id = 999, position = 99, savedAt = 1, attemptAt = 2, status = "stale")
+        val firstSource = async(start = CoroutineStart.UNDISPATCHED) {
+            withTimeout(5000) { epg.sources().first { it.isNotEmpty() }.single() }
+        }
+        val added = epg.addSource(draft)
+        val observed = firstSource.await()
+        assertEquals(added, observed)
+        assertEquals(draft.copy(id = added.id, url = draft.url.trim(), position = 0,
+            savedAt = null, attemptAt = null, status = null), observed)
+        assertTrue(added.id != draft.id)
+        assertNull(observed.refresh.waitMs(observed.savedAt ?: 0, observed.attemptAt ?: 0, now, observed.refreshDays))
+
+        val current = added.copy(savedAt = now, attemptAt = now + 1, status = "imported")
+        db.epg().updateSource(current)
+        assertEquals(current, epg.addSource(draft.copy(userAgent = "Other UA", refresh = PlaylistRefresh.DAILY)))
+        assertEquals(current, epg.addSource(draft.url))
+        assertEquals(listOf(current), epg.sourceList())
+    }
+
+    @Test
+    fun updateSourceSettingsPreservesImportState() {
+        importPlaylist()
+        val (id, _) = importGuide()
+        val draft = epg.source(id)!!.copy(url = "https://example.invalid/edited.xml", userAgent = "Test UA",
+            refresh = PlaylistRefresh.EVERY_N_DAYS, refreshDays = 3, shift = -60, position = 99)
+        epg.import(id, xmltv.byteInputStream(), days = 1, now = now + 60_000)
+        epg.attempted(id, now + 120_000, "error - latest attempt")
+        db.epg().updateSource(epg.source(id)!!.copy(position = 7))
+        val current = epg.source(id)!!
+        db.openHelper.writableDatabase.execSQL("UPDATE channel SET epgId = NULL")
+        assertNull(items()[0].now)
+
+        epg.updateSource(draft)
+
+        assertEquals(current.copy(url = draft.url, userAgent = draft.userAgent, refresh = draft.refresh,
+            refreshDays = draft.refreshDays, shift = draft.shift), epg.source(id))
+        assertEquals("Кино", items()[0].now?.title)
+        epg.removeSource(id)
+        val failure = runCatching { epg.updateSource(draft) }.exceptionOrNull()
+        assertTrue(failure is CoreException)
+        assertEquals(ErrorCode.EPG_SOURCE_GONE, (failure as CoreException).code)
+        assertNull(epg.source(id))
+    }
+
     /** EPG-004: the user's binding wins, survives a playlist refresh; missing programmes ask for a re-download. */
     @Test
     fun userBindingSurvivesRefresh() {
@@ -220,6 +274,55 @@ class EpgStoreTest {
         importGuide()
         assertTrue(!epg.needsShortEpg("k", "http://a"))
         assertEquals(emptyList<String>(), runBlocking { epg.sourceList() }.map { it.url }.filter { it.startsWith("xtream:") })
+    }
+
+    @Test
+    fun bindingAndShiftCommitOrRollbackTogether() {
+        importPlaylist()
+        importGuide()
+        val key = "http://c"
+        val edits = UserStore(db)
+        edits.rename(key, "Edited")
+        val before = runBlocking { edits.channelState(key) }
+        val entry = epg.suggestions("Второй").first().entry
+        db.openHelper.writableDatabase.execSQL("""CREATE TEMP TRIGGER fail_shift BEFORE UPDATE OF epgShift ON channel_state
+            WHEN NEW.epgShift = 15 BEGIN SELECT RAISE(ABORT, 'synthetic shift failure'); END""")
+        try {
+            epg.bind(listOf(Triple(key, entry.xmltvId, "http://logo")), true, mapOf(key to 15))
+            org.junit.Assert.fail("shift failure must roll back binding and logo")
+        } catch (_: android.database.sqlite.SQLiteException) { }
+        assertEquals(before, runBlocking { edits.channelState(key) })
+        db.openHelper.writableDatabase.execSQL("DROP TRIGGER fail_shift")
+        epg.bind(listOf(Triple(key, entry.xmltvId, "http://logo")), true, mapOf(key to 15))
+        val after = runBlocking { edits.channelState(key) }!!
+        assertEquals(entry.xmltvId, after.epg)
+        assertEquals(15, after.epgShift)
+        assertEquals("http://logo", after.logo)
+    }
+
+    @Test
+    fun reviewDoesNotBindAmbiguousShortGuideAndManualSurvivesRefresh() {
+        val channel = Channel("Alpha", "http://c", "All")
+        importPlaylist(listOf(channel))
+        val doc = """<tv><channel id="one"><display-name>Alpha One</display-name><icon src="http://logo"/></channel><channel id="two"><display-name>Alpha Two</display-name></channel></tv>"""
+        importGuide(doc)
+        epg.storeShortEpg(channel.key, listOf(Programme(now, now + 600_000, "Short")), now)
+        assertEquals(2, epg.suggestions("Unrelated").size)
+        val before = epg.binding("k", channel.key)
+        val result = epg.autoMatch("k").first
+        assertTrue(result.sure.isEmpty())
+        assertEquals(channel.key, result.unsure.single().first.key)
+        assertEquals(before, epg.binding("k", channel.key))
+        val entry = result.unsure.single().second.first().entry
+        epg.bind(listOf(Triple(channel.key, entry.xmltvId, entry.icon)), true, mapOf(channel.key to 15))
+        assertEquals(now, db.epg().programmes(listOf(before!!.epgId!!), now - 1, now + 600_001).single().start)
+        importPlaylist(listOf(channel))
+        importGuide(doc)
+        assertEquals(entry.xmltvId, db.user().epgBindings().single().epg)
+        assertEquals(15, runBlocking { UserStore(db).channelState(channel.key) }?.epgShift)
+        epg.bind(listOf(Triple(channel.key, null, null)), false)
+        assertTrue(db.user().epgBindings().isEmpty())
+        assertTrue(epg.needsShortEpg("k", channel.key))
     }
 
     /**

@@ -5,6 +5,12 @@ import android.content.res.Configuration
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -16,6 +22,7 @@ import app.iptvplayer.ui.AppTheme
 import app.iptvplayer.ui.ReorderEntry
 import app.iptvplayer.ui.ReorderMode
 import app.iptvplayer.ui.ReorderState
+import app.iptvplayer.ui.rangeBetween
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -53,6 +60,54 @@ class ReorderModeTest {
         assertEquals(listOf("c", "a", "b", "d"), state.items.map { it.key })
         assertTrue(state.picked)
         assertEquals(0, state.cursor)
+    }
+
+    @Test fun emptyDraftAndRangeEndpointsAreSafe() {
+        assertEquals(emptyList<ReorderEntry>(), ReorderState(emptyList(), 0, true).step(1).items)
+        assertEquals(1..3, rangeBetween("b", listOf("a", "b", "c", "d"), 3))
+        assertEquals(1..3, rangeBetween("d", listOf("a", "b", "c", "d"), 1))
+        assertEquals(2..2, rangeBetween("removed", listOf("a", "b", "c"), 2))
+    }
+
+    @Test fun remoteMoveThenBackDiscardsTheDraft() {
+        var saved = emptyList<String>()
+        var cancelled = false
+        shadowOf(compose.activity.getSystemService(UiModeManager::class.java))
+            .setCurrentModeType(Configuration.UI_MODE_TYPE_TELEVISION)
+        compose.setContent {
+            AppTheme { ReorderMode("Order", items, "a", { saved = it }, { cancelled = true }) }
+        }
+        compose.onRoot().performKeyInput { pressKey(Key.DirectionDown) }
+        compose.onNodeWithText("a").assertIsFocused()
+        compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
+        assertTrue(cancelled)
+        assertTrue(saved.isEmpty())
+        assertEquals(listOf("a", "b", "c", "d"), items.map { it.key })
+    }
+
+    @Test fun savingBlocksCancelAndRepeatedSaveUntilAttemptFinishes() {
+        var saving by mutableStateOf(false)
+        var saves = 0
+        var cancelled = false
+        shadowOf(compose.activity.getSystemService(UiModeManager::class.java))
+            .setCurrentModeType(Configuration.UI_MODE_TYPE_TELEVISION)
+        compose.setContent {
+            AppTheme {
+                ReorderMode("Order", items, "a", { saves++; saving = true }, { cancelled = true }, saving)
+            }
+        }
+        compose.onNodeWithContentDescription("Save").performClick()
+        compose.onNodeWithContentDescription("Save").assertIsNotEnabled().performClick()
+        compose.onNodeWithContentDescription("Cancel").assertIsNotEnabled().performClick()
+        compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
+        assertEquals(1, saves)
+        assertFalse(cancelled)
+
+        compose.runOnIdle { saving = false }
+        compose.onNodeWithContentDescription("Save").assertIsEnabled()
+        compose.onNodeWithText("a").assertIsFocused()
+        compose.onNodeWithContentDescription("Cancel").performClick()
+        assertTrue(cancelled)
     }
 
     @Test

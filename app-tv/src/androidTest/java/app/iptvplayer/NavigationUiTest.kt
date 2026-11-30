@@ -1,5 +1,9 @@
 package app.iptvplayer
 
+import android.view.KeyEvent
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -15,9 +19,11 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
-import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.printToString
+import androidx.compose.ui.test.ComposeTimeoutException
+import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.pressKey
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -51,6 +57,48 @@ class NavigationUiTest {
         } else {
             touchMovesFromLiveToMoreAndBack()
         }
+    }
+
+    private fun key(code: Int) {
+        InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(code)
+        compose.waitForIdle()
+    }
+
+    @Test
+    fun searchBackRestoresTheLiveList() {
+        val hint = context.getString(R.string.search_channels)
+        compose.waitUntil(10_000) { compose.onAllNodes(hasText(hint)).fetchSemanticsNodes().isNotEmpty() }
+        if (fixture.tv) {
+            // Reach the search pill with the remote, without requesting focus directly.
+            repeat(12) {
+                if (compose.onAllNodes(hasText(hint) and isFocused()).fetchSemanticsNodes().isEmpty()) {
+                    key(KeyEvent.KEYCODE_DPAD_UP)
+                }
+            }
+            repeat(8) {
+                if (compose.onAllNodes(hasText(hint) and isFocused()).fetchSemanticsNodes().isEmpty()) key(KeyEvent.KEYCODE_DPAD_LEFT)
+            }
+            compose.onNodeWithText(hint).assertIsFocused()
+            compose.onAllNodes(hasSetTextAction()).assertCountEquals(0)
+            key(KeyEvent.KEYCODE_DPAD_CENTER)
+        } else {
+            compose.onNodeWithText(hint).performTouchInput { click() }
+        }
+        compose.waitUntil(5_000) { compose.onAllNodes(hasSetTextAction()).fetchSemanticsNodes().size == 1 }
+        InstrumentationRegistry.getInstrumentation().sendStringSync("Channel 24")
+        // IME Back and application Back can be separate events on a real phone.
+        repeat(2) {
+            if (compose.onAllNodes(hasSetTextAction()).fetchSemanticsNodes().isNotEmpty()) key(KeyEvent.KEYCODE_BACK)
+        }
+        compose.waitUntil(10_000) { compose.onAllNodes(channel("Channel 24")).fetchSemanticsNodes().isNotEmpty() }
+        if (fixture.tv) {
+            key(KeyEvent.KEYCODE_DPAD_DOWN)
+            compose.onNode(channel("Channel 24")).assertIsFocused()
+        }
+        key(KeyEvent.KEYCODE_BACK)
+        compose.waitUntil(10_000) { compose.onAllNodes(channel("Test MP4")).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText(hint).assertIsDisplayed()
+        if (fixture.tv) compose.onNodeWithText(hint).assertIsFocused()
     }
 
     private fun touchMovesFromLiveToMoreAndBack() {
@@ -96,16 +144,26 @@ class NavigationUiTest {
         val next = context.getString(R.string.channel_next)
         val previous = context.getString(R.string.channel_previous)
         compose.waitUntil(5_000) { runCatching { compose.onNodeWithContentDescription(next).fetchSemanticsNode() }.isSuccess }
-        compose.onNodeWithContentDescription(next).performClick()
+        compose.onNodeWithContentDescription(next).performTouchInput { click() }
         compose.waitUntil(5_000) { compose.onAllNodes(hasText(secondPosition)).fetchSemanticsNodes().isNotEmpty() }
         compose.onNode(hasText("Test MPEG-TS") and hasAnySibling(hasText(secondPosition))).assertIsDisplayed()
 
-        compose.onNodeWithContentDescription(previous).performClick()
+        compose.onNodeWithContentDescription(previous).performTouchInput { click() }
         compose.waitUntil(5_000) { compose.onAllNodes(hasText(firstPosition)).fetchSemanticsNodes().isNotEmpty() }
         compose.onNode(hasText("Test MP4") and hasAnySibling(hasText(firstPosition))).assertIsDisplayed()
 
-        compose.onNodeWithContentDescription(previous).performClick()
+        key(KeyEvent.KEYCODE_BACK) // close controls before testing player key handling
+        key(KeyEvent.KEYCODE_2)
+        key(KeyEvent.KEYCODE_DPAD_CENTER)
         compose.waitUntil(5_000) { compose.onAllNodes(hasText(secondPosition)).fetchSemanticsNodes().isNotEmpty() }
-        compose.onNode(hasText("Test MPEG-TS") and hasAnySibling(hasText(secondPosition))).assertIsDisplayed()
+        key(KeyEvent.KEYCODE_LAST_CHANNEL)
+        compose.waitUntil(5_000) { compose.onAllNodes(hasText(firstPosition)).fetchSemanticsNodes().isNotEmpty() }
+        key(KeyEvent.KEYCODE_CHANNEL_UP)
+        compose.waitUntil(5_000) { compose.onAllNodes(hasText(secondPosition)).fetchSemanticsNodes().isNotEmpty() }
+        key(KeyEvent.KEYCODE_CHANNEL_DOWN)
+        compose.waitUntil(5_000) { compose.onAllNodes(hasText(firstPosition)).fetchSemanticsNodes().isNotEmpty() }
+        key(KeyEvent.KEYCODE_BACK)
+        try { compose.waitUntil(5_000) { compose.onAllNodes(channel("Test MP4") and isFocused()).fetchSemanticsNodes().isNotEmpty() } }
+        catch (e: ComposeTimeoutException) { throw AssertionError(compose.onAllNodes(isRoot(), useUnmergedTree = true).printToString(maxDepth = 50), e) }
     }
 }

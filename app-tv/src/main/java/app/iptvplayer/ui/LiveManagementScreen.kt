@@ -1,6 +1,9 @@
 package app.iptvplayer.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
+import app.iptvplayer.core.input.Action
+import app.iptvplayer.remoteKeys
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -64,7 +67,7 @@ import kotlinx.coroutines.launch
 /** LIVE-012: one entry point for category/channel names and visibility, ready for the PROF-006 gate. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun LiveManagementScreen(repo: Repository, source: Source, initialCategory: String? = null, onClose: () -> Unit) {
+internal fun LiveManagementScreen(repo: Repository, source: Source, initialCategory: String? = null, onClose: () -> Unit) {
     val scope = rememberCoroutineScope()
     val categoriesRaw by remember(source) { repo.groups(source, withHidden = true) }.collectAsState(initial = null)
     val categories = categoriesRaw.orEmpty().filter { it.group is ChannelGroup.Category }
@@ -72,7 +75,7 @@ fun LiveManagementScreen(repo: Repository, source: Source, initialCategory: Stri
     var visibilityName by rememberSaveable { mutableStateOf(Visibility.ALL.name) }
     val visibility = Visibility.valueOf(visibilityName)
     var rangeStartKey by rememberSaveable(category, visibility) { mutableStateOf<String?>(null) }
-    var rangeStartOccurrence by rememberSaveable(category, visibility) { mutableIntStateOf(0) }
+    var rangeStartOccurrence by rememberSaveable(category, visibility) { mutableStateOf(0) }
     var rename by remember { mutableStateOf<RenameTarget?>(null) }
 
     fun back() {
@@ -80,11 +83,11 @@ fun LiveManagementScreen(repo: Repository, source: Source, initialCategory: Stri
     }
     BackHandler(onBack = ::back)
 
-    Column(Modifier.fillMaxSize().safeDrawingPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
+    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface).safeDrawingPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
         val selectedCategory = categories.firstOrNull { (it.group as ChannelGroup.Category).name == category }
         TopAppBar(
             title = { Text(selectedCategory?.title ?: stringResource(R.string.manage_live)) },
-            navigationIcon = { BackButton(::back, Modifier.initialFocus()) },
+            navigationIcon = { ToolButton(R.drawable.ic_arrow_back, stringResource(R.string.back), Modifier.initialFocus(), onClick = ::back) },
             colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
         )
         Column(Modifier.widthIn(max = 840.dp).fillMaxWidth().weight(1f)) {
@@ -152,17 +155,10 @@ fun LiveManagementScreen(repo: Repository, source: Source, initialCategory: Stri
                             onRename = { item?.let { rename = RenameTarget.Channel(it.channel.key, it.channel.name) } },
                             onVisibility = { long ->
                                 val row = item ?: return@ChannelManagementRow
-                                val startKey = rangeStartKey
+                                val startKey = rangeStartKey.takeIf { long }
                                 val startOccurrence = rangeStartOccurrence
                                 scope.launch {
-                                    repo.setHiddenRange(
-                                        filter,
-                                        startKey.takeIf { long },
-                                        startOccurrence,
-                                        row.channel.key,
-                                        row.occurrence,
-                                        !row.hidden,
-                                    )
+                                    repo.setHiddenRange(filter, startKey, startOccurrence, row.channel.key, row.occurrence, !row.hidden)
                                 }
                                 rangeStartKey = null
                             },
@@ -298,6 +294,12 @@ private fun ManageButton(
     androidx.compose.foundation.layout.Box(
         Modifier.size(48.dp).focusRing(CircleShape).clip(CircleShape)
             .semantics { contentDescription = description }
+            .remoteKeys { action, long ->
+                if (action != Action.Ok) false else {
+                    if (long && onLongClick != null) onLongClick() else if (!long) onClick()
+                    true
+                }
+            }
             .combinedClickable(interaction, ripple(), onLongClick = onLongClick, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {

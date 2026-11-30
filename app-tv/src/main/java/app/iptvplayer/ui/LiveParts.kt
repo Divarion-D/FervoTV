@@ -1,5 +1,8 @@
 package app.iptvplayer.ui
 
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.selected
 import android.view.TextureView
 import androidx.activity.compose.BackHandler
 import androidx.annotation.DrawableRes
@@ -19,6 +22,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -180,6 +184,7 @@ private fun RailItem(e: RailEntry, expanded: Boolean, up: FocusRequester?, down:
             }
             .emberBar(e.current, Ext.now, 24.dp, x = (-12).dp)
             .background(if (focused) Ext.focus else Color.Transparent, CircleShape)
+            .semantics { selected = e.current }
             .focusRequester(e.focus)
             .clickable(interaction, indication = null, onClick = e.onClick)
             .padding(horizontal = 16.dp),
@@ -197,16 +202,17 @@ private fun RailItem(e: RailEntry, expanded: Boolean, up: FocusRequester?, down:
 
 /** Round tool button of a bar: tonal at rest, orange fill in focus; 48 dp touch target on a phone. */
 @Composable
-fun ToolButton(@DrawableRes icon: Int, description: String, modifier: Modifier = Modifier, size: Dp = 40.dp, onClick: () -> Unit) {
+fun ToolButton(@DrawableRes icon: Int, description: String, modifier: Modifier = Modifier, size: Dp = 40.dp, enabled: Boolean = true, onClick: () -> Unit) {
     val interaction = remember { MutableInteractionSource() }
     val focused by interaction.collectIsFocusedAsState()
     val c = MaterialTheme.colorScheme
     Box(
         modifier
+            .alpha(if (enabled) 1f else 0.38f)
             .size(size)
             .background(if (focused) Ext.focus else c.surfaceContainerHigh, CircleShape)
             .clip(CircleShape)
-            .clickable(interaction, ripple(), onClick = onClick),
+            .clickable(interaction, ripple(), enabled = enabled, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         Icon(painterResource(icon), description, tint = if (focused) Ext.onFocus else c.onSurfaceVariant, modifier = Modifier.size(20.dp))
@@ -485,9 +491,27 @@ fun ChannelRow(item: ChannelItem?, selected: Boolean, now: Long, tall: Boolean, 
                 Text(" " + stringResource(R.string.minutes_left, p.minutesLeft(now)), style = small, color = dim, maxLines = 1, softWrap = false)
             }
         }
+        val quality = ch.quality?.takeIf { it.isNotBlank() }
+        val country = ch.country?.takeIf { it.isNotBlank() }
+        if (quality != null || country != null) {
+            // Keep two thirds of the remaining width for the name, including in the 280 dp home mini-guide.
+            Row(Modifier.weight(0.5f, fill = false)) {
+                quality?.let { ChannelBadge(it, stringResource(R.string.channel_quality, it), dim) }
+                country?.let { ChannelBadge(it, stringResource(R.string.channel_country, it), dim) }
+            }
+        }
         if (item.favorite) RowIcon(R.drawable.ic_favorite_fill, stringResource(R.string.row_favorite), if (focused) Ext.onFocus else c.primary)
         if (ch.archiveDays > 0) RowIcon(R.drawable.ic_history, stringResource(R.string.row_archive), if (focused) Ext.onFocus else c.tertiary)
     }
+}
+
+@Composable
+private fun RowScope.ChannelBadge(value: String, description: String, color: Color) {
+    Text(
+        value, modifier = Modifier.weight(1f, fill = false).padding(start = 6.dp).widthIn(max = 64.dp)
+            .semantics { contentDescription = description },
+        style = TvType.badge, color = color, maxLines = 1, overflow = TextOverflow.Ellipsis,
+    )
 }
 
 @Composable

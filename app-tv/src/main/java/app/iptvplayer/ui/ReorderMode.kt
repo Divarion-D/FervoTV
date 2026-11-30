@@ -33,6 +33,7 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
@@ -49,6 +50,9 @@ import app.iptvplayer.isTv
 import app.iptvplayer.remoteKeys
 import kotlin.math.abs
 
+// shortcut: bound the full draft to 2000 channels; use a paged reorder API for larger lists.
+internal const val MAX_REORDER_CHANNELS = 2000
+
 internal data class ReorderEntry(val key: String, val title: String)
 
 internal data class ReorderState(
@@ -60,7 +64,7 @@ internal data class ReorderState(
 
     fun moveTo(index: Int): ReorderState {
         val target = index.coerceIn(0, items.lastIndex.coerceAtLeast(0))
-        if (!picked || target == cursor) return copy(cursor = target)
+        if (items.isEmpty() || !picked || target == cursor) return copy(cursor = target)
         return copy(items = items.toMutableList().apply { add(target, removeAt(cursor)) }, cursor = target)
     }
 
@@ -75,6 +79,7 @@ internal fun ReorderMode(
     startKey: String,
     onSave: (List<String>) -> Unit,
     onCancel: () -> Unit,
+    saving: Boolean = false,
 ) {
     val tv = LocalContext.current.isTv()
     var state by remember(initial, startKey) {
@@ -82,15 +87,15 @@ internal fun ReorderMode(
     }
     val listState = rememberLazyListState()
     val focus = remember { FocusRequester() }
-    LaunchedEffect(state.cursor) {
-        if (state.items.isEmpty()) return@LaunchedEffect
+    LaunchedEffect(state.cursor, saving) {
+        if (saving || state.items.isEmpty()) return@LaunchedEffect
         listState.scrollToItem(state.cursor)
         if (tv) {
             withFrameNanos {}
             runCatching { focus.requestFocus() }
         }
     }
-    BackHandler(onBack = onCancel)
+    BackHandler { if (!saving) onCancel() }
 
     Column(
         Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface).safeDrawingPadding().padding(16.dp),
@@ -98,13 +103,14 @@ internal fun ReorderMode(
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(title, style = TvType.title, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-            ToolButton(R.drawable.ic_close, stringResource(R.string.cancel), onClick = onCancel)
+            ToolButton(R.drawable.ic_close, stringResource(R.string.cancel), enabled = !saving, onClick = { if (!saving) onCancel() })
             Spacer(Modifier.width(8.dp))
-            ToolButton(R.drawable.ic_save, stringResource(R.string.save)) { onSave(state.items.map { it.key }) }
+            ToolButton(R.drawable.ic_save, stringResource(R.string.save), enabled = !saving) { if (!saving) onSave(state.items.map { it.key }) }
         }
         Text(stringResource(R.string.reorder_hint), style = TvType.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         LazyColumn(
             Modifier.fillMaxSize().remoteKeys { action, long ->
+                if (saving) return@remoteKeys true
                 state = when (action) {
                     Action.Up -> if (state.cursor == 0 && !state.picked) return@remoteKeys false else state.step(-1)
                     Action.Down -> state.step(1)
@@ -130,7 +136,8 @@ internal fun ReorderMode(
                             else Color.Transparent,
                             RoundedCornerShape(12.dp),
                         )
-                        .clickable {
+                        .onFocusChanged { if (!saving && it.isFocused && !state.picked) state = state.copy(cursor = index) }
+                        .focusRing(RoundedCornerShape(12.dp)).clickable(enabled = !saving) {
                             state = if (state.cursor == index) state.toggle() else state.copy(cursor = index, picked = true)
                         }
                         .padding(horizontal = 12.dp),
@@ -139,7 +146,8 @@ internal fun ReorderMode(
                     Icon(
                         painterResource(R.drawable.ic_swap_vert), stringResource(R.string.fav_move),
                         tint = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(48.dp).padding(12.dp).pointerInput(item.key) {
+                        modifier = Modifier.size(48.dp).padding(12.dp).pointerInput(item.key, saving) {
+                            if (saving) return@pointerInput
                             var dy = 0f
                             detectVerticalDragGestures(
                                 onDragStart = {

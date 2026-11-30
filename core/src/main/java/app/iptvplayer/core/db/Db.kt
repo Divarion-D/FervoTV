@@ -76,6 +76,8 @@ data class ChannelRow(
     val referer: String? = null,
     val drmLicenseUrl: String? = null,
     val drmScheme: String? = null,
+    val quality: String? = null,
+    val country: String? = null,
     /** The guide channel ([EpgChannel.id]) bound by [app.iptvplayer.core.epg.EpgIndex]; kept up to date by [EpgStore]. */
     val epgId: Long? = null,
     /** [matchName] of [name]: how a favourite of another source finds this channel (LIVE-008). */
@@ -162,7 +164,7 @@ abstract class PlaylistDao {
     /** Keyset pages over a source in id order, for passes over every channel (logo and guide matching). */
     @Query(
         """SELECT ch.id, ch.name, ch.url, cat.name AS `group`, ch.logo, ch.tvgId, ch.autoLogo, ch.ckey AS `key`,
-        ch.number, ch.archiveDays, ch.userAgent, ch.referer, ch.drmLicenseUrl, ch.drmScheme
+        ch.number, ch.archiveDays, ch.userAgent, ch.referer, ch.drmLicenseUrl, ch.drmScheme, ch.quality, ch.country
         FROM channel ch JOIN category cat ON cat.id = ch.categoryId
         WHERE ch.sourceId = :sourceId AND ch.id > :after ORDER BY ch.id LIMIT :limit"""
     )
@@ -202,7 +204,7 @@ data class ItemRow(
         LibraryRow::class, VodCategoryRow::class, VodRow::class, VodFts::class, EpisodeRow::class,
         VodState::class, VodCategoryState::class, VodOrder::class, VodCollection::class, VodCollectionItem::class, Watch::class,
     ],
-    version = 7,
+    version = 8,
 )
 abstract class AppDb : RoomDatabase() {
     abstract fun playlist(): PlaylistDao
@@ -216,7 +218,7 @@ abstract class AppDb : RoomDatabase() {
 
         fun get(ctx: Context): AppDb = instance ?: synchronized(this) {
             instance ?: Room.databaseBuilder(ctx.applicationContext, AppDb::class.java, "fervo.db")
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8)
                 .build().also { instance = it }
         }
     }
@@ -308,6 +310,14 @@ val MIGRATION_6_7 = object : Migration(6, 7) {
     override fun migrate(db: SupportSQLiteDatabase) {
         db.execSQL("ALTER TABLE `channel` ADD COLUMN `drmLicenseUrl` TEXT")
         db.execSQL("ALTER TABLE `channel` ADD COLUMN `drmScheme` TEXT")
+    }
+}
+
+/** v7 → v8: optional provider badges; stable keys and user tables stay intact. */
+val MIGRATION_7_8 = object : Migration(7, 8) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE `channel` ADD COLUMN `quality` TEXT")
+        db.execSQL("ALTER TABLE `channel` ADD COLUMN `country` TEXT")
     }
 }
 
