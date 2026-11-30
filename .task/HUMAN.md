@@ -12,3 +12,10 @@
 
 
 Host-назначение выполнено в текущем REWORK: nonblocking preflight exit0; `run-tjz8gm_x` выполнил3 fixture tests PASS/0 skip за0.006с, затем wrapper остановился до Gradle из-за незаданного JAVA_HOME (общий exit1/0.170с). Подставлен существующий JDK из Makefile; только оставшаяся компиляция, без повтора тестов: `run-hqj28zn3` PASS, exit0/168.5с, deadline600с, один реальный Gradle. Оба runner завершены, `live_descendants=[]`, `cleanup_errors=[]`. Host-поручение закрыто; новых host-запусков не требуется. Device-поручение выше остаётся открытым; никакие historical/device/TV PASS из этого не следуют. Подробнее `.task/F21-CHECK.md`.
+
+
+## Передача host-окна F21 → F20
+
+На момент нового назначения арбитра F21 уже завершил bounded `run-hqj28zn3`: exit0,168.5с, `live_descendants=[]`, `cleanup_errors=[]`; runner вернул конечный результат и завершился. При штатном выходе runner его fd/flock освобождены, F21 общую блокировку больше не удерживает. Evidence: `.gradle/scoped-check/run-hqj28zn3/result.json`. Это факт освобождения со стороны F21, не новая проверка текущего владельца lock.
+
+Новых host-нагрузок F21 после этого не начинать. Следующее host-окно назначено арбитром F20: один `compileUiTestAndroidTestKotlin` финального HEAD F20; F21 не запускает его и не останавливает чужие процессы. Device-очередь сохраняется F20 → F21 с явной передачей свободного телефона. Новых тестов/Gradle/ADB в этом уточнении нет.

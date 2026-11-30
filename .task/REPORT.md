@@ -1,5 +1,7 @@
 # FERVOTV-21: результат
 
+Host-окно F21 передано: run-hqj28zn3 уже завершился exit0/168.5с, потомков/ошибок cleanup нет, flock F21 освобождён штатным выходом runner. Новых host-нагрузок F21 не начинать; следующее окно — один compileUiTestAndroidTestKotlin финального HEAD F20. Device-очередь F20 → F21 не меняется. Факт и evidence сохранены в HUMAN.md/F21-CHECK.md; чужие процессы не трогались.
+
 Очередь телефона уточнена арбитром: SDK devices пуст; подключение ведётся через F20 без дублирующего запроса от F21. Serial-lock F20 → F21, F21 ждёт явной передачи свободного телефона. Host уже PASS3/3 + scoped compile, код не менялся и проверки не повторялись; phone/forced-TV BLOCKED. Текущая передача в HUMAN.md, подробности в конце F21-CHECK.md.
 
 Текущий второй REWORK P2/A1: XMLTV открывает guide=true и требует видимое название импортированной передачи Show N (forced-TV GuideDetails, phone long-press ячейки canvas→меню передачи), название сохраняется в JSON. Fixtures3/3 PASS; compile нового класса+helpers PASS exit0/168.5с (run-hqj28zn3); cleanup чистый. Предварительный run-tjz8gm_x выполнил тесты, затем остановился до Gradle без JAVA_HOME; только compiler запущен с JDK из Makefile, тесты не повторялись. Host-блокер снят. Device не назначен: phone touch/forced-TV BLOCKED, physical TV не проверялся. Команды/evidence — в конце F21-CHECK.md; прежние результаты ниже исторические.

@@ -444,6 +444,11 @@ files: [tools/catalog-fixtures.py, tools/tests/test_catalog_fixtures.py, tools/m
 
 ## Keep the repository map auditable {#knowledge}
 
+- [x] Передать завершённое host-окно F21 задаче F20 {#knowledge-f21-host-handoff}
+  by: codex
+  from: agent
+
+
 - [x] Закрепить очередь передачи телефона от F20 к F21 {#knowledge-f21-device-handoff}
   by: codex
   from: agent
@@ -769,3 +774,5 @@ files: [PLAN.md, AGENTS.md, CLAUDE.md, README.md, docs/**, .task/HUMAN.md, .task
 - FERVOTV-21 второй REWORK: XMLTV открывает guide=true; в phone portrait canvas проверяем через длинное нажатие на ячейку передачи и название её меню, в forced-TV — название в GuideDetails. Глобальная ориентация и production не меняются; назначение арбитра разрешает host-проход только после свободного nonblocking preflight.
 
 - FERVOTV-21, назначение арбитра: SDK adb devices -l пуст по проверке арбитра; подключение уже передано владельцу через F20. Не дублировать запрос; serial-lock порядок F20 → F21, нагрузка F21 только после явной передачи свободного телефона. Host закрыт ранее и не повторяется.
+
+- FERVOTV-21, передача host-окна: завершённый run-hqj28zn3 exit0/168.5с с чистым cleanup освобождает host-lock штатным выходом runner; новых нагрузок F21 не запускать. Следующее окно — один compileUiTestAndroidTestKotlin финального HEAD F20; чужие процессы не трогать. Device остаётся F20 → F21.
