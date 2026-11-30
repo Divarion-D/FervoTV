@@ -14,6 +14,8 @@ import app.iptvplayer.core.source.episodeTitle
 import app.iptvplayer.core.source.userKey
 import app.iptvplayer.core.source.yearOf
 import org.json.JSONArray
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.CancellationException
 import java.io.IOException
 import java.net.URI
 import java.net.URLDecoder
@@ -32,17 +34,17 @@ internal fun episodeKey(seriesKey: String, season: Int, episode: Int) = "$series
 internal fun xtreamSeriesId(key: String) = key.substringAfterLast('|')
 
 /** Film categories, films, then series categories and series, in the provider's order. */
-fun loadXtreamLibrary(s: Source.Xtream, onCategory: (VodKind, String) -> Unit, onItem: (VodEntry) -> Unit) {
+fun loadXtreamLibrary(s: Source.Xtream, onCategory: (VodKind, String) -> Unit, cancellation: Job? = null, onItem: (VodEntry) -> Unit) {
     val api = api(s)
     val userKey = s.userKey()
-    val movies = categories(s, "$api&action=get_vod_categories")
+    val movies = categories(s, "$api&action=get_vod_categories", cancellation)
     movies.values.distinct().forEach { onCategory(VodKind.MOVIE, it) }
-    stream(s, "$api&action=get_vod_streams") { input ->
+    stream(s, "$api&action=get_vod_streams", cancellation) { input ->
         JsonReader(input.reader()).use { readVodStreams(it, movies, path(s, "movie"), userKey, onItem) }
     }
-    val series = categories(s, "$api&action=get_series_categories")
+    val series = categories(s, "$api&action=get_series_categories", cancellation)
     series.values.distinct().forEach { onCategory(VodKind.SERIES, it) }
-    stream(s, "$api&action=get_series") { input ->
+    stream(s, "$api&action=get_series", cancellation) { input ->
         JsonReader(input.reader()).use { readSeries(it, series, userKey, onItem) }
     }
 }
@@ -83,8 +85,10 @@ internal fun readVodInfo(r: JsonReader): VodInfo {
 private fun path(s: Source.Xtream, kind: String) = "${s.server.trimEnd('/')}/$kind/${enc(s.user)}/${enc(s.pass)}"
 
 /** id → name; an answer that isn't a list (some panels send `{}` or `null` when there are none) = no categories. */
-private fun categories(s: Source.Xtream, url: String): Map<String, String> {
-    val list = runCatching { JSONArray(get(s, url).trim()) }.getOrNull() ?: return emptyMap()
+private fun categories(s: Source.Xtream, url: String, cancellation: Job?): Map<String, String> {
+    val list = try { JSONArray(get(s, url, cancellation).trim()) }
+        catch (e: CancellationException) { throw e }
+        catch (_: Exception) { return emptyMap() }
     return list.objects().associate { it.optString("category_id") to it.optString("category_name").trim().ifEmpty { NO_GROUP } }
 }
 

@@ -2,10 +2,15 @@
 
 ## Import provider catalogs {#ingestion}
 
+- [x] Завершать импорт и отмену без зависшего состояния {#ingestion-background-state}
+  by: codex
+  from: agent
+
+
 tech: `Repository.kt` coordinates the M3U and Xtream implementations under `core/source` and the shared HTTP client under `core/net`.
 needs: [persistence]
 links: [experience, playback, media-lab]
-files: [core/src/main/java/app/iptvplayer/core/Repository.kt, core/src/main/java/app/iptvplayer/core/source/**, core/src/main/java/app/iptvplayer/core/net/**, core/src/test/java/app/iptvplayer/core/source/**, core/src/test/java/app/iptvplayer/core/net/**]
+files: [core/src/main/java/app/iptvplayer/core/Repository.kt, core/src/main/java/app/iptvplayer/core/source/**, core/src/main/java/app/iptvplayer/core/net/**, core/src/test/java/app/iptvplayer/core/source/**, core/src/test/java/app/iptvplayer/core/net/**, core/src/test/java/app/iptvplayer/core/model/PlaylistRefreshTest.kt]
 
 - [x] Parse live and VOD entries from M3U and Xtream providers {#ingestion-parse-providers}
   tech: `core/src/main/java/app/iptvplayer/core/source/m3u/M3uParser.kt`; `core/src/main/java/app/iptvplayer/core/source/xtream/Xtream.kt`; `core/src/main/java/app/iptvplayer/core/source/xtream/XtreamLibrary.kt`
@@ -41,11 +46,115 @@ files: [core/src/main/java/app/iptvplayer/core/db/**, core/src/main/java/app/ipt
 
 ## Navigate live, guide and library content {#experience}
 
+- [x] Связать медленный кадр с фазой теста и стеком UI {#media-lab-f17-frame-stages}
+  by: codex
+  from: agent
+  tech: opt-in probe только в instrumentation; compile/test APK PASS run-drqr6u4j exit0/46.693с; ровно один small run-12b4ybie FAIL5/6,max4698.34мс,exit1/27.257с. Все6 frames/20 phase events/sample2.33MiB без overflow; Кадр №2 связан с first-screen и test-clock measureAndLayoutForTest (4051мс из4355мс UNKNOWN), import worker закончился5.76с раньше. Owned cleanup/Asleep проверены; production APK/A2/A3/пороги неизменны, A1 не принят.
+
+- [!] Измерить малый каталог на подключённом телефоне перед большими ступенями {#experience-f17-catalog-phone}
+  by: codex
+  from: agent
+  tech: итоговый small/phone run-b8aogvd4 FAIL:3/6 кадров>100мс,max824.016мс,search14.94/12.64мс; exit1/12.836с,deadline300с. Medium/large/XMLTV/forced-TV остановлены. Ранние manifest/display отказы сохранены; итоговые cleanup/override/Asleep проверены, A1 device не принят; .gradle/f17-finish/.
+
+- [x] Разместить общий статус ниже экранов без перекрытия шапки и фокуса {#experience-f17-status-layout}
+  by: codex
+  from: agent
+  tech: A2; общий BackgroundStatusFrame выделяет место под экраном и переносит нижние системные отступы в footer; MainActivity использует тот же контейнер, что целевой тест настоящего SettingsScreen. Dirty записи сохранены в .gradle/f17-status-rework/baseline.patch; новое назначение владельца подтвердило compile и один host-метод PASS (run-53kz_z69), hardware не проверялось.
+
+- [x] Подтвердить совместную геометрию настроек и статуса одним целевым тестом {#experience-f17-status-check}
+  by: codex
+  from: agent
+  tech: новое назначение владельца: run-53kz_z69 compileDebugKotlin + один новый метод PASS1/1,0skip,exit0/218.235с,deadline720с,cleanup чистый. JUnit/result в .gradle/f17-finish/. Старый BLOCKED preflight сохранён историей; hardware не проверено.
+
+- [x] Исправить подтверждённые отказы телефонных сценариев F20 {#experience-f20-phone-routes-fix}
+  by: codex
+  from: agent
+  tech: bounded focus, каталогный OnLongClick, search scroll/IME и task return по исходному intent; production не менялся, проверены только затронутые ветки
+
+- [x] Выполнить новые сценарии F20 на подключённом телефоне {#experience-f20-phone-connected}
+  by: codex
+  from: agent
+  tech: 51 запуск:33PASS/18FAIL в истории; последние28 ячеек PASS/0skip, принимаются без повтора неизменённых веток; own server/app/reverse cleanup подтверждён
+
+- [x] Исправить отмену и выход из TV-плеера в сценариях F20 {#experience-f20-review-back}
+  by: codex
+  from: agent
+
+- [x] Расширить телефонные маршруты продолжения, поиска и истории {#experience-f20-device-routes}
+  by: codex
+  from: roadmap
+  tech: 7 HomeResume + 4 LibrarySearchHistory ×2 режима:22/22 последних применимых PASS; головы и история FAIL — .task/F20-PHONE-CHECK.md
+- [x] Скомпилировать новые сценарии и проверить их на телефоне {#experience-f20-checks}
+  by: codex
+  from: roadmap
+  tech: телефон подключён: API33; финальный compile+2 APK PASS на2e56f16 exit0/53.355s run-_ke2281c; матрица28/28 последних применимых PASS,0 skip, cleanup чистый; .task/F20-PHONE-CHECK.md
+
+- [x] Показывать счётчик импорта и возобновлять обновление после offline {#experience-background-status}
+  by: codex
+  from: agent
+- [x] Проверить фоновые состояния ограниченными host-тестами {#experience-background-checks}
+  by: codex
+  from: agent
+  tech: FERVOTV-31: compile core/app-tv и 5/5 targeted host tests PASS; run-mq0ofwvy, exit0, 291.417s, cleanup чистый; без APK/ADB/TV
+  tech: Rework: run-bx6wmb49 exit124/30.071s на общем host-lock до Gradle; 0 тестов, compile не запускалась, cleanup чистый; нужен назначенный арбитром повтор из HUMAN.md
+  tech: Назначенный арбитром run-ofoh27ee: compile core/app-tv и 7/7 targeted host PASS, exit0/276.717s, cleanup чистый; host-поручения HUMAN закрыты, PAT остаётся владельцу
+
+
 tech: the adaptive Compose shell in `app-tv` consumes home, search, guide and logo projections from `core`.
 needs: [ingestion, persistence]
 links: [playback, configuration]
 
 files: [core/src/main/java/app/iptvplayer/core/epg/**, core/src/main/java/app/iptvplayer/core/home/**, core/src/main/java/app/iptvplayer/core/search/**, core/src/main/java/app/iptvplayer/core/logos/**, app-tv/src/main/java/app/iptvplayer/MainActivity.kt, app-tv/src/main/java/app/iptvplayer/Input.kt, app-tv/src/main/java/app/iptvplayer/ui/HomeScreen.kt, app-tv/src/main/java/app/iptvplayer/ui/Live*.kt, app-tv/src/main/java/app/iptvplayer/ui/ReorderMode.kt, app-tv/src/main/java/app/iptvplayer/ui/GuideGrid.kt, app-tv/src/main/java/app/iptvplayer/ui/EpgBinding.kt, app-tv/src/main/java/app/iptvplayer/ui/LibraryScreen.kt, app-tv/src/main/java/app/iptvplayer/ui/SearchScreen.kt, app-tv/src/main/java/app/iptvplayer/ui/MoreScreen.kt, app-tv/src/main/java/app/iptvplayer/ui/VodPages.kt, app-tv/src/main/java/app/iptvplayer/ui/VodParts.kt, app-tv/src/main/java/app/iptvplayer/ui/Sections.kt, app-tv/src/main/java/app/iptvplayer/ui/ChannelLogo.kt, app-tv/src/main/res/**, app-tv/src/debug/**, app-tv/src/uiTest/**, app-tv/src/sharedUiTest/**, app-tv/src/testDebug/**, app-tv/src/androidTest/**]
+
+- [x] Подтвердить итоговый порядок после исправления тестового меню {#experience-f18-verification}
+  by: codex
+  from: agent
+  tech: новый REWORK; один compile + collectionAndCategoryOrderSaveWhileBackDiscardsItemDraft на f291125; без повторов принятых методов и без изменения кода; PASS compile+1 test/0 skip, exit0/59.380s, cleanup чистый, run-l9cj1597; HUMAN закрыт
+
+- [x] Завершить сохранение порядка после отмены черновика {#experience-f18-final-save}
+  by: codex
+  from: agent
+  tech: events.txt очищается; run-y7usyx6m подтвердил зависание в performScrollTo после завершённого waitFor; заменено на assertIsDisplayed + UI OnLongClick. Diagnostic compile PASS, timeout exit124/180.994s, cleanup чистый; финальный diff после timeout не запускался; открыто только подтверждение последнего Save, повторный запуск не назначен, старые поручения HUMAN сняты
+
+
+- [x] Сохранить меню и этапы управления видеотекой без буферизации {#experience-f18-file-diag}
+  by: codex
+  from: agent
+  tech: снимок доказал отсутствие overlay после Menu; host OnLongClick исправил восстановление: compile+1 PASS/0 skip exit0/73.428s (run-kmt_ur0z). Порядок: Back закрыл Dialog и assert отмены прошёл; timeout на повторном menu Alpha перед финальным Save, exit124/180.934s, cleanup чистый (run-wllzsmck); актуален один HUMAN, повторов нет
+
+
+- [x] Установить точку отказа меню и отмены черновика {#experience-f18-stage-rework}
+  by: codex
+  from: agent
+  tech: новое REWORK; test-only фокус+Menu и dispatcher ComponentDialog; compile PASS; timeout240s, exit124/241.017s, cleanup чистый (run-1qr46pqz); один видимый FAIL, второй без verdict/JUnit; буферизованные stage-логи не дали локализацию и удалены; HUMAN открыт, повторов нет
+
+
+- [x] Проверить восстановление скрытого фильма и отмену порядка {#experience-f18-two-rework}
+  by: codex
+  from: agent
+  tech: P2/A2; test-only scrollToNode и KEYCODE_BACK в Dialog; compile PASS;2 tests:0 PASS/2 FAIL/0 skip, exit1/476.703s, cleanup чистый (run-jjvmq3j1). Остатки: меню Shelf не появляется, OOM ShadowTrace в сценарии порядка; после OOM повторов/повышения heap нет, HUMAN открыт
+
+
+- [x] Устранить четыре отказа сценариев управления видеотекой {#experience-f18-four-fail-rework}
+  by: codex
+  from: agent
+  tech: первая доработка run-7u2r77ec; test-only ожидания/фокус lazy-меню/категорий/IO reorder; compile PASS;4 tests:2 PASS/2 FAIL/0 skip, exit1/118.602s, cleanup чистый (run-ilwl5b6f). Полностью PASS: episodeGrid, oversizedOrder; остатки Show hidden и Back Dialog переданы арбитру, повторов нет
+
+
+- [x] Проверить компиляцию и пять сценариев видеотеки в свободном host-окне {#experience-f18-arbiter-host}
+  by: codex
+  from: agent
+  tech: назначение арбитра; preflight до720s без Gradle, затем один bounded compileDebugKotlin + LibraryManagementUiTest; исходная dirty-правка .task/LESSONS-NEW.md сохранена; HEAD23405a9; preflight free10.002s; compile PASS; 5 tests:1 PASS/4 FAIL/0 skip, exit1/318.556s, cleanup чистый; run-7u2r77ec; повторов нет, нужна оценка арбитра
+
+- [x] Восстановить нажатие кнопок сериала пультом на узком экране {#experience-f18-remote-rework}
+  by: codex
+  from: agent
+  tech: A0/P1 из .task/REWORK.md; VodPages.kt, LibraryManagementUiTest.kt; handleOk=false и регрессия кнопок/сезона/эпизода; compile/test BLOCKED на host-lock, exit124/30.034s, 0 тестов, cleanup чистый (run-2j56et0x)
+
+- [x] Завершить управление подборками и вид эпизодов {#experience-f18-library}
+  by: codex
+  from: roadmap
+  tech: FERVOTV-18; LibraryScreen.kt, VodPages.kt, VodParts.kt, LibraryManagementUiTest.kt, values*/library_management.xml; общий ReorderMode, ограниченный черновик, сетка/список и сохранение сезона; 4 новых host-сценария; compile/test BLOCKED: общий lock занят, exit124/30.051s, Gradle не запущен, cleanup чистый (run-q2s_438c)
 
 - [x] Свести main с эфиром и провести единое время через Activity и телегид {#knowledge-f10-main-clock-step2}
   by: codex
@@ -217,10 +326,37 @@ files: [core/src/main/java/app/iptvplayer/core/player/**, core/src/main/java/app
 
 ## Configure, back up and update installations {#configuration}
 
+- [x] Дождаться полного восстановления копии в URI-сценарии {#configuration-f20-restore-wait}
+  by: codex
+  from: agent
+  tech: P2/A2 wait полного restore принят: URI phone PASS run-yvbki4ke и forced-TV PASS run-lm_q69v8; ранние compile BLOCKED остаются историей
+
+- [x] Загрузить синтетическую копию через экран настроек {#configuration-f20-review-uri}
+  by: codex
+  from: agent
+
+- [x] Подготовить проверку синтетической копии настроек {#configuration-f20-backup}
+  by: codex
+  from: roadmap
+  tech: 3 Settings ×2 режима:6/6 последних применимых PASS — Repository roundtrip/privacy, UI cancel и synthetic URI import; внешний picker/межустановочный перенос не проверены
+
 tech: settings are persisted in the core model, serialized by `SettingsFile`, and presented by the setup/settings Compose screens.
 needs: [persistence]
 links: [experience, delivery]
-files: [core/src/main/java/app/iptvplayer/core/Defaults.kt, core/src/main/java/app/iptvplayer/core/Qr.kt, core/src/main/java/app/iptvplayer/core/backup/**, core/src/main/java/app/iptvplayer/core/update/**, core/src/test/java/app/iptvplayer/core/backup/**, core/src/test/java/app/iptvplayer/core/update/**, app-tv/src/main/java/app/iptvplayer/Language.kt, app-tv/src/main/java/app/iptvplayer/ui/SettingsFile.kt, app-tv/src/main/java/app/iptvplayer/ui/SettingsScreen.kt, app-tv/src/main/java/app/iptvplayer/ui/EpgSettings.kt, app-tv/src/main/res/values/epg_settings.xml, app-tv/src/main/res/values-en/epg_settings.xml, app-tv/src/testDebug/java/app/iptvplayer/EpgSettingsUiTest.kt, app-tv/src/main/java/app/iptvplayer/ui/SetupScreen.kt]
+files: [core/src/main/java/app/iptvplayer/core/Defaults.kt, core/src/main/java/app/iptvplayer/core/Qr.kt, core/src/main/java/app/iptvplayer/core/backup/**, core/src/main/java/app/iptvplayer/core/update/**, core/src/test/java/app/iptvplayer/core/backup/**, core/src/test/java/app/iptvplayer/core/update/**, app-tv/src/main/java/app/iptvplayer/Language.kt, app-tv/src/main/java/app/iptvplayer/ui/SettingsFile.kt, app-tv/src/main/java/app/iptvplayer/ui/SettingsScreen.kt, app-tv/src/main/java/app/iptvplayer/ui/SettingHelp.kt, app-tv/src/main/res/values/settings_help.xml, app-tv/src/main/res/values-en/settings_help.xml, app-tv/src/testDebug/java/app/iptvplayer/SettingHelpUiTest.kt, app-tv/src/main/java/app/iptvplayer/ui/EpgSettings.kt, app-tv/src/main/res/values/epg_settings.xml, app-tv/src/main/res/values-en/epg_settings.xml, app-tv/src/testDebug/java/app/iptvplayer/EpgSettingsUiTest.kt, app-tv/src/main/java/app/iptvplayer/ui/SetupScreen.kt]
+
+- [x] Дочитывать длинную справку плеера пультом до конца {#configuration-setting-help-scroll}
+  by: codex
+  from: agent
+  tech: REWORK P2/A2; добавлены D-pad handler и RU/EN регрессии вниз до maxValue, вверх, Back и неизменность; финальная host-проверка на epic5728f076: run-ffofluj5 PASS5/5
+- [x] Объяснять смысл, варианты и рекомендуемые значения существующих групп {#configuration-setting-help}
+  by: codex
+  from: roadmap
+  tech: FERVOTV-19; RU/EN, touch/D-pad, Back и возврат фокуса без изменения настроек
+- [x] Проверить справку настроек на host и скомпилировать app-tv {#configuration-setting-help-checks}
+  from: roadmap
+  by: codex
+  tech: Назначенный арбитром один run-ffofluj5 на epic5728f076: compileDebugKotlin PASS, SettingHelpUiTest5/5 PASS, fail/error/skip0, exit0/574.152s, cleanup чистый. .task/F19-CHECK.md. Прежний lock-timeout сохранён как история; product/tests/ADB не менялись, повторов нет
 
 - [x] Persist settings and move them between devices in a validated backup file {#configuration-backup}
   tech: `core/src/main/java/app/iptvplayer/core/backup/SettingsFile.kt`; `Repository.kt` (`backup`, `saveSettingsFile`, `restore`); `core/src/test/java/app/iptvplayer/core/backup/SettingsFileTest.kt`
@@ -292,10 +428,25 @@ files: [core/src/main/java/app/iptvplayer/core/Defaults.kt, core/src/main/java/a
 
 ## Build and ship one universal Android app {#delivery}
 
+- [x] Объявить тестовую Activity в APK изолированных проверок каталога {#delivery-f17-catalog-manifest}
+  by: codex
+  from: agent
+  tech: добавлен уже используемый ui-test-manifest в uiTestImplementation; compile и два APK PASS run-qi5173nv exit0/285.292с,cleanup чистый. Новый small дошёл до реального экрана/кадров, отсутствие Activity исправлено; release не меняется, итоговые метрики отдельно FAIL.
+
 tech: Gradle includes only `core` and the universal `app-tv`; Make and GitHub Actions build, test, sign and verify that APK.
 needs: [playback, configuration]
 links: [media-lab, knowledge]
 files: [settings.gradle.kts, build.gradle.kts, core/build.gradle.kts, app-tv/build.gradle.kts, gradle.properties, gradle/**, gradlew, gradlew.bat, Makefile, tools/run-scoped-check.sh, tools/tests/test_scoped_check.py, .github/workflows/**, app-tv/src/main/AndroidManifest.xml]
+
+- [x] Объединить только задачи W2 и опубликовать epic/FERVOTV-17 {#delivery-f17-w2-merge}
+  by: codex
+  from: agent
+  tech: F20 mergef65df46, F21 mergedbd4a2c, оба --no-ff. Конфликты только PLAN/REPORT и переименования HUMAN; все архивы/evidence F19/PAT сохранены. Ancestry, ID плана, точное содержимое product/tests, Python/JSONL, markers и diff --check PASS. Push только epic; Gradle/device/приёмку не запускали, владелец повторит конвейер.
+
+- [x] Объединить задачи W1 и опубликовать epic/FERVOTV-17 {#delivery-f17-w1-merge}
+  by: codex
+  from: agent
+  tech: F19 уже в базе; F31 merge212e027 и F18 merge82b1d47 (--no-ff). Конфликты только PLAN/HUMAN/REPORT, записи сохранены. Ancestry, точное содержимое product/test, ID плана, XML, markers и diff --check проверены. Push только epic/FERVOTV-17; Gradle/device/приёмку повторяет конвейер.
 
 - [x] Assemble phone, tablet and TV support from the single `app-tv` module {#delivery-universal-app}
   tech: `settings.gradle.kts` includes `:core` and `:app-tv`; `app-tv/build.gradle.kts`; `app-tv/src/main/AndroidManifest.xml`
@@ -326,10 +477,43 @@ files: [settings.gradle.kts, build.gradle.kts, core/build.gradle.kts, app-tv/bui
 
 ## Exercise media compatibility locally {#media-lab}
 
+- [!] Найти источник медленных кадров малой ступени каталога {#media-lab-f17-frame-source}
+  by: codex
+  from: agent
+  tech: история run-x6xcy4om FAIL3/6,max913мс сохранена; новый назначенный per-frame/sampling probe run-12b4ybie установил путь Frame2 через test clock → measureAndLayoutForTest → LazyGrid/text, без import на main для этой очереди. Sampling влияет на время, исходный FAIL не принят; устранение влияния драйвера/оценка UI требуют отдельного назначения. Разбор F17-FRAME-ANALYSIS.md, A1 остаётся открыт.
+
+- [x] Измерять первый экран до проверки меню передачи {#media-lab-f21-screen-timing}
+  by: codex
+  from: agent
+  tech: REWORK P2/A2 выполнен: таймер до assertIsDisplayed; название передачи и кадры после него. Compile нового изменения BLOCKED до host-окна после F20; прежний PASS не переносится, новых процессов нет
+
+
+- [x] Показать импортированную передачу в телегиде {#media-lab-f21-guide-rework}
+  by: codex
+  from: agent
+  tech: REWORK P2/A1; guide=true, видимое Show N, phone canvas через меню без playback. Fixtures3/3 PASS run-tjz8gm_x; compile PASS run-hqj28zn3 exit0/168.5с, cleanup чистый; device не назначен
+
+
+- [x] Показать импортированную программу и измерить кадры экрана {#media-lab-f21-xmltv-rework}
+  by: codex
+  from: agent
+  tech: REWORK P2/A1; unpacked(), LiveScreen после XMLTV, видимая строка + post_import_screen_frames>0 до PASS. Scoped host run-8gskb3aq exit124/30.056с на lock до Python/Gradle;0 tests, cleanup чистый, повторов нет
+
+
+- [x] Генерировать каталоги потоком и измерять их с жёстким бюджетом {#media-lab-catalog-budget}
+  by: codex
+  from: roadmap
+  tech: FERVOTV-21; streaming M3U/gzip XMLTV, small fixture tests, isolated on-disk DB + production LibraryScreen; RAM/storage/byte/time/DB guards, search <200ms, frame <=100ms; device not run
+- [!] Подтвердить телефонные метрики больших каталогов {#media-lab-catalog-checks}
+  by: codex
+  from: roadmap
+  tech: Host закрыт назначенным REWORK:3/3 fixtures PASS, scoped compile PASS exit0/168.5с; cleanup чистый. Исторические lock-timeout сохранены в .task/F21-CHECK.md. Device BLOCKED: очередь serial-lock F20 → F21, только явная передача свободного телефона; подключение через F20, без дублей. Нужен600с/input контракт, см.HUMAN.md
+
+
 tech: Python tools generate finite fixtures and launch on-demand FFmpeg processes for continuous HTTP streams with byte-range support.
 needs: [delivery]
 links: [ingestion, playback]
-files: [tools/media-fixtures.py, tools/media-fixtures.sh, tools/media-test-server.py, tools/tests/test_media_fixtures.py, tools/tests/test_media_server.py]
+files: [tools/catalog-fixtures.py, tools/tests/test_catalog_fixtures.py, tools/media-fixtures.py, tools/media-fixtures.sh, tools/media-test-server.py, tools/tests/test_media_fixtures.py, tools/tests/test_media_server.py]
 
 - [x] Generate and probe representative finite containers, manifests, tracks and subtitles {#media-lab-fixtures}
   tech: `tools/media-fixtures.py`; `tools/tests/test_media_fixtures.py`
@@ -338,11 +522,71 @@ files: [tools/media-fixtures.py, tools/media-fixtures.sh, tools/media-test-serve
 
 ## Keep the repository map auditable {#knowledge}
 
+- [x] Сохранить доказательства и узкий следующий шаг разбора кадров {#knowledge-f17-frame-evidence}
+  by: codex
+  from: agent
+  tech: F17-FRAME-ANALYSIS.md, REPORT.md, F21-CHECK.md и только новый HUMAN содержат подтверждённые UI-затраты, ограничения привязки FrameMetrics и один конкретный следующий probe. Старый/диагностический FAIL не принят; код/пороги/APK неизменны, owned cleanup проверена, повторных запусков/публикации нет.
+
+- [x] Подготовить доработку эпики к публикации и ревью {#knowledge-f17-publish-review}
+  by: codex
+  from: agent
+  tech: scoped результаты и остаток A1 записаны в REPORT/F21-CHECK, исходные dirty и удаление HUMAN конвейером сохранены; A2 host PASS1/1, A3 docs обновлены, F21 compile/APK PASS, small device FAIL по кадрам. Подготовлены3 новых урока; публикация commit/push epic и issue to-review — по прямому назначению владельца, без merge/deploy.
+
+- [x] Обновить описание сетки эпизодов и перемещения видеотеки {#knowledge-f17-vod-docs}
+  by: codex
+  from: agent
+  tech: A3; VOD-005/012/013 и P0_P3_BACKLOG описывают сетку/список, сохранение сезона, reorder категорий/подборок/элементов и предел2000; загрузки/отдельный экран/hardware остаются открытыми. A1 не закрыт.
+
+- [x] Закрыть оставшуюся компиляцию замеров каталога на объединённой эпике {#knowledge-f21-final-host}
+  by: codex
+  from: agent
+  tech: новое назначение владельца: run-tfz1hz47 scoped compile финального CatalogPerformance + оба изолированных APK PASS,exit0/419.658с,deadline720с,cleanup чистый. Предыдущие lock-BLOCKED и ошибочная поздняя настройка debug signing run-_j0usrki exit1/35.738с остаются историей. Device/PAT этим не закрываются.
+
+- [x] Проверить полный дифф видеотеки, справки, фоновых задач и общей приёмки перед слиянием {#knowledge-f17-final-review}
+  by: codex
+  from: agent
+  tech: epic fcb1858; общая база с main198db43, main c5d0698 содержит ещё два docs-коммита. Дифф эпики37 файлов; сравнение концов веток52, main-only документы не удалены эпикой. diff --check PASS; merge-tree main/epic exit0 без конфликтов, ветки/index/worktree не слиты. Нужны доработки: финальная compile/device-проверка F21 открыта, общий статус перекрывает шапки экранов, VOD spec/backlog устарели. PAT остаётся владельцу в F31-CHECK.md; новых Gradle/ADB/массовых проверок, commit/push/merge нет.
+
+- [x] Отделить блокеры F20 от унаследованных передач {#knowledge-f20-human-archive}
+  by: codex
+  from: agent
+
+- [x] Передать завершённое host-окно F21 задаче F20 {#knowledge-f21-host-handoff}
+  by: codex
+  from: agent
+
+
+- [x] Закрепить очередь передачи телефона от F20 к F21 {#knowledge-f21-device-handoff}
+  by: codex
+  from: agent
+
+
+- [x] Отделить текущие блокеры F21 от унаследованных поручений {#knowledge-f21-handoff}
+  by: codex
+  from: agent
+  tech: сохранить исходный HUMAN из базы5728f07 отдельным архивом; старые проверки не запускать, PAT остаётся в F31
+
+
+- [x] Сохранить поручение отозвать раскрытый ключ до подтверждения владельца {#knowledge-f31-pat-handoff}
+  by: codex
+  from: agent
+
 kind: knowledge
 tech: component boundaries and status rules are defined in `AGENTS.md` and `CLAUDE.md`; supporting specifications and acceptance records live under `docs`.
 links: [delivery, experience, playback]
-files: [PLAN.md, AGENTS.md, CLAUDE.md, README.md, docs/**, .task/HUMAN.md, .task/REPORT.md]
+files: [PLAN.md, AGENTS.md, CLAUDE.md, README.md, docs/**, .task/HUMAN.md, .task/REPORT.md, .task/F17-FRAME-ANALYSIS.md, .task/LESSONS-NEW.md, .task/F17-HUMAN-HISTORY.md, .task/F19-CHECK.md, .task/F31-CHECK.md, .task/HUMAN-ARCHIVE.md, .task/F20-PHONE-CHECK.md, .task/F20-PHONE-RESULTS.jsonl, .task/F21-CHECK.md, .task/F21-INHERITED-HUMAN.md]
 
+
+
+- [x] Отделить текущие остатки F17 от истории передач F10 {#knowledge-f17-human-triage}
+  by: codex
+  from: agent
+  tech: исходный HUMAN5728f076 побайтно сохранён в .task/F17-HUMAN-HISTORY.md; текущий F19 host закрыт5/5, PAT открыт только в F31-CHECK.md. Финализация ждёт завершения и чистых ревью F20/F21; W2/accept/final-review/master не запускались
+
+- [x] Сохранить открытые передачи эпики при доработке справки {#knowledge-f19-human-handoff}
+  by: codex
+  from: agent
+  tech: .task/HUMAN.md из базы 198db43; текущий статус F19 отдельно, PAT не копировать
 
 - [x] Сохранить передачи эпики и убрать закрытые блокеры F12 {#knowledge-f12-human-handoff}
   by: codex
@@ -440,6 +684,36 @@ files: [PLAN.md, AGENTS.md, CLAUDE.md, README.md, docs/**, .task/HUMAN.md, .task
   tech: merge8951731 (F16@6759bc2), merge990149b (F15@f450813), оба --no-ff; объединены PLAN и отчёты, кодовых конфликтов нет; ancestry/содержимое тестов/сохранность записей/маркеры/diff PASS; новые тесты не запускались
 
 ## decisions
+
+- 2026-11-30: Арбитр назначил следующий единственный small с per-frame/phase/sampling probe. Добавить opt-in catalogDiagnostics только для small/phone, чтобы sampling не изменял обычные performance-запуски; все прежние кадры и assertions сохраняются. Собирать только изменённый instrumentation APK; production исправления, большие ступени и дополнительные small не разрешены. После одного запуска — owned cleanup, evidence, commit/push и issue to-review по прямому назначению владельца.
+
+- 2026-11-30: FrameMetrics отчёт сохраняет только общий максимум/счётчики от регистрации listener перед импортом до конца deep-page; фаз/времени каждого кадра нет. Для одного разрешённого диагностического small использовать неизменённый daef150 APK с внешней Perfetto/gfxinfo трассой: это не исключает кадры, не прогревает маршрут и не меняет assertions. Старый FAIL не принимается независимо от результата диагностики.
+
+- 2026-11-30: Первый phone/small F21 обнаружил отсутствие ComponentActivity в uiTest manifest до выполнения measure(). Добавить существующий ui-test-manifest в uiTestImplementation, не менять release/пороги/production. После отдельного восстановления private override и уборки повторить только small на новом APK; ранее принятый A2 host-тест неизменён и не повторяется.
+
+- 2026-11-30: Новое назначение A2/A3 выполняется в эпике после удаления worktree F31. Общий статус получает собственное место под содержимым вместо наложения; совместную геометрию и сохранение фокуса проверяет один тест настоящего SettingsScreen в том же контейнере. A1/метрики/PAT остаются открытыми, повтор исчерпанного host-назначения F21 запрещён; новые проверки только по доступному lock в назначенном scope.
+
+- 2026-11-30: Новое назначение разрешает merge/push W2 F17 строго feature/FERVOTV-20 и feature/FERVOTV-21 после ancestry. Перед merge сохранить существующие изменения разбора HUMAN/F19, включая удалённый текущий HUMAN и полный архив. Прежний запрет merge W2 относится к прошлому ходу; новая работа не разрешает финализацию/приёмку/master и другие feature-ветки.
+
+- 2026-11-30: Арбитр разрешил только разбор HUMAN F17 и один scoped host-прогон F19 на epic5728f076 (compileDebugKotlin + SettingHelpUiTest, deadline720, ожидание общего lock до30с, без повторов timeout/OOM). Product/tests не менять. Историю F10/F11–F16 хранить отдельно; PAT открыт централизованно в F31. Финализация ждёт завершения и чистых ревью F20/F21; W2/accept/final-review/master не запускать.
+
+- 2026-11-30: W1 FERVOTV-17 принимает строго feature/FERVOTV-19, feature/FERVOTV-31, feature/FERVOTV-18 после merge-base --is-ancestor. F19 уже влита; F31 и F18 вливаются последовательно с --no-ff. F20/F21 и остальные ветки исключены; публикация только epic/FERVOTV-17.
+
+- 2026-11-30: Установленный ScrollableNode Compose 1.7.6 принимает только PageUp/PageDown; FERVOTV-19 локально обрабатывает D-pad ↑/↓ в справке, границы оставляют обычный переход фокуса. Финальный прогон передан арбитру после lock-timeout.
+
+- 2026-11-30: FERVOTV-19 rework проверяет чтение справки PLAYER до нижней границы настоящими D-pad событиями; прежние передачи HUMAN восстанавливаются из базы без объявления их закрытыми.
+
+- 2026-11-30: FERVOTV-19 добавляет справочную строку в существующие группы и прокручиваемое пояснение через штатный AlertDialog; рекомендуемые значения читаются из Settings(), справка не вызывает onChange.
+
+- 2026-11-30: Explicit arbitration authorizes one bounded host run for FERVOTV-31 after the prior lock timeout. Close only the host-run handoff on success; keep PAT revocation pending owner confirmation.
+
+- 2026-11-30: Latest FERVOTV-31 review reports no new product defects; PAT revocation remains with the GitHub owner, and the blocked host run requires arbitration. Historical F10 dismissals do not close these actions.
+
+- 2026-11-30: FERVOTV-31 re-review restores the unresolved PAT revocation action in HUMAN.md; retain it until the GitHub owner confirms revocation. No product changes or automatic repeat of the blocked host run.
+
+- 2026-11-30: Rework FERVOTV-31 fixes HTTP cancellation through Http.kt and Xtream helpers as required by both reviews; propagate an optional Job only for library imports. Serialize shell refreshes instead of dropping a new source, discard obsolete results. Offline uses a neutral message for manual and scheduled modes.
+
+- 2026-11-30: FERVOTV-31 reuses LibraryState counts with indeterminate progress because streaming producers have no total; shell owns presentation and offline scheduling, without changing sibling screens.
 
 - 2026-11-30: По прямому назначению пользователя сохранить проверенные device-исправления локальным коммитом. Исходные dirty-записи PLAN от предыдущей проверки остаются вне коммита; .task/.gradle отчёты и логи сохраняются локально. Push и конвейерные гейты не запускать.
 
@@ -632,3 +906,57 @@ files: [PLAN.md, AGENTS.md, CLAUDE.md, README.md, docs/**, .task/HUMAN.md, .task
 - 2026-11-29: FERVOTV-14 хранит только явные M3U tvg-quality/tvg-country (trim, пустое = null), без вывода из имени/URL. В модели и БД пути нет: добавить nullable quality/country и миграцию 7→8; Repository/LiveScreen не менять.
 
 - 2026-11-29: Rework FERVOTV-14 ограничивает группу меток одной третью остатка ширины после логотипа/номера/значков; название сохраняет две трети даже в мини-гиде 280 dp. Экспорт 8.json получить через KSP.
+
+- 2026-11-30: FERVOTV-18 переиспользует ReorderMode и Repository API без изменения общего контракта. Черновик элементов ограничен MAX_REORDER_CHANNELS, большие списки отклоняются без усечения. Вид эпизодов и выбранный сезон — отдельные ключи в существующих settings preferences (UiFixtures уже восстанавливает это хранилище), отдельно от SeriesView (порядок/hidden); каталог остаётся Paging.
+
+- 2026-11-30: Rework FERVOTV-18 A0/P1: обычный OK на странице сериала обрабатывают собственные clickable кнопок/эпизодов; общий remoteKeys(handleOk=false) сохраняет Menu/долгий OK эпизода. Общий Input.kt и соседние задачи не меняются.
+
+- 2026-11-30: Арбитр назначил FERVOTV-18 один дополнительный host-проход после лёгкого preflight до12мин; product/tests/shared core не менять, commit/push/review/ADB запрещены. Предел reorder2000 и отказ целиком остаются документированным ограничением; paged reorder API не назначается.
+
+- 2026-11-30: F18: назначена первая доработка четырёх FAIL run-7u2r77ec. Сначала исправляются подтверждённые разрывы синхронизации/видимости тестов; product менять только при доказанной необходимости. Один scoped проход четырёх методов, без narrow remote. Baseline dirty отчётов/LESSONS сохраняется отдельно от нового коммита.
+
+- 2026-11-30: F18 P2/A2: исправить только драйвер двух оставшихся UI-сценариев; ленивое меню прокручивать контейнером, Back доставлять Dialog. Product/shared API не менять, ранее PASS не повторять.
+
+- 2026-11-30: F18 новый REWORK: один новый ограниченный диагностический проход двух остающихся сценариев с отметками этапов. Открытие Shelf проверяется пультовым Menu, Back адресуется dispatcher ComponentDialog; причина прежнего OOM пока не установлена, heap/лимиты не повышать.
+
+- 2026-11-30: F18 новое REWORK/HUMAN: назначенная файловая диагностика двух методов раздельно, без изменения heap. Новый timeout/OOM останавливает всю нагрузку; baseline dirty сохраняется отдельно.
+
+- 2026-11-30: F18 новый REWORK: журнал диагностируемого теста очищается на старте. Повторное меню Alpha разбивается на ожидание/прокрутку/UI OnLongClick с файловыми отметками; исходные assertions и product не меняются.
+
+- 2026-11-30: Уточнение арбитра: второго запуска не назначено, текущую нагрузку не повторять. HUMAN содержит только фактически открытый результат финального Save, без старых поручений на новое назначение. Второе уведомление process-slow — событие серии ревью, не два новых timeout; problems/advice сохранить локально, внешний отчёт не отправлять.
+
+- 2026-11-30: Новый запрос доработки F18 по REWORK назначает проверку единственного оставшегося метода после уже внесённого assertIsDisplayed. Предыдущие runner завершены; один текущий scoped запуск, без product/test изменений.
+
+- 2026-11-30: Финальная целевая проверка F18 на f291125 PASS: compile+1 test,0 skip, exit0/59.380s, cleanup чистый (run-l9cj1597). Последний Save принят; диагностические задачи закрыты актуальным результатом, исторические FAIL не переписаны. HUMAN больше не содержит открытых поручений; единого5/5/device PASS не заявлять.
+
+## decisions
+
+- FERVOTV-20: расширять только три разрешённых androidTest-файла; PLAN и task-отчёты сопровождают работу. ADB devices пуст: phone/forced-TV остаются BLOCKED, выполняется compile androidTest без запуска эмулятора. Для проверки реальной сессии тест читает private currentPlayer через reflection, production API не меняется.
+
+- FERVOTV-20: по уточнению арбитра перенести унаследованную часть HUMAN побайтно в .task/HUMAN-ARCHIVE.md; активный HUMAN содержит только три новых блокера F20. Старые результаты остаются историей. Поручение по PAT централизовано в F31, подтверждения исполнения нет; настройки/секреты и human-done не трогать.
+
+- FERVOTV-20 REWORK: A1 исправляется аппаратным Back в TV-сценариях (после ошибки первый Back скрывает panel, второй закрывает плеер). A2: использовать существующий FileProvider .uitest cache/updates и ActivityMonitor для возврата синтетического URI в настоящий OpenDocument launcher; production/provider/manifest не менять. Это проверка UI-контракта импорта, а не внешнего системного picker. Новый REWORK назначает один ограниченный compile androidTest; ADB перепроверен, список пуст. Исходное удаление LESSONS-NEW конвейером не включать в коммит.
+
+- FERVOTV-20 REWORK-2: ожидание URI import должно включать настройки, очищенный пароль источника и passwordMissing вместе с history/library; порядок Repository.restore не менять. Выполнить один compile androidTest; ADB пуст, device-метод остаётся BLOCKED.
+
+- FERVOTV-20: владелец подключил телефон и назначил продолжение. Один compile+assemble обоих .uitest APK текущего head, затем методы по одному с явным serial и locks. Исходные удаления HUMAN/LESSONS-NEW принадлежат конвейеру; старый HUMAN не восстанавливать автоматически. Только новые остатки после проверки.
+
+- FERVOTV-20 phone: URI touch PASS; forced-TV rail RequestFocus не удержан; каталогный selector совпадает с быстрым Continue; EPG hit может находиться ниже viewport; history Back может закрыть клавиатуру. Исправлять только тестовые helpers/селекторы/scroll. Background ActivityScenario остановилась на PAUSED: заменить принудительное CREATED реальным moveTaskToBack/возвратом task, сохранить проверки pause/позиции/rotation. Сохранять исходную матрицу 6fc7097, повторять только затронутые методы на новой тестовой голове.
+
+- FERVOTV-20 device: focus-wait исправил forced-TV URI и history/favorite menu; поиск должен открывать TV SearchField pill и завершать ввод IME Search до проверки Back. Изменяются только search/hidden сценарии, остальные уже пройденные ветки не повторяются.
+
+- FERVOTV-20 background: реальный moveTaskToBack достиг pause, но возврат через Instrumentation.startActivitySync уничтожил ActivityScenario Activity (NPE, run-iwl4w827). Возвращать task обычным startActivity с копией исходного intent и REORDER_TO_FRONT/SINGLE_TOP, без создания новой Activity; сохранить assertSame.
+
+- FERVOTV-21: целевой EPG — 300 000 000 байт распакованного XML по EPG-003 (12-epg.md); противоречие с 90-roadmap.md сохраняем в отчёте. Каждая ступень запускается отдельно, следующая требует PASS предыдущей; вход/БД/время/RAM/storage ограничены. Production и общий runner не меняются.
+
+- FERVOTV-21, уточнение арбитра: HUMAN содержит только текущие блокеры F21; унаследованные поручения сохраняются побайтно в .task/F21-INHERITED-HUMAN.md и не назначаются повторно. Отзыв PAT остаётся открытым в F31. Новые проверки после timeout не назначены; решение о XML300МБ уже принято по EPG-003 и само по себе не блокирует F21.
+
+- FERVOTV-21 REWORK: XMLTV содержит live-каналы, поэтому после импорта показываем LiveScreen с отключённым preview; VOD-ступени сохраняют LibraryScreen. PASS требует кадров после появления реального экрана, gzip проходит через общий unpacked(); ресурсные пороги и isolation не меняются.
+
+- FERVOTV-21 второй REWORK: XMLTV открывает guide=true; в phone portrait canvas проверяем через длинное нажатие на ячейку передачи и название её меню, в forced-TV — название в GuideDetails. Глобальная ориентация и production не меняются; назначение арбитра разрешает host-проход только после свободного nonblocking preflight.
+
+- FERVOTV-21, назначение арбитра: SDK adb devices -l пуст по проверке арбитра; подключение уже передано владельцу через F20. Не дублировать запрос; serial-lock порядок F20 → F21, нагрузка F21 только после явной передачи свободного телефона. Host закрыт ранее и не повторяется.
+
+- FERVOTV-21, передача host-окна: завершённый run-hqj28zn3 exit0/168.5с с чистым cleanup освобождает host-lock штатным выходом runner; новых нагрузок F21 не запускать. Следующее окно — один compileUiTestAndroidTestKotlin финального HEAD F20; чужие процессы не трогать. Device остаётся F20 → F21.
+
+- FERVOTV-21 REWORK P2/A2: first_screen_ms заканчивается на видимой строке первого экрана. Долгое нажатие, название передачи и ожидание frame callback остаются обязательными проверками после замера. Новая host-нагрузка не назначается до передачи окна обратно от F20; прежний compile PASS не переносить на изменённый HEAD.
