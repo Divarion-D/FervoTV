@@ -1,3 +1,47 @@
+# FERVOTV-28 — архитектурный A1: граница владения Repository
+
+**BLOCKED по контракту волны, A1 не снят. Production-код текущей ветки не менялся в этом ходе.** Подготовлен и проверен конкретный patch для владельца Repository/арбитра; он сохранён в F28-REPOSITORY-EPG.patch и НЕ применён в итоговом HEAD. Существующее рабочее поведение таймера и shift updates предыдущего раунда сохранено, но PlayerSession пока знает формат настроек.
+
+## Основание
+Прочитаны новые REWORK.md обоих ревьюеров, TASK.md, git log и diff ветки от epic/FERVOTV-22. Обычное ревью: 0 проблем. Архитектурный A1: PlayerSession читает ключ epgShift мимо Repository; требуется перенести реакцию на сдвиг к владельцу настроек. До работы HEAD aaaf024bc905964ab90ce725e8693e3e43aa7690, merge-base 3901370ff3d9d94381b604830a45de185f2a0f7b.
+
+В Repository нет готового реактивного settings/epgShift-контракта. Проверен scope соседней FERVOTV-27 (TASK.md:10–21): Repository.kt принадлежит ей в той же волне. TASK F28 прямо говорит: «Не менять файлы соседних задач той же волны. Если общий контракт отсутствует, записать конкретный блокер; не обходить очередь». Поэтому готовая правка Repository не включена в production ветки F28. Оставить собственную половину diff без Repository означало бы вернуть уже исправленный stale-shift дефект; весь согласованный кандидат сохранён patch-файлом, а временные изменения четырёх исходников возвращены к HEAD.
+
+## Конкретное исправление для владельца
+F28-REPOSITORY-EPG.patch — zero-context patch (для применения нужен git apply --unidiff-zero); содержит только Repository.kt, Playback.kt, LiveScreen.kt и PlayerSessionTest.kt:
+- Repository.airing сам наблюдает settingsPrefs и epgShift, distinctUntilChanged/flatMapLatest заново открывают store.airing; до новых данных выдаётся unknown EPG, при отмене снимается listener.
+- PlayerSession получает только Flow<Programme?> и продолжает собирать его в собственном scope после ухода экрана. Ни SharedPreferences, ни имя файла settings, ни epgShift плееру больше не нужны.
+- LiveScreen передаёт один поток Repository.airing; доступа к storage там нет.
+- Regression использует настоящие Repository + in-memory Room + короткий EPG. Один поток создаётся заранее, экранный scope отменяется, затем меняется repo.settings.epgShift. Проверяются новая передача, её stop, сохранение уже включённого deadline и повторное включение таймера по новому stop. Настройки восстанавливаются, собственная БД закрывается.
+- Два прежних programmeObservation-теста адаптированы к Flow-контракту и подтверждают screen exit/channel change/close/release.
+
+## Проверка кандидата (не итогового HEAD без patch)
+Один bounded runner, deadline720, общий /tmp/fervotv-p0p3-host.lock. Команда:
+```sh
+bash tools/run-scoped-check.sh --kind host --deadline 720 --filter 'app.iptvplayer.core.player.PlayerSessionTest.programmeObservation*' -- bash /tmp/fervotv28-check.sh :core:compileDebugKotlin :app-tv:compileDebugKotlin :core:testDebugUnitTest --tests 'app.iptvplayer.core.player.PlayerSessionTest.programmeObservation*'
+```
+
+/tmp/fervotv28-check.sh: Gradle --offline --no-daemon --max-workers=1 -Pkotlin.compiler.execution.strategy=in-process --console=plain -I /tmp/fervo-robolectric-offline.init.gradle. JAVA_HOME=/home/divarion_d/.local/share/jdk-17, ANDROID_HOME=/home/divarion_d/Android/Sdk, GRADLE_USER_HOME=$PWD/.gradle/user-home, JAVA_TOOL_OPTIONS=-Duser.home=$PWD/.gradle/java-home. Init использует готовые SDK основного checkout build/robolectric-sdk. Heap Gradle1g/core256m и один fork сохранены.
+
+- Runner HEAD `aaaf024bc905964ab90ce725e8693e3e43aa7690` + кандидат из F28-REPOSITORY-EPG.patch.
+- Exit **0**, elapsed **161.96s**. Kotlin core/app-tv кандидата PASS.
+- JUnit кандидата: **3 PASS, 0 skip**, failures0, errors0; 5.884s.
+- JUnit: core/build/test-results/testDebugUnitTest/TEST-app.iptvplayer.core.player.PlayerSessionTest.xml.
+- Evidence: .gradle/scoped-check/run-m7meuvf7/result.json, output.log.
+- Cleanup: live_descendants=[], cleanup_errors=[]; exit получен, собственных Gradle/test/серверов/instrumentation нет.
+- После целевого PASS дополнительных тестов нет. Приёмка итогового production HEAD не повышается результатом неприменённого patch.
+
+## Действие арбитра
+Назначить владельцу FERVOTV-27 введение реактивного EPG-контракта Repository либо явно передать владение для этой доработки; затем применить согласованный patch через правильную очередь. A1 остаётся открытым до такого назначения/применения. Нужен контракт волны, не решение владельца аккаунта и не повторный UI-прогон эпики22. Новый пункт добавлен в HUMAN.md отдельно от старых закрытых запросов.
+
+HUMAN.md уже был dirty после разбора арбитра до начала этого хода. Его прежний текст сохранён; добавлен только новый блокер. Файл не включается в этот коммит, чтобы не коммитить чужую baseline-правку; новый запрос также целиком отражён в этом версионируемом отчёте. Старые W3/API25 и PlayerSettingsUiTest не менялись и не запускались.
+
+ExternalPlayerTest/прочие принятые таймерные методы не повторялись: код/контракт внешнего плеера не менялся. Полный suite, release gate, FFmpeg, эмуляторы, ADB, ожидание реальных таймеров, phone touch/forced-TV и physical TV пропущены по TASK.md.
+
+---
+
+История предыдущего раунда сохранена без изменений:
+
 # FERVOTV-28 — повторное архитектурное ревью: изменение сдвига EPG
 
 Результат: A2 исправлен. Kotlin core/app-tv PASS; три затронутых programmeObservation-теста PASS, 0 skip. Это host-проверка, не физический TV и не UI-прогон эпики22.
