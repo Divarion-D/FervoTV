@@ -1,3 +1,15 @@
+# FERVOTV-23: исправление замечаний P2 / A2 о передаче оставшихся действий
+
+Все три пункта из удалённого конвейером файла перенесены в постоянный раздел ниже; ссылки FERVOTV-23 обновлены. Это исправление документации: production и тесты не менялись, Gradle/ADB не запускались согласно «Пропустить → тесты неизменённой функции». Последний host-результат остаётся 8 PASS / 0 skip с compile core, evidence приведены далее. Аппаратная приёмка остаётся открытой.
+
+## Оставшиеся действия FERVOTV-23
+
+- Расширить file ownership следующей задачи на `core/src/main/java/app/iptvplayer/core/player/Playback.kt` и `app-tv/src/main/java/app/iptvplayer/MainActivity.kt`: текущий PlaybackConfig не содержит audio-output/tunneling policy, а менять эти файлы FERVOTV-23 запрещено. Нужна передача явного выбора Auto/Stereo из settings в engine; сейчас действует безопасная автоматическая policy без нового переключателя.
+- Отдельно согласовать tunneling API и его конфликт с PCM AudioProcessors, runtime offset, speed и DSP; сейчас tunneling оставлен выключенным. Media3 умеет capability gating, но переключатель без общего контракта и однократного runtime fallback был бы фиктивным.
+- На manual gate проверить реальные HDMI/ARC/Bluetooth маршруты, passthrough и задержки на TV/ресивере. Host-тесты этого не подтверждают; устройство/DRM обходы не добавлены. Если нет поддерживаемой стереодорожки, автоматического downmix нет: сохраняется ошибка вывода.
+
+---
+
 # FERVOTV-23: исправление AI-ревью A1
 
 A1 исправлен: Media3 supportsFormat использует внутренний static query и не вызывает переопределённый getDecoderInfos. PolicyVideoRenderer теперь передаёт один format-aware policySelector в оба пути. Фильтр применяется также к альтернативным MIME и secure/tunneling queries без изменения их флагов. canReuseCodec guard сохранён.
@@ -27,9 +39,9 @@ Init-script оставляет Robolectric offline с dependency.dir=/mnt/FILES/
 
 Итого 8 PASS / 0 fail / 0 skip, core Kotlin compiled. В каждой evidence-папке output.log, result.json и сохранённый TEST-*.xml. На всех исходах live_descendants=[], cleanup_errors=[]; все runner завершены. Собственных Gradle/test/instrumentation/серверов не осталось.
 
-Первый rework-запуск run-77bmdmma: core compile PASS, затем offline dependency resolution FAILED до тестов, exit1/81.995s/0tests; недостающие штатные AAR загружены при следующем запуске без --offline. Это не timeout/OOM; лимиты памяти не менялись. Прежний lock timeout предыдущего хода остаётся в историческом отчёте ниже, текущий host blocker снят из HUMAN.md.
+Первый rework-запуск run-77bmdmma: core compile PASS, затем offline dependency resolution FAILED до тестов, exit1/81.995s/0tests; недостающие штатные AAR загружены при следующем запуске без --offline. Это не timeout/OOM; лимиты памяти не менялись. Прежний lock timeout предыдущего хода остаётся в историческом отчёте ниже, текущий host blocker снят; подтверждённые результаты приведены выше.
 
-Остатки прежнего scope сохранены в HUMAN.md: явный выбор Auto/Stereo и tunneling требуют контракта в файлах вне ownership. Phone touch/forced-TV, physical TV, HDMI/ARC/Bluetooth/passthrough/реальные задержки: NOT VERIFIED, device-прогоны пропущены по TASK. Full suite, release gate, FFmpeg rebuild, реальные DRM серверы не запускались.
+Остатки прежнего scope перечислены в разделе «Оставшиеся действия FERVOTV-23» этого отчёта: явный выбор Auto/Stereo и tunneling требуют контракта в файлах вне ownership. Phone touch/forced-TV, physical TV, HDMI/ARC/Bluetooth/passthrough/реальные задержки: NOT VERIFIED, device-прогоны пропущены по TASK. Full suite, release gate, FFmpeg rebuild, реальные DRM серверы не запускались.
 
 ---
 
@@ -46,7 +58,7 @@ Init-script оставляет Robolectric offline с dependency.dir=/mnt/FILES/
 - DecoderPolicy.kt, DecoderPolicyTest.kt: fixtures HD/UHD/unknown dimensions, PCM/DSP/default, output retry/DRM и host сценарий сохранения VOD позиции/паузы/speed/offset при PCM reprepare.
 - ExoRecoveryTest.hardwareDecoderInitFailureRetriesSoftwareOnlyOnce: guards отсутствующего FFmpeg и DRM.
 
-Остаток в HUMAN.md: общий PlaybackConfig в Playback.kt и MainActivity вне file ownership; явный выбор Auto/Stereo из settings и tunneling не подключены. Model/Repository/persistence не менялись. Tunneling выключен, нового switch нет. Другие video extensions здесь не добавляются (используется MediaCodecVideoRenderer); FFmpeg audio mode сохраняется.
+Остаток перечислен в разделе «Оставшиеся действия FERVOTV-23» этого отчёта: общий PlaybackConfig в Playback.kt и MainActivity вне file ownership; явный выбор Auto/Stereo из settings и tunneling не подключены. Model/Repository/persistence не менялись. Tunneling выключен, нового switch нет. Другие video extensions здесь не добавляются (используется MediaCodecVideoRenderer); FFmpeg audio mode сохраняется.
 
 ## Проверки
 
