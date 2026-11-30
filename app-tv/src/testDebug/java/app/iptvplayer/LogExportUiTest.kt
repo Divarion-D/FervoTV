@@ -4,6 +4,7 @@ import android.app.Activity
 import android.content.ContentProvider
 import android.content.ContentValues
 import android.content.Intent
+import android.content.pm.ProviderInfo
 import android.net.Uri
 import android.os.ParcelFileDescriptor
 import android.view.View
@@ -46,6 +47,7 @@ class LogExportUiTest {
     private val uri = Uri.parse("content://log-export-test/document/42")
     private lateinit var target: File
     private var writes = 0
+    private var deniedWrite = false
 
     private fun startPlayer(denied: Boolean = false): PlayerSession {
         target = File(compose.activity.cacheDir, "chosen-log.txt").apply { writeText("staleSentinel".repeat(500)) }
@@ -57,11 +59,16 @@ class LogExportUiTest {
             override fun update(uri: Uri, values: ContentValues?, selection: String?, args: Array<out String>?) = 0
             override fun delete(uri: Uri, selection: String?, args: Array<out String>?) = 0
             override fun openFile(uri: Uri, mode: String): ParcelFileDescriptor {
-                if (denied) throw SecurityException("grantSentinel")
+                if (denied) {
+                    deniedWrite = true
+                    throw SecurityException("grantSentinel")
+                }
                 assertEquals("wt", mode)
                 writes++
                 return ParcelFileDescriptor.open(target, ParcelFileDescriptor.MODE_WRITE_ONLY or ParcelFileDescriptor.MODE_TRUNCATE)
             }
+        }.apply {
+            attachInfo(compose.activity, ProviderInfo().apply { authority = "log-export-test" })
         })
         ShadowToast.reset()
         val player = PlayerSession { engine }
@@ -102,7 +109,7 @@ class LogExportUiTest {
 
     @Test fun selectedDocumentReceivesMaskedLogAndSuccessMessage() {
         val player = startPlayer()
-        PlaybackLog(compose.activity).recordCrash(IllegalStateException("failed https://userSentinel:passSentinel@example.test/live/keySentinel?token=querySentinel\nUser-Agent: agentSentinel\nReferer: refSentinel"))
+        PlaybackLog(compose.activity).recordCrash(IllegalStateException("failed https://userSentinel:passSentinel@example.test/live/keySentinel?token=querySentinel\nUser-Agent: agentSentinel\nReferer: refSentinel\n{\"password\":\"jsonPassSentinel with spaces\"}"))
         launchPicker()
         deliverResult(Activity.RESULT_OK, Intent().setData(uri).addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION))
         compose.waitUntil(5_000) { ShadowToast.getTextOfLatestToast() != null }
@@ -130,6 +137,7 @@ class LogExportUiTest {
         deliverResult(Activity.RESULT_OK, Intent().setData(uri))
         compose.waitUntil(5_000) { ShadowToast.getTextOfLatestToast() != null }
         assertEquals(compose.activity.getString(R.string.log_export_failed), ShadowToast.getTextOfLatestToast())
+        assertTrue(deniedWrite)
         assertEquals(0, writes)
         assertPlayback(player)
     }

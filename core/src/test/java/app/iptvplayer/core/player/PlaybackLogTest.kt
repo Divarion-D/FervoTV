@@ -98,4 +98,32 @@ class PlaybackLogTest {
         }
     }
 
+    @Test
+    fun quotedJsonCredentialsAreMaskedInNewAndLegacyExports() {
+        val ctx = RuntimeEnvironment.getApplication() as Context
+        val log = PlaybackLog(ctx)
+        val source = java.io.File(ctx.filesDir, "playback-errors.log")
+        val target = java.io.File(ctx.cacheDir, "json-export.txt")
+        val payload = """{"password":"secret","username":"userSentinel with spaces","access_token":"escaped\"quoteSentinel","token":"slash\\tokenSentinel","code":503}"""
+        try {
+            log.recordCrash(IllegalStateException(payload))
+            val stored = source.readText()
+            assertFalse(stored.contains("Sentinel"))
+            assertFalse(stored.contains("\"secret\""))
+            assertTrue(stored.contains("IllegalStateException"))
+            assertTrue(stored.contains("PlaybackLogTest"))
+            for (legacy in listOf(false, true)) {
+                if (legacy) source.writeText("legacy crash\n$payload")
+                assertTrue(log.export(target))
+                for (text in listOf(log.read(), target.readText())) {
+                    assertFalse(text.contains("Sentinel"))
+                    assertFalse(text.contains("\"secret\""))
+                    assertTrue(text.contains("\"code\":503"))
+                }
+            }
+        } finally {
+            target.delete()
+        }
+    }
+
 }

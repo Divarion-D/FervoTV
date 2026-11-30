@@ -32,7 +32,7 @@ fun redactStreamUrl(url: String): String = runCatching {
 private fun redactLogText(text: String): String = text
     .replace(Regex("""(?im)\b(user-agent|referer|authorization|cookie)["']?\s*[:=][^\r\n]*""")) { "${it.groupValues[1]}: ***" }
     .replace(Regex("(?i)https?://[^\\s]+")) { redactStreamUrl(it.value) }
-    .replace(Regex("(?i)\\b(username|password|access_token|token)\\s*[:=]\\s*[^\\s,;}&]+")) { "${it.groupValues[1]}=***" }
+    .replace(Regex("""(?i)\b(username|password|access_token|token)["']?\s*[:=]\s*(?:"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|[^\s,;}&]+)""")) { "${it.groupValues[1]}=***" }
 
 /** Small persistent playback log for PLR-025. It deliberately stores no credentials. */
 class PlaybackLog(private val context: Context) {
