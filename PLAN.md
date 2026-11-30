@@ -413,10 +413,10 @@ needs: [playback, configuration]
 links: [media-lab, knowledge]
 files: [settings.gradle.kts, build.gradle.kts, core/build.gradle.kts, app-tv/build.gradle.kts, gradle.properties, gradle/**, gradlew, gradlew.bat, Makefile, tools/run-scoped-check.sh, tools/tests/test_scoped_check.py, .github/workflows/**, app-tv/src/main/AndroidManifest.xml]
 
-- [~] Объединить только задачи W2 и опубликовать epic/FERVOTV-17 {#delivery-f17-w2-merge}
+- [x] Объединить только задачи W2 и опубликовать epic/FERVOTV-17 {#delivery-f17-w2-merge}
   by: codex
   from: agent
-  tech: ancestry F20/F21; последовательные --no-ff, сохранить evidence F19/HUMAN; push только epic, приёмку повторит владелец
+  tech: F20 mergef65df46, F21 mergedbd4a2c, оба --no-ff. Конфликты только PLAN/REPORT и переименования HUMAN; все архивы/evidence F19/PAT сохранены. Ancestry, ID плана, точное содержимое product/tests, Python/JSONL, markers и diff --check PASS. Push только epic; Gradle/device/приёмку не запускали, владелец повторит конвейер.
 
 - [x] Объединить задачи W1 и опубликовать epic/FERVOTV-17 {#delivery-f17-w1-merge}
   by: codex
