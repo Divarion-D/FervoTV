@@ -22,8 +22,8 @@ fun parseM3u(text: String, baseUrl: String? = null): List<Channel> =
 fun parseM3u(reader: Reader, baseUrl: String? = null, onEpgUrls: (List<String>) -> Unit = {}, onChannel: (Channel) -> Unit) =
     parseM3uEntries(reader, baseUrl, onEpgUrls) { onChannel(it.channel) }
 
-/** An entry of the playlist: its fields as a [Channel] and its `type` / `tvg-type` attribute (SRC-010: film, series). */
-class M3uEntry(val channel: Channel, val type: String?)
+/** Provider metadata beside the channel; radio is explicit, never inferred from missing video frames. */
+class M3uEntry(val channel: Channel, val type: String?, val radio: Boolean = false)
 
 /** [parseM3u] with each entry's type, to sort live channels from films and episodes. */
 fun parseM3uEntries(reader: Reader, baseUrl: String? = null, onEpgUrls: (List<String>) -> Unit = {}, onEntry: (M3uEntry) -> Unit) {
@@ -94,7 +94,9 @@ private fun toEntry(info: String?, extGroup: String?, url: String, baseUrl: Stri
         quality = attrs["tvg-quality"]?.trim()?.ifBlank { null },
         country = attrs["tvg-country"]?.trim()?.ifBlank { null },
     )
-    return M3uEntry(channel, (attrs["type"] ?: attrs["tvg-type"])?.ifBlank { null })
+    val type = (attrs["type"] ?: attrs["tvg-type"])?.ifBlank { null }
+    val radio = attrs["radio"]?.trim()?.lowercase() in setOf("true", "1") || type?.trim()?.equals("radio", ignoreCase = true) == true
+    return M3uEntry(channel, type, radio)
 }
 
 private val INLINE_CLEAR_KEY = Regex("^([0-9a-fA-F]{32}):([0-9a-fA-F]{32})$")

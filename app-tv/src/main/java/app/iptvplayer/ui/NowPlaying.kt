@@ -5,11 +5,12 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -26,6 +27,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.platform.testTag
+import app.iptvplayer.core.model.CornerPosition
+import app.iptvplayer.core.model.Settings
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -35,11 +39,18 @@ import androidx.compose.ui.res.stringResource
 
 /** The shared session's surface while its source screen is not visible; attaching it never restarts playback. */
 @Composable
-fun NowPlaying(player: PlayerSession, visible: Boolean) {
+fun NowPlaying(player: PlayerSession, visible: Boolean, settings: Settings = Settings(), pictureInPicture: Boolean = false) {
     val item by player.currentItem.collectAsState()
     val state by player.state.collectAsState()
     var expanded by remember { mutableStateOf(false) }
     if (!visible || item == null) return
+    if (pictureInPicture) {
+        Box(Modifier.fillMaxSize().background(Color.Black)) {
+            if (state.videoEnabled) PlayerSurface(player, Modifier.fillMaxSize())
+            else Text(stringResource(R.string.corner_audio_only), color = Color.White, modifier = Modifier.align(Alignment.Center))
+        }
+        return
+    }
 
     fun stop() { expanded = false; player.close() }
     if (expanded) Dialog(onDismissRequest = { expanded = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
@@ -55,16 +66,25 @@ fun NowPlaying(player: PlayerSession, visible: Boolean) {
             }
         }
     } else if (state.videoEnabled) {
-        Column(
-            Modifier.padding(16.dp).width(320.dp).background(Color.Black, RoundedCornerShape(12.dp))
-                .clickable { expanded = true }.padding(4.dp),
-        ) {
-            PlayerSurface(player, Modifier.fillMaxWidth().height(180.dp))
-            NowPlayingActions(item?.title, { expanded = true }, ::stop)
+        BoxWithConstraints(Modifier.fillMaxSize().padding(16.dp)) {
+            val alignment = when (settings.playerCornerPosition) {
+                CornerPosition.TOP_START -> Alignment.TopStart
+                CornerPosition.TOP_END -> Alignment.TopEnd
+                CornerPosition.BOTTOM_START -> Alignment.BottomStart
+                CornerPosition.BOTTOM_END -> Alignment.BottomEnd
+            }
+            Column(
+                Modifier.align(alignment).width(minOf(settings.playerCornerSize.widthDp.dp, maxWidth))
+                    .background(Color.Black, RoundedCornerShape(12.dp)).testTag("cornerPlayer")
+                    .clickable { expanded = true }.padding(4.dp),
+            ) {
+                PlayerSurface(player, Modifier.fillMaxWidth().aspectRatio(16f / 9f))
+                NowPlayingActions(item?.title, { expanded = true }, ::stop)
+            }
         }
     } else {
         NowPlayingActions(
-            item?.title,
+            "${item?.title ?: stringResource(R.string.now_playing)} · ${stringResource(R.string.corner_audio_only)}",
             { expanded = true }, ::stop,
             Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainerHighest).padding(horizontal = 16.dp, vertical = 8.dp),
         )

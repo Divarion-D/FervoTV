@@ -52,6 +52,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material3.CircularProgressIndicator
 import app.iptvplayer.R
 import app.iptvplayer.core.Defaults
+import app.iptvplayer.core.model.CornerSize
+import app.iptvplayer.core.model.CornerPosition
 import app.iptvplayer.core.model.PlaylistRefresh
 import app.iptvplayer.core.model.Settings
 import app.iptvplayer.core.player.PlaybackLog
@@ -453,6 +455,29 @@ fun SettingsScreen(
                 Modifier.row("playerStereo"),
             ) { onChange(settings.copy(playerStereo = !settings.playerStereo)) }
             Text(stringResource(R.string.tunneling_unavailable), style = MaterialTheme.typography.bodySmall)
+            SettingItem(
+                R.drawable.ic_live_tv, stringResource(R.string.corner_size),
+                stringResource(when (settings.playerCornerSize) {
+                    CornerSize.SMALL -> R.string.corner_small
+                    CornerSize.MEDIUM -> R.string.corner_medium
+                    CornerSize.LARGE -> R.string.corner_large
+                }), Modifier.row("playerCornerSize"),
+            ) {
+                val sizes = CornerSize.entries
+                onChange(settings.copy(playerCornerSize = sizes[(settings.playerCornerSize.ordinal + 1) % sizes.size]))
+            }
+            SettingItem(
+                R.drawable.ic_live_tv, stringResource(R.string.corner_position),
+                stringResource(when (settings.playerCornerPosition) {
+                    CornerPosition.TOP_START -> R.string.corner_top_start
+                    CornerPosition.TOP_END -> R.string.corner_top_end
+                    CornerPosition.BOTTOM_START -> R.string.corner_bottom_start
+                    CornerPosition.BOTTOM_END -> R.string.corner_bottom_end
+                }), Modifier.row("playerCornerPosition"),
+            ) {
+                val positions = CornerPosition.entries
+                onChange(settings.copy(playerCornerPosition = positions[(settings.playerCornerPosition.ordinal + 1) % positions.size]))
+            }
             SettingItem(
                 R.drawable.ic_play_arrow, stringResource(R.string.settings_player_audio_only), stringResource(R.string.settings_player_audio_only_summary), Modifier.row("playerAudioOnly"), trailing = { Switch(settings.playerAudioOnly, onCheckedChange = null) },
             ) { onChange(settings.copy(playerAudioOnly = !settings.playerAudioOnly)) }

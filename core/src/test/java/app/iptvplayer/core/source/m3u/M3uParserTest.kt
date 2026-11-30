@@ -7,6 +7,30 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class M3uParserTest {
+    @Test fun explicitRadioMetadataPreservesIdentity() {
+        val entries = mutableListOf<M3uEntry>()
+        parseM3uEntries(java.io.StringReader("""
+            #EXTINF:-1 radio="TRUE",Station
+            http://s/one
+            #EXTINF:-1 tvg-type="Radio",Station
+            http://s/two
+            #EXTINF:-1 type="radio",Station
+            http://s/three
+            #EXTINF:-1 radio="1",Station
+            http://s/four
+            #EXTINF:-1 radio="false",Radio FM
+            http://s/five.mp3
+            #EXTINF:-1,Radio Audio Only
+            http://s/six.mp3
+            http://s/seven
+        """.trimIndent()), onEntry = { entries += it })
+        val channels = entries.map { it.channel }
+        assertEquals(listOf(true, true, true, true, false, false, false), entries.map { it.radio })
+        assertEquals(channels.map { it.url }, channels.map { it.key })
+        val ordinary = parseM3u("#EXTINF:-1,Station\nhttp://s/one").single()
+        assertEquals(ordinary, channels.first())
+    }
+
     @Test fun explicitQualityAndCountryOnly() {
         val channels = parseM3u("""
             #EXTINF:-1 TVG-QUALITY=" HD " tvg-country=" RU ",Tagged

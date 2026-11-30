@@ -1,3 +1,9 @@
+# FERVOTV-27: corner settings / явные radio metadata; host BLOCKED
+
+Разрешённая часть реализована; backup и radio→DB→PlayItem→UI требуют расширения scope (HUMAN.md). Host runner exit124/30.084s на общем lock, Gradle не запускался, тестов 0, cleanup чистый. Команды, файлы и границы результата: [F27-CHECK.md](F27-CHECK.md). Полная приёмка не заявлена; передача в In Review. История эпики ниже сохранена.
+
+---
+
 # FERVOTV-22: W3 — API25 PASS, UI BLOCKED на offline dependency
 
 Новое назначение выполнено одним штатным runner на merged HEAD `18c9bdc5aa4ef26c8e8da96627517b3880afea5f`: точный DisplayPolicyTest engine-case `[25]` — 1 PASS/0 skip, API34 не запускался. PlayerSettingsUiTest не стартовал: compileDebugUnitTestKotlin не разрешил concurrent-futures-1.1.0.jar в прежнем offline cache. Exit1/365.335s, live_descendants=[],cleanup_errors=[]. Повторов нет. HUMAN сужен до UI; фаза, весь класс, hardware и tunneling не объявляются принятыми. Команда, JUnit, evidence и связь PLR-023/014: [F22-W3-CHECK.md](F22-W3-CHECK.md). Исторические результаты ниже сохранены.
