@@ -46,6 +46,11 @@ files: [core/src/main/java/app/iptvplayer/core/db/**, core/src/main/java/app/ipt
 
 ## Navigate live, guide and library content {#experience}
 
+- [x] Связать медленный кадр с фазой теста и стеком UI {#media-lab-f17-frame-stages}
+  by: codex
+  from: agent
+  tech: opt-in probe только в instrumentation; compile/test APK PASS run-drqr6u4j exit0/46.693с; ровно один small run-12b4ybie FAIL5/6,max4698.34мс,exit1/27.257с. Все6 frames/20 phase events/sample2.33MiB без overflow; Кадр №2 связан с first-screen и test-clock measureAndLayoutForTest (4051мс из4355мс UNKNOWN), import worker закончился5.76с раньше. Owned cleanup/Asleep проверены; production APK/A2/A3/пороги неизменны, A1 не принят.
+
 - [!] Измерить малый каталог на подключённом телефоне перед большими ступенями {#experience-f17-catalog-phone}
   by: codex
   from: agent
@@ -472,6 +477,11 @@ files: [settings.gradle.kts, build.gradle.kts, core/build.gradle.kts, app-tv/bui
 
 ## Exercise media compatibility locally {#media-lab}
 
+- [!] Найти источник медленных кадров малой ступени каталога {#media-lab-f17-frame-source}
+  by: codex
+  from: agent
+  tech: история run-x6xcy4om FAIL3/6,max913мс сохранена; новый назначенный per-frame/sampling probe run-12b4ybie установил путь Frame2 через test clock → measureAndLayoutForTest → LazyGrid/text, без import на main для этой очереди. Sampling влияет на время, исходный FAIL не принят; устранение влияния драйвера/оценка UI требуют отдельного назначения. Разбор F17-FRAME-ANALYSIS.md, A1 остаётся открыт.
+
 - [x] Измерять первый экран до проверки меню передачи {#media-lab-f21-screen-timing}
   by: codex
   from: agent
@@ -511,6 +521,11 @@ files: [tools/catalog-fixtures.py, tools/tests/test_catalog_fixtures.py, tools/m
   tech: `tools/media-test-server.py`; `tools/tests/test_media_server.py`; `Makefile` targets `media-serve` and `test-media-fixtures`
 
 ## Keep the repository map auditable {#knowledge}
+
+- [x] Сохранить доказательства и узкий следующий шаг разбора кадров {#knowledge-f17-frame-evidence}
+  by: codex
+  from: agent
+  tech: F17-FRAME-ANALYSIS.md, REPORT.md, F21-CHECK.md и только новый HUMAN содержат подтверждённые UI-затраты, ограничения привязки FrameMetrics и один конкретный следующий probe. Старый/диагностический FAIL не принят; код/пороги/APK неизменны, owned cleanup проверена, повторных запусков/публикации нет.
 
 - [x] Подготовить доработку эпики к публикации и ревью {#knowledge-f17-publish-review}
   by: codex
@@ -559,7 +574,7 @@ files: [tools/catalog-fixtures.py, tools/tests/test_catalog_fixtures.py, tools/m
 kind: knowledge
 tech: component boundaries and status rules are defined in `AGENTS.md` and `CLAUDE.md`; supporting specifications and acceptance records live under `docs`.
 links: [delivery, experience, playback]
-files: [PLAN.md, AGENTS.md, CLAUDE.md, README.md, docs/**, .task/HUMAN.md, .task/REPORT.md, .task/LESSONS-NEW.md, .task/F17-HUMAN-HISTORY.md, .task/F19-CHECK.md, .task/F31-CHECK.md, .task/HUMAN-ARCHIVE.md, .task/F20-PHONE-CHECK.md, .task/F20-PHONE-RESULTS.jsonl, .task/F21-CHECK.md, .task/F21-INHERITED-HUMAN.md]
+files: [PLAN.md, AGENTS.md, CLAUDE.md, README.md, docs/**, .task/HUMAN.md, .task/REPORT.md, .task/F17-FRAME-ANALYSIS.md, .task/LESSONS-NEW.md, .task/F17-HUMAN-HISTORY.md, .task/F19-CHECK.md, .task/F31-CHECK.md, .task/HUMAN-ARCHIVE.md, .task/F20-PHONE-CHECK.md, .task/F20-PHONE-RESULTS.jsonl, .task/F21-CHECK.md, .task/F21-INHERITED-HUMAN.md]
 
 
 
@@ -669,6 +684,10 @@ files: [PLAN.md, AGENTS.md, CLAUDE.md, README.md, docs/**, .task/HUMAN.md, .task
   tech: merge8951731 (F16@6759bc2), merge990149b (F15@f450813), оба --no-ff; объединены PLAN и отчёты, кодовых конфликтов нет; ancestry/содержимое тестов/сохранность записей/маркеры/diff PASS; новые тесты не запускались
 
 ## decisions
+
+- 2026-11-30: Арбитр назначил следующий единственный small с per-frame/phase/sampling probe. Добавить opt-in catalogDiagnostics только для small/phone, чтобы sampling не изменял обычные performance-запуски; все прежние кадры и assertions сохраняются. Собирать только изменённый instrumentation APK; production исправления, большие ступени и дополнительные small не разрешены. После одного запуска — owned cleanup, evidence, commit/push и issue to-review по прямому назначению владельца.
+
+- 2026-11-30: FrameMetrics отчёт сохраняет только общий максимум/счётчики от регистрации listener перед импортом до конца deep-page; фаз/времени каждого кадра нет. Для одного разрешённого диагностического small использовать неизменённый daef150 APK с внешней Perfetto/gfxinfo трассой: это не исключает кадры, не прогревает маршрут и не меняет assertions. Старый FAIL не принимается независимо от результата диагностики.
 
 - 2026-11-30: Первый phone/small F21 обнаружил отсутствие ComponentActivity в uiTest manifest до выполнения measure(). Добавить существующий ui-test-manifest в uiTestImplementation, не менять release/пороги/production. После отдельного восстановления private override и уборки повторить только small на новом APK; ранее принятый A2 host-тест неизменён и не повторяется.
 

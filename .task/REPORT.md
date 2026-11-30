@@ -1,3 +1,29 @@
+## FERVOTV-17: назначенный per-frame/phase/sampling probe выполнен
+
+Внесена только opt-in диагностика `catalogDiagnostics=true` в CatalogPerformanceUiTest: каждый callback и все перечисленные стадии/timestamps, оба clock-domain, Trace-фазы/потоки listener/timed(), private sampling16MiB/1000мкс на first-screen/deep-page с finally. Обычный режим без sampling. Все прежние кадры, guards,100мс/200мс и assertions сохранены. Production не менялся.
+
+Scoped instrumentation APK: run-drqr6u4j PASS,exit0/46.693с,deadline720с,1worker/in-process/heap1g; target production APK SHA256 неизменен, не пересобирался. Единственный small/phone run-12b4ybie: device/Awake/прежний serial-lock,deadline300с,Perfetto; exit1/27.257с,1 FAIL/0skip. Итог5/6>100мс,max4698.339758мс,dropped0. Search16.136923/12.478154мс. Получены6/6 per-frame записей и20 фазовых событий; aggregates точно восстановлены из raw. Sampling остановлен,2,330,850байт,overflow=false. После FAIL все повторные/большие/forced-TV запуски остановлены.
+
+**Сопоставлен конкретный кадр №2:** intended_vsync19282412046237ns, фаза first_screen_ms. UNKNOWN_DELAY4354.765373мс из TOTAL4698.339758мс. Импорт закончился на JUnit tid4857/is_main=false за5.762765474с до этого intended-vsync. Вся очередь находится в Compose–Espresso idler;4050.894мс пересекаются с measureAndLayout. Sampling даёт вызов ComposeIdlingResource → MainTestClock.advanceTimeByFrame → TestMonotonicFrameClock.performFrame → measureAndLayoutForTest → LazyGrid/text. В очереди нет sampled main SQLite frames. Это доказывает механизм диагностической задержки — тестовый clock вызывает реальную UI-работу перед обработкой vsync; не аппаратную причину и не blocking import на main. Влияние самого sampling существенно, поэтому4698мс не выдаются за измеренное ухудшение прежних824/913мс или за основание принять/отменить FAIL.
+
+Полная привязка часов/vsync/стека, все6 кадров, ограничения Perfetto (один negative timestamp и4.75MiB ring overwrite) в [F17-FRAME-ANALYSIS.md](F17-FRAME-ANALYSIS.md). Все10 нужных phase spans, рассматриваемая очередь и независимые ART/per-frame данные присутствуют; полная startup/system история не считается полной. Следующее исправление performance-драйвера/production требует отдельного назначения; никаких исправлений production/clock или новых запусков здесь нет. A1 остаётся непринятым.
+
+Evidence `.gradle/f17-frame-stages/`, результаты `.gradle/scoped-check/run-drqr6u4j/` и `run-12b4ybie/`: live_descendants=[],cleanup_errors=[]. Owned cleanup проверена отдельно: private sample/input/DB/sidecars и каталог удалены после сбора, override восстановлен побайтно, .uitest и собственный Perfetto остановлены, remote trace удалён, Asleep восстановлен. Сохранены исходные dirty записи предыдущего разбора. A2/A3/fixture tests/full suite/production APK, accept-wave/final-review/merge/deploy не повторялись; PAT не затронут. Подготовлена публикация commit/push epic и issue to-review по прямому назначению владельца; In Review не означает принятую производительность.
+
+---
+
+## FERVOTV-17: единственная диагностика кадров — A1 остаётся FAIL
+
+По новому назначению выполнен ровно один small/phone на неизменённых APK daef150 под прежним serial-lock/device/Awake/deadline300с, с внешней Perfetto. Принятые A2/A3/compile/APK и fixture tests не повторялись. run-x6xcy4om exit1/14.980с,1 FAIL/0skip; снова3/6 кадров>100мс,max913.271786мс,dropped0,post-import3. Live/VOD search15.084385/12.916мс. Пороги100/200 не менялись, прогрева/исключения кадров нет, следующие ступени/forced-TV остановлены.
+
+Трасса показывает CPU-работу main: Recomposer459.096мс (из них214.649мс в573 VerifyClass), layout351.871мс внутри Compose–Espresso idler512.946мс, последующий layout372.419мс. Idler содержит реальную UI-работу и не считается чистым overhead. Единственное найденное main SQLite lock-ожидание11.519мс не объясняет эти сотни миллисекунд. По коду blocking import вызывается из JUnit worker; аппаратная причина не доказана. Корневой изменяемый вызов и точная привязка каждого FrameMetrics кадра к фазам не установлены: отсутствуют per-frame timestamps/стадии;3 отрицательных timestamp отброшены Trace Processor, gfxinfo после завершения не нашёл процесс. Исправление по предположению не вносилось; FAIL824мс не принят и не переписан.
+
+Подробные факты, ограничения, ссылки на SQL/trace и узкий следующий probe в [F17-FRAME-ANALYSIS.md](F17-FRAME-ANALYSIS.md). Следующий шаг после отдельного назначения — тот же small с фазовыми Trace-метками, всеми per-frame FrameMetrics и private Java/Kotlin sampling на first-screen/deep-page, без изменения границ/assertions/порогов. Нового разрешения на этот запуск здесь нет, текущий единственный диагностический run использован.
+
+Evidence `.gradle/f17-frame-diagnostic/` и `.gradle/scoped-check/run-x6xcy4om/`. Owned cleanup проверена: .uitest процессов нет, input/DB/sidecars удалены, override восстановлен побайтно, JSON/trace собраны, private каталог и remote trace удалены, собственный Perfetto PID завершён, экран Asleep. Runner live_descendants=[],cleanup_errors=[]. Product/test/build sources и SHA256 обоих APK не изменились. PAT/accept-wave/final-review/merge/deploy не затронуты; commit/push и повторная смена статуса задачи не выполнялись.
+
+---
+
 ## FERVOTV-17: доработка подготовлена к In Review
 
 Новое прямое назначение владельца: перечитать TASK/LESSONS и дифф эпики от общей базы198db43, выполнить только целевые проверки, commit/push epic и `issue to-review`. Базовый HEAD `fcb18582a63846b807b4cc91891638f24882b88c` плюс текущий патч; проверенные SHA256 исходников в `.gradle/f17-finish/source-final.json`. Исходные dirty записи сохранены в `.gradle/f17-finish/baseline.patch`. Удалённый конвейером HUMAN.md не восстановлен; удаление не означает PASS A1 или подтверждение PAT.

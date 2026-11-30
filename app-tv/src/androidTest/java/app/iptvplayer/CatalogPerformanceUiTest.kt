@@ -4,10 +4,14 @@ import android.app.ActivityManager
 import android.content.Context
 import android.os.Build
 import android.os.Bundle
+import android.os.Debug
 import android.os.Handler
 import android.os.HandlerThread
+import android.os.Looper
+import android.os.Process
 import android.os.StatFs
 import android.os.SystemClock
+import android.os.Trace
 import android.view.FrameMetrics
 import android.view.Window
 import androidx.activity.ComponentActivity
@@ -50,6 +54,7 @@ import java.util.concurrent.atomic.AtomicLong
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.runBlocking
 import org.json.JSONObject
+import org.json.JSONArray
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -60,6 +65,7 @@ import org.junit.runner.RunWith
  * -e expectedMode phone|phone-forced-tv; small -> medium -> large, or small -> xmltv.
  * External supervisor must own the serial lock and TERM/KILL after 300/600 seconds.
  * Measures production LibraryScreen / XMLTV LiveScreen with an isolated DB, no playback/network.
+ * catalogDiagnostics=true adds per-frame/phase data and sampling only for small/phone; it adds measurement overhead.
  */
 @RunWith(AndroidJUnit4::class)
 class CatalogPerformanceUiTest {
@@ -80,12 +86,54 @@ class CatalogPerformanceUiTest {
         val args = InstrumentationRegistry.getArguments()
         val mode = args.getString("expectedMode")
         check(mode in setOf("phone", "phone-forced-tv")) { "Explicit phone mode required" }
+        val diagnostics = args.getString("catalogDiagnostics") == "true"
+        check(!diagnostics || (stage == "small" && mode == "phone" && Build.VERSION.SDK_INT >= 26)) {
+            "Diagnostics require small/phone and API 26 timestamps"
+        }
         val runId = args.getString("catalogRunId").orEmpty()
         check(runId.matches(Regex("[A-Za-z0-9_-]{1,80}"))) { "Unique catalogRunId required" }
         val directory = File(context.filesDir, "catalog-performance").apply { mkdirs() }
         val input = File(directory, "input")
         val report = JSONObject().put("stage", stage).put("run_id", runId).put("mode", mode)
             .put("api", Build.VERSION.SDK_INT).put("device", Build.MODEL)
+        val perFrame = JSONArray()
+        val phases = JSONArray()
+        val methodTrace = File(directory, "$stage-methods.trace")
+        var sampling = false
+        fun <T> tracePhase(name: String, block: () -> T): T {
+            if (!diagnostics) return block()
+            fun mark(event: String) {
+                phases.put(JSONObject().put("phase", name).put("event", event)
+                    .put("elapsed_realtime_ns", SystemClock.elapsedRealtimeNanos()).put("uptime_ns", System.nanoTime())
+                    .put("thread", Thread.currentThread().name).put("tid", Process.myTid())
+                    .put("is_main", Looper.myLooper() == Looper.getMainLooper()))
+            }
+            Trace.beginSection("F21.$name")
+            try {
+                mark("begin")
+                return block()
+            } finally {
+                mark("end")
+                Trace.endSection()
+            }
+        }
+        fun stopSampling() {
+            if (sampling) tracePhase("sampling_stop") { Debug.stopMethodTracing(); sampling = false }
+        }
+        val metricFields = listOf(
+            "intended_vsync_ns" to FrameMetrics.INTENDED_VSYNC_TIMESTAMP,
+            "vsync_ns" to FrameMetrics.VSYNC_TIMESTAMP,
+            "first_draw" to FrameMetrics.FIRST_DRAW_FRAME,
+            "total_ns" to FrameMetrics.TOTAL_DURATION,
+            "unknown_delay_ns" to FrameMetrics.UNKNOWN_DELAY_DURATION,
+            "input_ns" to FrameMetrics.INPUT_HANDLING_DURATION,
+            "animation_ns" to FrameMetrics.ANIMATION_DURATION,
+            "layout_measure_ns" to FrameMetrics.LAYOUT_MEASURE_DURATION,
+            "draw_ns" to FrameMetrics.DRAW_DURATION,
+            "sync_ns" to FrameMetrics.SYNC_DURATION,
+            "command_issue_ns" to FrameMetrics.COMMAND_ISSUE_DURATION,
+            "swap_buffers_ns" to FrameMetrics.SWAP_BUFFERS_DURATION,
+        )
         val dbName = "catalog-performance.db"
         val dbFile = context.getDatabasePath(dbName)
         val dbCap = if (stage == "epg") 768 * mib else 512 * mib
@@ -102,11 +150,18 @@ class CatalogPerformanceUiTest {
         val frameThread = HandlerThread("catalog-frames").apply { start() }
         val listener = Window.OnFrameMetricsAvailableListener { _, metrics, drop ->
             val ns = metrics.getMetric(FrameMetrics.TOTAL_DURATION)
-            frames.incrementAndGet()
+            val sequence = frames.incrementAndGet()
             if (screenReady.get()) screenFrames.incrementAndGet()
             maxFrame.updateAndGet { maxOf(it, ns) }
             if (ns > 100_000_000) slowFrames.incrementAndGet()
             dropped.addAndGet(drop.toLong())
+            if (diagnostics) {
+                val frame = JSONObject().put("sequence", sequence).put("dropped_before", drop)
+                    .put("callback_elapsed_realtime_ns", SystemClock.elapsedRealtimeNanos())
+                    .put("callback_uptime_ns", System.nanoTime()).put("callback_tid", Process.myTid())
+                metricFields.forEach { (name, metric) -> frame.put(name, metrics.getMetric(metric)) }
+                perFrame.put(frame)
+            }
         }
         fun databaseBytes() = listOf("", "-wal", "-shm", "-journal").sumOf { File(dbFile.path + it).length() }
         var nextResourceCheck = 0L
@@ -128,7 +183,7 @@ class CatalogPerformanceUiTest {
             guard()
             val start = SystemClock.elapsedRealtimeNanos()
             try {
-                block()
+                tracePhase(label, block)
             } finally {
                 report.put(label, (SystemClock.elapsedRealtimeNanos() - start) / 1_000_000.0)
             }
@@ -182,8 +237,10 @@ class CatalogPerformanceUiTest {
                         setOf(VodKind.MOVIE), {}, {})
                 } }
                 compose.runOnUiThread {
-                    compose.activity.window.addOnFrameMetricsAvailableListener(listener, Handler(frameThread.looper))
-                    listenerInstalled = true
+                    tracePhase("listener_register") {
+                        compose.activity.window.addOnFrameMetricsAvailableListener(listener, Handler(frameThread.looper))
+                        listenerInstalled = true
+                    }
                 }
                 var unpackedBytes = 0L
                 fun bounded(stream: InputStream) = object : FilterInputStream(stream) {
@@ -246,49 +303,60 @@ class CatalogPerformanceUiTest {
                     }
                     check(search < 200) { "Search must stay <200ms" }
                 }
-                timed("first_screen_ms") {
-                    compose.runOnUiThread { loaded = true }
-                    val title = if (stage == "epg") "live 0" else "movie 0"
-                    compose.waitUntil(10_000) {
-                        compose.onAllNodes(hasText(title, substring = true)).fetchSemanticsNodes().isNotEmpty()
-                    }
-                    compose.onAllNodes(hasText(title, substring = true)).onFirst().assertIsDisplayed()
+                if (diagnostics) tracePhase("sampling_start") {
+                    check(!methodTrace.exists()) { "BLOCKED: stale private method trace" }
+                    Debug.startMethodTracingSampling(methodTrace.absolutePath, 16 * 1024 * 1024, 1000)
+                    sampling = true
                 }
-                if (stage == "epg") {
-                    if (mode == "phone") {
-                        // Canvas cells have no text semantics; long press opens the hit programme without playback.
-                        val channel = compose.onNode(hasText("live 0") and hasClickAction()).fetchSemanticsNode().boundsInRoot
-                        val root = compose.onRoot().fetchSemanticsNode().boundsInRoot
-                        compose.onRoot().performTouchInput {
-                            longClick(Offset((channel.right + root.right) / 2 - root.left, channel.center.y - root.top))
-                        }
-                    }
-                    val programme = SemanticsMatcher("imported programme title") { node ->
-                        node.config.getOrNull(SemanticsProperties.Text).orEmpty().any { Regex("Show [0-9]+").matches(it.text) }
-                    }
-                    compose.waitUntil(10_000) { compose.onAllNodes(programme).fetchSemanticsNodes().isNotEmpty() }
-                    compose.onAllNodes(programme).onFirst().assertIsDisplayed()
-                    report.put("visible_programme_title", compose.onAllNodes(programme).onFirst()
-                        .fetchSemanticsNode().config[SemanticsProperties.Text].first().text)
-                }
-                compose.waitForIdle()
-                compose.runOnUiThread {
-                    screenReady.set(true)
-                    compose.activity.window.decorView.invalidate()
-                }
-                compose.waitUntil(5_000) { screenFrames.get() > 0 }
-                if (movies > 0) {
-                    timed("deep_page_ui_ms") {
-                        val scroll = SemanticsMatcher.keyIsDefined(SemanticsActions.ScrollToIndex)
-                        compose.onAllNodes(scroll).onLast().performScrollToIndex(movies - 10)
+                try {
+                    timed("first_screen_ms") {
+                        compose.runOnUiThread { loaded = true }
+                        val title = if (stage == "epg") "live 0" else "movie 0"
                         compose.waitUntil(10_000) {
-                            compose.onAllNodes(hasText("movie ${movies - 10}", substring = true)).fetchSemanticsNodes().isNotEmpty()
+                            compose.onAllNodes(hasText(title, substring = true)).fetchSemanticsNodes().isNotEmpty()
+                        }
+                        compose.onAllNodes(hasText(title, substring = true)).onFirst().assertIsDisplayed()
+                    }
+                    if (stage == "epg") {
+                        if (mode == "phone") {
+                            // Canvas cells have no text semantics; long press opens the hit programme without playback.
+                            val channel = compose.onNode(hasText("live 0") and hasClickAction()).fetchSemanticsNode().boundsInRoot
+                            val root = compose.onRoot().fetchSemanticsNode().boundsInRoot
+                            compose.onRoot().performTouchInput {
+                                longClick(Offset((channel.right + root.right) / 2 - root.left, channel.center.y - root.top))
+                            }
+                        }
+                        val programme = SemanticsMatcher("imported programme title") { node ->
+                            node.config.getOrNull(SemanticsProperties.Text).orEmpty().any { Regex("Show [0-9]+").matches(it.text) }
+                        }
+                        compose.waitUntil(10_000) { compose.onAllNodes(programme).fetchSemanticsNodes().isNotEmpty() }
+                        compose.onAllNodes(programme).onFirst().assertIsDisplayed()
+                        report.put("visible_programme_title", compose.onAllNodes(programme).onFirst()
+                            .fetchSemanticsNode().config[SemanticsProperties.Text].first().text)
+                    }
+                    compose.waitForIdle()
+                    compose.runOnUiThread {
+                        screenReady.set(true)
+                        compose.activity.window.decorView.invalidate()
+                    }
+                    compose.waitUntil(5_000) { screenFrames.get() > 0 }
+                    if (movies > 0) {
+                        timed("deep_page_ui_ms") {
+                            val scroll = SemanticsMatcher.keyIsDefined(SemanticsActions.ScrollToIndex)
+                            compose.onAllNodes(scroll).onLast().performScrollToIndex(movies - 10)
+                            compose.waitUntil(10_000) {
+                                compose.onAllNodes(hasText("movie ${movies - 10}", substring = true)).fetchSemanticsNodes().isNotEmpty()
+                            }
                         }
                     }
+                    compose.waitForIdle()
+                } finally {
+                    stopSampling()
                 }
-                compose.waitForIdle()
             }
-            compose.runOnUiThread { compose.activity.window.removeOnFrameMetricsAvailableListener(listener) }
+            compose.runOnUiThread { tracePhase("listener_unregister") {
+                compose.activity.window.removeOnFrameMetricsAvailableListener(listener)
+            } }
             listenerInstalled = false
             frameThread.quitSafely()
             frameThread.join(5000)
@@ -305,8 +373,11 @@ class CatalogPerformanceUiTest {
             fun cleanup(label: String, block: () -> Unit) {
                 try { block() } catch (failure: Throwable) { cleanupErrors += "$label: $failure" }
             }
+            cleanup("sampling") { stopSampling() }
             cleanup("frames") {
-                if (listenerInstalled) compose.runOnUiThread { compose.activity.window.removeOnFrameMetricsAvailableListener(listener) }
+                if (listenerInstalled) compose.runOnUiThread { tracePhase("listener_unregister") {
+                    compose.activity.window.removeOnFrameMetricsAvailableListener(listener)
+                } }
                 frameThread.quitSafely()
                 frameThread.join(5000)
                 check(!frameThread.isAlive) { "Frame listener did not stop" }
@@ -330,6 +401,10 @@ class CatalogPerformanceUiTest {
             }
             report.put("cleanup", if (cleanupErrors.isEmpty()) "done" else "failed")
                 .put("elapsed_ms", SystemClock.elapsedRealtime() - started).put("peak_sampled_java_heap_bytes", peakHeap)
+            if (diagnostics) report.put("diagnostics", JSONObject().put("frames", perFrame).put("phases", phases)
+                .put("method_trace_file", methodTrace.name).put("method_trace_bytes", methodTrace.length())
+                .put("sampling_interval_us", 1000).put("sampling_buffer_bytes", 16 * 1024 * 1024)
+                .put("sampling_stopped", !sampling))
             File(directory, "$stage.json").writeText(report.toString(2))
             instrumentation.sendStatus(0, Bundle().apply { putString("catalog_metrics", report.toString()) })
             check(cleanupErrors.isEmpty()) { cleanupErrors.joinToString("; ") }

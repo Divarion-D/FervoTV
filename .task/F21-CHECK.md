@@ -1,3 +1,25 @@
+## F21: назначенный per-frame/phase/sampling запуск завершён — A1 не принят
+
+Scoped instrumentation APK run-drqr6u4j PASS,exit0/46.693с,deadline720с/1worker/in-process/heap1g; target APK не пересобран, SHA256 прежний. В тесте добавлена только opt-in diagnostics small/phone; старые100/200мс/guards/assertions и все кадры сохранены. MainActivity/A2/A3/production не менялись, fixture tests не запускались.
+
+Ровно один small/phone/device/Awake/serial-lock/Perfetto run-12b4ybie: exit1/27.257с,deadline300с,1 FAIL/0skip,5/6 кадров>100мс,max4698.339758мс,dropped0. Все6 callback-записей со всеми стадиями и20 фазовых событий сохранены, aggregates проверены против raw. Private sampling2,330,850байт остановлен в finally, overflow=false. Этот intrusive probe не принимается за количественный production benchmark и не отменяет прежние FAIL824/913мс.
+
+Кадр №2 (intended vsync19282412046237ns) в first_screen_ms: UNKNOWN_DELAY4354.765373мс;4050.894мс в нём заняты measureAndLayoutForTest под Compose–Espresso/test frame clock. Sampling подтверждает путь к LazyGrid/text; импорт уже завершён5.76с назад на JUnit-потоке, main SQLite samples в этой очереди отсутствуют. Привязка через сохранённый boottime↔uptime offset и Choreographer#doFrame6888700. Таблица всех6 кадров, sampling/SQL, ограничения trace и следующий предмет отдельного назначения — F17-FRAME-ANALYSIS.md. Production/драйвер не исправлялись без назначения; больше small, большие ступени/XMLTV/forced-TV после единственного FAIL не запускались.
+
+Результаты и полная воспроизводимая build/device command evidence в `.gradle/f17-frame-stages/`; runner live_descendants=[],cleanup_errors=[]. После сбора удалены private sample/input/DB/sidecars/каталог и remote trace, восстановлен override побайтно/Asleep, own test/Perfetto процессы завершены. PAT/hardware/приёмка FAIL не закрыты. Далее история предыдущих назначений.
+
+---
+
+## F21: диагностический small на прежнем APK — FAIL остаётся открытым
+
+Новое назначение разрешило один диагностический run; выполнен run-x6xcy4om на daef150 (APK SHA256 неизменны), small/phone/API33/device/Awake/serial-lock, deadline300с. Exit1/14.980с, instrumentation1 FAIL/0skip; FrameMetrics3/6>100мс,max913.271786мс,dropped0; search15.084385/12.916мс. Пороги/кадры/assertions не менялись. A2/A3/compile/APK, большие ступени и forced-TV не повторялись.
+
+Внешняя Perfetto подтверждает длительные UI CPU-участки: Recomposer459.096мс, VerifyClass214.649мс внутри него, layout351.871мс внутри idler512.946мс, последующий layout372.419мс. Main SQLite lock11.519мс сохранён как отдельный факт. Стоимость UI и эффект autoAdvance/idler не разделены причинно для конкретного медленного FrameMetrics кадра: нет per-frame timestamps/стадий и фазовых меток; у trace3 отброшенных отрицательных timestamp, gfxinfo после завершения пуст. Аппаратная причина не установлена; speculative fix/новый PASS не заявляются. Старые824мс и диагностические913мс остаются FAIL, диагностический overhead не выдаётся за количественную регрессию.
+
+Полный разбор и воспроизводимый следующий узкий шаг — [F17-FRAME-ANALYSIS.md](F17-FRAME-ANALYSIS.md), evidence `.gradle/f17-frame-diagnostic/` и `.gradle/scoped-check/run-x6xcy4om/`. После отдельного назначения нужен один small с временными метками всех FrameMetrics/фаз и private sampling UI, при прежних100/200мс и всех assertions. Текущее разрешение исчерпано, следующий probe не внесён/не скомпилирован/не запущен. Owned cleanup, byte-for-byte override и Asleep подтверждены; Perfetto PID завершён, remote trace/private input/DB/evidence каталог удалены после сбора. История ниже сохранена; A1/PAT/hardware не закрыты.
+
+---
+
 ## FERVOTV-21: актуальный итог после нового назначения владельца
 
 Финальный scoped compile и оба APK подтверждены: run-tfz1hz47 exit0/419.658с, затем run-qi5173nv exit0/285.292с после добавления ui-test-manifest в uiTestImplementation. Общий host-lock, deadline720с,1worker/in-process/heap1g; cleanup чистый. Прежний compile BLOCKED и ошибочная настройка signing run-_j0usrki exit1/35.738с остаются историей. Fixture tests не повторялись. MainActivity A2 отдельно подтверждён одним host-методом (run-53kz_z69,1/1 PASS).
