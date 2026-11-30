@@ -1,3 +1,0 @@
-- APK signing в read-only home → копируй существующий debug-keystore в writable путь и задай его через временный init-script; оригинал и release signing не менять.
-- Верхний Continue повторяет название фильма → выбирай каталогную карточку и строку истории по OnLongClick, иначе тест может проверить shortcut вместо нужного маршрута.
-- Возврат task в device-тесте → context.startActivity с копией исходного intent и REORDER_TO_FRONT/SINGLE_TOP; startActivitySync может уничтожить ActivityScenario.
