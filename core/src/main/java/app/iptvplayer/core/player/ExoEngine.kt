@@ -33,10 +33,7 @@ import androidx.media3.exoplayer.audio.AudioSink
 import androidx.media3.exoplayer.audio.ForwardingAudioSink
 import androidx.media3.exoplayer.Renderer
 import androidx.media3.exoplayer.RendererCapabilities
-import androidx.media3.exoplayer.DecoderReuseEvaluation
-import androidx.media3.exoplayer.mediacodec.MediaCodecInfo
 import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
-import androidx.media3.exoplayer.video.MediaCodecVideoRenderer
 import androidx.media3.exoplayer.video.VideoRendererEventListener
 import androidx.media3.exoplayer.audio.DefaultAudioSink
 import androidx.media3.exoplayer.audio.MediaCodecAudioRenderer
@@ -105,21 +102,10 @@ class ExoEngine(ctx: Context, private val config: PlaybackConfig = PlaybackConfi
             enableDecoderFallback: Boolean, eventHandler: Handler, eventListener: VideoRendererEventListener,
             allowedVideoJoiningTimeMs: Long, out: ArrayList<Renderer>,
         ) {
-            out.add(object : MediaCodecVideoRenderer(
+            out.add(PolicyVideoRenderer(
                 context, getCodecAdapterFactory(), mediaCodecSelector, allowedVideoJoiningTimeMs,
-                enableDecoderFallback, eventHandler, eventListener, MAX_DROPPED_VIDEO_FRAME_COUNT_TO_NOTIFY,
-            ) {
-                override fun getDecoderInfos(selector: MediaCodecSelector, format: Format, requiresSecureDecoder: Boolean): List<MediaCodecInfo> =
-                    super.getDecoderInfos(selector, format, requiresSecureDecoder).filter {
-                        videoDecoderAllowed(it.softwareOnly, format.width, format.height)
-                    }
-
-                override fun canReuseCodec(codecInfo: MediaCodecInfo, oldFormat: Format, newFormat: Format): DecoderReuseEvaluation =
-                    if (videoDecoderAllowed(codecInfo.softwareOnly, newFormat.width, newFormat.height))
-                        super.canReuseCodec(codecInfo, oldFormat, newFormat)
-                    else DecoderReuseEvaluation(codecInfo.name, oldFormat, newFormat,
-                        DecoderReuseEvaluation.REUSE_RESULT_NO, DecoderReuseEvaluation.DISCARD_REASON_VIDEO_MAX_RESOLUTION_EXCEEDED)
-            })
+                enableDecoderFallback, eventHandler, eventListener,
+            ))
         }
     }.setExtensionRendererMode(extensionRendererMode(config.preferSoftwareAudio))
         .setEnableDecoderFallback(true)

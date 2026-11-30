@@ -1,3 +1,38 @@
+# FERVOTV-23: исправление AI-ревью A1
+
+A1 исправлен: Media3 supportsFormat использует внутренний static query и не вызывает переопределённый getDecoderInfos. PolicyVideoRenderer теперь передаёт один format-aware policySelector в оба пути. Фильтр применяется также к альтернативным MIME и secure/tunneling queries без изменения их флагов. canReuseCodec guard сохранён.
+
+Production: ExoEngine.kt использует PolicyVideoRenderer из DecoderPolicy.kt. DecoderPolicyTest проверяет реальные renderer capabilities и init candidates на software HD/UHD/unknown и mixed hardware/software fixtures, а также secure query. В fixtures hardware CodecCapabilities не заданы: проверяется наличие аппаратного кандидата/флаг hardware acceleration, а не реальная поддержка UHD устройством. Обычное ревью не содержало других кодовых замечаний.
+
+## Разрешённые проверки — PASS
+
+HEAD при прогонах: 8c002ac9ed13228248673ad66ad9771284c517c2 + текущий rework diff (после проверок production и тесты не менялись).
+
+Каждый запуск: `tools/run-scoped-check.sh --kind host --deadline 720 --filter FILTER -- /tmp/fervotv23-check.sh TASKS --tests FILTER`.
+Обёртка:
+```
+export GRADLE_USER_HOME="$PWD/.gradle/user-home"
+export JAVA_TOOL_OPTIONS="-Duser.home=$PWD/.gradle/java-home"
+export JAVA_HOME=/home/divarion_d/.local/share/jdk-17
+export ANDROID_HOME=/home/divarion_d/Android/Sdk
+./gradlew --no-daemon --max-workers=1 -Pkotlin.compiler.execution.strategy=in-process --console=plain -I /tmp/fervo-robolectric-offline.init.gradle "$@"
+```
+Init-script оставляет Robolectric offline с dependency.dir=/mnt/FILES/Programming/Video-and-Downloaders/IPTV_PLAYER/build/robolectric-sdk. Gradle dependencies разрешены из штатных repositories. Heap Gradle 1g, core tests 256m, один fork; общий host-lock.
+
+| Фильтр | Gradle tasks | Тесты / skip | exit | elapsed | evidence |
+| --- | --- | --- | --- | --- | --- |
+| app.iptvplayer.core.player.DecoderPolicyTest | :core:compileDebugKotlin :core:testDebugUnitTest | 6 / 0 | 0 | 67.867s | .gradle/scoped-check/run-v3v7_1xu/ |
+| app.iptvplayer.core.player.ExoRecoveryTest.hardwareDecoderInitFailureRetriesSoftwareOnlyOnce | :core:testDebugUnitTest | 1 / 0 | 0 | 28.147s | .gradle/scoped-check/run-f9xoi_89/ |
+| app.iptvplayer.core.SettingsPersistenceTest.playerNetworkAndQualitySettingsSurviveRepositoryRecreation | :core:testDebugUnitTest | 1 / 0 | 0 | 31.955s | .gradle/scoped-check/run-6a78bkqh/ |
+
+Итого 8 PASS / 0 fail / 0 skip, core Kotlin compiled. В каждой evidence-папке output.log, result.json и сохранённый TEST-*.xml. На всех исходах live_descendants=[], cleanup_errors=[]; все runner завершены. Собственных Gradle/test/instrumentation/серверов не осталось.
+
+Первый rework-запуск run-77bmdmma: core compile PASS, затем offline dependency resolution FAILED до тестов, exit1/81.995s/0tests; недостающие штатные AAR загружены при следующем запуске без --offline. Это не timeout/OOM; лимиты памяти не менялись. Прежний lock timeout предыдущего хода остаётся в историческом отчёте ниже, текущий host blocker снят из HUMAN.md.
+
+Остатки прежнего scope сохранены в HUMAN.md: явный выбор Auto/Stereo и tunneling требуют контракта в файлах вне ownership. Phone touch/forced-TV, physical TV, HDMI/ARC/Bluetooth/passthrough/реальные задержки: NOT VERIFIED, device-прогоны пропущены по TASK. Full suite, release gate, FFmpeg rebuild, реальные DRM серверы не запускались.
+
+---
+
 # FERVOTV-23
 
 Реализован core scope, host acceptance BLOCKED.
