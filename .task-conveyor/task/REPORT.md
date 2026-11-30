@@ -1,3 +1,11 @@
+# FERVOTV-23: P2 / A2 — ссылки после миграции
+
+Действующие ссылки на перенесённые tracked-документы исправлены в F20-CHECK, F20-PHONE-CHECK, REPORT и PLAN. У исторических записей о переносе в F21-CHECK/PLAN добавлен текущий путь архива без изменения прежнего пути, SHA256 или факта выполненного действия. Архивы HUMAN, JSONL evidence, команды и цитаты прежних ревью сохранены без правок. Старые ссылки в этих цитатах описывают прежнюю структуру, а не текущий маршрут чтения.
+
+Проверки этого хода: поиск действующих ссылок через rg, наличие и tracked-статус всех новых целей, git diff --check, просмотр staged diff (только документы). Gradle/compile/host/device/fixtures не запускались. Auto/Stereo/tunneling не расширялись; остаток назначен FERVOTV-25 W3. Предыдущие результаты ниже остаются историческими.
+
+---
+
 # FERVOTV-23: исправление замечаний P2 / A2 о передаче оставшихся действий
 
 Все три пункта из удалённого конвейером файла перенесены в постоянный раздел ниже; ссылки FERVOTV-23 обновлены. Это исправление документации: production и тесты не менялись, Gradle/ADB не запускались согласно «Пропустить → тесты неизменённой функции». Последний host-результат остаётся 8 PASS / 0 skip с compile core, evidence приведены далее. Аппаратная приёмка остаётся открытой.
@@ -156,17 +164,17 @@ Evidence: `.gradle/f17-status-rework/{baseline.patch,head.txt,command.sh,preflig
 
 ## FERVOTV-20: телефонная проверка — актуальный итог
 
-Телефон TECNO CH6i/API33: последние применимые ячейки **28/28 PASS,0 FAIL,0 skip** (14 новых методов × phone/phone-forced-tv). Неизменённые принятые ветки не повторялись. История51 запуска:33PASS/18FAIL, с точными головами/командами/elapsed/exit/evidence в `.task/F20-PHONE-CHECK.md` и `.task/F20-PHONE-RESULTS.jsonl`. Финальный compile+оба APK PASS на2e56f16, run-_ke2281c,exit0/53.355s. Все собственные процессы/серверы/reverse очищены; `.gradle/f20-cleanup.json` это подтверждает. Пользовательские APK/backup/настройки не менялись. Активных новых блокеров F20 нет; HUMAN был удалён конвейером до начала и это удаление фиксируется без восстановления старых поручений. Архив HUMAN и централизованное поручение PAT/F31 не менялись.
+Телефон TECNO CH6i/API33: последние применимые ячейки **28/28 PASS,0 FAIL,0 skip** (14 новых методов × phone/phone-forced-tv). Неизменённые принятые ветки не повторялись. История51 запуска:33PASS/18FAIL, с точными головами/командами/elapsed/exit/evidence в `.task-conveyor/task/F20-PHONE-CHECK.md` и `.task-conveyor/task/F20-PHONE-RESULTS.jsonl`. Финальный compile+оба APK PASS на2e56f16, run-_ke2281c,exit0/53.355s. Все собственные процессы/серверы/reverse очищены; `.gradle/f20-cleanup.json` это подтверждает. Пользовательские APK/backup/настройки не менялись. Активных новых блокеров F20 нет; HUMAN был удалён конвейером до начала и это удаление фиксируется без восстановления старых поручений. Архив HUMAN и централизованное поручение PAT/F31 не менялись.
 
 Внешний системный picker, перенос между установками и physical TV не проверены. URI import подтверждает настоящий экран/reader/Replace с синтетическим FileProvider URI и подставленным внешним OpenDocument result. Ниже сохранена история предыдущих ходов, не текущие блокеры.
 
 ## FERVOTV-20: REWORK-2 — актуальный результат
 
-P2/A2: ожидание URI import дополнено settings/source/passwordMissing, чтобы не завершаться после одной DB-транзакции. Один compile BLOCKED до Gradle: host-lock, run-a13yw1or, exit124/30.055s,0 tests, cleanup чистый; финальный diff не скомпилирован. ADB пуст, device-проверки не запускались. Прежний compile PASS остаётся результатом REWORK-1. Команда, SHA256 и остатки: .task/F20-CHECK.md; текущие поручения — HUMAN.md. Архив HUMAN и PAT не менялись.
+P2/A2: ожидание URI import дополнено settings/source/passwordMissing, чтобы не завершаться после одной DB-транзакции. Один compile BLOCKED до Gradle: host-lock, run-a13yw1or, exit124/30.055s,0 tests, cleanup чистый; финальный diff не скомпилирован. ADB пуст, device-проверки не запускались. Прежний compile PASS остаётся результатом REWORK-1. Команда, SHA256 и остатки: .task-conveyor/task/F20-CHECK.md; текущие поручения — HUMAN.md. Архив HUMAN и PAT не менялись.
 
 ## FERVOTV-20: REWORK — актуальный результат
 
-Два A1 исправлены в HomeResumeUiTest: TV Back отменяет auto-next и закрывает плеер после скрытия панели. A2 URI реализован новым SettingsUiTest через реальный экран и существующий FileProvider + intercepted OpenDocument result; внешний picker/межустановочный перенос не проверены. P2/A2 compile PASS: run-s7vwv2xj, exit0,183.596s,0 tests, cleanup чистый, финальный Kotlin diff скомпилирован. ADB пуст; phone touch/forced-TV BLOCKED. HUMAN оставляет только назначение phone-приёмки; архив старых задач/PAT не менялся. Полные команды, SHA256 исходников и границы: .task/F20-CHECK.md.
+Два A1 исправлены в HomeResumeUiTest: TV Back отменяет auto-next и закрывает плеер после скрытия панели. A2 URI реализован новым SettingsUiTest через реальный экран и существующий FileProvider + intercepted OpenDocument result; внешний picker/межустановочный перенос не проверены. P2/A2 compile PASS: run-s7vwv2xj, exit0,183.596s,0 tests, cleanup чистый, финальный Kotlin diff скомпилирован. ADB пуст; phone touch/forced-TV BLOCKED. HUMAN оставляет только назначение phone-приёмки; архив старых задач/PAT не менялся. Полные команды, SHA256 исходников и границы: .task-conveyor/task/F20-CHECK.md.
 
 Ниже — сохранённая история предыдущих ходов, не новые результаты.
 
@@ -174,7 +182,7 @@ P2/A2: ожидание URI import дополнено settings/source/passwordMi
 
 Уточнение арбитра: активные пункты F20 отделены в HUMAN.md; унаследованный HUMAN из базы 5728f076 сохранён побайтно в HUMAN-ARCHIVE.md (SHA256 34ad49a6c69c96125970ebad6f7cf9afc747d1c080399289559f82fa3530fc07). Архив не назначает старые проверки F20 и не подтверждает новый PASS. PAT остаётся централизованным открытым поручением F31; настройки/секреты и human-done не затронуты. Новых сборок/ADB/тестов не выполнялось.
 
-13 device-методов подготовлены; compile BLOCKED на host-lock (exit124,30.035s,0 tests, cleanup чистый), ADB пуст. Phone touch/forced-TV не приняты. Подробности и команды: `.task/F20-CHECK.md`.
+13 device-методов подготовлены; compile BLOCKED на host-lock (exit124,30.035s,0 tests, cleanup чистый), ADB пуст. Phone touch/forced-TV не приняты. Подробности и команды: `.task-conveyor/task/F20-CHECK.md`.
 
 # FERVOTV-21: результат
 
