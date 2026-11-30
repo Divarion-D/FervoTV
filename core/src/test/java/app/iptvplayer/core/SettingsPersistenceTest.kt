@@ -27,6 +27,20 @@ class SettingsPersistenceTest {
 
     @After fun close() = db.close()
 
+    @Test fun displayAndAudioOutputDefaultsAndPersistence() {
+        val repo = Repository(context, db)
+        assertEquals("", repo.settings.playerDisplayMode)
+        assertEquals(0, repo.settings.playerDisplayPauseMs)
+        assertEquals(false, repo.settings.playerStereo)
+        repo.settings = repo.settings.copy(playerDisplayMode = "1920x1080@50.0", playerDisplayPauseMs = 500, playerStereo = true)
+        val restored = Repository(context, db).settings
+        assertEquals("1920x1080@50.0", restored.playerDisplayMode)
+        assertEquals(500, restored.playerDisplayPauseMs)
+        assertEquals(true, restored.playerStereo)
+        repo.settings = restored.copy(playerDisplayPauseMs = 9000)
+        assertEquals(2000, Repository(context, db).settings.playerDisplayPauseMs)
+    }
+
     @Test fun playerNetworkAndQualitySettingsSurviveRepositoryRecreation() {
         val repo = Repository(context, db)
         repo.settings = repo.settings.copy(

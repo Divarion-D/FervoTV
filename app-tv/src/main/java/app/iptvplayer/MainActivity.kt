@@ -342,6 +342,9 @@ private fun App(repo: Repository, onLanguage: (String) -> Unit, onPlayer: (Playe
             maxBufferMs = maxOf(settings.playerMaxBufferSeconds, settings.playerMinBufferSeconds + 1) * 1_000,
             bufferForPlaybackMs = settings.playerPrebufferSeconds * 1_000,
             matchFrameRate = settings.playerMatchFrameRate,
+            displayMode = settings.playerDisplayMode,
+            displayPauseMs = settings.playerDisplayPauseMs,
+            stereo = settings.playerStereo,
             maxVideoHeight = settings.playerMaxVideoHeight,
             defaultAudioDelayMs = settings.playerAudioDelayMs,
             subtitleEmbeddedStyles = settings.playerSubtitleEmbeddedStyles,
@@ -355,10 +358,11 @@ private fun App(repo: Repository, onLanguage: (String) -> Unit, onPlayer: (Playe
             verboseLogging = settings.playerVerboseLogging,
             measuredMetrics = settings.playerMeasuredMetrics,
         ),
+        window = (ctx as? android.app.Activity)?.window,
     )
     val player = remember { PlayerSession(repo.playerMemory, ::newPlayerEngine) }
     val playingItem by player.currentItem.collectAsState()
-    LaunchedEffect(settings.playerSoftwareAudio) { player.reconfigure(::newPlayerEngine) }
+    LaunchedEffect(settings.playerSoftwareAudio, settings.playerStereo, settings.playerDisplayMode, settings.playerDisplayPauseMs, settings.playerMatchFrameRate) { player.reconfigure(::newPlayerEngine) }
     LaunchedEffect(source) { player.close() }
     DisposableEffect(player) {
         onPlayer(player)

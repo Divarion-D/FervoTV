@@ -8,6 +8,9 @@ import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.background
+import androidx.compose.ui.semantics.disabled
+import androidx.compose.ui.semantics.semantics
+import app.iptvplayer.core.player.DisplayPolicy
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -415,9 +418,41 @@ fun SettingsScreen(
             ) { onChange(settings.copy(playerSoftwareAudio = !settings.playerSoftwareAudio)) }
             var subtitleLanguages by remember(settings.playerSubtitleLanguages) { mutableStateOf(settings.playerSubtitleLanguages) }
             OutlinedTextField(subtitleLanguages, { subtitleLanguages = it; onChange(settings.copy(playerSubtitleLanguages = it)) }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.settings_player_subtitle_languages)) }, placeholder = { Text(stringResource(R.string.settings_player_languages_hint)) })
+            val displayChoices = DisplayPolicy.supported((ctx as? android.app.Activity)?.window)
+            val hasDisplayChoices = displayChoices.size > 1
+            val modeAvailable = hasDisplayChoices || settings.playerDisplayMode.isNotEmpty()
             SettingItem(
-                R.drawable.ic_live_tv, stringResource(R.string.settings_player_match_frame_rate), stringResource(R.string.settings_player_match_frame_rate_summary), Modifier.row("playerMatchFrameRate"), trailing = { Switch(settings.playerMatchFrameRate, onCheckedChange = null) },
-            ) { onChange(settings.copy(playerMatchFrameRate = !settings.playerMatchFrameRate)) }
+                R.drawable.ic_live_tv, stringResource(R.string.display_mode),
+                when {
+                    !hasDisplayChoices -> stringResource(R.string.display_unavailable)
+                    settings.playerDisplayMode.isEmpty() -> stringResource(R.string.display_auto)
+                    displayChoices.none { it.key == settings.playerDisplayMode } -> stringResource(R.string.display_unavailable)
+                    else -> settings.playerDisplayMode
+                },
+                Modifier.row("playerDisplayMode").semantics { if (!modeAvailable) disabled() },
+            ) {
+                if (modeAvailable) {
+                    val values = listOf("") + displayChoices.takeIf { hasDisplayChoices }.orEmpty().map { it.key }
+                    onChange(settings.copy(playerDisplayMode = values[(values.indexOf(settings.playerDisplayMode) + 1).mod(values.size)]))
+                }
+            }
+            SettingItem(
+                R.drawable.ic_live_tv, stringResource(R.string.display_pause),
+                stringResource(R.string.display_pause_summary, settings.playerDisplayPauseMs), Modifier.row("playerDisplayPause"),
+            ) { onChange(settings.copy(playerDisplayPauseMs = (settings.playerDisplayPauseMs + 500).mod(2500))) }
+            val afrAvailable = hasDisplayChoices || settings.playerMatchFrameRate
+            SettingItem(
+                R.drawable.ic_live_tv, stringResource(R.string.settings_player_match_frame_rate),
+                stringResource(if (hasDisplayChoices) R.string.settings_player_match_frame_rate_summary else R.string.display_unavailable),
+                Modifier.row("playerMatchFrameRate").semantics { if (!afrAvailable) disabled() },
+                trailing = { Switch(settings.playerMatchFrameRate, onCheckedChange = null, enabled = afrAvailable) },
+            ) { if (afrAvailable) onChange(settings.copy(playerMatchFrameRate = !settings.playerMatchFrameRate)) }
+            SettingItem(
+                R.drawable.ic_play_arrow, stringResource(R.string.audio_output),
+                stringResource(if (settings.playerStereo) R.string.audio_output_stereo else R.string.audio_output_auto),
+                Modifier.row("playerStereo"),
+            ) { onChange(settings.copy(playerStereo = !settings.playerStereo)) }
+            Text(stringResource(R.string.tunneling_unavailable), style = MaterialTheme.typography.bodySmall)
             SettingItem(
                 R.drawable.ic_play_arrow, stringResource(R.string.settings_player_audio_only), stringResource(R.string.settings_player_audio_only_summary), Modifier.row("playerAudioOnly"), trailing = { Switch(settings.playerAudioOnly, onCheckedChange = null) },
             ) { onChange(settings.copy(playerAudioOnly = !settings.playerAudioOnly)) }
