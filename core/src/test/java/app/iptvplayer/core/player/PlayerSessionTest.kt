@@ -258,6 +258,81 @@ class PlayerSessionTest {
 
     @Test
     @LooperMode(LooperMode.Mode.PAUSED)
+    fun programmeTimerStopsAtCapturedEndAndIgnoresLaterEpgChanges() {
+        session.open(PlayItem("http://a/1.ts"))
+        session.updateProgramme("http://a/1.ts", app.iptvplayer.core.model.Programme(0, 2_500, "Now"))
+        assertEquals(true, session.setSleepAtProgrammeEnd(1_000))
+        assertEquals(true, session.sleepAtProgrammeEnd.value)
+        session.updateProgramme("http://a/1.ts", app.iptvplayer.core.model.Programme(0, 9_000, "Updated"))
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(1_499))
+        assertEquals("http://a/1.ts", session.current?.url)
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(1))
+        assertEquals(null, session.current)
+        assertEquals(false, session.consumeSleepAtEnd())
+        session.release()
+    }
+
+    @Test
+    @LooperMode(LooperMode.Mode.PAUSED)
+    fun programmeTimerCancelsOnChannelChangeButMinutesTimerSurvives() {
+        session.open(PlayItem("http://a/1.ts"))
+        session.updateProgramme("http://a/1.ts", app.iptvplayer.core.model.Programme(0, 2_000, "Now"))
+        session.setSleepAtProgrammeEnd(1_000)
+        session.open(PlayItem("http://a/2.ts"))
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(2))
+        assertEquals("http://a/2.ts", session.current?.url)
+        assertEquals(null, session.programme.value)
+        assertEquals(false, session.sleepAtProgrammeEnd.value)
+        assertEquals(null, session.sleepRemainingMs.value)
+        session.setSleepTimer(1_000)
+        session.open(PlayItem("http://a/3.ts"))
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(1))
+        assertEquals(null, session.current)
+        session.release()
+    }
+
+    @Test
+    @LooperMode(LooperMode.Mode.PAUSED)
+    fun programmeTimerRejectsUnknownStaleFutureAndWrongChannelEpg() {
+        session.open(PlayItem("http://a/1.ts"))
+        assertEquals(false, session.setSleepAtProgrammeEnd(1_000))
+        session.updateProgramme("other", app.iptvplayer.core.model.Programme(0, 2_000, "Other"))
+        assertEquals(false, session.setSleepAtProgrammeEnd(1_000))
+        session.updateProgramme("http://a/1.ts", app.iptvplayer.core.model.Programme(0, 1_000, "Stale"))
+        assertEquals(false, session.setSleepAtProgrammeEnd(1_000))
+        session.updateProgramme("http://a/1.ts", app.iptvplayer.core.model.Programme(1_001, 2_000, "Future"))
+        assertEquals(false, session.setSleepAtProgrammeEnd(1_000))
+        session.setSleepAtEnd(true)
+        assertEquals(false, session.sleepAtEnd.value)
+        session.release()
+    }
+
+    @Test
+    @LooperMode(LooperMode.Mode.PAUSED)
+    fun programmeTimerCanBeReplacedCancelledAndPreservedOnEngineReconfigure() {
+        session.open(PlayItem("http://a/1.ts"))
+        session.updateProgramme("http://a/1.ts", app.iptvplayer.core.model.Programme(0, 2_000, "Now"))
+        session.setSleepTimer(500)
+        session.setSleepAtProgrammeEnd(1_000)
+        val replacement = FakeEngine()
+        session.reconfigure { replacement }
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(500))
+        assertEquals("http://a/1.ts", session.current?.url)
+        session.setSleepTimer(null)
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(1))
+        assertEquals("http://a/1.ts", session.current?.url)
+        session.setSleepAtProgrammeEnd(1_000)
+        session.setSleepTimer(2_000)
+        session.open(PlayItem("http://a/movie", live = false))
+        session.setSleepAtEnd(true)
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(3))
+        assertEquals("http://a/movie", session.current?.url)
+        assertEquals(true, session.consumeSleepAtEnd())
+        session.release()
+    }
+
+    @Test
+    @LooperMode(LooperMode.Mode.PAUSED)
     fun closingTheSessionRemovesTheOldTimerBeforeAnotherChannel() {
         session.open(PlayItem("http://a/1.ts"))
         session.setSleepTimer(1_000)

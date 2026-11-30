@@ -1,5 +1,6 @@
 package app.iptvplayer.ui
 
+import android.content.ClipData
 import android.content.Intent
 import android.content.Context
 import android.content.res.Configuration
@@ -90,6 +91,8 @@ fun PlayerTools(
     }
     val remaining by player.sleepRemainingMs.collectAsState()
     val sleepAtEnd by player.sleepAtEnd.collectAsState()
+    val programme by player.programme.collectAsState()
+    val sleepAtProgrammeEnd by player.sleepAtProgrammeEnd.collectAsState()
     var timer by remember { mutableStateOf(false) }
     var details by remember { mutableStateOf(false) }
     var more by remember { mutableStateOf(false) }
@@ -195,8 +198,8 @@ fun PlayerTools(
                 runCatching { logExport.launch("fervotv-playback-errors.log") }
                     .onFailure { Toast.makeText(context, R.string.log_export_failed, Toast.LENGTH_LONG).show() }
             },
-            player.current?.takeUnless { it.drmLicenseUrl != null }?.let { item ->
-                SheetItem(R.drawable.ic_link, context.getString(R.string.player_external)) {
+            player.current?.takeUnless { it.drmLicenseUrl != null || it.drmScheme != null }?.let { item ->
+                SheetItem(R.drawable.ic_link, context.getString(R.string.player_external_position)) {
                     openExternalPlayer(context, item, player.position)
                 }
             },
@@ -258,12 +261,18 @@ fun PlayerTools(
         onDismiss = { quality = false },
     )
     if (timer) {
-        val options = listOf(0, 15, 30, 45, 60, 90, -1)
+        val t = System.currentTimeMillis()
+        val programmeEnd = current?.live == true && programme?.let { it.start <= t && it.stop > t } == true
+        val options = listOf(0, 15, 30, 45, 60, 90) + when {
+            current?.live == false -> listOf(-1)
+            programmeEnd -> listOf(-2)
+            else -> emptyList()
+        }
         ChoiceDialog(
             title = stringResource(R.string.player_sleep), options = options,
-            selected = if (sleepAtEnd) -1 else if (remaining == null) 0 else options.firstOrNull { it > 0 && it * 60_000L >= remaining!! } ?: 90,
-            label = { if (it < 0) context.getString(R.string.player_sleep_end_item) else if (it == 0) context.getString(R.string.player_sleep_off) else context.getString(R.string.player_sleep_minutes, it) },
-            onSelect = { if (it < 0) player.setSleepAtEnd(true) else player.setSleepTimer(if (it == 0) null else it * 60_000L); timer = false },
+            selected = if (sleepAtProgrammeEnd && programmeEnd) -2 else if (sleepAtEnd) -1 else if (remaining == null) 0 else options.firstOrNull { it > 0 && it * 60_000L >= remaining!! } ?: 90,
+            label = { if (it == -2) context.getString(R.string.player_sleep_end_programme) else if (it < 0) context.getString(R.string.player_sleep_end_item) else if (it == 0) context.getString(R.string.player_sleep_off) else context.getString(R.string.player_sleep_minutes, it) },
+            onSelect = { if (it == -2) player.setSleepAtProgrammeEnd() else if (it < 0) player.setSleepAtEnd(true) else player.setSleepTimer(if (it == 0) null else it * 60_000L); timer = false },
             onDismiss = { timer = false },
         )
     }
@@ -272,7 +281,12 @@ fun PlayerTools(
 
 internal fun externalPlayerIntent(item: PlayItem, positionMs: Long = 0, title: String? = null): Intent =
     Intent(Intent.ACTION_VIEW).setDataAndType(Uri.parse(item.url), "video/*").apply {
-        if (positionMs > 0) putExtra("position", positionMs)
+        require(item.drmLicenseUrl == null && item.drmScheme == null) { "DRM cannot be handed to an external player" }
+        if (!item.live && positionMs > 0) putExtra("position", positionMs)
+        if (data?.scheme == "content") {
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            clipData = ClipData.newRawUri("media", data)
+        }
         title?.let { putExtra(Intent.EXTRA_TITLE, it) }
     }
 

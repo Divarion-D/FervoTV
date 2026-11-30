@@ -4,6 +4,7 @@ import android.content.Context
 import android.os.Handler
 import android.os.Looper
 import android.view.View
+import app.iptvplayer.core.model.Programme
 import app.iptvplayer.core.Defaults
 import app.iptvplayer.core.model.Source
 import app.iptvplayer.core.model.SubtitleBackground
@@ -260,6 +261,10 @@ class PlayerSession(private val memory: PlayerMemory? = null, newEngine: () -> P
     val sleepAtEnd: StateFlow<Boolean> = _sleepAtEnd.asStateFlow()
     private val sleepHandler = Handler(Looper.getMainLooper())
     private var sleepDeadline = 0L
+    private val _sleepAtProgrammeEnd = MutableStateFlow(false)
+    val sleepAtProgrammeEnd: StateFlow<Boolean> = _sleepAtProgrammeEnd.asStateFlow()
+    private val _programme = MutableStateFlow<Programme?>(null)
+    val programme: StateFlow<Programme?> = _programme.asStateFlow()
     private val sleepTick = object : Runnable {
         override fun run() {
             val left = sleepDeadline - android.os.SystemClock.elapsedRealtime()
@@ -317,6 +322,10 @@ class PlayerSession(private val memory: PlayerMemory? = null, newEngine: () -> P
             effective.subtitleUrl == null && effective == it.copy(subtitleUrl = null, subtitleMimeType = null, subtitleOffsetMs = 0)
         } ?: effective
         if (selected == this.item && !dropped && engine.state.value.error == null) return
+        if (this.item != null && (this.item?.key != selected.key || this.item?.live != selected.live)) {
+            if (_sleepAtProgrammeEnd.value || _sleepAtEnd.value) setSleepTimer(null)
+            _programme.value = null
+        }
         this.item = selected
         _current.value = selected
         dropped = false
@@ -429,6 +438,7 @@ class PlayerSession(private val memory: PlayerMemory? = null, newEngine: () -> P
     fun setSleepTimer(remainingMs: Long?) {
         sleepHandler.removeCallbacks(sleepTick)
         _sleepAtEnd.value = false
+        _sleepAtProgrammeEnd.value = false
         if (remainingMs == null) {
             sleepDeadline = 0L
             _sleepRemainingMs.value = null
@@ -438,11 +448,26 @@ class PlayerSession(private val memory: PlayerMemory? = null, newEngine: () -> P
         }
     }
 
+    /** EPG updates only describe the playing channel; an armed deadline stays fixed until replaced. */
+    fun updateProgramme(key: String, programme: Programme?) {
+        if (item?.live == true && item?.key == key) _programme.value = programme
+    }
+
+    /** Unknown, future or stale programmes cannot arm a timer. Switching channels cancels it. */
+    fun setSleepAtProgrammeEnd(nowMs: Long = System.currentTimeMillis()): Boolean {
+        val p = _programme.value ?: return false
+        if (item?.live != true || p.start > nowMs || p.stop <= nowMs) return false
+        setSleepTimer(p.stop - nowMs)
+        _sleepAtProgrammeEnd.value = true
+        return true
+    }
+
     fun setSleepAtEnd(enabled: Boolean) {
         sleepHandler.removeCallbacks(sleepTick)
         sleepDeadline = 0L
         _sleepRemainingMs.value = null
-        _sleepAtEnd.value = enabled
+        _sleepAtProgrammeEnd.value = false
+        _sleepAtEnd.value = enabled && item?.live == false
     }
 
     /** True once at item end; the screen closes instead of starting the next episode. */
@@ -485,6 +510,8 @@ class PlayerSession(private val memory: PlayerMemory? = null, newEngine: () -> P
     fun close() {
         item = null
         _current.value = null
+        _programme.value = null
+        _sleepAtProgrammeEnd.value = false
         dropped = false
         backgrounded = false
         resumeOnForeground = false
@@ -497,6 +524,8 @@ class PlayerSession(private val memory: PlayerMemory? = null, newEngine: () -> P
     fun release() {
         item = null
         _current.value = null
+        _programme.value = null
+        _sleepAtProgrammeEnd.value = false
         backgrounded = false
         resumeOnForeground = false
         if (lazyEngine.isInitialized()) engine.release()

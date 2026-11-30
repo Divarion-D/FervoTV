@@ -328,6 +328,13 @@ fun LiveScreen(
         epgReview?.error?.let { say(str(if (epgReview.result != null) R.string.epg_binding_refresh_failed else R.string.guide_match_failed, it)) }
     }
     fun scheduleFor(key: String?) = schedule?.takeIf { it.first == key }?.second.orEmpty()
+    val currentPlayback by player.currentItem.collectAsState()
+    LaunchedEffect(source, currentPlayback?.key, currentPlayback?.live, settings.epgShift) {
+        val playing = currentPlayback?.takeIf { it.live } ?: return@LaunchedEffect
+        player.updateProgramme(playing.key, null)
+        repo.airing(source, playing.key).collectLatest { player.updateProgramme(playing.key, it.now) }
+    }
+
     LaunchedEffect(toast) {
         if (toast != null) {
             delay(Defaults.TOAST_MS)
@@ -780,7 +787,12 @@ fun LiveScreen(
         sheet = SheetSpec(
             ch.name, item,
             listOf(
-                str(R.string.menu_watching) to listOf(SheetItem(R.drawable.ic_play_arrow, str(R.string.watch)) { watch(index, item) }),
+                str(R.string.menu_watching) to listOfNotNull(
+                    SheetItem(R.drawable.ic_play_arrow, str(R.string.watch)) { watch(index, item) },
+                    ch.playItem().takeIf { it.drmLicenseUrl == null && it.drmScheme == null }?.let { play ->
+                        SheetItem(R.drawable.ic_link, str(R.string.player_external)) { openExternalPlayer(ctx, play, title = ch.name) }
+                    },
+                ),
                 str(R.string.menu_channel) to listOfNotNull(
                     if (scheduleFor(ch.key).isNotEmpty()) SheetItem(R.drawable.ic_schedule, str(R.string.hint_schedule), onClick = ::enterSchedule) else null,
                     if (item.favorite) SheetItem(R.drawable.ic_favorite_fill, str(R.string.favorite_remove)) { scope.launch { repo.setFavorite(source, ch.key, false) } }
