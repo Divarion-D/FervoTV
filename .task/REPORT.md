@@ -1,5 +1,7 @@
 # FERVOTV-21: результат
 
+Уточнение арбитра: исторический HUMAN из базы5728f07 сохранён побайтно в [F21-INHERITED-HUMAN.md](F21-INHERITED-HUMAN.md); текущий HUMAN содержит только host/device блокеры F21. Поручение PAT остаётся открытым в F31. Старые проверки не назначались повторно и не являются новым PASS. Код и результаты проверок не менялись.
+
 Подробный текущий отчёт: [F21-CHECK.md](F21-CHECK.md). Реализованы streaming fixtures и bounded device-сценарий; host run-441recgi остановился на lock до запуска тестов (exit124/30.053с, 0 tests, cleanup чистый). Компиляция не запускалась после timeout; ANDROID_SERIAL не задан, phone/forced-TV BLOCKED. Production и физический TV не проверялись. Открытые действия арбитру в начале HUMAN.md.
 
 ---
