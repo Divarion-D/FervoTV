@@ -26,6 +26,8 @@ import kotlinx.coroutines.delay
 import app.iptvplayer.ui.DocScreen
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.platform.LocalContext
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import androidx.compose.ui.res.pluralStringResource
@@ -130,6 +132,14 @@ internal suspend fun runPlaylistSchedule(online: Flow<Boolean>, waitMs: suspend 
             online.first { it }
             if ((waitMs() ?: return) <= 0) refresh()
         }
+    }
+}
+
+internal class SourceRefreshQueue {
+    private val lock = Mutex()
+
+    suspend fun run(source: Source, currentSource: () -> Source?, refresh: suspend () -> Unit) {
+        lock.withLock { if (source == currentSource()) refresh() }
     }
 }
 
@@ -246,6 +256,7 @@ private fun App(repo: Repository, onLanguage: (String) -> Unit, onPlayer: (Playe
     var logoStatus by remember { mutableStateOf<Txt?>(null) }
     var logosFound by remember { mutableStateOf<Pair<Int, Int>?>(null) }
     var refreshing by remember { mutableStateOf(false) }
+    val refreshQueue = remember { SourceRefreshQueue() }
     var playlistStatus by remember { mutableStateOf<Txt?>(null) }
     var refreshRequest by remember { mutableIntStateOf(0) }
     var task by remember { mutableStateOf<BgTask?>(null) } // what runs in the background (UI-015)
@@ -451,18 +462,19 @@ private fun App(repo: Repository, onLanguage: (String) -> Unit, onPlayer: (Playe
      * Downloads the playlist into the database. With saved channels on screen a failure only reports (they stay
      * usable offline); without them it shows the error screen.
      */
-    suspend fun refresh(s: Source) {
-        if (refreshing) return
+    suspend fun refresh(s: Source) = refreshQueue.run(s, { source }) {
         refreshing = true
         lastAttempt = System.currentTimeMillis()
         playlistStatus = Txt(R.string.playlist_updating)
         if (ready) task = BgTask(ctx.getString(R.string.task_playlist))
         try {
             repo.load(s)
+            if (source != s) return@run
         } catch (e: CancellationException) {
-            if (task?.ok == null) task = null
+            if (source == s && task?.ok == null) task = null
             throw e
         } catch (e: Exception) {
+            if (source != s) return@run
             if (!ready) {
                 error = e
             } else {
@@ -472,7 +484,7 @@ private fun App(repo: Repository, onLanguage: (String) -> Unit, onPlayer: (Playe
                     Toast.makeText(ctx, ctx.getString(R.string.refresh_failed_toast), Toast.LENGTH_LONG).show()
                 }
             }
-            return
+            return@run
         } finally {
             refreshing = false
         }
@@ -483,7 +495,7 @@ private fun App(repo: Repository, onLanguage: (String) -> Unit, onPlayer: (Playe
         }
         if (!ready && shouldOfferContinueInBackground(s, repo.libraryState.value)) {
             initialLibraryReady = true
-            return
+            return@run
         }
         finishInitialLoad(s)
     }

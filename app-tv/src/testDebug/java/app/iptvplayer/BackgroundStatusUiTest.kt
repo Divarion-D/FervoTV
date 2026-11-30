@@ -17,6 +17,7 @@ import app.iptvplayer.core.model.Source
 import app.iptvplayer.core.source.cacheKey
 import app.iptvplayer.ui.AppTheme
 import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Assert.*
 import org.junit.Rule
@@ -26,6 +27,10 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import java.net.InetAddress
 import java.net.ServerSocket
+import java.net.SocketException
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicReference
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], qualifiers = "en-w400dp-h900dp-port")
@@ -48,7 +53,7 @@ class BackgroundStatusUiTest {
     @Test fun offlineIsIdleAndReconnectClearsMessage() {
         val online = mutableStateOf(false)
         compose.setContent { AppTheme { BackgroundStatus(null, online.value) } }
-        compose.onNodeWithText("Offline. Scheduled updates wait for connection.").assertExists()
+        compose.onNodeWithText("Offline. Check your connection.").assertExists()
         compose.onNode(hasProgressBarRangeInfo(ProgressBarRangeInfo.Indeterminate)).assertDoesNotExist()
         compose.runOnIdle { online.value = true }
         compose.onNodeWithText("Offline.", substring = true).assertDoesNotExist()
@@ -115,6 +120,99 @@ class BackgroundStatusUiTest {
             worker.join(5000)
             assertFalse(worker.isAlive)
             db.close()
+        }
+    }
+
+    @Test fun sourceChangeQueuesNewRefreshAndSkipsObsoleteRequests() = runBlocking {
+        withTimeout(5000) {
+            val queue = SourceRefreshQueue()
+            val first = Source.M3u("http://fixture/first")
+            val second = Source.M3u("http://fixture/second")
+            var current = first
+            val release = CompletableDeferred<Unit>()
+            val calls = mutableListOf<Source>()
+            val old = launch(start = CoroutineStart.UNDISPATCHED) {
+                queue.run(first, { current }) { calls += first; release.await() }
+            }
+            current = second
+            val obsolete = launch(start = CoroutineStart.UNDISPATCHED) {
+                queue.run(first, { current }) { fail("Obsolete source refreshed") }
+            }
+            val next = launch(start = CoroutineStart.UNDISPATCHED) {
+                queue.run(second, { current }) { calls += second }
+            }
+            assertEquals(listOf(first), calls)
+            release.complete(Unit)
+            joinAll(old, obsolete, next)
+            assertEquals(listOf(first, second), calls)
+        }
+    }
+
+    @Test fun switchingSourceDisconnectsStalledLibraryHeadersAndBody() = runBlocking {
+        for (stallHeaders in listOf(true, false)) {
+            val db = Room.inMemoryDatabaseBuilder(compose.activity, AppDb::class.java).allowMainThreadQueries().build()
+            val repo = Repository(compose.activity, db)
+            val server = ServerSocket(0, 8, InetAddress.getLoopbackAddress())
+            val active = AtomicReference<java.net.Socket?>()
+            val failure = AtomicReference<Throwable?>()
+            val stalled = CountDownLatch(1)
+            val disconnected = CountDownLatch(1)
+            val worker = Thread {
+                try {
+                    while (!server.isClosed) server.accept().use { socket ->
+                        active.set(socket)
+                        socket.soTimeout = 5000
+                        val reader = socket.getInputStream().bufferedReader()
+                        val request = reader.readLine()
+                        while (!reader.readLine().isNullOrEmpty()) { }
+                        val target = if (stallHeaders) "get_vod_categories" else "get_vod_streams"
+                        if (request.contains("action=$target")) {
+                            if (!stallHeaders) {
+                                socket.getOutputStream().write("HTTP/1.1 200 OK\r\nContent-Length: 1000000\r\nConnection: close\r\n\r\n[".toByteArray())
+                                socket.getOutputStream().flush()
+                            }
+                            stalled.countDown()
+                            try {
+                                assertEquals(-1, socket.getInputStream().read())
+                            } catch (_: SocketException) { /* A reset also closes the cancelled request. */ }
+                            disconnected.countDown()
+                        } else {
+                            val body = when {
+                                request.contains("/new.m3u") -> "#EXTM3U\n#EXTINF:-1,New source\nhttp://fixture/new\n"
+                                request.contains("action=get_live_streams") -> "[{\"stream_id\":1,\"name\":\"Live\"}]"
+                                request.contains("action=") -> "[]"
+                                else -> "{\"user_info\":{\"auth\":1}}"
+                            }
+                            val bytes = body.toByteArray()
+                            socket.getOutputStream().write("HTTP/1.1 200 OK\r\nContent-Length: ${bytes.size}\r\nConnection: close\r\n\r\n".toByteArray() + bytes)
+                        }
+                        active.set(null)
+                    }
+                } catch (e: Throwable) {
+                    if (!server.isClosed) failure.set(e)
+                }
+            }
+            worker.start()
+            try {
+                val base = "http://127.0.0.1:${server.localPort}"
+                val old = Source.Xtream(base, "fixture", "fixture")
+                withTimeout(5000) { repo.load(old) }
+                assertTrue("Library request did not stall", stalled.await(5, TimeUnit.SECONDS))
+                assertTrue(repo.libraryState.value is LibraryState.Running)
+                val next = Source.M3u("$base/new.m3u")
+                withTimeout(3000) { assertEquals(1, repo.load(next)) }
+                assertTrue("Cancelled socket remained open", disconnected.await(1, TimeUnit.SECONDS))
+                assertEquals(1, repo.channelCount(ChannelFilter(next.cacheKey())))
+                assertTrue(repo.libraryState.value is LibraryState.Done)
+                assertNull(failure.get())
+            } finally {
+                server.close()
+                active.get()?.close()
+                worker.join(5000)
+                assertFalse(worker.isAlive)
+                withTimeout(5000) { repo.libraryState.first { it !is LibraryState.Running } }
+                db.close()
+            }
         }
     }
 }

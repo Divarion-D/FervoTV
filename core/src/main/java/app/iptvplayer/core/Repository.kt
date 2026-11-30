@@ -449,7 +449,7 @@ class Repository(private val ctx: Context, private val db: AppDb = AppDb.get(ctx
             val job = coroutineContext
             try {
                 libraryLock.withLock {
-                    importLibrary(s) { lib -> loadXtreamLibrary(s, lib::category) { job.ensureActive(); lib.item(it) } }
+                    importLibrary(s) { lib -> loadXtreamLibrary(s, lib::category, job[Job]) { job.ensureActive(); lib.item(it) } }
                 }
             } catch (e: CancellationException) {
                 libraryProgress.value = null

@@ -19,3 +19,22 @@ APK, ADB, эмуляторы, большой импорт и полный наб
 Результат: PASS, exit 0, 291.417s. compileDebugKotlin core/app-tv успешна. JUnit: core 1/1 и app-tv 4/4, failures/errors/skipped 0. Runner: live_descendants=[], cleanup_errors=[]; своих работающих процессов нет.
 
 JUnit: `core/build/test-results/testDebugUnitTest/TEST-app.iptvplayer.core.model.PlaylistRefreshTest.xml`, `app-tv/build/test-results/testDebugUnitTest/TEST-app.iptvplayer.BackgroundStatusUiTest.xml`.
+
+## Rework обоих ревью
+
+База `epic/FERVOTV-17` — `198db439cf7fa65bff4d932e5d81848e42a1a92d`; перед исправлением HEAD `817401f70647455b7cc90115e0b4870eb8b9bc40`. Сверены git log и полный production diff ветки от базы.
+
+- P1/A0: библиотечные запросы получают Job через Xtream helpers в общий HTTP-код. Отдельный дочерний Job закрывает активное соединение при отмене родителя, даже когда coroutine ещё находится внутри синхронного чтения. Это позволяет cancelAndJoin дождаться завершения без ожидания полного read timeout. Отмена не маскируется как необязательная ошибка категорий. Redirect, timeout, заголовки и cleanup сохранены. Для этого необходимы изменения Http.kt/Xtream.kt/XtreamLibrary.kt за пределами исходного списка файлов, как непосредственное исправление блокера обоих ревью; соседние UI-экраны не затронуты.
+- A0: SourceRefreshQueue сериализует refresh вместо early-return по busy. Новый источник дожидается прежнего запроса; устаревшие queued requests и результаты прежнего источника не применяются к новому экрану.
+- P2/A2: offline-текст нейтрален: «Нет сети. Проверьте подключение.» Он не обещает автоматический refresh в MANUAL и не требует подменять настройки EPG.
+- Добавлены сценарии BackgroundStatusUiTest для очереди A→B с устаревшим запросом и смены источника при зависшем HTTP (заголовки категорий и тело VOD). Обновлён тест offline-текста. Новая HTTP fixture закрывает socket/server и join-ит свой поток. Эти новые сценарии пока НЕ выполнялись.
+
+Попытка проверки:
+
+```bash
+JAVA_HOME=/home/divarion_d/.local/share/jdk-17 ANDROID_HOME=/home/divarion_d/Android/Sdk ANDROID_USER_HOME="$PWD/.gradle/android-user-home" GRADLE_USER_HOME="$PWD/.gradle/user-home" JAVA_TOOL_OPTIONS="-Duser.home=$PWD/.gradle/java-home" tools/run-scoped-check.sh --kind host --deadline 720 --filter app.iptvplayer.BackgroundStatusUiTest -- ./gradlew --no-daemon --max-workers=1 -Pkotlin.compiler.execution.strategy=in-process --console=plain :core:compileDebugKotlin :app-tv:compileDebugKotlin :app-tv:testDebugUnitTest --tests app.iptvplayer.BackgroundStatusUiTest
+```
+
+BLOCKED: `.gradle/scoped-check/run-bx6wmb49/result.json`, exit124, 30.071s, ожидание общего host-lock. `output.log` пуст: Gradle не запускался, новых выполненных тестов 0; компиляция rework не подтверждена. `live_descendants=[]`, `cleanup_errors=[]`: своих работающих процессов нет. Автоматического повтора/повышения лимитов не было. Назначение прогона передано арбитру в HUMAN.md. Предыдущий PASS 5/5 выше относится только к исходному коммиту, не к этому rework.
+
+APK, ADB, устройство, полный набор и повторная сверка Projects не запускались.
