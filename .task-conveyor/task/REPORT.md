@@ -1,3 +1,27 @@
+FERVOTV-35
+
+Исходный HEAD: aa4ecfcb982d49c415729e2a870f77c3e8c3897d
+
+Изменения:
+- PlaybackEngine/PlayerSession.setSubtitleOffset(ms): + задерживает cue, - показывает раньше, 0 сбрасывает; offset-команда не вызывает setMediaItem/prepare/play/seek.
+- PlayerSession.currentItem наблюдает URI/MIME/offset, сохраняет их при повторном открытии того же элемента, очищает при смене media/close. Новые поля URI в журналы/идентификаторы renderer не добавлены.
+- ExoEngine использует отдельный текстовый renderer Media3 только для помеченных внешних SRT/WebVTT. Полный sidecar загружается SingleSampleMediaSource, штатные парсеры Media3 дают cue. Renderer сохраняет шкалу для повторного выбора cue при любом знаке offset, обновляет выход и в паузе. Встроенные/прочие форматы остаются на штатном TextRenderer.
+- Прикрепление файла по-прежнему может переподготовить media, но сохраняет playWhenReady и позицию. Изменение offset отправляет только PlayerMessage.
+- Добавлены SubtitleOffsetTest (4 метода: реальный BaseRenderer.readSource → SRT/WebVTT parser → TextOutput, оба знака/reset/пауза/конец/seek/сброс, изоляция форматов, отсутствие команд перезапуска) и один метод PlayerSessionTest на команду/наблюдаемое состояние.
+
+Ограничения: один полный внешний текстовый файл в памяти; стоимость памяти пропорциональна файлу. SingleSampleMediaSource deprecated в Media3 1.5.1: при его удалении потребуется перенос загрузки целого sidecar. Многопериодные/streaming/встроенные субтитры не входят в новый механизм. Телефон/TV не проверялись.
+
+Проверки:
+Команда (из корня worktree):
+GRADLE_USER_HOME="$PWD/.gradle/user-home" JAVA_TOOL_OPTIONS="-Duser.home=$PWD/.gradle/java-home" JAVA_HOME=/home/divarion_d/.local/share/jdk-17 ANDROID_HOME=/home/divarion_d/Android/Sdk tools/run-scoped-check.sh --kind host --deadline 720 --filter 'SubtitleOffsetTest.*,PlayerSessionTest.externalSubtitleCommandsAndStateSurviveReopenAndClearOnMediaChange' -- ./gradlew --no-daemon --max-workers=1 -Pkotlin.compiler.execution.strategy=in-process --console=plain -I /tmp/fervo-robolectric-offline.init.gradle :core:compileDebugKotlin :core:testDebugUnitTest --tests 'app.iptvplayer.core.player.SubtitleOffsetTest.*' --tests 'app.iptvplayer.core.player.PlayerSessionTest.externalSubtitleCommandsAndStateSurviveReopenAndClearOnMediaChange'
+
+Результат: BLOCKED; exit 124, elapsed 30.053 s; общий host-lock не получен, Gradle не стартовал. PASS=0, FAIL=0, JUnit skip=0; все 5 выбранных методов не запущены. Компиляция и фактическая выдача cue тестами НЕ подтверждены. Без автоматического повтора по TASK.md.
+Evidence: .gradle/scoped-check/run-h74vlo80/result.json и output.log (пустой, запуск команды не начался), .gradle/subtitle-check.log.
+Cleanup: live_descendants=[], cleanup_errors=[]; runner завершился, своих Gradle/test/Kotlin процессов не запускали и не оставили. Копирование writable Gradle cache завершилось.
+Блокер передан в HUMAN.md. Полные тесты, ADB, device/TV, FFmpeg rebuild, release gate не запускались.
+
+---
+
 # FERVOTV-23: P2 / A2 — ссылки после миграции
 
 Действующие ссылки на перенесённые tracked-документы исправлены в F20-CHECK, F20-PHONE-CHECK, REPORT и PLAN. У исторических записей о переносе в F21-CHECK/PLAN добавлен текущий путь архива без изменения прежнего пути, SHA256 или факта выполненного действия. Архивы HUMAN, JSONL evidence, команды и цитаты прежних ревью сохранены без правок. Старые ссылки в этих цитатах описывают прежнюю структуру, а не текущий маршрут чтения.
