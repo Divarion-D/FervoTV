@@ -1,1 +1,0 @@
-- Media3 video supportsFormat обходит override getDecoderInfos → передавай один format-aware policy selector в оба метода и проверяй renderer capabilities.
