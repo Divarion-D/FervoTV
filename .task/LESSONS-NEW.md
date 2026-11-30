@@ -1,1 +1,0 @@
-- docs/TESTING.md отсутствует в task worktree → прочитай его в основном checkout IPTV_PLAYER/docs/TESTING.md.
