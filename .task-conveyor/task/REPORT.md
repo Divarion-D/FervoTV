@@ -14,6 +14,90 @@ HEAD `2630923d1d2542910857dd5d1115b653a88cc9f7`: P0/A0 JSON-маскирован
 
 ---
 
+# FERVOTV-35: разрешённый арбитром host-прогон — PASS
+
+Проверен HEAD 8a5872e8e88c243535b9598993869e29fce2bdd4 (исправление A0 уже в нём). Production и тесты в этом ходе не менялись. Новое явное назначение арбитра разрешило один прогон после A0; это не автоматический retry прежних timeout.
+
+## Результат и замечания ревью
+
+- :core:compileDebugKotlin PASS (UP-TO-DATE для этого HEAD), :core:compileDebugUnitTestKotlin PASS.
+- Ровно 7 tests / 7 PASS / 0 failures / 0 errors / 0 skipped: 6 методов SubtitleOffsetTest и один PlayerSessionTest.externalSubtitleCommandsAndStateSurviveReopenAndClearOnMediaChange.
+- P1 / A0 закрыт по host evidence: srtDelayedCueCannotHoldPlaybackPastMediaEnd и webvttDelayedCueCannotHoldPlaybackPastMediaEnd PASS. Renderer завершает выдачу на границе фильма несмотря на поздний cue и последующую смену offset; seek назад и обновление duration проверены этими же методами.
+- P2 / A2 закрыт: фактически скомпилированы fixtures и проверена выдача cue SRT/WebVTT при положительном/отрицательном offset и reset, включая паузу. Проверены отсутствие команд перезапуска, сохранение media/позиции/paused и наблюдаемое состояние PlayerSession.
+
+## Команда, время и evidence
+
+Foreground preflight: `flock -w 600 /tmp/fervotv-p0p3-host.lock true`, exit 0, elapsed 0.00s. Preflight завершился и отпустил lock; штатный runner затем взял его сам. Чужие lock/PID не снимались.
+
+Один штатный host-прогон, deadline720, worker1/fork1, no-daemon, Kotlin in-process, Gradle heap1g/core tests256m; прежние env/init/cache:
+```bash
+GRADLE_USER_HOME="$PWD/.gradle/user-home" JAVA_TOOL_OPTIONS="-Duser.home=$PWD/.gradle/java-home" JAVA_HOME=/home/divarion_d/.local/share/jdk-17 ANDROID_HOME=/home/divarion_d/Android/Sdk tools/run-scoped-check.sh --kind host --deadline 720 --filter 'SubtitleOffsetTest.*,PlayerSessionTest.externalSubtitleCommandsAndStateSurviveReopenAndClearOnMediaChange' -- ./gradlew --no-daemon --max-workers=1 -Pkotlin.compiler.execution.strategy=in-process --console=plain -I /tmp/fervo-robolectric-offline.init.gradle :core:compileDebugKotlin :core:testDebugUnitTest --tests 'app.iptvplayer.core.player.SubtitleOffsetTest.*' --tests 'app.iptvplayer.core.player.PlayerSessionTest.externalSubtitleCommandsAndStateSurviveReopenAndClearOnMediaChange'
+```
+
+Runner exit 0, elapsed 111.328s. Evidence: `.gradle/scoped-check/run-n23b13yr/`: output.log, result.json (HEAD/command/filter/deadline/exit/elapsed/cleanup), preflight.log, junit-summary.json, TEST-app.iptvplayer.core.player.SubtitleOffsetTest.xml и TEST-app.iptvplayer.core.player.PlayerSessionTest.xml. Оригиналы JUnit: core/build/test-results/testDebugUnitTest/; HTML: core/build/reports/tests/testDebugUnitTest/index.html. Внешний лог: .gradle/subtitle-authorized-check.log.
+
+Полная owned cleanup штатным subreaper runner завершена: live_descendants=[], cleanup_errors=[]. Single-use Gradle daemon и test JVM завершены; своих незавершённых потомков нет. Нагрузку запускали ровно один раз в этом назначении; retry, рост heap, фоновых нагрузок после завершения не было.
+
+## Статус, spec IDs и остаток
+
+HUMAN: удалён только решённый пункт о выделении отдельного разрешённого хода проверки; других пунктов в файле не было. Замечания REWORK.md сохранены как исходный отзыв; их фактическое закрытие обосновано выше. Изменены только HUMAN.md и REPORT.md. Маршрут передачи: commit/push → issue to-review FERVOTV-35 (In Review), не тестирование.
+
+PLR-009/011: подтверждена только core-часть FERVOTV-35. Отдельный API runtime offset и состояние файла/offset готовы для FERVOTV-36 (UI); живой сценарий cue остаётся FERVOTV-29. Полная приёмка PLR-009/011 не объявляется. Spec менять не требуется: критерии и согласованное разделение core/UI/device не изменились (см. F24-CHECK.md); runtime и regression evidence теперь приведены здесь. Общий roadmap оставлен финализатору.
+
+Пропущены полный suite, app-tv, device/ADB/TV, эмуляторы, FFmpeg и сетевые media-fixtures по назначению. Host PASS не означает phone/TV acceptance. Whole-file SRT/WebVTT scope и ограничения SingleSampleMediaSource остаются прежними. Исторические BLOCKED/FAIL результаты ниже сохранены и не относятся к текущему PASS.
+
+---
+
+# FERVOTV-35: исправление замечаний P1 / A0 и состояние P2 / A2
+
+База ветки: epic/FERVOTV-22, merge-base aa4ecfcb982d49c415729e2a870f77c3e8c3897d. HEAD до rework: dbe7bee8f7657fbe72f17c7e5e54599c6bef61b0 + текущий diff.
+
+P1 / A0: ExternalSubtitleRenderer ограничивает isEnded и выдачу cue концом текущего финального медиапериода. Длительность берётся из актуального Media3 Timeline по periodUid, в периодных координатах (renderer position минус stream offset). Поздний cue и изменение offset после конца фильма не удерживают renderer и не возвращают текст. Seek использует новую позицию, смена stream/disable сбрасывает periodUid; обновление timeline учитывается при следующей проверке. Неизвестная длительность остаётся без искусственного лимита, как в исходном механизме; streaming/multi-period sidecars не входят в поддержанный whole-file scope.
+
+Дополнительно исправлено чтение format из BaseRenderer: getter formatHolder очищает holder при каждом обращении, поэтому один holder сохраняется до readSource и используется для чтения результата. Это необходимо для реального SRT/WebVTT parser path.
+
+Добавлены два регрессионных метода SubtitleOffsetTest: SRT и WebVTT с cue до 20s при фильме 5s и положительном offset; clear/isEnded на границе фильма, запрет возобновления cue последующими offset-командами, seek назад и обновление длительности до 8s. Исправлены fixtures под Media3 1.5.1: обязательный TextOutput.onCues и существующий конструктор SinglePeriodTimeline. Playback API/UI/decoder policy не менялись.
+
+P2 / A2: снято требование ручного освобождения lock; runtime-проверка остаётся BLOCKED. Не объявлять её PASS.
+
+Разрешённая команда обоих запусков (один worker/fork, Gradle 1g, core tests 256m, deadline 720s):
+```bash
+GRADLE_USER_HOME="$PWD/.gradle/user-home" JAVA_TOOL_OPTIONS="-Duser.home=$PWD/.gradle/java-home" JAVA_HOME=/home/divarion_d/.local/share/jdk-17 ANDROID_HOME=/home/divarion_d/Android/Sdk tools/run-scoped-check.sh --kind host --deadline 720 --filter 'SubtitleOffsetTest.*,PlayerSessionTest.externalSubtitleCommandsAndStateSurviveReopenAndClearOnMediaChange' -- ./gradlew --no-daemon --max-workers=1 -Pkotlin.compiler.execution.strategy=in-process --console=plain -I /tmp/fervo-robolectric-offline.init.gradle :core:compileDebugKotlin :core:testDebugUnitTest --tests 'app.iptvplayer.core.player.SubtitleOffsetTest.*' --tests 'app.iptvplayer.core.player.PlayerSessionTest.externalSubtitleCommandsAndStateSurviveReopenAndClearOnMediaChange'
+```
+
+- run-jsyl85os: exit 1, elapsed 232.638s. :core:compileDebugKotlin PASS для итогового production diff. :core:compileDebugUnitTestKotlin FAILED на fixtures (SinglePeriodTimeline/TextOutput), после этого fixtures исправлены. Тесты не стартовали: PASS=0/FAIL=0/skip=0, 7 выбранных методов не выполнены.
+- run-queisqy8: запуск после исправления fixtures, exit 124, elapsed 30.071s. Общий host-lock занят, Gradle не стартовал; output.log пуст. PASS=0/FAIL=0/skip=0, 7 выбранных методов не выполнены. Компиляция исправленных fixtures и runtime cue не подтверждены.
+- Evidence: .gradle/scoped-check/run-jsyl85os/{output.log,result.json}, .gradle/scoped-check/run-queisqy8/{output.log,result.json}; внешние логи .gradle/subtitle-rework-check.log и .gradle/subtitle-rework-fixtures-check.log.
+- Оба runner завершились: live_descendants=[], cleanup_errors=[]. Своих Gradle/test/Kotlin процессов не оставлено. Повторов после timeout не было. Текущий остаток записан в HUMAN.md для следующего хода арбитра; останавливать чужие процессы не требуется.
+
+Пропущены полный suite, release gate, FFmpeg rebuild, ADB/device/TV, эмуляторы и сетевые media-fixtures по TASK.md. Host compile PASS не подтверждает runtime/phone/TV acceptance. Исторические результаты ниже сохранены.
+
+---
+
+FERVOTV-35
+
+Исходный HEAD: aa4ecfcb982d49c415729e2a870f77c3e8c3897d
+
+Изменения:
+- PlaybackEngine/PlayerSession.setSubtitleOffset(ms): + задерживает cue, - показывает раньше, 0 сбрасывает; offset-команда не вызывает setMediaItem/prepare/play/seek.
+- PlayerSession.currentItem наблюдает URI/MIME/offset, сохраняет их при повторном открытии того же элемента, очищает при смене media/close. Новые поля URI в журналы/идентификаторы renderer не добавлены.
+- ExoEngine использует отдельный текстовый renderer Media3 только для помеченных внешних SRT/WebVTT. Полный sidecar загружается SingleSampleMediaSource, штатные парсеры Media3 дают cue. Renderer сохраняет шкалу для повторного выбора cue при любом знаке offset, обновляет выход и в паузе. Встроенные/прочие форматы остаются на штатном TextRenderer.
+- Прикрепление файла по-прежнему может переподготовить media, но сохраняет playWhenReady и позицию. Изменение offset отправляет только PlayerMessage.
+- Добавлены SubtitleOffsetTest (4 метода: реальный BaseRenderer.readSource → SRT/WebVTT parser → TextOutput, оба знака/reset/пауза/конец/seek/сброс, изоляция форматов, отсутствие команд перезапуска) и один метод PlayerSessionTest на команду/наблюдаемое состояние.
+
+Ограничения: один полный внешний текстовый файл в памяти; стоимость памяти пропорциональна файлу. SingleSampleMediaSource deprecated в Media3 1.5.1: при его удалении потребуется перенос загрузки целого sidecar. Многопериодные/streaming/встроенные субтитры не входят в новый механизм. Телефон/TV не проверялись.
+
+Проверки:
+Команда (из корня worktree):
+GRADLE_USER_HOME="$PWD/.gradle/user-home" JAVA_TOOL_OPTIONS="-Duser.home=$PWD/.gradle/java-home" JAVA_HOME=/home/divarion_d/.local/share/jdk-17 ANDROID_HOME=/home/divarion_d/Android/Sdk tools/run-scoped-check.sh --kind host --deadline 720 --filter 'SubtitleOffsetTest.*,PlayerSessionTest.externalSubtitleCommandsAndStateSurviveReopenAndClearOnMediaChange' -- ./gradlew --no-daemon --max-workers=1 -Pkotlin.compiler.execution.strategy=in-process --console=plain -I /tmp/fervo-robolectric-offline.init.gradle :core:compileDebugKotlin :core:testDebugUnitTest --tests 'app.iptvplayer.core.player.SubtitleOffsetTest.*' --tests 'app.iptvplayer.core.player.PlayerSessionTest.externalSubtitleCommandsAndStateSurviveReopenAndClearOnMediaChange'
+
+Результат: BLOCKED; exit 124, elapsed 30.053 s; общий host-lock не получен, Gradle не стартовал. PASS=0, FAIL=0, JUnit skip=0; все 5 выбранных методов не запущены. Компиляция и фактическая выдача cue тестами НЕ подтверждены. Без автоматического повтора по TASK.md.
+Evidence: .gradle/scoped-check/run-h74vlo80/result.json и output.log (пустой, запуск команды не начался), .gradle/subtitle-check.log.
+Cleanup: live_descendants=[], cleanup_errors=[]; runner завершился, своих Gradle/test/Kotlin процессов не запускали и не оставили. Копирование writable Gradle cache завершилось.
+Блокер передан в HUMAN.md. Полные тесты, ADB, device/TV, FFmpeg rebuild, release gate не запускались.
+
+---
+
 # FERVOTV-23: P2 / A2 — ссылки после миграции
 
 Действующие ссылки на перенесённые tracked-документы исправлены в F20-CHECK, F20-PHONE-CHECK, REPORT и PLAN. У исторических записей о переносе в F21-CHECK/PLAN добавлен текущий путь архива без изменения прежнего пути, SHA256 или факта выполненного действия. Архивы HUMAN, JSONL evidence, команды и цитаты прежних ревью сохранены без правок. Старые ссылки в этих цитатах описывают прежнюю структуру, а не текущий маршрут чтения.

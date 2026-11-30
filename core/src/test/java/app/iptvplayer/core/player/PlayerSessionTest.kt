@@ -30,6 +30,8 @@ class FakeEngine : PlaybackEngine {
     override fun selectSubtitleTrack(index: Int) { calls += "subtitle $index" }
     override fun disableSubtitles() { calls += "subtitles off" }
     override fun setAudioOffset(ms: Long) { calls += "delay $ms" }
+    override fun addSubtitle(url: String, mimeType: String?, offsetMs: Long) { calls += "attach subtitle $mimeType $offsetMs" }
+    override fun setSubtitleOffset(ms: Long) { calls += "subtitle offset $ms" }
     override fun selectVideoTrack(index: Int) { calls += "video $index" }
     override fun clearVideoTrackOverride() { calls += "video auto" }
     override fun setSpeed(speed: Float) { calls += "speed $speed" }
@@ -52,6 +54,37 @@ class FakeEngine : PlaybackEngine {
 class PlayerSessionTest {
     private val engine = FakeEngine()
     private val session = PlayerSession { engine }
+
+    @Test fun externalSubtitleCommandsAndStateSurviveReopenAndClearOnMediaChange() {
+        val movie = PlayItem("http://a/movie", live = false, key = "movie-7")
+        session.setSubtitleOffset(100)
+        assertEquals(emptyList<String>(), engine.calls)
+        session.open(movie)
+        session.setPaused(true)
+        engine.position = 42_000
+        session.addSubtitle("content://private/file", "text/vtt", 250)
+        assertEquals("content://private/file", session.currentItem.value?.subtitleUrl)
+        assertEquals("text/vtt", session.currentItem.value?.subtitleMimeType)
+        assertEquals(250L, session.currentItem.value?.subtitleOffsetMs)
+        listOf(-500L, 500L, 0L).forEach {
+            session.setSubtitleOffset(it)
+            assertEquals(it, session.currentItem.value?.subtitleOffsetMs)
+            assertEquals("text/vtt", session.currentItem.value?.subtitleMimeType)
+            assertEquals("content://private/file", session.currentItem.value?.subtitleUrl)
+        }
+        session.open(movie)
+        assertEquals(1, engine.calls.count { it.startsWith("play ") })
+        assertEquals(true, engine.state.value.paused)
+        assertEquals(42_000L, session.position)
+        assertEquals(listOf("attach subtitle text/vtt 250", "subtitle offset -500", "subtitle offset 500", "subtitle offset 0"),
+            engine.calls.filter { it.startsWith("attach") || it.startsWith("subtitle offset") })
+        session.open(PlayItem("http://a/next", live = false))
+        assertEquals(null, session.currentItem.value?.subtitleUrl)
+        assertEquals(null, session.currentItem.value?.subtitleMimeType)
+        assertEquals(0L, session.currentItem.value?.subtitleOffsetMs)
+        session.close()
+        assertEquals(null, session.currentItem.value)
+    }
 
     @Test fun currentItemIsObservableForTheAppLevelPlayer() {
         val item = PlayItem("http://a/live", title = "News")
