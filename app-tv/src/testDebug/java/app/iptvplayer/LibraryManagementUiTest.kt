@@ -66,13 +66,23 @@ class LibraryManagementUiTest {
 
     @After fun release() { player.release() }
     private fun text(id: Int) = compose.activity.getString(id)
-    private fun click(id: Int) = compose.onNode(hasText(text(id)) and hasClickAction()).performClick()
+    private fun click(id: Int) {
+        val node = compose.onNode(hasText(text(id)) and hasClickAction())
+        node.performScrollTo().performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.RequestFocus) { it() }
+        node.assertIsFocused().performKeyInput { pressKey(Key.DirectionCenter) }
+    }
+    private fun waitForOrder() = compose.waitUntil(5000) {
+        compose.onAllNodes(isDialog()).fetchSemanticsNodes().isNotEmpty()
+    }
+    private fun waitForAbsent(label: String) = compose.waitUntil(5000) {
+        compose.onAllNodesWithText(label).fetchSemanticsNodes().isEmpty()
+    }
     private fun back() = compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
     private fun waitFor(label: String) = compose.waitUntil(5000) {
         compose.onAllNodes(hasText(label, substring = true) and hasClickAction()).fetchSemanticsNodes().isNotEmpty()
     }
     private fun group(label: String) = compose.onNode(hasText(label, substring = true) and hasClickAction())
-    private fun menu(label: String) { waitFor(label); group(label).performTouchInput { longClick() } }
+    private fun menu(label: String) { waitFor(label); group(label).performScrollTo().performTouchInput { longClick() } }
     private fun library() {
         compose.setContent { AppTheme {
             var settings by remember { mutableStateOf(Settings()) }
@@ -99,11 +109,13 @@ class LibraryManagementUiTest {
         compose.onNodeWithText("Episode plot").assertExists()
         click(R.string.vod_menu)
         click(R.string.vod_hide_watched)
+        waitForAbsent("2. Finale")
         compose.onNodeWithText("2. Finale").assertDoesNotExist()
         back()
         compose.runOnIdle { assertFalse(opened); opened = true }
         compose.waitUntil(5000) { compose.onAllNodesWithText("1. Return").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithTag("episodes-grid").assertExists()
+        waitForAbsent("2. Finale")
         compose.onNodeWithText("2. Finale").assertDoesNotExist()
         compose.onNodeWithContentDescription(text(R.string.view_list)).performClick()
         compose.onNodeWithTag("episodes-list").assertExists()
@@ -149,25 +161,33 @@ class LibraryManagementUiTest {
         library()
         menu("First shelf")
         click(R.string.fav_move)
+        waitForOrder()
         compose.onNode(isDialog()).performKeyInput { pressKey(Key.DirectionDown) }
         compose.onNodeWithContentDescription(text(R.string.save)).performClick()
+        compose.waitUntil(5000) { compose.onAllNodes(isDialog()).fetchSemanticsNodes().isEmpty() }
         compose.waitUntil(5000) { runBlocking { repo.vodCollections(VodKind.MOVIE).first().map { it.id } == listOf(second, first) } }
         menu("Drama")
         click(R.string.fav_move)
+        waitForOrder()
         compose.onNode(isDialog()).performKeyInput { pressKey(Key.DirectionDown) }
         compose.onNodeWithContentDescription(text(R.string.save)).performClick()
+        compose.waitUntil(5000) { compose.onAllNodes(isDialog()).fetchSemanticsNodes().isEmpty() }
         compose.waitUntil(5000) { runBlocking { repo.vodCategories(source, VodKind.MOVIE, true).first().first().name == "Comedy" } }
         group("First shelf").performClick()
         menu("Alpha")
         click(R.string.fav_move)
+        waitForOrder()
         compose.onNode(isDialog()).performKeyInput { pressKey(Key.DirectionDown) }
         back()
+        compose.waitUntil(5000) { compose.onAllNodes(isDialog()).fetchSemanticsNodes().isEmpty() }
         val f = VodFilter(source.cacheKey(), VodKind.MOVIE, VodGroup.Collection(first))
         assertEquals(listOf("alpha", "beta"), runBlocking { repo.firstVod(f, 10).map { it.key } })
         menu("Alpha")
         click(R.string.fav_move)
+        waitForOrder()
         compose.onNode(isDialog()).performKeyInput { pressKey(Key.DirectionDown) }
         compose.onNodeWithContentDescription(text(R.string.save)).performClick()
+        compose.waitUntil(5000) { compose.onAllNodes(isDialog()).fetchSemanticsNodes().isEmpty() }
         compose.waitUntil(5000) { runBlocking { repo.firstVod(f, 10).map { it.key } == listOf("beta", "alpha") } }
     }
 
@@ -178,7 +198,8 @@ class LibraryManagementUiTest {
             }
         }
         library()
-        group("Drama").performClick()
+        waitFor("Drama")
+        group("Drama").performScrollTo().performClick()
         menu("Alpha")
         click(R.string.fav_move)
         val warning = compose.activity.getString(R.string.reorder_too_large, MAX_REORDER_CHANNELS)
@@ -192,7 +213,8 @@ class LibraryManagementUiTest {
     @Test fun hiddenMovieLeavesCollectionAndSearchAndCanBeRestored() {
         val shelf = runBlocking { repo.createVodCollection(VodKind.MOVIE, "Shelf").also { repo.addToVodCollection(it, "alpha") } }
         library()
-        group("Shelf").performClick()
+        waitFor("Shelf")
+        group("Shelf").performScrollTo().performClick()
         menu("Alpha")
         click(R.string.hide)
         compose.waitUntil(5000) { compose.onAllNodesWithText("Alpha").fetchSemanticsNodes().isEmpty() }

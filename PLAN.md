@@ -47,6 +47,11 @@ links: [playback, configuration]
 
 files: [core/src/main/java/app/iptvplayer/core/epg/**, core/src/main/java/app/iptvplayer/core/home/**, core/src/main/java/app/iptvplayer/core/search/**, core/src/main/java/app/iptvplayer/core/logos/**, app-tv/src/main/java/app/iptvplayer/MainActivity.kt, app-tv/src/main/java/app/iptvplayer/Input.kt, app-tv/src/main/java/app/iptvplayer/ui/HomeScreen.kt, app-tv/src/main/java/app/iptvplayer/ui/Live*.kt, app-tv/src/main/java/app/iptvplayer/ui/ReorderMode.kt, app-tv/src/main/java/app/iptvplayer/ui/GuideGrid.kt, app-tv/src/main/java/app/iptvplayer/ui/EpgBinding.kt, app-tv/src/main/java/app/iptvplayer/ui/LibraryScreen.kt, app-tv/src/main/java/app/iptvplayer/ui/SearchScreen.kt, app-tv/src/main/java/app/iptvplayer/ui/MoreScreen.kt, app-tv/src/main/java/app/iptvplayer/ui/VodPages.kt, app-tv/src/main/java/app/iptvplayer/ui/VodParts.kt, app-tv/src/main/java/app/iptvplayer/ui/Sections.kt, app-tv/src/main/java/app/iptvplayer/ui/ChannelLogo.kt, app-tv/src/main/res/**, app-tv/src/debug/**, app-tv/src/uiTest/**, app-tv/src/sharedUiTest/**, app-tv/src/testDebug/**, app-tv/src/androidTest/**]
 
+- [!] Устранить четыре отказа сценариев управления видеотекой {#experience-f18-four-fail-rework}
+  by: codex
+  from: agent
+  tech: первая доработка run-7u2r77ec; test-only ожидания/фокус lazy-меню/категорий/IO reorder; compile PASS;4 tests:2 PASS/2 FAIL/0 skip, exit1/118.602s, cleanup чистый (run-ilwl5b6f). Полностью PASS: episodeGrid, oversizedOrder; остатки Show hidden и Back Dialog переданы арбитру, повторов нет
+
 - [x] Восстановить нажатие кнопок сериала пультом на узком экране {#experience-f18-remote-rework}
   by: codex
   from: agent
@@ -607,3 +612,5 @@ files: [PLAN.md, AGENTS.md, CLAUDE.md, README.md, docs/**, .task/HUMAN.md, .task
 - 2026-11-30: FERVOTV-18 переиспользует ReorderMode и Repository API без изменения общего контракта. Черновик элементов ограничен MAX_REORDER_CHANNELS, большие списки отклоняются без усечения. Вид эпизодов и выбранный сезон — отдельные ключи в существующих settings preferences (UiFixtures уже восстанавливает это хранилище), отдельно от SeriesView (порядок/hidden); каталог остаётся Paging.
 
 - 2026-11-30: Rework FERVOTV-18 A0/P1: обычный OK на странице сериала обрабатывают собственные clickable кнопок/эпизодов; общий remoteKeys(handleOk=false) сохраняет Menu/долгий OK эпизода. Общий Input.kt и соседние задачи не меняются.
+
+- 2026-11-30: F18: назначена первая доработка четырёх FAIL run-7u2r77ec. Сначала исправляются подтверждённые разрывы синхронизации/видимости тестов; product менять только при доказанной необходимости. Один scoped проход четырёх методов, без narrow remote. Baseline dirty отчётов/LESSONS сохраняется отдельно от нового коммита.
