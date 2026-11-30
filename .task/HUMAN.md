@@ -11,3 +11,12 @@
 - Арбитру назначить разбор остатка collectionAndCategoryOrder...:182 — Save подборок/категорий проверены, после вызова Activity.onBackPressedDispatcher reorder Dialog остался открыт5s. Проверить доставку Back именно в окно Dialog; отмена черновика/итоговый Save элементов ещё не подтверждены. Product-код без доказанной причины не менялся.
 
 Evidence: `/mnt/FILES/Programming/Video-and-Downloaders/IPTV_PLAYER-TASKS/FERVOTV-18/.gradle/scoped-check/run-ilwl5b6f/TEST-app.iptvplayer.LibraryManagementUiTest.xml`; подробности в REPORT.md. Предел2000 не расширялся, paged reorder API не назначен.
+
+## Актуальный остаток после повторного ревью P2/A2
+
+Оба пункта остаются открыты: run-jjvmq3j1, HEAD b7b838a + test-only diff, compile PASS,2 tests:0 PASS/2 FAIL/0 skip, exit1/476.703s, cleanup чистый.
+
+- Арбитру назначить диагностику открытия overlay меню Shelf после Hide: helper ждёт Rename collection5000ms, но узел не появляется; performScrollToNode до Show hidden ещё не достигнут. Прямыми Repository-вызовами UI-действия не заменять; отсутствие узла не объявлять дефектом хранения.
+- Арбитру назначить отдельную ограниченную диагностику OOM сценария порядка: ShadowTrace.endSection/ArrayDeque.grow в Compose Recomposer/TestMonotonicFrameClock. Новая доставка KEYCODE_BACK в открытый Dialog не дала подтверждённой отмены; строка возникновения OOM в тесте неизвестна. После OOM новых запусков нет, heap не повышался.
+
+Evidence: `/mnt/FILES/Programming/Video-and-Downloaders/IPTV_PLAYER-TASKS/FERVOTV-18/.gradle/scoped-check/run-jjvmq3j1/TEST-app.iptvplayer.LibraryManagementUiTest.xml`; точная команда/остатки в REPORT.md. Это заменяет прежние точки отказа после первой доработки; восстановление и отмена всё ещё не приняты.

@@ -60,3 +60,25 @@ env JAVA_HOME=/home/divarion_d/.local/share/jdk-17 ANDROID_HOME=/home/divarion_d
 Результат: compileDebugKotlin PASS (UP-TO-DATE), compileDebugUnitTestKotlin PASS. **4 tests:2 PASS/2 FAIL/0 errors/0 skipped**; JUnit29.288s, runner exit**1**, elapsed**118.602s**, deadline720. Единственный проход, повторов после FAIL нет. Narrow remote не запускался. Исходные heap/cache/worker/fork не повышались.
 
 Evidence: `.gradle/scoped-check/run-ilwl5b6f/result.json`, `output.log`, `TEST-app.iptvplayer.LibraryManagementUiTest.xml`, `tested.patch`; оригинальный HTML `app-tv/build/reports/tests/testDebugUnitTest/index.html`. Runner завершён; **live_descendants=[]**, **cleanup_errors=[]**. Серверов/ffmpeg/instrumentation не было. HUMAN закрывается только по двум полным PASS; два остатка остаются у арбитра. ADB/полный suite/merge/review/deploy не выполнялись.
+
+## Повторное ревью P2/A2: lazy-меню и Back Dialog
+
+Прочитаны REWORK/TASK/HUMAN/REPORT, git log и diff epic/FERVOTV-17...HEAD. Подтверждены тестовые причины старых точек отказа: performScrollTo требует существующего семантического узла и не создаёт ещё не скомпонованный элемент lazy-меню; Activity.onBackPressedDispatcher адресует Activity вместо Dialog.
+
+Изменения только в LibraryManagementUiTest: перед Show hidden ожидается пункт Rename collection для выбора контейнера lazy-меню, затем performScrollToNode до Show hidden; отмена reorder отправляет реальные KEYCODE_BACK DOWN/UP через dispatchKeyEvent открытого Dialog (ShadowDialog.getLatestDialog, проверяется isShowing). Существующие проверки исчезновения, поиска/коллекции, сохранения, отмены и порядка не ослаблены. Product/core/ReorderMode/лимит2000 не менялись. Предыдущие PASS не повторялись. Новая реализация тестового управления **не подтверждена PASS**.
+
+Проверенный HEAD `b7b838a991342cb278bc48b3f3f8b9e4a85458ff` плюс `.gradle/scoped-check/run-jjvmq3j1/tested.patch`. Baseline dirty REPORT/HUMAN/PLAN и удаление LESSONS-NEW сохранены отдельно в `.gradle/scoped-check/f18-two-rework/baseline.patch`; в новый коммит не включаются.
+
+Preflight без Gradle: штатный lock свободен на попытке13 через60.014s; сразу отпущен, runner самостоятельно взял lock. Evidence `.gradle/scoped-check/f18-two-rework/preflight.json`.
+
+Команда:
+```bash
+env JAVA_HOME=/home/divarion_d/.local/share/jdk-17 ANDROID_HOME=/home/divarion_d/Android/Sdk GRADLE_USER_HOME="$PWD/.gradle/user-home" JAVA_TOOL_OPTIONS="-Duser.home=$PWD/.gradle/java-home" tools/run-scoped-check.sh --kind host --deadline 720 --filter 'LibraryManagementUiTest: two remaining failures' -- ./gradlew --no-daemon --max-workers=1 -Pkotlin.compiler.execution.strategy=in-process --console=plain :app-tv:compileDebugKotlin :app-tv:testDebugUnitTest --tests app.iptvplayer.LibraryManagementUiTest.hiddenMovieLeavesCollectionAndSearchAndCanBeRestored --tests app.iptvplayer.LibraryManagementUiTest.collectionAndCategoryOrderSaveWhileBackDiscardsItemDraft
+```
+
+Результат: compileDebugKotlin PASS (UP-TO-DATE), compileDebugUnitTestKotlin PASS. **2 tests:0 PASS/2 FAIL/0 errors/0 skipped** (JUnit считает OOM как failure); JUnit415.396s, runner exit**1**, elapsed**476.703s**, deadline720. Полного suite/ADB не было, исходные cache/heaps/worker/fork не изменены.
+
+- hiddenMovie...:229 → waitFor:81: после menu(Shelf) не появился clickable Rename collection за5000ms. Прокрутка до Show hidden не достигнута. Наличие пункта в данных groupMenu не доказывает, что предыдущий touch longClick открыл нужный overlay. Истинная причина потери меню остаётся не установлена; product-дефект не заявляется.
+- collectionAndCategoryOrder...: `OutOfMemoryError: Java heap space`, `Arrays.copyOf → ArrayDeque.grow → org.robolectric.shadows.ShadowTrace.endSection → Compose Recomposer/TestMonotonicFrameClock`. JUnit не указывает точную строку теста для OOM. Доставка Back изменена на Dialog, но результат отмены/последнего Save не подтверждён. Нельзя приписать OOM конкретному product-handler без отдельного исследования.
+
+Evidence: `.gradle/scoped-check/run-jjvmq3j1/result.json`, `output.log`, `TEST-app.iptvplayer.LibraryManagementUiTest.xml`, `tested.patch`; HTML `app-tv/build/reports/tests/testDebugUnitTest/index.html`. Runner завершён, **live_descendants=[]**, **cleanup_errors=[]**. После OOM вся нагрузка остановлена, повторов/увеличения heap нет; серверов/ffmpeg/instrumentation не было. Оба замечания P2/A2 остаются открытыми в HUMAN; нужен отдельный scope арбитра. Ранее PASS трёх других методов не превращается в PASS всего класса на новом head.

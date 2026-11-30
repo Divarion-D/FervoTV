@@ -178,7 +178,12 @@ class LibraryManagementUiTest {
         click(R.string.fav_move)
         waitForOrder()
         compose.onNode(isDialog()).performKeyInput { pressKey(Key.DirectionDown) }
-        back()
+        compose.runOnUiThread {
+            val dialog = checkNotNull(org.robolectric.shadows.ShadowDialog.getLatestDialog())
+            assertTrue(dialog.isShowing)
+            dialog.dispatchKeyEvent(android.view.KeyEvent(android.view.KeyEvent.ACTION_DOWN, android.view.KeyEvent.KEYCODE_BACK))
+            dialog.dispatchKeyEvent(android.view.KeyEvent(android.view.KeyEvent.ACTION_UP, android.view.KeyEvent.KEYCODE_BACK))
+        }
         compose.waitUntil(5000) { compose.onAllNodes(isDialog()).fetchSemanticsNodes().isEmpty() }
         val f = VodFilter(source.cacheKey(), VodKind.MOVIE, VodGroup.Collection(first))
         assertEquals(listOf("alpha", "beta"), runBlocking { repo.firstVod(f, 10).map { it.key } })
@@ -221,6 +226,9 @@ class LibraryManagementUiTest {
         assertTrue(runBlocking { repo.search(source, "Alpha").movies.isEmpty() })
         assertTrue(runBlocking { repo.firstVod(VodFilter(source.cacheKey(), VodKind.MOVIE, VodGroup.Collection(shelf)), 10).isEmpty() })
         menu("Shelf")
+        waitFor(text(R.string.collection_rename))
+        compose.onNode(hasScrollToIndexAction() and hasAnyDescendant(hasText(text(R.string.collection_rename))))
+            .performScrollToNode(hasText(text(R.string.show_hidden)))
         click(R.string.show_hidden)
         menu("Alpha")
         click(R.string.show)
