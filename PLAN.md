@@ -410,6 +410,12 @@ files: [settings.gradle.kts, build.gradle.kts, core/build.gradle.kts, app-tv/bui
 
 ## Exercise media compatibility locally {#media-lab}
 
+- [x] Показать импортированную передачу в телегиде {#media-lab-f21-guide-rework}
+  by: codex
+  from: agent
+  tech: REWORK P2/A1; guide=true, видимое Show N, phone canvas через меню без playback. Fixtures3/3 PASS run-tjz8gm_x; compile PASS run-hqj28zn3 exit0/168.5с, cleanup чистый; device не назначен
+
+
 - [x] Показать импортированную программу и измерить кадры экрана {#media-lab-f21-xmltv-rework}
   by: codex
   from: agent
@@ -420,10 +426,10 @@ files: [settings.gradle.kts, build.gradle.kts, core/build.gradle.kts, app-tv/bui
   by: codex
   from: roadmap
   tech: FERVOTV-21; streaming M3U/gzip XMLTV, small fixture tests, isolated on-disk DB + production LibraryScreen; RAM/storage/byte/time/DB guards, search <200ms, frame <=100ms; device not run
-- [!] Подтвердить генератор, компиляцию и телефонные метрики {#media-lab-catalog-checks}
+- [!] Подтвердить телефонные метрики больших каталогов {#media-lab-catalog-checks}
   by: codex
   from: roadmap
-  tech: run-441recgi exit124/30.053s waiting host-lock before Python; 0 tests, no descendants/cleanup errors; compile not launched after timeout. No explicit ANDROID_SERIAL. See .task/F21-CHECK.md and HUMAN.md
+  tech: Host закрыт назначенным REWORK:3/3 fixtures PASS, scoped compile PASS exit0/168.5с; cleanup чистый. Исторические lock-timeout сохранены в .task/F21-CHECK.md. Device BLOCKED: нужны serial/600с/input контракт, см.HUMAN.md
 
 
 tech: Python tools generate finite fixtures and launch on-demand FFmpeg processes for continuous HTTP streams with byte-range support.
@@ -754,3 +760,5 @@ files: [PLAN.md, AGENTS.md, CLAUDE.md, README.md, docs/**, .task/HUMAN.md, .task
 - FERVOTV-21, уточнение арбитра: HUMAN содержит только текущие блокеры F21; унаследованные поручения сохраняются побайтно в .task/F21-INHERITED-HUMAN.md и не назначаются повторно. Отзыв PAT остаётся открытым в F31. Новые проверки после timeout не назначены; решение о XML300МБ уже принято по EPG-003 и само по себе не блокирует F21.
 
 - FERVOTV-21 REWORK: XMLTV содержит live-каналы, поэтому после импорта показываем LiveScreen с отключённым preview; VOD-ступени сохраняют LibraryScreen. PASS требует кадров после появления реального экрана, gzip проходит через общий unpacked(); ресурсные пороги и isolation не меняются.
+
+- FERVOTV-21 второй REWORK: XMLTV открывает guide=true; в phone portrait canvas проверяем через длинное нажатие на ячейку передачи и название её меню, в forced-TV — название в GuideDetails. Глобальная ориентация и production не меняются; назначение арбитра разрешает host-проход только после свободного nonblocking preflight.

@@ -17,6 +17,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.room.Room
@@ -174,7 +177,7 @@ class CatalogPerformanceUiTest {
                 compose.setContent { AppTheme {
                     if (!loaded) CircularProgressIndicator()
                     else if (stage == "epg") LiveScreen(repo, source, player,
-                        Settings(preview = false), false, null, {})
+                        Settings(preview = false), false, null, {}, guide = true)
                     else LibraryScreen(repo, source, player, Settings(), false, null, VodKind.MOVIE,
                         setOf(VodKind.MOVIE), {}, {})
                 } }
@@ -250,6 +253,23 @@ class CatalogPerformanceUiTest {
                         compose.onAllNodes(hasText(title, substring = true)).fetchSemanticsNodes().isNotEmpty()
                     }
                     compose.onAllNodes(hasText(title, substring = true)).onFirst().assertIsDisplayed()
+                    if (stage == "epg") {
+                        if (mode == "phone") {
+                            // Canvas cells have no text semantics; long press opens the hit programme without playback.
+                            val channel = compose.onNode(hasText("live 0") and hasClickAction()).fetchSemanticsNode().boundsInRoot
+                            val root = compose.onRoot().fetchSemanticsNode().boundsInRoot
+                            compose.onRoot().performTouchInput {
+                                longClick(Offset((channel.right + root.right) / 2 - root.left, channel.center.y - root.top))
+                            }
+                        }
+                        val programme = SemanticsMatcher("imported programme title") { node ->
+                            node.config.getOrNull(SemanticsProperties.Text).orEmpty().any { Regex("Show [0-9]+").matches(it.text) }
+                        }
+                        compose.waitUntil(10_000) { compose.onAllNodes(programme).fetchSemanticsNodes().isNotEmpty() }
+                        compose.onAllNodes(programme).onFirst().assertIsDisplayed()
+                        report.put("visible_programme_title", compose.onAllNodes(programme).onFirst()
+                            .fetchSemanticsNode().config[SemanticsProperties.Text].first().text)
+                    }
                     compose.waitForIdle()
                     compose.runOnUiThread {
                         screenReady.set(true)

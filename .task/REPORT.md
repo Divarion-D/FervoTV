@@ -1,5 +1,7 @@
 # FERVOTV-21: результат
 
+Текущий второй REWORK P2/A1: XMLTV открывает guide=true и требует видимое название импортированной передачи Show N (forced-TV GuideDetails, phone long-press ячейки canvas→меню передачи), название сохраняется в JSON. Fixtures3/3 PASS; compile нового класса+helpers PASS exit0/168.5с (run-hqj28zn3); cleanup чистый. Предварительный run-tjz8gm_x выполнил тесты, затем остановился до Gradle без JAVA_HOME; только compiler запущен с JDK из Makefile, тесты не повторялись. Host-блокер снят. Device не назначен: phone touch/forced-TV BLOCKED, physical TV не проверялся. Команды/evidence — в конце F21-CHECK.md; прежние результаты ниже исторические.
+
 REWORK P2/A1: исправлены XMLTV post-import экран/кадры и штатный unpacked(). После XMLTV показывается LiveScreen без preview; PASS требует видимой строки и post_import_screen_frames>0. Новый scoped run-8gskb3aq: BLOCKED на host-lock до Python/Gradle, exit124/30.056с,0 tests/0 skip, compile не запущена, cleanup чистый. Повторов нет; phone touch/forced-TV по-прежнему BLOCKED без явного serial. Подробности и команда в конце F21-CHECK.md. Это текущий результат; предыдущие записи ниже — история.
 
 Уточнение арбитра: исторический HUMAN из базы5728f07 сохранён побайтно в [F21-INHERITED-HUMAN.md](F21-INHERITED-HUMAN.md); текущий HUMAN содержит только host/device блокеры F21. Поручение PAT остаётся открытым в F31. Старые проверки не назначались повторно и не являются новым PASS. Код и результаты проверок не менялись.

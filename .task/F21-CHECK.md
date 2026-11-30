@@ -1,6 +1,6 @@
 # FERVOTV-21
 
-Реализация завершена; host/device acceptance BLOCKED. База HEAD при проверке: `5728f0761470692823d82d66ec81fe8b81ab26e8`. Production не менялся.
+Реализация завершена; текущий host PASS (3 fixtures + scoped compile), device acceptance BLOCKED. Подробности нового REWORK в конце; ранние BLOCKED ниже сохранены как история. База HEAD при проверке: `5728f0761470692823d82d66ec81fe8b81ab26e8`. Production не менялся.
 
 ## Что добавлено
 
@@ -77,3 +77,28 @@ tools/run-scoped-check.sh --kind host --deadline 720 --filter 'CatalogFixturesTe
 Результат: BLOCKED, exit124, elapsed30.056с на общем host-lock до старта shell/Python/Gradle; фактически0 tests/0 skip, compile не выполнялась. Evidence: `.gradle/scoped-check/run-8gskb3aq/{result.json,output.log}`; `live_descendants=[]`, `cleanup_errors=[]`. Runner завершился, owned cleanup чистый, после timeout повторов/дальнейшей нагрузки нет. Финальная правка порядка замеров также не скомпилирована. ANDROID_SERIAL не задан: ADB не вызывался, phone touch и phone forced-TV BLOCKED, physical TV пропущен. Fixture generation/большие ступени не запускались.
 
 На входе rework обнаружено уже удалённое `.task/LESSONS-NEW.md` (урок перенесён конвейером в LESSONS.md); удаление не включается в этот commit. Новых уроков нет. Чужие исторические поручения/PAT/секреты/настройки не затрагивались.
+
+
+## Второй REWORK P2/A1: телегид и название импортированной передачи
+
+Сверены REWORK/TASK/log/diff от merge-base epic/FERVOTV-17 `5728f0761470692823d82d66ec81fe8b81ab26e8` до HEAD `246912c19f190d1ad9971b7d141ec3ab5c15e78e`. Исправлен только CatalogPerformanceUiTest: XMLTV открывает `guide=true`; после видимой строки live0 требуется видимое импортированное название по шаблону `Show [0-9]+`, оно сохраняется в JSON как `visible_programme_title`. На forced-TV название показывает GuideDetails; на phone canvas названий не имеет text semantics, поэтому тест долгим нажатием в области ячейки первой строки открывает меню попавшей под нажатие передачи и проверяет его заголовок. Долгое нажатие использует фактические bounds строки/корня, не фиксированные координаты; playback не вызывается. Если ячейка не содержит передачу, проверка названия не пройдёт. После этой проверки по-прежнему обязательны post-import кадры и прежние пороги. Production/генератор/ресурсные лимиты не менялись.
+
+Назначение арбитра из dirty HUMAN на входе сохранено; оно разрешило один host-проход после nonblocking preflight и запретило device. `flock -n /tmp/fervotv-p0p3-host.lock true` exit0, затем runner самостоятельно взял lock.
+
+Первый этап (deadline720с):
+
+```sh
+tools/run-scoped-check.sh --kind host --deadline 720 --filter 'CatalogFixturesTest + CatalogPerformanceUiTest compile' -- env ANDROID_HOME=/home/divarion_d/Android/Sdk GRADLE_USER_HOME=/mnt/FILES/Programming/Video-and-Downloaders/IPTV_PLAYER-TASKS/FERVOTV-21/.gradle/user-home bash .gradle/scoped-check/f21-check.sh
+```
+
+Evidence `.gradle/scoped-check/run-tjz8gm_x/{result.json,output.log}`: fixtures PASS3/3, failures0/skipped0, unittest elapsed0.006с. Общий exit1/0.170с: JAVA_HOME не задан и java отсутствует в PATH, Gradle не стартовал. Это ошибка окружения команды; существующий JDK17 найден по Makefile, установки/изменения настроек не требовалось. Python unittest XML/JUnit не генерирует: счётчики сохранены в output.log.
+
+Выполнена только оставшаяся компиляция (не повтор тестов), deadline600с, суммарно далеко ниже720с:
+
+```sh
+tools/run-scoped-check.sh --kind build --deadline 600 --filter 'CatalogPerformanceUiTest compile' -- env JAVA_HOME=/home/divarion_d/.local/share/jdk-17 ANDROID_HOME=/home/divarion_d/Android/Sdk GRADLE_USER_HOME=/mnt/FILES/Programming/Video-and-Downloaders/IPTV_PLAYER-TASKS/FERVOTV-21/.gradle/user-home ./gradlew --no-daemon --max-workers=1 -Pkotlin.compiler.execution.strategy=in-process --console=plain -I .gradle/scoped-check/f21-compile.init.gradle :app-tv:compileUiTestAndroidTestKotlin
+```
+
+Evidence `.gradle/scoped-check/run-hqj28zn3/{result.json,output.log}`: compile PASS, BUILD SUCCESSFUL, exit0, elapsed168.5с; один реальный Gradle,41 необходимых build tasks. Source-filter прежний: только новый CatalogPerformanceUiTest + UiFixtures/UiTestPackage; core/app dependencies собраны по необходимости. Это compile-only, instrumentation-методы не исполнялись; JUnit/skip неприменимы. Kotlin warnings deprecation в ExoEngine и read-only analytics.settings не помешали compile; соседние файлы/настройки не менялись.
+
+Оба result HEAD=`246912c19f190d1ad9971b7d141ec3ab5c15e78e` (до нового commit); оба runner завершены, `live_descendants=[]`, `cleanup_errors=[]`. Host принят в указанном объёме, тесты не повторялись. APK/ADB/device не запускались; phone touch, phone forced-TV остаются BLOCKED до отдельного назначения serial/контракта600с, physical TV пропущен. Большие входы не генерировались. Прежние lock-timeout не переписаны в PASS; исторический HUMAN архив не менялся. Исходное удаление LESSONS-NEW.md оставлено вне commit, новых уроков нет.
