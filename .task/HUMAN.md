@@ -1,3 +1,12 @@
+## FERVOTV-21: текущая передача
+
+- Арбитру: назначить свободное host-окно и запустить `python3 tools/tests/test_catalog_fixtures.py` (deadline 60 с), затем compile нового `CatalogPerformanceUiTest.kt` с необходимыми sharedUiTest helpers (deadline 720 с; без остальных тестов). Первый runner run-441recgi завершился exit124 на host-lock за 30.053 с, до запуска Python; compile не запускалась, повторов нет. Финальный код не проверен компилятором. Команды и evidence: `.task/F21-CHECK.md`.
+- Арбитру: назначить явный ANDROID_SERIAL со статусом device и единственного владельца serial-lock; подтвердить малую ступень, затем medium, затем large (отдельно каждую), XMLTV — отдельно после small. Нужны import/search/page/frame metrics телефона; ни phone touch, ни phone forced-TV сейчас не проверены. Исходный порог поиска <200 мс сохранён.
+- Арбитру: для больших device-методов нужен bounded запуск до600 с с TERM/KILL20, serial-lock и cleanup; существующий tools/run-scoped-check.sh допускает максимум300 с и не передаёт catalogRunId/вход. Не менял общий runner вне scope. Команды передачи входа, аргументы и cleanup указаны в `.task/F21-CHECK.md`.
+- Арбитру спецификации: согласовать противоречие EPG-003 (`docs/spec/12-epg.md`: XML300МБ, gzip30МБ) и roadmap (`docs/spec/90-roadmap.md`: gzip300МБ). Реализована более конкретная цель EPG-003: >=300000000 байт распакованного XML; оба размера записываются. Многогигабайтный вариант не запускался.
+
+## Сохранённые передачи из базы FERVOTV-21
+
 ## FERVOTV-19: текущая передача
 
 - Арбитру: выделить свободное окно host-lock и выполнить `:app-tv:compileDebugKotlin` и `:app-tv:testDebugUnitTest --tests app.iptvplayer.SettingHelpUiTest` через bounded runner, deadline 720 с. Rework: production-компиляция PASS до последнего исправления прокрутки; 3/5 теста PASS, 2/5 FAIL на начальном фокусе из-за UiModeManager fixture. Fixture исправлен, затем run-g_so7d9m завершился exit 124 при ожидании lock за 30.053 с, Gradle не запускался; дальнейшие прогоны запрещены TASK.md. После этого добавлен D-pad scroll handler по анализу установленного ScrollableNode (обрабатывает только PageUp/PageDown). Нужно подтвердить финальную компиляцию и 5 тестов, включая RU/EN прокрутку до конца, обратную прокрутку, Back и отсутствие записи настроек. Evidence: `/mnt/FILES/Programming/Video-and-Downloaders/IPTV_PLAYER-TASKS/FERVOTV-19/.gradle/scoped-check/run-g_so7d9m/result.json`; подробности в `.task/REPORT.md`. Не останавливать чужой процесс, использующий lock.

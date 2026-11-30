@@ -1,0 +1,52 @@
+# FERVOTV-21
+
+Реализация завершена; host/device acceptance BLOCKED. База HEAD при проверке: `5728f0761470692823d82d66ec81fe8b81ab26e8`. Production не менялся.
+
+## Что добавлено
+
+- `tools/catalog-fixtures.py`: один выбранный потоковый вход small (100 live/150 VOD), medium (1000/1500), large (100000/150000) либо отдельный gzip XMLTV. Нет списков входа в RAM, новых зависимостей или генерации media. Exclusive output, byte/storage/time budget, удаление частичного файла при исключении/TERM/INT.
+- `tools/tests/test_catalog_fixtures.py`: 3 малых теста — counts/no-overwrite, gzip/XML/оба размера, byte/time/storage и удаление частичного результата.
+- `CatalogPerformanceUiTest`: отдельная Room `catalog-performance.db`; потоковый parser/import; до каждой ступени свободные RAM/storage, DB/input/deadline budgets; RAM/storage/DB проверяются каждые250мс, deadline/байты при чтении. SQLite main ограничена половиной DB budget, остальное зарезервировано WAL; остановка за8МиБ до полного бюджета. Точные ресурсные пределы: RAM>=256MiB, storage preflight>=2*DBcap+256MiB, runtime reserve256MiB; input<=320000000 байт; DBcap512MiB или768MiB для EPG. Время240с для small/medium,540с для large/epg плюс внешняя уборка. После провала маркеры всех ступеней удаляются.
+- Импорт идёт вне UI; во время него отображается анимированный индикатор, после него настоящий `LibraryScreen` с отдельным Repository/БД. Замеры live/VOD search, first page, first screen, deep page UI, FrameMetrics total/max/>100ms/dropped, sampled heap, free RAM/storage, DB/input sizes. Поиск строго <200мс без прогрева/ослабления. Frame PASS требует наличия кадров, нуля потерянных отчётов и нуля кадров>100мс; причинность медленного кадра остаётся для разбора. Это не тест всего маршрута MainActivity и не TV acceptance.
+- Данные `.uitest` и `.uitest.test` проверяются до доступа к файлам; существующая пользовательская БД и настройки источника не меняются. TV override сохраняется/восстанавливается штатным helper. БД, input, frame thread и player удаляются/закрываются после результата. JSON и небольшие pass-маркеры остаются как evidence. Stale benchmark DB блокирует следующий запуск вместо удаления неизвестных данных.
+
+## Фактическая проверка
+
+Команда (deadline60с, только малый fixture):
+
+```sh
+tools/run-scoped-check.sh --kind host --deadline 60 --filter tools/tests/test_catalog_fixtures.py -- python3 tools/tests/test_catalog_fixtures.py
+```
+
+Runner: `.gradle/scoped-check/run-441recgi/{result.json,output.log}`. Exit124, elapsed30.053с — ожидание занятого `/tmp/fervotv-p0p3-host.lock`, команда Python не стартовала. Выполнено0, skipped0; PASS не заявлен. `live_descendants=[]`, `cleanup_errors=[]`. Повторов нет. После timeout следующая нагрузка остановлена по TASK.md; compile не запускалась. Для будущей компиляции: `:app-tv:compileUiTestAndroidTestKotlin`, one worker/no-daemon/in-process/Gradle1g под общим lock, deadline720с; сузить source нового instrumentation-класса и необходимых sharedUiTest helpers через локальный init script, без изменения общего build contract. Writable Gradle cache скопирован в `.gradle/user-home`, копирование завершено; это не compile PASS.
+
+`ANDROID_SERIAL` не задан; ADB не вызывался, APK не собирались/не устанавливались. Phone touch BLOCKED, phone forced-TV BLOCKED; physical TV пропущен по заданию. Входы больших ступеней не генерировались; phone import/search/page/frame evidence пока отсутствует.
+
+## Воспроизводимый device протокол для назначенного владельца
+
+Выполнять отдельно по одному методу под serial-lock и bounded supervisor; не начинать следующую ступень после BLOCKED/FAIL/OOM/timeout. Сначала собрать .uitest APK в отдельном host-окне. Требуется explicit serial со статусом device. Общий runner сейчас не поддерживает передачу input/catalogRunId и600с, поэтому это передано арбитру, обхода locks нет.
+
+1. Выбрать уникальный `catalogRunId` и mode (`phone` либо `phone-forced-tv`). Для второго режима начать новую small-сессию. Малый и medium методы <=300с, большие <=600с; TERM, через20с KILL только своих процессов. Взять serial-lock по существующему SHA256(serial) convention до push/launch/cleanup.
+2. Сгенерировать только выбранный вход: `python3 tools/catalog-fixtures.py small /tmp/f21-input --seconds 120 --max-bytes 320000000` (потом medium, large или epg). Путь должен отсутствовать. Сохранить JSON stdout: stored_bytes/unpacked_bytes. Не копировать/генерировать все ступени заранее. EPG-003 относится к распакованным300000000 байт; gzip-размер синтетики измеряется,30МБ не обещается.
+3. Внутри serial-lock создать private directory и передать поток через run-as (пакет только `.uitest`):
+
+```sh
+adb -s "$ANDROID_SERIAL" shell run-as io.github.divarion_d.fervotv.uitest mkdir -p files/catalog-performance
+adb -s "$ANDROID_SERIAL" shell run-as io.github.divarion_d.fervotv.uitest sh -c '"cat > files/catalog-performance/input"' < /tmp/f21-input
+```
+
+4. Под bounded supervisor выполнить один метод (`small`, `medium`, `large`, `xmltv`); аргументы:
+
+```sh
+adb -s "$ANDROID_SERIAL" shell am instrument -w -r \
+  -e class app.iptvplayer.CatalogPerformanceUiTest#small \
+  -e expectedMode phone -e catalogRunId F21_UNIQUE_SESSION \
+  io.github.divarion_d.fervotv.uitest.test/androidx.test.runner.AndroidJUnitRunner
+```
+
+5. Дождаться exit, проверить instrumentation FAIL/OK (код adb сам по себе недостаточен), сохранить stdout и private `files/catalog-performance/{small,medium,large,epg}.json` через run-as. При штатном окончании тест удаляет input и свою БД; marker PASS разрешает ровно требуемый следующий метод в той же сессии/режиме. Сохранить оба input размера и DB/frame/search/page metrics даже при отказе.
+6. На любом исходе завершить только свои `.uitest/.uitest.test`, дождаться owned descendants; собрать evidence до удаления. При аварийном kill удалить только принадлежащие запуску `catalog-performance.db`/`-wal`/`-shm`/`-journal`, private input и pass-маркеры; восстановить прежний override, если процесс был убит до finally. Не закрывать AppDb singleton, не чистить release/debug. Удалить `/tmp/f21-input`; после переноса evidence удалить private `catalog-performance` directory. HTTP/ffmpeg/reverse mappings здесь не нужны.
+
+## Остатки
+
+См. текущую передачу FERVOTV-21 в `.task/HUMAN.md`: host-lock, явный serial, bounded600с/input контракт, противоречие спецификации. Отсутствие device не выдаётся за PASS; успешного TV-прогона нет.

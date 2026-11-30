@@ -410,10 +410,20 @@ files: [settings.gradle.kts, build.gradle.kts, core/build.gradle.kts, app-tv/bui
 
 ## Exercise media compatibility locally {#media-lab}
 
+- [x] Генерировать каталоги потоком и измерять их с жёстким бюджетом {#media-lab-catalog-budget}
+  by: codex
+  from: roadmap
+  tech: FERVOTV-21; streaming M3U/gzip XMLTV, small fixture tests, isolated on-disk DB + production LibraryScreen; RAM/storage/byte/time/DB guards, search <200ms, frame <=100ms; device not run
+- [!] Подтвердить генератор, компиляцию и телефонные метрики {#media-lab-catalog-checks}
+  by: codex
+  from: roadmap
+  tech: run-441recgi exit124/30.053s waiting host-lock before Python; 0 tests, no descendants/cleanup errors; compile not launched after timeout. No explicit ANDROID_SERIAL. See .task/F21-CHECK.md and HUMAN.md
+
+
 tech: Python tools generate finite fixtures and launch on-demand FFmpeg processes for continuous HTTP streams with byte-range support.
 needs: [delivery]
 links: [ingestion, playback]
-files: [tools/media-fixtures.py, tools/media-fixtures.sh, tools/media-test-server.py, tools/tests/test_media_fixtures.py, tools/tests/test_media_server.py]
+files: [tools/catalog-fixtures.py, tools/tests/test_catalog_fixtures.py, tools/media-fixtures.py, tools/media-fixtures.sh, tools/media-test-server.py, tools/tests/test_media_fixtures.py, tools/tests/test_media_server.py]
 
 - [x] Generate and probe representative finite containers, manifests, tracks and subtitles {#media-lab-fixtures}
   tech: `tools/media-fixtures.py`; `tools/tests/test_media_fixtures.py`
@@ -726,3 +736,5 @@ files: [PLAN.md, AGENTS.md, CLAUDE.md, README.md, docs/**, .task/HUMAN.md, .task
 - 2026-11-30: Новый запрос доработки F18 по REWORK назначает проверку единственного оставшегося метода после уже внесённого assertIsDisplayed. Предыдущие runner завершены; один текущий scoped запуск, без product/test изменений.
 
 - 2026-11-30: Финальная целевая проверка F18 на f291125 PASS: compile+1 test,0 skip, exit0/59.380s, cleanup чистый (run-l9cj1597). Последний Save принят; диагностические задачи закрыты актуальным результатом, исторические FAIL не переписаны. HUMAN больше не содержит открытых поручений; единого5/5/device PASS не заявлять.
+
+- FERVOTV-21: целевой EPG — 300 000 000 байт распакованного XML по EPG-003 (12-epg.md); противоречие с 90-roadmap.md сохраняем в отчёте. Каждая ступень запускается отдельно, следующая требует PASS предыдущей; вход/БД/время/RAM/storage ограничены. Production и общий runner не меняются.
