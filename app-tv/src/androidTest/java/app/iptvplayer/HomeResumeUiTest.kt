@@ -1,12 +1,12 @@
 package app.iptvplayer
 
 import android.content.pm.ActivityInfo
+import android.content.Intent
 import android.view.KeyEvent
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
-import androidx.lifecycle.Lifecycle
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import app.iptvplayer.core.Repository
@@ -40,7 +40,9 @@ class HomeResumeUiTest {
         compose.waitUntil(10_000) { compose.onAllNodes(matcher).fetchSemanticsNodes().isNotEmpty() }
         val node = compose.onAllNodes(matcher).onFirst()
         if (fixture.tv) {
-            node.performSemanticsAction(SemanticsActions.RequestFocus)
+            compose.waitUntil(5_000) {
+                runCatching { node.performSemanticsAction(SemanticsActions.RequestFocus).assertIsFocused() }.isSuccess
+            }
             node.assertIsFocused().performKeyInput { pressKey(Key.DirectionCenter) }
         } else node.performTouchInput { click() }
     }
@@ -93,7 +95,7 @@ class HomeResumeUiTest {
     @Test fun filmCardContinuesAtSavedPosition() {
         prepareMovie()
         section(R.string.section_movies)
-        activate(action("Test multi audio subtitles"))
+        activate(action("Test multi audio subtitles") and SemanticsMatcher.keyIsDefined(SemanticsActions.OnLongClick))
         activate(action(context.getString(R.string.vod_continue_at, "0:02")))
         assertPlaying(movieKey, 2_000)
     }
@@ -102,7 +104,7 @@ class HomeResumeUiTest {
         prepareMovie()
         section(R.string.section_more)
         activate(action(context.getString(R.string.more_history)))
-        activate(action("Test multi audio subtitles"))
+        activate(action("Test multi audio subtitles") and SemanticsMatcher.keyIsDefined(SemanticsActions.OnLongClick))
         assertPlaying(movieKey, 2_000)
     }
 
@@ -112,13 +114,15 @@ class HomeResumeUiTest {
         assertPlaying(movieKey, 2_000)
         var before = 0L
         compose.runOnUiThread { before = session().position }
-        compose.activityRule.scenario.moveToState(Lifecycle.State.CREATED)
+        compose.runOnUiThread { assertTrue(compose.activity.moveTaskToBack(true)) }
         compose.waitUntil(5_000) {
             var paused = false
             compose.runOnUiThread { paused = session().state.value.paused }
             paused
         }
-        compose.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
+        InstrumentationRegistry.getInstrumentation().startActivitySync(
+            Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT),
+        )
         compose.waitUntil(10_000) {
             var resumed = false
             compose.runOnUiThread { resumed = !session().state.value.paused && session().position >= before }
@@ -158,7 +162,7 @@ class HomeResumeUiTest {
                 url = "http://127.0.0.1:8765/f20-missing.mp4"))
         }
         section(R.string.section_movies)
-        activate(action("Test multi audio subtitles"))
+        activate(action("Test multi audio subtitles") and SemanticsMatcher.keyIsDefined(SemanticsActions.OnLongClick))
         activate(action(context.getString(R.string.vod_continue_at, "0:02")))
         compose.waitUntil(20_000) {
             var failed = false

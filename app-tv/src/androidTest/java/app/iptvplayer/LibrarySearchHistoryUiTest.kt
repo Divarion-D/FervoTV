@@ -72,7 +72,9 @@ class LibrarySearchHistoryUiTest {
         compose.waitUntil(10_000) { compose.onAllNodes(matcher).fetchSemanticsNodes().isNotEmpty() }
         val node = compose.onAllNodes(matcher).onFirst()
         if (fixture.tv) {
-            node.performSemanticsAction(SemanticsActions.RequestFocus)
+            compose.waitUntil(5_000) {
+                runCatching { node.performSemanticsAction(SemanticsActions.RequestFocus).assertIsFocused() }.isSuccess
+            }
             node.assertIsFocused().performKeyInput { pressKey(Key.DirectionCenter) }
         } else node.performTouchInput { click() }
     }
@@ -110,8 +112,12 @@ class LibrarySearchHistoryUiTest {
         activate(hasText(channelChip, substring = true) and hasClickAction())
         compose.onAllNodes(hasText("Test multi audio subtitles", substring = true) and hasClickAction()).assertCountEquals(0)
         activate(hasText(context.getString(R.string.search_kind_programmes), substring = true) and hasClickAction())
+        compose.onNode(hasScrollToNodeAction() and SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange))
+            .performScrollToNode(hasText("Test bulletin F20"))
         await("Test bulletin F20")
         activate(hasText(context.getString(R.string.label_count, context.getString(R.string.section_movies), 1)) and hasClickAction())
+        compose.onNode(hasScrollToNodeAction() and SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange))
+            .performScrollToNode(hasText("Test multi audio subtitles", substring = true))
         await("Test multi audio subtitles")
         pressBack()
         compose.onNode(hasSetTextAction()).assert(SemanticsMatcher.expectValue(SemanticsProperties.EditableText, androidx.compose.ui.text.AnnotatedString("")))
@@ -233,7 +239,7 @@ class LibrarySearchHistoryUiTest {
         activate(action(context.getString(R.string.history_remove)))
         compose.waitUntil(10_000) { runBlocking { repo.watch(key) == null } }
         assertTrue(runBlocking { repo.vodItem(repo.source!!, VodKind.MOVIE, key)!!.favorite })
-        if (!fixture.tv) pressBack()
+        if (!fixture.tv) activate(hasContentDescription(context.getString(R.string.back)) and hasClickAction())
         activate(action(context.getString(R.string.more_favorites)))
         menu("Test multi audio subtitles")
         activate(action(context.getString(R.string.fav_remove)))

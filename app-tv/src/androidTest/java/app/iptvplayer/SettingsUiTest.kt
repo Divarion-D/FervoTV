@@ -124,7 +124,9 @@ class SettingsUiTest {
                 val node = compose.onNode(matcher)
                 if (scroll) node.performScrollTo()
                 if (fixture.tv) {
-                    node.performSemanticsAction(SemanticsActions.RequestFocus)
+                    compose.waitUntil(5_000) {
+                        runCatching { node.performSemanticsAction(SemanticsActions.RequestFocus).assertIsFocused() }.isSuccess
+                    }
                     node.assertIsFocused().performKeyInput { pressKey(Key.DirectionCenter) }
                 } else node.performTouchInput { click() }
             }

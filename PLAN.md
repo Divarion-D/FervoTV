@@ -46,6 +46,14 @@ files: [core/src/main/java/app/iptvplayer/core/db/**, core/src/main/java/app/ipt
 
 ## Navigate live, guide and library content {#experience}
 
+- [~] Исправить подтверждённые отказы телефонных сценариев F20 {#experience-f20-phone-routes-fix}
+  by: codex
+  from: agent
+
+- [~] Выполнить новые сценарии F20 на подключённом телефоне {#experience-f20-phone-connected}
+  by: codex
+  from: agent
+
 - [x] Исправить отмену и выход из TV-плеера в сценариях F20 {#experience-f20-review-back}
   by: codex
   from: agent
@@ -767,3 +775,7 @@ files: [PLAN.md, AGENTS.md, CLAUDE.md, README.md, docs/**, .task/HUMAN.md, .task
 - FERVOTV-20 REWORK: A1 исправляется аппаратным Back в TV-сценариях (после ошибки первый Back скрывает panel, второй закрывает плеер). A2: использовать существующий FileProvider .uitest cache/updates и ActivityMonitor для возврата синтетического URI в настоящий OpenDocument launcher; production/provider/manifest не менять. Это проверка UI-контракта импорта, а не внешнего системного picker. Новый REWORK назначает один ограниченный compile androidTest; ADB перепроверен, список пуст. Исходное удаление LESSONS-NEW конвейером не включать в коммит.
 
 - FERVOTV-20 REWORK-2: ожидание URI import должно включать настройки, очищенный пароль источника и passwordMissing вместе с history/library; порядок Repository.restore не менять. Выполнить один compile androidTest; ADB пуст, device-метод остаётся BLOCKED.
+
+- FERVOTV-20: владелец подключил телефон и назначил продолжение. Один compile+assemble обоих .uitest APK текущего head, затем методы по одному с явным serial и locks. Исходные удаления HUMAN/LESSONS-NEW принадлежат конвейеру; старый HUMAN не восстанавливать автоматически. Только новые остатки после проверки.
+
+- FERVOTV-20 phone: URI touch PASS; forced-TV rail RequestFocus не удержан; каталогный selector совпадает с быстрым Continue; EPG hit может находиться ниже viewport; history Back может закрыть клавиатуру. Исправлять только тестовые helpers/селекторы/scroll. Background ActivityScenario остановилась на PAUSED: заменить принудительное CREATED реальным moveTaskToBack/возвратом task, сохранить проверки pause/позиции/rotation. Сохранять исходную матрицу 6fc7097, повторять только затронутые методы на новой тестовой голове.
