@@ -1,0 +1,1 @@
+- Выделить свободный общий host-lock и назначить один запуск compileDebugKotlin и двух SubtitlePickerUiTest.runtimeOffsetPreserves* через bounded runner: текущий runner exit124 после 30.033s ожидания lock, Gradle не запускался; автоматический повтор запрещён TASK. Команда и evidence — в REPORT.md. Нужно подтвердить компиляцию и UI-сценарии до приёмки.
