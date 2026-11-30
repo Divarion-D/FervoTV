@@ -247,7 +247,8 @@
   - экспорт в текстовый файл в папку загрузок, пароли и токены в адресах скрыты;
   - переключатель подробного журнала для воспроизведения проблемы.
 - **Фаза:** P3
-- **Статус:** 🟡 частично (ошибки, повторы и crash stack пишутся на диск с маскированием; экспорт и выключенный по умолчанию подробный режим добавлены. На Android scoped storage файл остаётся в app-scoped Download, а не в общей папке пользователя)
+- **Статус:** 🟡 частично — FERVOTV-26 реализует экспорт из меню плеера в выбранный файл через SAF CreateDocument без broad storage permission. Host-приёмка экспорта завершена: маскирование URL/Xtream, заголовков и JSON-реквизитов; успех/отказ/тихая отмена. Live last-crash/verbose и проверка реального DocumentsProvider на устройстве остаются открытыми.
+- **FERVOTV-26, host 30.11.2026:** `LogExportUiTest` **3 PASS/0 skip** после явного Main dispatcher для Toast и обработки Main Looper в harness; A2/P2 закрыто по host evidence. Проверенный код: HEAD `274446a` + финальный diff PlayerTools/LogExportUiTest; exit0/93.760s. Прежний `PlaybackLogTest` **7 PASS/0 skip** подтверждает запись/экспорт JSON credentials (P0/A0); logger/core не менялись. Команды/JUnit/cleanup: [F26-CHECK](../../.task-conveyor/task/F26-CHECK.md). ADB, общая Downloads и hardware acceptance не выполнялись.
 - **Проверка ТВ 03.11.2026:** ✅ DPAD/OK создали экспорт, проверено скрытие пути/userinfo всех его URL. Файл расположен в app-scoped `Android/data/<package>/files/Download`, не в общей папке Downloads. Last-crash и подробный режим не приняты.
 
 ### PLR-026 Картинка в картинке и плеер в углу

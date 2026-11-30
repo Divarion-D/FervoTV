@@ -29,6 +29,11 @@ fun redactStreamUrl(url: String): String = runCatching {
     origin + path + query
 }.getOrDefault("***")
 
+private fun redactLogText(text: String): String = text
+    .replace(Regex("""(?im)\b(user-agent|referer|authorization|cookie)["']?\s*[:=][^\r\n]*""")) { "${it.groupValues[1]}: ***" }
+    .replace(Regex("(?i)https?://[^\\s]+")) { redactStreamUrl(it.value) }
+    .replace(Regex("""(?i)\b(username|password|access_token|token)["']?\s*[:=]\s*(?:"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|[^\s,;}&]+)""")) { "${it.groupValues[1]}=***" }
+
 /** Small persistent playback log for PLR-025. It deliberately stores no credentials. */
 class PlaybackLog(private val context: Context) {
     private val file = File(context.filesDir, "playback-errors.log")
@@ -38,15 +43,14 @@ class PlaybackLog(private val context: Context) {
         val stamp = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(Date())
         runCatching {
             file.parentFile?.mkdirs()
-            file.appendText("$stamp\t$event\t$safe\n")
+            file.appendText("$stamp\t${redactLogText(event)}\t$safe\n")
         }
     }
 
-    fun read(): String = runCatching { file.readText() }.getOrDefault("")
+    fun read(): String = runCatching { redactLogText(file.readText()) }.getOrDefault("")
 
     fun recordCrash(error: Throwable) {
         val stack = StringWriter().also { error.printStackTrace(PrintWriter(it)) }.toString()
-            .replace(Regex("https?://[^\\s]+")) { redactStreamUrl(it.value) }
             .take(32_768)
         record(null, "crash\n$stack")
     }
@@ -54,6 +58,14 @@ class PlaybackLog(private val context: Context) {
     fun export(target: File): Boolean = runCatching {
         target.parentFile?.mkdirs()
         target.writeText(read())
+        true
+    }.getOrDefault(false)
+
+    /** Uses the temporary write grant returned by SAF; no persistent or broad storage grant is needed. */
+    fun export(uri: Uri): Boolean = runCatching {
+        require(uri.scheme == "content")
+        val output = context.contentResolver.openOutputStream(uri, "wt") ?: return false
+        output.bufferedWriter(Charsets.UTF_8).use { it.write(read()) }
         true
     }.getOrDefault(false)
 
