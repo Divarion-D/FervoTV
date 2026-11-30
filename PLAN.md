@@ -410,6 +410,12 @@ files: [settings.gradle.kts, build.gradle.kts, core/build.gradle.kts, app-tv/bui
 
 ## Exercise media compatibility locally {#media-lab}
 
+- [x] Показать импортированную программу и измерить кадры экрана {#media-lab-f21-xmltv-rework}
+  by: codex
+  from: agent
+  tech: REWORK P2/A1; unpacked(), LiveScreen после XMLTV, видимая строка + post_import_screen_frames>0 до PASS. Scoped host run-8gskb3aq exit124/30.056с на lock до Python/Gradle;0 tests, cleanup чистый, повторов нет
+
+
 - [x] Генерировать каталоги потоком и измерять их с жёстким бюджетом {#media-lab-catalog-budget}
   by: codex
   from: roadmap
@@ -746,3 +752,5 @@ files: [PLAN.md, AGENTS.md, CLAUDE.md, README.md, docs/**, .task/HUMAN.md, .task
 - FERVOTV-21: целевой EPG — 300 000 000 байт распакованного XML по EPG-003 (12-epg.md); противоречие с 90-roadmap.md сохраняем в отчёте. Каждая ступень запускается отдельно, следующая требует PASS предыдущей; вход/БД/время/RAM/storage ограничены. Production и общий runner не меняются.
 
 - FERVOTV-21, уточнение арбитра: HUMAN содержит только текущие блокеры F21; унаследованные поручения сохраняются побайтно в .task/F21-INHERITED-HUMAN.md и не назначаются повторно. Отзыв PAT остаётся открытым в F31. Новые проверки после timeout не назначены; решение о XML300МБ уже принято по EPG-003 и само по себе не блокирует F21.
+
+- FERVOTV-21 REWORK: XMLTV содержит live-каналы, поэтому после импорта показываем LiveScreen с отключённым preview; VOD-ступени сохраняют LibraryScreen. PASS требует кадров после появления реального экрана, gzip проходит через общий unpacked(); ресурсные пороги и isolation не меняются.

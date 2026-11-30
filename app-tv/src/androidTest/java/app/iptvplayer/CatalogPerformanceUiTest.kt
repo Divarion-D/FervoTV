@@ -29,6 +29,7 @@ import app.iptvplayer.core.db.EpgStore
 import app.iptvplayer.core.db.LibraryStore
 import app.iptvplayer.core.db.PlaylistStore
 import app.iptvplayer.core.db.VodFilter
+import app.iptvplayer.core.epg.unpacked
 import app.iptvplayer.core.model.Settings
 import app.iptvplayer.core.model.Source
 import app.iptvplayer.core.model.VodKind
@@ -38,11 +39,12 @@ import app.iptvplayer.core.source.userKey
 import app.iptvplayer.core.source.m3u.parseM3uEntries
 import app.iptvplayer.ui.AppTheme
 import app.iptvplayer.ui.LibraryScreen
+import app.iptvplayer.ui.LiveScreen
 import java.io.File
 import java.io.FilterInputStream
 import java.io.InputStream
 import java.util.concurrent.atomic.AtomicLong
-import java.util.zip.GZIPInputStream
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.runBlocking
 import org.json.JSONObject
 import org.junit.Rule
@@ -54,7 +56,7 @@ import org.junit.runner.RunWith
  * files/catalog-performance/input. Pass -e catalogRunId <unique-id> and
  * -e expectedMode phone|phone-forced-tv; small -> medium -> large, or small -> xmltv.
  * External supervisor must own the serial lock and TERM/KILL after 300/600 seconds.
- * Measures the production LibraryScreen with an isolated on-disk DB, no playback/network.
+ * Measures production LibraryScreen / XMLTV LiveScreen with an isolated DB, no playback/network.
  */
 @RunWith(AndroidJUnit4::class)
 class CatalogPerformanceUiTest {
@@ -88,6 +90,8 @@ class CatalogPerformanceUiTest {
         val deadline = started + seconds * 1000L
         var db: AppDb? = null
         val player = PlayerSession { error("Benchmark must not start playback") }
+        val screenReady = AtomicBoolean()
+        val screenFrames = AtomicLong()
         val frames = AtomicLong()
         val maxFrame = AtomicLong()
         val slowFrames = AtomicLong()
@@ -96,6 +100,7 @@ class CatalogPerformanceUiTest {
         val listener = Window.OnFrameMetricsAvailableListener { _, metrics, drop ->
             val ns = metrics.getMetric(FrameMetrics.TOTAL_DURATION)
             frames.incrementAndGet()
+            if (screenReady.get()) screenFrames.incrementAndGet()
             maxFrame.updateAndGet { maxOf(it, ns) }
             if (ns > 100_000_000) slowFrames.incrementAndGet()
             dropped.addAndGet(drop.toLong())
@@ -168,6 +173,8 @@ class CatalogPerformanceUiTest {
                 report.put("raw_tv", rawTv)
                 compose.setContent { AppTheme {
                     if (!loaded) CircularProgressIndicator()
+                    else if (stage == "epg") LiveScreen(repo, source, player,
+                        Settings(preview = false), false, null, {})
                     else LibraryScreen(repo, source, player, Settings(), false, null, VodKind.MOVIE,
                         setOf(VodKind.MOVIE), {}, {})
                 } }
@@ -199,8 +206,8 @@ class CatalogPerformanceUiTest {
                         } }
                         val epg = EpgStore(database)
                         val id = epg.addSource("http://127.0.0.1/catalog.xml.gz").id
-                        GZIPInputStream(input.inputStream()).use { gzip ->
-                            bounded(gzip).use { stream ->
+                        unpacked(input.inputStream()).use { xml ->
+                            bounded(xml).use { stream ->
                                 val result = epg.import(id, stream, days = 7, tick = ::guard)
                                 report.put("programmes", result.programmes).put("matched", result.matched)
                                 check(!result.damaged && result.programmes > 0 && result.matched == 400)
@@ -235,10 +242,22 @@ class CatalogPerformanceUiTest {
                         check(runBlocking { library.first(VodFilter(key, VodKind.MOVIE, search = "needle1"), 60) }.isNotEmpty())
                     }
                     check(search < 200) { "Search must stay <200ms" }
-                    timed("first_screen_ms") {
-                        compose.runOnUiThread { loaded = true }
-                        compose.waitUntil(10_000) { compose.onAllNodes(hasText("movie 0", substring = true)).fetchSemanticsNodes().isNotEmpty() }
+                }
+                timed("first_screen_ms") {
+                    compose.runOnUiThread { loaded = true }
+                    val title = if (stage == "epg") "live 0" else "movie 0"
+                    compose.waitUntil(10_000) {
+                        compose.onAllNodes(hasText(title, substring = true)).fetchSemanticsNodes().isNotEmpty()
                     }
+                    compose.onAllNodes(hasText(title, substring = true)).onFirst().assertIsDisplayed()
+                    compose.waitForIdle()
+                    compose.runOnUiThread {
+                        screenReady.set(true)
+                        compose.activity.window.decorView.invalidate()
+                    }
+                    compose.waitUntil(5_000) { screenFrames.get() > 0 }
+                }
+                if (movies > 0) {
                     timed("deep_page_ui_ms") {
                         val scroll = SemanticsMatcher.keyIsDefined(SemanticsActions.ScrollToIndex)
                         compose.onAllNodes(scroll).onLast().performScrollToIndex(movies - 10)
@@ -254,7 +273,7 @@ class CatalogPerformanceUiTest {
             frameThread.quitSafely()
             frameThread.join(5000)
             check(!frameThread.isAlive) { "Frame listener did not stop" }
-            check(frames.get() > 0 && dropped.get() == 0L) { "Missing frame evidence" }
+            check(frames.get() > 0 && screenFrames.get() > 0 && dropped.get() == 0L) { "Missing frame evidence" }
             check(slowFrames.get() == 0L) { "Frames exceeded original 100ms criterion; attribution requires review" }
             report.put("status", "PASS")
         } catch (failure: Throwable) {
@@ -277,7 +296,7 @@ class CatalogPerformanceUiTest {
                 compose.waitForIdle()
             }
             cleanup("player") { player.release() }
-            report.put("frames", frames.get()).put("max_frame_ms", maxFrame.get() / 1_000_000.0)
+            report.put("frames", frames.get()).put("post_import_screen_frames", screenFrames.get()).put("max_frame_ms", maxFrame.get() / 1_000_000.0)
                 .put("frames_over_100ms", slowFrames.get()).put("dropped_frame_reports", dropped.get())
                 .put("database_bytes", databaseBytes())
             cleanup("database") { db?.close() }

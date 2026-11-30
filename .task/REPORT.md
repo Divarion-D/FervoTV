@@ -1,5 +1,7 @@
 # FERVOTV-21: результат
 
+REWORK P2/A1: исправлены XMLTV post-import экран/кадры и штатный unpacked(). После XMLTV показывается LiveScreen без preview; PASS требует видимой строки и post_import_screen_frames>0. Новый scoped run-8gskb3aq: BLOCKED на host-lock до Python/Gradle, exit124/30.056с,0 tests/0 skip, compile не запущена, cleanup чистый. Повторов нет; phone touch/forced-TV по-прежнему BLOCKED без явного serial. Подробности и команда в конце F21-CHECK.md. Это текущий результат; предыдущие записи ниже — история.
+
 Уточнение арбитра: исторический HUMAN из базы5728f07 сохранён побайтно в [F21-INHERITED-HUMAN.md](F21-INHERITED-HUMAN.md); текущий HUMAN содержит только host/device блокеры F21. Поручение PAT остаётся открытым в F31. Старые проверки не назначались повторно и не являются новым PASS. Код и результаты проверок не менялись.
 
 Подробный текущий отчёт: [F21-CHECK.md](F21-CHECK.md). Реализованы streaming fixtures и bounded device-сценарий; host run-441recgi остановился на lock до запуска тестов (exit124/30.053с, 0 tests, cleanup чистый). Компиляция не запускалась после timeout; ANDROID_SERIAL не задан, phone/forced-TV BLOCKED. Production и физический TV не проверялись. Открытые действия арбитру в начале HUMAN.md.

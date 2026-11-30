@@ -57,3 +57,23 @@ adb -s "$ANDROID_SERIAL" shell am instrument -w -r \
 Унаследованная часть HUMAN перенесена побайтно в `.task/F21-INHERITED-HUMAN.md` и совпадает с `5728f0761470692823d82d66ec81fe8b81ab26e8:.task/HUMAN.md`. SHA256: `34ad49a6c69c96125970ebad6f7cf9afc747d1c080399289559f82fa3530fc07`. Текущий HUMAN содержит только два новых блокера F21 (host-проверки и назначение device-контракта/serial). Старые поручения F19/F10/F11–F16 не исполнялись и не объявляются PASS. Отзыв PAT остаётся открытым в F31; секреты и настройки не читались и не менялись.
 
 Это документальное уточнение: product/test/generator код не менялся, новых Gradle/fixture-test/ADB прогонов нет. Прежние exit124/0 tests и device BLOCKED остаются в силе. Отказ human-done из-за agent_running не означает закрытие поручения PAT или успешную проверку F21; human-done не вызывался.
+
+
+## REWORK P2/A1: XMLTV экран и штатный gzip
+
+На базе ветки `epic/FERVOTV-17` (merge-base `5728f0761470692823d82d66ec81fe8b81ab26e8`) изучены log и branch diff. Исправлены оба замечания `.task/REWORK.md` в `CatalogPerformanceUiTest.kt`:
+
+- XMLTV проходит через production `unpacked()` вместо прямого GZIPInputStream; распакованные байты по-прежнему считает bounded stream, stored size снимается до чтения. Остальные лимиты не менялись.
+- После XMLTV открывается настоящий `LiveScreen` с импортированными400 каналами и `preview=false`, после VOD — прежний `LibraryScreen`. Общий first_screen_ms теперь выполняется для всех ступеней. Assertions требуют видимую строку live0/movie0 и хотя бы один FrameMetrics callback после её появления/завершения композиции/запроса перерисовки. Поле `post_import_screen_frames` сохраняется в JSON; одного индикатора для PASS недостаточно. Порог100мс применяется ко всему измерению, включая кадры экрана после импорта. Live/VOD search остаётся <200мс, исходный порядок API search/page перед открытием UI сохранён.
+
+Назначенный rework host-проход (HEAD до изменений `382b0a3bdd07dffb3e7f1b81b85ec5b509ffd7bf`):
+
+```sh
+tools/run-scoped-check.sh --kind host --deadline 720 --filter 'CatalogFixturesTest + CatalogPerformanceUiTest compile' -- env ANDROID_HOME=/home/divarion_d/Android/Sdk GRADLE_USER_HOME=/mnt/FILES/Programming/Video-and-Downloaders/IPTV_PLAYER-TASKS/FERVOTV-21/.gradle/user-home bash .gradle/scoped-check/f21-check.sh
+```
+
+`f21-check.sh`: `set -euo pipefail`, `python3 tools/tests/test_catalog_fixtures.py`, затем `./gradlew --no-daemon --max-workers=1 -Pkotlin.compiler.execution.strategy=in-process --console=plain -I .gradle/scoped-check/f21-compile.init.gradle :app-tv:compileUiTestAndroidTestKotlin`. Локальный init script задаёт setSource только для `CatalogPerformanceUiTest.kt`, `sharedUiTest/UiFixtures.kt` и `sharedUiTest/UiTestPackage.kt`; production dependencies компилируются по необходимости, другие instrumentation-классы не назначены.
+
+Результат: BLOCKED, exit124, elapsed30.056с на общем host-lock до старта shell/Python/Gradle; фактически0 tests/0 skip, compile не выполнялась. Evidence: `.gradle/scoped-check/run-8gskb3aq/{result.json,output.log}`; `live_descendants=[]`, `cleanup_errors=[]`. Runner завершился, owned cleanup чистый, после timeout повторов/дальнейшей нагрузки нет. Финальная правка порядка замеров также не скомпилирована. ANDROID_SERIAL не задан: ADB не вызывался, phone touch и phone forced-TV BLOCKED, physical TV пропущен. Fixture generation/большие ступени не запускались.
+
+На входе rework обнаружено уже удалённое `.task/LESSONS-NEW.md` (урок перенесён конвейером в LESSONS.md); удаление не включается в этот commit. Новых уроков нет. Чужие исторические поручения/PAT/секреты/настройки не затрагивались.
