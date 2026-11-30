@@ -1,3 +1,7 @@
+## FERVOTV-20: REWORK-2 — актуальный результат
+
+P2/A2: ожидание URI import дополнено settings/source/passwordMissing, чтобы не завершаться после одной DB-транзакции. Один compile BLOCKED до Gradle: host-lock, run-a13yw1or, exit124/30.055s,0 tests, cleanup чистый; финальный diff не скомпилирован. ADB пуст, device-проверки не запускались. Прежний compile PASS остаётся результатом REWORK-1. Команда, SHA256 и остатки: .task/F20-CHECK.md; текущие поручения — HUMAN.md. Архив HUMAN и PAT не менялись.
+
 ## FERVOTV-20: REWORK — актуальный результат
 
 Два A1 исправлены в HomeResumeUiTest: TV Back отменяет auto-next и закрывает плеер после скрытия панели. A2 URI реализован новым SettingsUiTest через реальный экран и существующий FileProvider + intercepted OpenDocument result; внешний picker/межустановочный перенос не проверены. P2/A2 compile PASS: run-s7vwv2xj, exit0,183.596s,0 tests, cleanup чистый, финальный Kotlin diff скомпилирован. ADB пуст; phone touch/forced-TV BLOCKED. HUMAN оставляет только назначение phone-приёмки; архив старых задач/PAT не менялся. Полные команды, SHA256 исходников и границы: .task/F20-CHECK.md.

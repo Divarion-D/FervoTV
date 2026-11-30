@@ -57,7 +57,7 @@ files: [core/src/main/java/app/iptvplayer/core/db/**, core/src/main/java/app/ipt
 - [!] Скомпилировать новые сценарии и проверить их на телефоне {#experience-f20-checks}
   by: codex
   from: roadmap
-  tech: REWORK compile PASS run-s7vwv2xj exit0/183.596s,0 tests, cleanup чистый; финальный Kotlin diff скомпилирован; 14 device-методов/phone/forced-TV BLOCKED: ADB пуст; прежний lock-timeout исторический
+  tech: REWORK-1 compile PASS run-s7vwv2xj; REWORK-2 compile BLOCKED на lock до Gradle exit124/30.055s run-a13yw1or,0 tests,cleanup чистый; финальный diff не скомпилирован; phone/forced-TV BLOCKED: ADB пуст
 
 - [x] Показывать счётчик импорта и возобновлять обновление после offline {#experience-background-status}
   by: codex
@@ -295,6 +295,11 @@ files: [core/src/main/java/app/iptvplayer/core/player/**, core/src/main/java/app
   tech: `PLR-017` and `PLR-018` remain open in `docs/spec/90-roadmap.md`; `Playback.kt` names libmpv only as a possible backend and no implementation exists
 
 ## Configure, back up and update installations {#configuration}
+
+- [x] Дождаться полного восстановления копии в URI-сценарии {#configuration-f20-restore-wait}
+  by: codex
+  from: agent
+  tech: P2/A2 — settings/source/passwordMissing включены в waitUntil; compile BLOCKED до Gradle exit124/30.055s run-a13yw1or,0 tests, cleanup чистый; phone BLOCKED, ADB пуст
 
 - [x] Загрузить синтетическую копию через экран настроек {#configuration-f20-review-uri}
   by: codex
@@ -760,3 +765,5 @@ files: [PLAN.md, AGENTS.md, CLAUDE.md, README.md, docs/**, .task/HUMAN.md, .task
 - FERVOTV-20: по уточнению арбитра перенести унаследованную часть HUMAN побайтно в .task/HUMAN-ARCHIVE.md; активный HUMAN содержит только три новых блокера F20. Старые результаты остаются историей. Поручение по PAT централизовано в F31, подтверждения исполнения нет; настройки/секреты и human-done не трогать.
 
 - FERVOTV-20 REWORK: A1 исправляется аппаратным Back в TV-сценариях (после ошибки первый Back скрывает panel, второй закрывает плеер). A2: использовать существующий FileProvider .uitest cache/updates и ActivityMonitor для возврата синтетического URI в настоящий OpenDocument launcher; production/provider/manifest не менять. Это проверка UI-контракта импорта, а не внешнего системного picker. Новый REWORK назначает один ограниченный compile androidTest; ADB перепроверен, список пуст. Исходное удаление LESSONS-NEW конвейером не включать в коммит.
+
+- FERVOTV-20 REWORK-2: ожидание URI import должно включать настройки, очищенный пароль источника и passwordMissing вместе с history/library; порядок Repository.restore не менять. Выполнить один compile androidTest; ADB пуст, device-метод остаётся BLOCKED.

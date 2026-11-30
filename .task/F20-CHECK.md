@@ -1,3 +1,17 @@
+# FERVOTV-20 — REWORK-2: актуальный результат
+
+P2/A2 обоих ревьюеров исправлен в importsSyntheticDocumentThroughSettingsWithCancelAndError: waitUntil теперь ждёт history/library, settings, источник Xtream с пустым паролем и passwordMissing. Финальные assertions остаются после полного ожидания. Это соответствует порядку Repository.restore (DB → настройки → источник → passwordMissing); production и остальные device-методы не менялись.
+
+Проверенный запуск: HEAD23931f8e9a99966063d9b23cb1622246d355bef8 + текущая правка SettingsUiTest. Команда compile из REWORK-1 ниже, filter `:app-tv:compileUiTestAndroidTestKotlin`, deadline720. Результат: host-lock BLOCKED, exit124/30.055s, Gradle не запускался (output.log пуст), 0 executed tests, skips неприменимы, JUnit отсутствует. Cleanup: live_descendants=[],cleanup_errors=[]. Evidence: `.gradle/scoped-check/run-a13yw1or/{result.json,output.log}`. Повторов после timeout нет. Текущая правка НЕ скомпилирована; прежний compile PASS относится к REWORK-1 и не подтверждает этот diff.
+
+SHA256 SettingsUiTest.kt: `f07de4f61df2c8e94d0c5e2133b5a9a54b62f79c9c34ad2fccd71e039b672f35`.
+
+ADB в этом ходе: `/home/divarion_d/Android/Sdk/platform-tools/adb devices -l` вернул только заголовок, exit0. Phone touch/forced-TV BLOCKED; APK/install/reverse/instrumentation/server/ffmpeg не запускались. Physical TV, полные тесты и release gate пропущены по TASK.
+
+Новые активные назначения: один compile финальной правки в свободное host-окно, затем изменённый метод SettingsUiTest#importsSyntheticDocumentThroughSettingsWithCancelAndError по одному в phone и phone-forced-tv, deadline300/serial lock/готовые .uitest APK. Прочие13 методов в этом REWORK не менялись и дополнительно не запускались; их прежний незакрытый device-остаток сохранён в истории и HUMAN.
+
+## Архив REWORK-1 — не результат текущей правки
+
 # FERVOTV-20 — REWORK: актуальный результат
 
 Замечания .task/REWORK.md (два ревьюера):

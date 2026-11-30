@@ -174,7 +174,11 @@ class SettingsUiTest {
             awaitText(R.string.settings_file_replace_title)
             activate(dialogAction(R.string.settings_file_replace))
             compose.waitUntil(10_000) {
-                runBlocking { repo.watch(key)?.position == 30_000L && repo.backup().library == original.library }
+                runBlocking {
+                    repo.watch(key)?.position == 30_000L && repo.backup().library == original.library &&
+                        repo.settings == original.settings &&
+                        repo.source == (original.source as Source.Xtream).copy(pass = "") && repo.passwordMissing
+                }
             }
             assertEquals(original.settings, repo.settings)
             assertEquals((original.source as Source.Xtream).copy(pass = ""), repo.source)
