@@ -54,4 +54,48 @@ class PlaybackLogTest {
         assertFalse(text.contains("alice"))
         assertFalse(text.contains("private"))
     }
+    @Test
+    fun headersAndCrashSecretsAreMaskedInStoredAndExportedLogs() {
+        val ctx = RuntimeEnvironment.getApplication() as Context
+        val log = PlaybackLog(ctx)
+        log.record(null, "ready")
+        log.recordCrash(IllegalStateException("""
+            failed HTTPS://aliceSentinel:passSentinel@provider.example/live/userSentinel/keySentinel/42?token=querySentinel
+            User-Agent: agentSentinel private device
+            Referer=https://ref.example/refSentinel
+            Authorization: Bearer bearerSentinel
+            Cookie: session=cookieSentinel
+            {"User-Agent":"jsonAgentSentinel"}
+            {"Referer":"jsonRefSentinel"}
+            username=userSentinel password=passSentinel token=tokenSentinel
+        """.trimIndent()))
+        val target = java.io.File(ctx.cacheDir, "exported-log.txt")
+        try {
+            assertTrue(log.export(target))
+            for (text in listOf(log.read(), target.readText(), java.io.File(ctx.filesDir, "playback-errors.log").readText())) {
+                assertFalse(text.contains("Sentinel"))
+                assertTrue(text.contains("IllegalStateException"))
+                assertTrue(text.contains("PlaybackLogTest"))
+                assertTrue(text.contains("ready"))
+            }
+        } finally {
+            target.delete()
+        }
+    }
+
+    @Test
+    fun exportingAnOlderLogAlsoMasksHeadersAndCredentials() {
+        val ctx = RuntimeEnvironment.getApplication() as Context
+        java.io.File(ctx.filesDir, "playback-errors.log").writeText(
+            "User-Agent: oldAgentSentinel\nReferer: oldRefSentinel\nfailed https://oldUserSentinel:oldPassSentinel@provider.example/privateSentinel?token=oldTokenSentinel\n"
+        )
+        val target = java.io.File(ctx.cacheDir, "old-export.txt")
+        try {
+            assertTrue(PlaybackLog(ctx).export(target))
+            assertFalse(target.readText().contains("Sentinel"))
+        } finally {
+            target.delete()
+        }
+    }
+
 }

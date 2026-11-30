@@ -37,6 +37,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
@@ -51,12 +52,16 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import app.iptvplayer.R
 import app.iptvplayer.core.Defaults
+import app.iptvplayer.core.player.PlaybackLog
 import app.iptvplayer.core.player.PlayerSession
 import app.iptvplayer.core.player.PlayItem
 import app.iptvplayer.core.player.VideoScale
 import app.iptvplayer.core.player.redactStreamUrl
 import app.iptvplayer.initialFocus
 import app.iptvplayer.isTv
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.delay
 
 /** The same timer and technical details in live and VOD, without restarting the session. */
@@ -85,6 +90,13 @@ fun PlayerTools(
     var audio by remember { mutableStateOf(false) }
     var subtitles by remember { mutableStateOf(false) }
     var quality by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    val logExport = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { uri ->
+        if (uri != null) scope.launch {
+            val saved = withContext(Dispatchers.IO) { PlaybackLog(context).export(uri) }
+            Toast.makeText(context, if (saved) R.string.log_export_saved else R.string.log_export_failed, Toast.LENGTH_LONG).show()
+        }
+    }
     val subtitlePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) runCatching {
             val name = displayName(context, uri)
@@ -169,6 +181,10 @@ fun PlayerTools(
             },
             SheetItem(R.drawable.ic_image, context.getString(R.string.player_quality)) { more = false; quality = true },
             SheetItem(R.drawable.ic_folder_open, context.getString(R.string.player_subtitle_file)) { subtitlePicker.launch(arrayOf("text/vtt", "application/x-subrip", "text/plain")) },
+            SheetItem(R.drawable.ic_folder_open, context.getString(R.string.log_export_action)) {
+                runCatching { logExport.launch("fervotv-playback-errors.log") }
+                    .onFailure { Toast.makeText(context, R.string.log_export_failed, Toast.LENGTH_LONG).show() }
+            },
             player.current?.takeUnless { it.drmLicenseUrl != null }?.let { item ->
                 SheetItem(R.drawable.ic_link, context.getString(R.string.player_external)) {
                     openExternalPlayer(context, item, player.position)
