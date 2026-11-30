@@ -1,3 +1,37 @@
+# FERVOTV-35: разрешённый арбитром host-прогон — PASS
+
+Проверен HEAD 8a5872e8e88c243535b9598993869e29fce2bdd4 (исправление A0 уже в нём). Production и тесты в этом ходе не менялись. Новое явное назначение арбитра разрешило один прогон после A0; это не автоматический retry прежних timeout.
+
+## Результат и замечания ревью
+
+- :core:compileDebugKotlin PASS (UP-TO-DATE для этого HEAD), :core:compileDebugUnitTestKotlin PASS.
+- Ровно 7 tests / 7 PASS / 0 failures / 0 errors / 0 skipped: 6 методов SubtitleOffsetTest и один PlayerSessionTest.externalSubtitleCommandsAndStateSurviveReopenAndClearOnMediaChange.
+- P1 / A0 закрыт по host evidence: srtDelayedCueCannotHoldPlaybackPastMediaEnd и webvttDelayedCueCannotHoldPlaybackPastMediaEnd PASS. Renderer завершает выдачу на границе фильма несмотря на поздний cue и последующую смену offset; seek назад и обновление duration проверены этими же методами.
+- P2 / A2 закрыт: фактически скомпилированы fixtures и проверена выдача cue SRT/WebVTT при положительном/отрицательном offset и reset, включая паузу. Проверены отсутствие команд перезапуска, сохранение media/позиции/paused и наблюдаемое состояние PlayerSession.
+
+## Команда, время и evidence
+
+Foreground preflight: `flock -w 600 /tmp/fervotv-p0p3-host.lock true`, exit 0, elapsed 0.00s. Preflight завершился и отпустил lock; штатный runner затем взял его сам. Чужие lock/PID не снимались.
+
+Один штатный host-прогон, deadline720, worker1/fork1, no-daemon, Kotlin in-process, Gradle heap1g/core tests256m; прежние env/init/cache:
+```bash
+GRADLE_USER_HOME="$PWD/.gradle/user-home" JAVA_TOOL_OPTIONS="-Duser.home=$PWD/.gradle/java-home" JAVA_HOME=/home/divarion_d/.local/share/jdk-17 ANDROID_HOME=/home/divarion_d/Android/Sdk tools/run-scoped-check.sh --kind host --deadline 720 --filter 'SubtitleOffsetTest.*,PlayerSessionTest.externalSubtitleCommandsAndStateSurviveReopenAndClearOnMediaChange' -- ./gradlew --no-daemon --max-workers=1 -Pkotlin.compiler.execution.strategy=in-process --console=plain -I /tmp/fervo-robolectric-offline.init.gradle :core:compileDebugKotlin :core:testDebugUnitTest --tests 'app.iptvplayer.core.player.SubtitleOffsetTest.*' --tests 'app.iptvplayer.core.player.PlayerSessionTest.externalSubtitleCommandsAndStateSurviveReopenAndClearOnMediaChange'
+```
+
+Runner exit 0, elapsed 111.328s. Evidence: `.gradle/scoped-check/run-n23b13yr/`: output.log, result.json (HEAD/command/filter/deadline/exit/elapsed/cleanup), preflight.log, junit-summary.json, TEST-app.iptvplayer.core.player.SubtitleOffsetTest.xml и TEST-app.iptvplayer.core.player.PlayerSessionTest.xml. Оригиналы JUnit: core/build/test-results/testDebugUnitTest/; HTML: core/build/reports/tests/testDebugUnitTest/index.html. Внешний лог: .gradle/subtitle-authorized-check.log.
+
+Полная owned cleanup штатным subreaper runner завершена: live_descendants=[], cleanup_errors=[]. Single-use Gradle daemon и test JVM завершены; своих незавершённых потомков нет. Нагрузку запускали ровно один раз в этом назначении; retry, рост heap, фоновых нагрузок после завершения не было.
+
+## Статус, spec IDs и остаток
+
+HUMAN: удалён только решённый пункт о выделении отдельного разрешённого хода проверки; других пунктов в файле не было. Замечания REWORK.md сохранены как исходный отзыв; их фактическое закрытие обосновано выше. Изменены только HUMAN.md и REPORT.md. Маршрут передачи: commit/push → issue to-review FERVOTV-35 (In Review), не тестирование.
+
+PLR-009/011: подтверждена только core-часть FERVOTV-35. Отдельный API runtime offset и состояние файла/offset готовы для FERVOTV-36 (UI); живой сценарий cue остаётся FERVOTV-29. Полная приёмка PLR-009/011 не объявляется. Spec менять не требуется: критерии и согласованное разделение core/UI/device не изменились (см. F24-CHECK.md); runtime и regression evidence теперь приведены здесь. Общий roadmap оставлен финализатору.
+
+Пропущены полный suite, app-tv, device/ADB/TV, эмуляторы, FFmpeg и сетевые media-fixtures по назначению. Host PASS не означает phone/TV acceptance. Whole-file SRT/WebVTT scope и ограничения SingleSampleMediaSource остаются прежними. Исторические BLOCKED/FAIL результаты ниже сохранены и не относятся к текущему PASS.
+
+---
+
 # FERVOTV-35: исправление замечаний P1 / A0 и состояние P2 / A2
 
 База ветки: epic/FERVOTV-22, merge-base aa4ecfcb982d49c415729e2a870f77c3e8c3897d. HEAD до rework: dbe7bee8f7657fbe72f17c7e5e54599c6bef61b0 + текущий diff.
