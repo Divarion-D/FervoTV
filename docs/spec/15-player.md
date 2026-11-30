@@ -229,7 +229,7 @@
 - **Фаза:** P3
 - **Статус:** 🟡 частично (совпадение частоты передаётся ExoPlayer, фактический FPS принимается после двух согласованных замеров; FERVOTV-25 добавляет явный выбор из supportedModes окна на API23+ и паузу 0–2000 мс с default off, восстановление preference при detach/stop/release. Host-проверки отражены отдельно в отчёте задачи; автоматическое совпадение разрешения с фильмом и реальная смена режима TV не приняты, hardware gate FERVOTV-32 manual. Tunneling не включается, остаток [FERVOTV-37](https://github.com/Divarion-D/FervoTV/issues/37))
 
-- **Назначенные host-проверки FERVOTV-25:** core/app-tv Kotlin и 5 core-тестов PASS; DisplayPolicyTest — частично:6 случаев PASS,2 fixture FAIL (из списка режимов удалён активный mode0), после исправления fixture engine-case API34 PASS; API25 и UI-метод ещё не подтверждены из-за host-lock. Полного host/TV/tunneling PASS нет; [evidence и ограничения](../../.task-conveyor/task/REPORT.md).
+- **Назначенные host-проверки FERVOTV-25:** core/app-tv Kotlin и 5 core-тестов PASS; DisplayPolicyTest — частично:6 случаев PASS,2 fixture FAIL (из списка режимов удалён активный mode0), после исправления fixture engine-case API34 PASS; на merged W3 HEAD точный engine-case API25 `[25]` — 1 PASS/0 skip. UI-метод не стартовал: в offline cache отсутствует concurrent-futures-1.1.0.jar. Полного host/TV/tunneling PASS нет; [evidence и ограничения W3](../../.task-conveyor/task/F22-W3-CHECK.md).
 
 ### PLR-024 Сведения о потоке
 - **Суть:** экран с техническими данными текущего воспроизведения.

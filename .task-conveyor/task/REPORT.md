@@ -1,3 +1,9 @@
+# FERVOTV-22: W3 — API25 PASS, UI BLOCKED на offline dependency
+
+Новое назначение выполнено одним штатным runner на merged HEAD `18c9bdc5aa4ef26c8e8da96627517b3880afea5f`: точный DisplayPolicyTest engine-case `[25]` — 1 PASS/0 skip, API34 не запускался. PlayerSettingsUiTest не стартовал: compileDebugUnitTestKotlin не разрешил concurrent-futures-1.1.0.jar в прежнем offline cache. Exit1/365.335s, live_descendants=[],cleanup_errors=[]. Повторов нет. HUMAN сужен до UI; фаза, весь класс, hardware и tunneling не объявляются принятыми. Команда, JUnit, evidence и связь PLR-023/014: [F22-W3-CHECK.md](F22-W3-CHECK.md). Исторические результаты ниже сохранены.
+
+---
+
 # FERVOTV-25: назначенный арбитром комплект после A0
 
 Новое явное назначение пользователя после lock-timeout, не автоматический retry прежней нагрузки. HEAD проверок d7f7c7fc892ac35c9e78d4368a07ba5c75c97438 + diff переноса backup regression в SettingsFileTest. Production A0 уже исправлен в HEAD; SettingsPersistenceTest оставлен только для preference persistence. Два новых метода SettingsFileTest используют существующие save/restore/rezip, проверяют реальный backup/Repository round-trip, defaults старого backup и границы паузы. Остальной backup не менялся. P2 reattach снят архитектурным ревью, гипотетическая правка не вносилась.
