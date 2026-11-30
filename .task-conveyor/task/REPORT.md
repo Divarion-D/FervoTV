@@ -1,3 +1,11 @@
+# FERVOTV-26: A2 исправлен, UI host 3/3 PASS
+
+Экспортная coroutine в PlayerTools явно использует Dispatchers.Main.immediate: запись остаётся на IO, Toast показывается на UI. Host harness обрабатывает Main Looper при ожидании ShadowToast. **LogExportUiTest 3 PASS/0 skip**, exit0/93.760s, runner `run-zr_f7bjk`; проверены выбранный файл без секретов, успех/отказ/тихая отмена и сохранение playback. A2/P2 закрыто по host evidence; HUMAN по Toast очищен. P0/A0 core7/7 из `run-f5sw4egh` остаётся действующим: logger/core не менялись и не перезапускались.
+
+Проверка: HEAD `274446a584fe2af1fa82d0129da8310c1484ea7a` + финальный diff PlayerTools/LogExportUiTest. Команды, JUnit, промежуточный harness FAIL и cleanup: [F26-CHECK.md](F26-CHECK.md). Собственных живых потомков нет. Spec PLR-025 синхронизирована; hardware/реальный DocumentsProvider/live last-crash/verbose не объявлены принятыми, roadmap оставлен финализатору.
+
+---
+
 # FERVOTV-26: результат назначенной проверки
 
 HEAD `2630923d1d2542910857dd5d1115b653a88cc9f7`: P0/A0 JSON-маскирование подтверждено новым **PlaybackLogTest 7 PASS/0 skip** (exit0,47.499s). P2/A2 остаётся **FAIL**: на актуальном HEAD все3 LogExportUiTest выполнены,1 PASS/2 FAIL/0 skip (exit1,135.258s); оба FAIL — Toast без Looper в PlayerTools.kt:97 после IO. Успешное сохранение и сообщение об отказе не приняты. Прежний HUMAN об ожидании lock решён: preflight exit0/109.629s; вместо него записан новый конкретный дефект.

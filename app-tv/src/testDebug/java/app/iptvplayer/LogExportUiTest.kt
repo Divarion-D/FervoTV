@@ -6,6 +6,7 @@ import android.content.ContentValues
 import android.content.Intent
 import android.content.pm.ProviderInfo
 import android.net.Uri
+import android.os.Looper
 import android.os.ParcelFileDescriptor
 import android.view.View
 import androidx.activity.ComponentActivity
@@ -112,7 +113,10 @@ class LogExportUiTest {
         PlaybackLog(compose.activity).recordCrash(IllegalStateException("failed https://userSentinel:passSentinel@example.test/live/keySentinel?token=querySentinel\nUser-Agent: agentSentinel\nReferer: refSentinel\n{\"password\":\"jsonPassSentinel with spaces\"}"))
         launchPicker()
         deliverResult(Activity.RESULT_OK, Intent().setData(uri).addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION))
-        compose.waitUntil(5_000) { ShadowToast.getTextOfLatestToast() != null }
+        compose.waitUntil(5_000) {
+            shadowOf(Looper.getMainLooper()).idle()
+            ShadowToast.getTextOfLatestToast() != null
+        }
         assertEquals(compose.activity.getString(R.string.log_export_saved), ShadowToast.getTextOfLatestToast())
         assertEquals(1, writes)
         assertFalse(target.readText().contains("Sentinel"))
@@ -135,7 +139,10 @@ class LogExportUiTest {
         val player = startPlayer(denied = true)
         launchPicker()
         deliverResult(Activity.RESULT_OK, Intent().setData(uri))
-        compose.waitUntil(5_000) { ShadowToast.getTextOfLatestToast() != null }
+        compose.waitUntil(5_000) {
+            shadowOf(Looper.getMainLooper()).idle()
+            ShadowToast.getTextOfLatestToast() != null
+        }
         assertEquals(compose.activity.getString(R.string.log_export_failed), ShadowToast.getTextOfLatestToast())
         assertTrue(deniedWrite)
         assertEquals(0, writes)

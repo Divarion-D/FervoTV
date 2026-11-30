@@ -92,7 +92,7 @@ fun PlayerTools(
     var quality by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val logExport = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { uri ->
-        if (uri != null) scope.launch {
+        if (uri != null) scope.launch(Dispatchers.Main.immediate) {
             val saved = withContext(Dispatchers.IO) { PlaybackLog(context).export(uri) }
             Toast.makeText(context, if (saved) R.string.log_export_saved else R.string.log_export_failed, Toast.LENGTH_LONG).show()
         }
