@@ -30,4 +30,11 @@ class PlaylistRefreshTest {
         assertEquals(6 * hour, PlaylistRefresh.HOURS_6.waitMs(now - 7 * day, now, now, 3))
         assertEquals(5 * hour, PlaylistRefresh.HOURS_6.waitMs(now - 7 * day, now - hour, now, 3))
     }
+    @Test
+    fun offlineWaitDoesNotConsumeAttemptAndReconnectHonorsManualRefresh() {
+        assertEquals(0L, PlaylistRefresh.ON_START.waitMs(now - day, 0, now, 3))
+        assertEquals(0L, PlaylistRefresh.ON_START.waitMs(now - day, 0, now + hour, 3))
+        assertNull(PlaylistRefresh.ON_START.waitMs(now, now, now + hour, 3))
+        assertEquals(5 * hour, PlaylistRefresh.HOURS_6.waitMs(now, now, now + hour, 3))
+    }
 }

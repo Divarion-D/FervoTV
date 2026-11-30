@@ -120,6 +120,33 @@ import kotlin.coroutines.cancellation.CancellationException
 internal fun shouldOfferContinueInBackground(source: Source, state: LibraryState?): Boolean =
     source is Source.Xtream && state is LibraryState.Running
 
+/** Recheck after reconnect: a manual refresh may already have satisfied the schedule. */
+internal suspend fun runPlaylistSchedule(online: Flow<Boolean>, waitMs: suspend () -> Long?, refresh: suspend () -> Unit) {
+    while (true) {
+        val wait = waitMs() ?: return
+        if (wait > 0) {
+            delay(wait)
+        } else {
+            online.first { it }
+            if ((waitMs() ?: return) <= 0) refresh()
+        }
+    }
+}
+
+@Composable
+internal fun BackgroundStatus(state: LibraryState?, online: Boolean, modifier: Modifier = Modifier) {
+    val running = state as? LibraryState.Running
+    if (running == null && online) return
+    Surface(modifier, shape = RoundedCornerShape(16.dp), tonalElevation = 3.dp) {
+        Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (running != null) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+            Text(if (running != null) stringResource(R.string.background_import_count, running.count)
+                else stringResource(R.string.background_offline), style = MaterialTheme.typography.bodySmall)
+        }
+    }
+}
+
 internal fun epgScheduleKey(sources: List<EpgSource>) = sources.map { Triple(it.id, it.refresh, it.refreshDays) }
 
 @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
@@ -224,7 +251,8 @@ private fun App(repo: Repository, onLanguage: (String) -> Unit, onPlayer: (Playe
     var task by remember { mutableStateOf<BgTask?>(null) } // what runs in the background (UI-015)
     val ctx = LocalContext.current
     val onlineFlow = remember { onlineFlow(ctx.applicationContext) }
-    val online by onlineFlow.collectAsState(initial = true)
+    val online by onlineFlow.collectAsState(initial = false)
+    val libraryState by repo.libraryState.collectAsState()
     val scope = rememberCoroutineScope()
     var logoJob by remember { mutableStateOf<Job?>(null) }
     var lastAttempt by remember { mutableLongStateOf(0L) } // last playlist refresh tried in this run
@@ -424,6 +452,7 @@ private fun App(repo: Repository, onLanguage: (String) -> Unit, onPlayer: (Playe
      * usable offline); without them it shows the error screen.
      */
     suspend fun refresh(s: Source) {
+        if (refreshing) return
         refreshing = true
         lastAttempt = System.currentTimeMillis()
         playlistStatus = Txt(R.string.playlist_updating)
@@ -465,7 +494,7 @@ private fun App(repo: Repository, onLanguage: (String) -> Unit, onPlayer: (Playe
         repo.libraryState.collect { st ->
             if (source !is Source.Xtream) return@collect
             task = when (st) {
-                is LibraryState.Running -> BgTask(if (st.count > 0) ctx.getString(R.string.task_library_count, st.count) else ctx.getString(R.string.task_library))
+                is LibraryState.Running -> task
                 is LibraryState.Done -> BgTask(librarySummary(ctx, st.result) ?: ctx.getString(R.string.task_library_done), ok = true)
                 is LibraryState.Failed -> BgTask(ctx.getString(R.string.task_library_failed, errorText(ctx, st.error)), ok = false)
                 null -> task
@@ -509,15 +538,11 @@ private fun App(repo: Repository, onLanguage: (String) -> Unit, onPlayer: (Playe
     LaunchedEffect(source, ready, settings.playlistRefresh, settings.refreshDays) {
         val s = source ?: return@LaunchedEffect
         if (!ready) return@LaunchedEffect
-        while (true) {
-            val savedAt = repo.savedAt(s) ?: return@LaunchedEffect
-            val wait = settings.playlistRefresh.waitMs(savedAt, lastAttempt, System.currentTimeMillis(), settings.refreshDays)
-                ?: return@LaunchedEffect
-            if (wait > 0) delay(wait) else {
-                onlineFlow.first { it } // no network: the refresh waits for it and then runs by itself (UI-016)
-                refresh(s)
+        runPlaylistSchedule(onlineFlow, waitMs = {
+            repo.savedAt(s)?.let { savedAt ->
+                settings.playlistRefresh.waitMs(savedAt, lastAttempt, System.currentTimeMillis(), settings.refreshDays)
             }
-        }
+        }, refresh = { refresh(s) })
     }
 
     // Guide sources on their schedule (EPG-003), new ones right away; without network it waits for it.
@@ -576,6 +601,7 @@ private fun App(repo: Repository, onLanguage: (String) -> Unit, onPlayer: (Playe
 
     val err = error
     val src = source
+    Box(Modifier.fillMaxSize()) {
     when {
         changelogOpen -> DocScreen(stringResource(R.string.whats_new), "CHANGELOG.md", onClose = { changelogOpen = false })
         src == null || editing || askPassword -> SetupScreen(
@@ -711,6 +737,11 @@ private fun App(repo: Repository, onLanguage: (String) -> Unit, onPlayer: (Playe
                 ticks = repo.clock,
             )
         }
+    }
+
+    if (src != null && !editing && !askPassword) {
+        BackgroundStatus(libraryState, online, Modifier.align(Alignment.TopCenter).safeDrawingPadding().padding(8.dp))
+    }
     }
 
     val playingElsewhere = when (playingItem?.content) {

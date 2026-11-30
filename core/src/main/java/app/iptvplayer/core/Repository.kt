@@ -97,6 +97,7 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.withContext
 import java.util.concurrent.ConcurrentHashMap
 import java.io.File
@@ -373,9 +374,10 @@ class Repository(private val ctx: Context, private val db: AppDb = AppDb.get(ctx
      */
     suspend fun load(s: Source): Int = withContext(Dispatchers.IO) {
         val job = coroutineContext
-        libraryJob?.cancel() // an older library import (maybe of another source) gives way
-        val count = importLock.withLock {
-            when (s) {
+        importLock.withLock {
+            libraryJob?.cancelAndJoin() // finish cancellation before another producer publishes progress
+            libraryProgress.value = null
+            val count = when (s) {
                 is Source.M3u -> libraryLock.withLock {
                     var library = 0
                     store.import(s.cacheKey(), userKey = s.userKey(), epgIndex = epg.index(), emptyOk = { library > 0 }) { import ->
@@ -398,9 +400,9 @@ class Repository(private val ctx: Context, private val db: AppDb = AppDb.get(ctx
                     loadXtream(s, { import.category(it) }) { ch -> job.ensureActive(); import.channel(ch.withSourceHeaders(s)) }
                 }
             }
+            if (s is Source.Xtream) startLibrary(s)
+            count
         }
-        if (s is Source.Xtream) startLibrary(s)
-        count
     }
 
     private fun Channel.withSourceHeaders(s: Source): Channel {
@@ -450,6 +452,7 @@ class Repository(private val ctx: Context, private val db: AppDb = AppDb.get(ctx
                     importLibrary(s) { lib -> loadXtreamLibrary(s, lib::category) { job.ensureActive(); lib.item(it) } }
                 }
             } catch (e: CancellationException) {
+                libraryProgress.value = null
                 throw e
             } catch (e: Exception) {
                 // In [libraryState]; the channels stay as they are.

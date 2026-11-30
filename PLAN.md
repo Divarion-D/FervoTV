@@ -2,10 +2,15 @@
 
 ## Import provider catalogs {#ingestion}
 
+- [x] Завершать импорт и отмену без зависшего состояния {#ingestion-background-state}
+  by: codex
+  from: agent
+
+
 tech: `Repository.kt` coordinates the M3U and Xtream implementations under `core/source` and the shared HTTP client under `core/net`.
 needs: [persistence]
 links: [experience, playback, media-lab]
-files: [core/src/main/java/app/iptvplayer/core/Repository.kt, core/src/main/java/app/iptvplayer/core/source/**, core/src/main/java/app/iptvplayer/core/net/**, core/src/test/java/app/iptvplayer/core/source/**, core/src/test/java/app/iptvplayer/core/net/**]
+files: [core/src/main/java/app/iptvplayer/core/Repository.kt, core/src/main/java/app/iptvplayer/core/source/**, core/src/main/java/app/iptvplayer/core/net/**, core/src/test/java/app/iptvplayer/core/source/**, core/src/test/java/app/iptvplayer/core/net/**, core/src/test/java/app/iptvplayer/core/model/PlaylistRefreshTest.kt]
 
 - [x] Parse live and VOD entries from M3U and Xtream providers {#ingestion-parse-providers}
   tech: `core/src/main/java/app/iptvplayer/core/source/m3u/M3uParser.kt`; `core/src/main/java/app/iptvplayer/core/source/xtream/Xtream.kt`; `core/src/main/java/app/iptvplayer/core/source/xtream/XtreamLibrary.kt`
@@ -40,6 +45,15 @@ files: [core/src/main/java/app/iptvplayer/core/db/**, core/src/main/java/app/ipt
   tech: Repository.setHiddenRange/PlaylistStore.keysBetween; фильтр, порядок, occurrence; SQL-запись по 500 ключей внутри общей транзакции; прежние 2 core-теста PASS, новая регрессия 1001 ключа/отката не запущена по назначению 16:54
 
 ## Navigate live, guide and library content {#experience}
+
+- [x] Показывать счётчик импорта и возобновлять обновление после offline {#experience-background-status}
+  by: codex
+  from: agent
+- [x] Проверить фоновые состояния ограниченными host-тестами {#experience-background-checks}
+  by: codex
+  from: agent
+  tech: FERVOTV-31: compile core/app-tv и 5/5 targeted host tests PASS; run-mq0ofwvy, exit0, 291.417s, cleanup чистый; без APK/ADB/TV
+
 
 tech: the adaptive Compose shell in `app-tv` consumes home, search, guide and logo projections from `core`.
 needs: [ingestion, persistence]
@@ -440,6 +454,8 @@ files: [PLAN.md, AGENTS.md, CLAUDE.md, README.md, docs/**, .task/HUMAN.md, .task
   tech: merge8951731 (F16@6759bc2), merge990149b (F15@f450813), оба --no-ff; объединены PLAN и отчёты, кодовых конфликтов нет; ancestry/содержимое тестов/сохранность записей/маркеры/diff PASS; новые тесты не запускались
 
 ## decisions
+
+- 2026-11-30: FERVOTV-31 reuses LibraryState counts with indeterminate progress because streaming producers have no total; shell owns presentation and offline scheduling, without changing sibling screens.
 
 - 2026-11-30: По прямому назначению пользователя сохранить проверенные device-исправления локальным коммитом. Исходные dirty-записи PLAN от предыдущей проверки остаются вне коммита; .task/.gradle отчёты и логи сохраняются локально. Push и конвейерные гейты не запускать.
 

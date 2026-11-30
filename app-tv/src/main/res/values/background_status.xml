@@ -1,0 +1,4 @@
+<resources>
+    <string name="background_import_count">Импорт видеотеки: %1$d обработано. Всего неизвестно</string>
+    <string name="background_offline">Нет сети. Плановые обновления ждут подключения.</string>
+</resources>
