@@ -23,9 +23,16 @@ class M3uParserTest {
             #EXTINF:-1,Radio Audio Only
             http://s/six.mp3
             http://s/seven
+            #EXTINF:-1 type="live" tvg-type=" Radio ",Station
+            http://s/eight
+            #EXTINF:-1 type="RADIO" tvg-type="live",Station
+            http://s/nine
+            #EXTINF:-1 type="" tvg-type="radio",Station
+            http://s/ten
         """.trimIndent()), onEntry = { entries += it })
         val channels = entries.map { it.channel }
-        assertEquals(listOf(true, true, true, true, false, false, false), entries.map { it.radio })
+        assertEquals(listOf(true, true, true, true, false, false, false, true, true, true), entries.map { it.radio })
+        assertEquals(listOf("live", "RADIO", null), entries.takeLast(3).map { it.type })
         assertEquals(channels.map { it.url }, channels.map { it.key })
         val ordinary = parseM3u("#EXTINF:-1,Station\nhttp://s/one").single()
         assertEquals(ordinary, channels.first())

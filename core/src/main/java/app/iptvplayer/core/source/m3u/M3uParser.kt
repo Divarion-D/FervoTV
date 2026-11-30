@@ -95,7 +95,8 @@ private fun toEntry(info: String?, extGroup: String?, url: String, baseUrl: Stri
         country = attrs["tvg-country"]?.trim()?.ifBlank { null },
     )
     val type = (attrs["type"] ?: attrs["tvg-type"])?.ifBlank { null }
-    val radio = attrs["radio"]?.trim()?.lowercase() in setOf("true", "1") || type?.trim()?.equals("radio", ignoreCase = true) == true
+    val radio = attrs["radio"]?.trim()?.lowercase() in setOf("true", "1") ||
+        listOf("type", "tvg-type").any { attrs[it]?.trim()?.equals("radio", ignoreCase = true) == true }
     return M3uEntry(channel, type, radio)
 }
 

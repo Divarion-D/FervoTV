@@ -1,3 +1,19 @@
+# FERVOTV-27: REWORK — parser исправлен, новая проверка BLOCKED, два A0 открыты
+
+База ветки `epic/FERVOTV-22`: merge-base `3901370ff3d9d94381b604830a45de185f2a0f7b`. Прочитаны git log и diff ветки от базы. HEAD до rework `0416c3b2c7668d04652a9aec701487f18f76d70b` + текущий diff.
+
+Исправлено общее замечание обоих ревьюеров: radio независимо проверяет type и tvg-type; при type=live/tvg-type=radio явный флаг больше не теряется. Обновлён только существующий explicitRadioMetadataPreservesIdentity: конфликт обоих атрибутов в двух направлениях и пустой type; дополнительно подтверждается неизменность M3uEntry.type (приоритет каталогизации), Channel и стабильных ключей.
+
+Назначенная проверка: та же env/runner/Gradle-команда parser-прогона ниже, deadline720, фильтр `app.iptvplayer.core.source.m3u.M3uParserTest.explicitRadioMetadataPreservesIdentity`. **BLOCKED**: `run-eqgiv_1j`, exit124/30.048s на общем host-lock до запуска Gradle; выполнено 0 тестов, JUnit/skip нет, compile нового diff не подтверждён. Evidence `.gradle/scoped-check/run-eqgiv_1j/{output.log,result.json}`; `live_descendants=[]`, `cleanup_errors=[]`. Процесс завершён; повторов/других Gradle-прогонов после timeout нет. UI-код не менялся — ранее принятый CornerPlayerUiTest не повторялся по TASK.md.
+
+Два других A0 архитектурного ревью остаются открытыми: radio→Channel/DB/PlayItem/UI и backup новых настроек. Замечания признаны корректными, но требуют правок файлов, прямо запрещённых TASK.md для этой W4. В HUMAN.md уточнено конкретное решение арбитра: расширить ownership с согласованием соседей и точечных тестов либо назначить следующую волну. Наличие записи HUMAN не означает исправление A0; Architecture BLOCK не снят.
+
+Pre-existing удаление LESSONS-NEW.md обнаружено до правок и не включается в commit. ADB/hardware/full suite и унаследованные W3 проверки не запускались.
+
+---
+
+## Ранее подтверждённые результаты до rework (не PASS нового parser diff)
+
 # FERVOTV-27: host PASS после нового назначения арбитра; функциональные остатки открыты
 
 Продолжение по новому явному назначению арбитра (не автоматический retry): HEAD production-кода `f0b40cde6b8a1e6fe08243959b5ba32150f59dac`, только отчётные изменения в рабочем diff.
