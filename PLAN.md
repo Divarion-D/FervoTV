@@ -429,7 +429,7 @@ files: [settings.gradle.kts, build.gradle.kts, core/build.gradle.kts, app-tv/bui
 - [!] Подтвердить телефонные метрики больших каталогов {#media-lab-catalog-checks}
   by: codex
   from: roadmap
-  tech: Host закрыт назначенным REWORK:3/3 fixtures PASS, scoped compile PASS exit0/168.5с; cleanup чистый. Исторические lock-timeout сохранены в .task/F21-CHECK.md. Device BLOCKED: нужны serial/600с/input контракт, см.HUMAN.md
+  tech: Host закрыт назначенным REWORK:3/3 fixtures PASS, scoped compile PASS exit0/168.5с; cleanup чистый. Исторические lock-timeout сохранены в .task/F21-CHECK.md. Device BLOCKED: очередь serial-lock F20 → F21, только явная передача свободного телефона; подключение через F20, без дублей. Нужен600с/input контракт, см.HUMAN.md
 
 
 tech: Python tools generate finite fixtures and launch on-demand FFmpeg processes for continuous HTTP streams with byte-range support.
@@ -443,6 +443,11 @@ files: [tools/catalog-fixtures.py, tools/tests/test_catalog_fixtures.py, tools/m
   tech: `tools/media-test-server.py`; `tools/tests/test_media_server.py`; `Makefile` targets `media-serve` and `test-media-fixtures`
 
 ## Keep the repository map auditable {#knowledge}
+
+- [x] Закрепить очередь передачи телефона от F20 к F21 {#knowledge-f21-device-handoff}
+  by: codex
+  from: agent
+
 
 - [x] Отделить текущие блокеры F21 от унаследованных поручений {#knowledge-f21-handoff}
   by: codex
@@ -762,3 +767,5 @@ files: [PLAN.md, AGENTS.md, CLAUDE.md, README.md, docs/**, .task/HUMAN.md, .task
 - FERVOTV-21 REWORK: XMLTV содержит live-каналы, поэтому после импорта показываем LiveScreen с отключённым preview; VOD-ступени сохраняют LibraryScreen. PASS требует кадров после появления реального экрана, gzip проходит через общий unpacked(); ресурсные пороги и isolation не меняются.
 
 - FERVOTV-21 второй REWORK: XMLTV открывает guide=true; в phone portrait canvas проверяем через длинное нажатие на ячейку передачи и название её меню, в forced-TV — название в GuideDetails. Глобальная ориентация и production не меняются; назначение арбитра разрешает host-проход только после свободного nonblocking preflight.
+
+- FERVOTV-21, назначение арбитра: SDK adb devices -l пуст по проверке арбитра; подключение уже передано владельцу через F20. Не дублировать запрос; serial-lock порядок F20 → F21, нагрузка F21 только после явной передачи свободного телефона. Host закрыт ранее и не повторяется.

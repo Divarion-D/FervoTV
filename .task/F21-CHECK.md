@@ -102,3 +102,10 @@ tools/run-scoped-check.sh --kind build --deadline 600 --filter 'CatalogPerforman
 Evidence `.gradle/scoped-check/run-hqj28zn3/{result.json,output.log}`: compile PASS, BUILD SUCCESSFUL, exit0, elapsed168.5с; один реальный Gradle,41 необходимых build tasks. Source-filter прежний: только новый CatalogPerformanceUiTest + UiFixtures/UiTestPackage; core/app dependencies собраны по необходимости. Это compile-only, instrumentation-методы не исполнялись; JUnit/skip неприменимы. Kotlin warnings deprecation в ExoEngine и read-only analytics.settings не помешали compile; соседние файлы/настройки не менялись.
 
 Оба result HEAD=`246912c19f190d1ad9971b7d141ec3ab5c15e78e` (до нового commit); оба runner завершены, `live_descendants=[]`, `cleanup_errors=[]`. Host принят в указанном объёме, тесты не повторялись. APK/ADB/device не запускались; phone touch, phone forced-TV остаются BLOCKED до отдельного назначения serial/контракта600с, physical TV пропущен. Большие входы не генерировались. Прежние lock-timeout не переписаны в PASS; исторический HUMAN архив не менялся. Исходное удаление LESSONS-NEW.md оставлено вне commit, новых уроков нет.
+
+
+## Очередь телефона по назначению арбитра
+
+Арбитр сообщил: SDK `adb devices -l` вернул пустой список; доступ к физическому телефону передан владельцу через F20. Это внешнее сообщение, не новый ADB-прогон F21. Повторного запроса подключения от F21 нет. После появления device очередь serial-lock — F20 → F21; F21 начнёт device-подготовку/нагрузку только после явной передачи свободного телефона после F20. Само появление устройства не разрешает занять serial.
+
+Host scope уже закрыт3/3 fixture tests и scoped compile PASS (run-tjz8gm_x/run-hqj28zn3); код не изменился, повторных проверок/Gradle/ADB нет. Нужный F21 контракт bounded600с/input/catalogRunId остаётся открытым отдельно от подключения. Phone touch/forced-TV BLOCKED; фактических device-метрик и TV PASS нет.
