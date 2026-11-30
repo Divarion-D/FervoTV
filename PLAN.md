@@ -779,3 +779,7 @@ files: [PLAN.md, AGENTS.md, CLAUDE.md, README.md, docs/**, .task/HUMAN.md, .task
 - FERVOTV-20: владелец подключил телефон и назначил продолжение. Один compile+assemble обоих .uitest APK текущего head, затем методы по одному с явным serial и locks. Исходные удаления HUMAN/LESSONS-NEW принадлежат конвейеру; старый HUMAN не восстанавливать автоматически. Только новые остатки после проверки.
 
 - FERVOTV-20 phone: URI touch PASS; forced-TV rail RequestFocus не удержан; каталогный selector совпадает с быстрым Continue; EPG hit может находиться ниже viewport; history Back может закрыть клавиатуру. Исправлять только тестовые helpers/селекторы/scroll. Background ActivityScenario остановилась на PAUSED: заменить принудительное CREATED реальным moveTaskToBack/возвратом task, сохранить проверки pause/позиции/rotation. Сохранять исходную матрицу 6fc7097, повторять только затронутые методы на новой тестовой голове.
+
+- FERVOTV-20 device: focus-wait исправил forced-TV URI и history/favorite menu; поиск должен открывать TV SearchField pill и завершать ввод IME Search до проверки Back. Изменяются только search/hidden сценарии, остальные уже пройденные ветки не повторяются.
+
+- FERVOTV-20 background: реальный moveTaskToBack достиг pause, но возврат через Instrumentation.startActivitySync уничтожил ActivityScenario Activity (NPE, run-iwl4w827). Возвращать task обычным startActivity с копией исходного intent и REORDER_TO_FRONT/SINGLE_TOP, без создания новой Activity; сохранить assertSame.

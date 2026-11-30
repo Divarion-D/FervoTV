@@ -114,20 +114,23 @@ class HomeResumeUiTest {
         assertPlaying(movieKey, 2_000)
         var before = 0L
         compose.runOnUiThread { before = session().position }
-        compose.runOnUiThread { assertTrue(compose.activity.moveTaskToBack(true)) }
+        val activity = compose.activity
+        val returnToTask = Intent(activity.intent).setFlags(
+            Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT or Intent.FLAG_ACTIVITY_SINGLE_TOP,
+        )
+        compose.runOnUiThread { assertTrue(activity.moveTaskToBack(true)) }
         compose.waitUntil(5_000) {
             var paused = false
             compose.runOnUiThread { paused = session().state.value.paused }
             paused
         }
-        InstrumentationRegistry.getInstrumentation().startActivitySync(
-            Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT),
-        )
+        context.startActivity(returnToTask)
         compose.waitUntil(10_000) {
             var resumed = false
             compose.runOnUiThread { resumed = !session().state.value.paused && session().position >= before }
             resumed
         }
+        assertSame(activity, compose.activity)
         val oldOrientation = compose.activity.requestedOrientation
         val oldActivity = compose.activity
         val wasLandscape = context.resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE

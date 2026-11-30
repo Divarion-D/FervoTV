@@ -102,7 +102,8 @@ class LibrarySearchHistoryUiTest {
             <programme channel="media-test-mp4" start="${fmt.format(Date(now - 60_000))}" stop="${fmt.format(Date(now + 3_600_000))}"><title>Test bulletin F20</title></programme></tv>"""
         epg.import(guide.id, xml.byteInputStream(), 1, now)
         openSearch()
-        compose.onNode(hasSetTextAction()).performTextReplacement("Test")
+        if (fixture.tv) activate(action(context.getString(R.string.search_everything)))
+        compose.onNode(hasSetTextAction()).performTextReplacement("Test").performImeAction()
         fun await(text: String) = compose.waitUntil(10_000) {
             compose.onAllNodes(hasText(text, substring = true) and hasClickAction()).fetchSemanticsNodes().isNotEmpty()
         }
@@ -120,7 +121,7 @@ class LibrarySearchHistoryUiTest {
             .performScrollToNode(hasText("Test multi audio subtitles", substring = true))
         await("Test multi audio subtitles")
         pressBack()
-        compose.onNode(hasSetTextAction()).assert(SemanticsMatcher.expectValue(SemanticsProperties.EditableText, androidx.compose.ui.text.AnnotatedString("")))
+        compose.onNode(action(context.getString(R.string.search_everything))).assertIsDisplayed()
         compose.onNodeWithText(context.getString(R.string.search_quick)).assertIsDisplayed()
     }
 
@@ -207,7 +208,8 @@ class LibrarySearchHistoryUiTest {
         val source = repo.source!!
         runBlocking { repo.setVodCategoriesHidden(source, VodKind.MOVIE, listOf("Movies"), true) }
         openSearch()
-        compose.onNode(hasSetTextAction()).performTextReplacement("Test multi")
+        if (fixture.tv) activate(action(context.getString(R.string.search_everything)))
+        compose.onNode(hasSetTextAction()).performTextReplacement("Test multi").performImeAction()
         // Wait for the final empty result, so an unfinished debounce cannot pass this assertion.
         compose.waitUntil(10_000) {
             compose.onAllNodes(hasText(context.getString(R.string.nothing_found))).fetchSemanticsNodes().isNotEmpty()
