@@ -1,3 +1,32 @@
+# FERVOTV-20 — REWORK: актуальный результат
+
+Замечания .task/REWORK.md (два ревьюера):
+
+- A1 Cancel: TV-сценарий дожидается карточки auto-next, отправляет аппаратный Back и дожидается исчезновения карточки. Touch сохраняет нажатие Cancel. Фокус нефокусируемой Pill больше не запрашивается.
+- A1 Back после ошибки: TV отправляет первый Back для скрытия панели, дожидается исчезновения Retry, затем второй Back закрывает плеер. Touch сохраняет видимую кнопку Back.
+- P2/A2 compile: compileUiTestAndroidTestKotlin PASS для финального diff Kotlin этого REWORK. Последующих правок Kotlin после компиляции нет.
+- A2 URI: добавлен importsSyntheticDocumentThroughSettingsWithCancelAndError. Настоящий экран Settings → файл → Load вызывает настоящий OpenDocument launcher. ActivityMonitor возвращает content URI синтетического файла из существующего FileProvider .uitest/cache/updates, блокируя внешний picker. Проверяются отмена picker, Cancel в Replace, повреждённый файл без записи, Replace с восстановлением history/favorites/settings. Синтетический Xtream восстанавливается без пароля; passwordMissing предотвращает обращение к провайдеру. Monitor снимается в finally, созданный файл удаляется в finally. Production/provider/manifest и общие fixtures не менялись.
+
+URI-сценарий проверяет экран и контракт результата выбора документа, но НЕ внешний системный picker, перенос между установками или runtime без телефона. Итого подготовлено 14 новых device-методов (7 HomeResume,4 LibrarySearchHistory,3 Settings); phone touch/forced-TV всё ещё BLOCKED.
+
+## Фактически выполненная проверка REWORK
+
+Команда — та же ограниченная compile-команда из исторического отчёта ниже; filter `:app-tv:compileUiTestAndroidTestKotlin`, deadline720, no-daemon, max-workers1, Kotlin in-process, heap не повышался, общий host-lock получен. Запуск разрешён новым назначением REWORK после прежнего lock-timeout; автоматических повторов нет.
+
+Runner HEAD: `c96f685746ad112e05b570dc0abbc5c4f9ce1a98` + текущий test diff. `BUILD SUCCESSFUL`, exit0, elapsed183.596s, 0 executed tests, skips неприменимы (это compile, JUnit не создавался). Cleanup: live_descendants=[], cleanup_errors=[]. Evidence: `.gradle/scoped-check/run-s7vwv2xj/{result.json,output.log}`. Предупреждения: SDK analytics home read-only и deprecated Media3 API; ошибок компиляции нет.
+
+Исходники проверенного diff (SHA256):
+
+- `app-tv/src/androidTest/java/app/iptvplayer/HomeResumeUiTest.kt`: `971810f4eb5b7cd28c7d996416f9fa0613d804fa9e43898c67c3fbc70b202a10`
+- `app-tv/src/androidTest/java/app/iptvplayer/SettingsUiTest.kt`: `d140544221a18667bc688b318d6d9db0027de77a9159b188ffa1ffe4fcdb6b14`
+- `app-tv/src/androidTest/java/app/iptvplayer/LibrarySearchHistoryUiTest.kt`: `2b14bbf0c3c51d84b2cb1cfa6a3ce9bed1802c299203b6971696931dc7c36bcd`
+
+ADB в этом REWORK: `/home/divarion_d/Android/Sdk/platform-tools/adb devices -l`, exit0, только заголовок, устройств нет. Serial не выбирался; APK не собирались и не устанавливались, device-методы не запускались, reverse mappings/системные настройки не менялись. Серверы/ffmpeg/instrumentation не запускались. Полный test/check/release, эмуляторы и генерация media пропущены по TASK. Physical TV вне scope.
+
+Остаток арбитру: телефон со статусом device и явный ANDROID_SERIAL; собрать оба .uitest APK один раз для опубликованной головы, выполнить 14 новых методов по одному (deadline300, serial lock), по очереди phone и phone-forced-tv. Если ограничивать проверку именно исправлениями REWORK, затронуты playbackErrorCanReturnToFilmCard, cancellingNextEpisodeKeepsCurrentEpisode и importsSyntheticDocumentThroughSettingsWithCancelAndError; остальные11 ещё не имели device-приёмки и остаются открытыми. Для HomeResume использовать переиспользуемые H264/AAC clips >=60s и собственный reverse8765. URI-сценарий не требует медиасервера, потому что восстановленный источник просит пароль.
+
+## Архив первого хода — не текущий результат
+
 # FERVOTV-20 — передача на ревью
 
 Реализация: 13 новых device-методов в трёх разрешённых androidTest-файлах; production, общие fixtures, пользовательские APK и данные не менялись. Это подготовленные сценарии, не подтверждённая приёмка.

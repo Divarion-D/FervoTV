@@ -46,6 +46,10 @@ files: [core/src/main/java/app/iptvplayer/core/db/**, core/src/main/java/app/ipt
 
 ## Navigate live, guide and library content {#experience}
 
+- [x] Исправить отмену и выход из TV-плеера в сценариях F20 {#experience-f20-review-back}
+  by: codex
+  from: agent
+
 - [x] Расширить телефонные маршруты продолжения, поиска и истории {#experience-f20-device-routes}
   by: codex
   from: roadmap
@@ -53,7 +57,7 @@ files: [core/src/main/java/app/iptvplayer/core/db/**, core/src/main/java/app/ipt
 - [!] Скомпилировать новые сценарии и проверить их на телефоне {#experience-f20-checks}
   by: codex
   from: roadmap
-  tech: compile BLOCKED до Gradle: host-lock exit124/30.035s,0 tests, cleanup чистый; ADB пуст; финальный diff не скомпилирован
+  tech: REWORK compile PASS run-s7vwv2xj exit0/183.596s,0 tests, cleanup чистый; финальный Kotlin diff скомпилирован; 14 device-методов/phone/forced-TV BLOCKED: ADB пуст; прежний lock-timeout исторический
 
 - [x] Показывать счётчик импорта и возобновлять обновление после offline {#experience-background-status}
   by: codex
@@ -292,10 +296,14 @@ files: [core/src/main/java/app/iptvplayer/core/player/**, core/src/main/java/app
 
 ## Configure, back up and update installations {#configuration}
 
+- [x] Загрузить синтетическую копию через экран настроек {#configuration-f20-review-uri}
+  by: codex
+  from: agent
+
 - [x] Подготовить проверку синтетической копии настроек {#configuration-f20-backup}
   by: codex
   from: roadmap
-  tech: 2 сценария Repository roundtrip/privacy + UI cancel подготовлены; SAF URI/provider contract передан арбитру, device PASS не заявлен
+  tech: REWORK: 3 сценария — Repository roundtrip/privacy, UI cancel и settings UI import с синтетическим FileProvider URI/ActivityMonitor; compile PASS, runtime BLOCKED; внешний picker/межустановочный перенос не проверены
 
 tech: settings are persisted in the core model, serialized by `SettingsFile`, and presented by the setup/settings Compose screens.
 needs: [persistence]
@@ -750,3 +758,5 @@ files: [PLAN.md, AGENTS.md, CLAUDE.md, README.md, docs/**, .task/HUMAN.md, .task
 - FERVOTV-20: расширять только три разрешённых androidTest-файла; PLAN и task-отчёты сопровождают работу. ADB devices пуст: phone/forced-TV остаются BLOCKED, выполняется compile androidTest без запуска эмулятора. Для проверки реальной сессии тест читает private currentPlayer через reflection, production API не меняется.
 
 - FERVOTV-20: по уточнению арбитра перенести унаследованную часть HUMAN побайтно в .task/HUMAN-ARCHIVE.md; активный HUMAN содержит только три новых блокера F20. Старые результаты остаются историей. Поручение по PAT централизовано в F31, подтверждения исполнения нет; настройки/секреты и human-done не трогать.
+
+- FERVOTV-20 REWORK: A1 исправляется аппаратным Back в TV-сценариях (после ошибки первый Back скрывает panel, второй закрывает плеер). A2: использовать существующий FileProvider .uitest cache/updates и ActivityMonitor для возврата синтетического URI в настоящий OpenDocument launcher; production/provider/manifest не менять. Это проверка UI-контракта импорта, а не внешнего системного picker. Новый REWORK назначает один ограниченный compile androidTest; ADB перепроверен, список пуст. Исходное удаление LESSONS-NEW конвейером не включать в коммит.

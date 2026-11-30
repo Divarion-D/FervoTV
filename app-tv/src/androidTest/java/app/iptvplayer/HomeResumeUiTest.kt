@@ -166,7 +166,14 @@ class HomeResumeUiTest {
             failed
         }
         compose.onNodeWithContentDescription(context.getString(R.string.retry)).assertIsDisplayed()
-        activate(hasContentDescription(context.getString(R.string.back)) and hasClickAction())
+        if (fixture.tv) {
+            val instrumentation = InstrumentationRegistry.getInstrumentation()
+            instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
+            compose.waitUntil(5_000) {
+                compose.onAllNodes(hasContentDescription(context.getString(R.string.retry))).fetchSemanticsNodes().isEmpty()
+            }
+            instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
+        } else activate(hasContentDescription(context.getString(R.string.back)) and hasClickAction())
         compose.waitUntil(10_000) {
             compose.onAllNodes(action(context.getString(R.string.vod_from_start))).fetchSemanticsNodes().isNotEmpty()
         }
@@ -185,7 +192,14 @@ class HomeResumeUiTest {
         activate(action("Test Series"))
         assertPlaying("$seriesKey|1|2", 2_000)
         compose.runOnUiThread { session().seekTo((session().duration - 5_000).coerceAtLeast(1)) }
-        activate(action(context.getString(R.string.cancel)))
+        compose.waitUntil(5_000) {
+            compose.onAllNodes(action(context.getString(R.string.watch_now))).fetchSemanticsNodes().isNotEmpty()
+        }
+        if (fixture.tv) InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
+        else activate(action(context.getString(R.string.cancel)))
+        compose.waitUntil(5_000) {
+            compose.onAllNodes(action(context.getString(R.string.watch_now))).fetchSemanticsNodes().isEmpty()
+        }
         compose.runOnUiThread { session().setPaused(true) }
         compose.onAllNodes(action(context.getString(R.string.watch_now))).assertCountEquals(0)
         compose.runOnUiThread {
