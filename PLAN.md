@@ -46,6 +46,29 @@ files: [core/src/main/java/app/iptvplayer/core/db/**, core/src/main/java/app/ipt
 
 ## Navigate live, guide and library content {#experience}
 
+- [x] Исправить подтверждённые отказы телефонных сценариев F20 {#experience-f20-phone-routes-fix}
+  by: codex
+  from: agent
+  tech: bounded focus, каталогный OnLongClick, search scroll/IME и task return по исходному intent; production не менялся, проверены только затронутые ветки
+
+- [x] Выполнить новые сценарии F20 на подключённом телефоне {#experience-f20-phone-connected}
+  by: codex
+  from: agent
+  tech: 51 запуск:33PASS/18FAIL в истории; последние28 ячеек PASS/0skip, принимаются без повтора неизменённых веток; own server/app/reverse cleanup подтверждён
+
+- [x] Исправить отмену и выход из TV-плеера в сценариях F20 {#experience-f20-review-back}
+  by: codex
+  from: agent
+
+- [x] Расширить телефонные маршруты продолжения, поиска и истории {#experience-f20-device-routes}
+  by: codex
+  from: roadmap
+  tech: 7 HomeResume + 4 LibrarySearchHistory ×2 режима:22/22 последних применимых PASS; головы и история FAIL — .task/F20-PHONE-CHECK.md
+- [x] Скомпилировать новые сценарии и проверить их на телефоне {#experience-f20-checks}
+  by: codex
+  from: roadmap
+  tech: телефон подключён: API33; финальный compile+2 APK PASS на2e56f16 exit0/53.355s run-_ke2281c; матрица28/28 последних применимых PASS,0 skip, cleanup чистый; .task/F20-PHONE-CHECK.md
+
 - [x] Показывать счётчик импорта и возобновлять обновление после offline {#experience-background-status}
   by: codex
   from: agent
@@ -283,6 +306,20 @@ files: [core/src/main/java/app/iptvplayer/core/player/**, core/src/main/java/app
 
 ## Configure, back up and update installations {#configuration}
 
+- [x] Дождаться полного восстановления копии в URI-сценарии {#configuration-f20-restore-wait}
+  by: codex
+  from: agent
+  tech: P2/A2 wait полного restore принят: URI phone PASS run-yvbki4ke и forced-TV PASS run-lm_q69v8; ранние compile BLOCKED остаются историей
+
+- [x] Загрузить синтетическую копию через экран настроек {#configuration-f20-review-uri}
+  by: codex
+  from: agent
+
+- [x] Подготовить проверку синтетической копии настроек {#configuration-f20-backup}
+  by: codex
+  from: roadmap
+  tech: 3 Settings ×2 режима:6/6 последних применимых PASS — Repository roundtrip/privacy, UI cancel и synthetic URI import; внешний picker/межустановочный перенос не проверены
+
 tech: settings are persisted in the core model, serialized by `SettingsFile`, and presented by the setup/settings Compose screens.
 needs: [persistence]
 links: [experience, delivery]
@@ -427,6 +464,10 @@ files: [tools/media-fixtures.py, tools/media-fixtures.sh, tools/media-test-serve
 
 ## Keep the repository map auditable {#knowledge}
 
+- [x] Отделить блокеры F20 от унаследованных передач {#knowledge-f20-human-archive}
+  by: codex
+  from: agent
+
 - [x] Сохранить поручение отозвать раскрытый ключ до подтверждения владельца {#knowledge-f31-pat-handoff}
   by: codex
   from: agent
@@ -434,7 +475,7 @@ files: [tools/media-fixtures.py, tools/media-fixtures.sh, tools/media-test-serve
 kind: knowledge
 tech: component boundaries and status rules are defined in `AGENTS.md` and `CLAUDE.md`; supporting specifications and acceptance records live under `docs`.
 links: [delivery, experience, playback]
-files: [PLAN.md, AGENTS.md, CLAUDE.md, README.md, docs/**, .task/HUMAN.md, .task/REPORT.md, .task/F17-HUMAN-HISTORY.md, .task/F19-CHECK.md, .task/F31-CHECK.md]
+files: [PLAN.md, AGENTS.md, CLAUDE.md, README.md, docs/**, .task/HUMAN.md, .task/REPORT.md, .task/F17-HUMAN-HISTORY.md, .task/F19-CHECK.md, .task/F31-CHECK.md, .task/HUMAN-ARCHIVE.md, .task/F20-PHONE-CHECK.md, .task/F20-PHONE-RESULTS.jsonl]
 
 
 - [x] Отделить текущие остатки F17 от истории передач F10 {#knowledge-f17-human-triage}
@@ -740,3 +781,21 @@ files: [PLAN.md, AGENTS.md, CLAUDE.md, README.md, docs/**, .task/HUMAN.md, .task
 - 2026-11-30: Новый запрос доработки F18 по REWORK назначает проверку единственного оставшегося метода после уже внесённого assertIsDisplayed. Предыдущие runner завершены; один текущий scoped запуск, без product/test изменений.
 
 - 2026-11-30: Финальная целевая проверка F18 на f291125 PASS: compile+1 test,0 skip, exit0/59.380s, cleanup чистый (run-l9cj1597). Последний Save принят; диагностические задачи закрыты актуальным результатом, исторические FAIL не переписаны. HUMAN больше не содержит открытых поручений; единого5/5/device PASS не заявлять.
+
+## decisions
+
+- FERVOTV-20: расширять только три разрешённых androidTest-файла; PLAN и task-отчёты сопровождают работу. ADB devices пуст: phone/forced-TV остаются BLOCKED, выполняется compile androidTest без запуска эмулятора. Для проверки реальной сессии тест читает private currentPlayer через reflection, production API не меняется.
+
+- FERVOTV-20: по уточнению арбитра перенести унаследованную часть HUMAN побайтно в .task/HUMAN-ARCHIVE.md; активный HUMAN содержит только три новых блокера F20. Старые результаты остаются историей. Поручение по PAT централизовано в F31, подтверждения исполнения нет; настройки/секреты и human-done не трогать.
+
+- FERVOTV-20 REWORK: A1 исправляется аппаратным Back в TV-сценариях (после ошибки первый Back скрывает panel, второй закрывает плеер). A2: использовать существующий FileProvider .uitest cache/updates и ActivityMonitor для возврата синтетического URI в настоящий OpenDocument launcher; production/provider/manifest не менять. Это проверка UI-контракта импорта, а не внешнего системного picker. Новый REWORK назначает один ограниченный compile androidTest; ADB перепроверен, список пуст. Исходное удаление LESSONS-NEW конвейером не включать в коммит.
+
+- FERVOTV-20 REWORK-2: ожидание URI import должно включать настройки, очищенный пароль источника и passwordMissing вместе с history/library; порядок Repository.restore не менять. Выполнить один compile androidTest; ADB пуст, device-метод остаётся BLOCKED.
+
+- FERVOTV-20: владелец подключил телефон и назначил продолжение. Один compile+assemble обоих .uitest APK текущего head, затем методы по одному с явным serial и locks. Исходные удаления HUMAN/LESSONS-NEW принадлежат конвейеру; старый HUMAN не восстанавливать автоматически. Только новые остатки после проверки.
+
+- FERVOTV-20 phone: URI touch PASS; forced-TV rail RequestFocus не удержан; каталогный selector совпадает с быстрым Continue; EPG hit может находиться ниже viewport; history Back может закрыть клавиатуру. Исправлять только тестовые helpers/селекторы/scroll. Background ActivityScenario остановилась на PAUSED: заменить принудительное CREATED реальным moveTaskToBack/возвратом task, сохранить проверки pause/позиции/rotation. Сохранять исходную матрицу 6fc7097, повторять только затронутые методы на новой тестовой голове.
+
+- FERVOTV-20 device: focus-wait исправил forced-TV URI и history/favorite menu; поиск должен открывать TV SearchField pill и завершать ввод IME Search до проверки Back. Изменяются только search/hidden сценарии, остальные уже пройденные ветки не повторяются.
+
+- FERVOTV-20 background: реальный moveTaskToBack достиг pause, но возврат через Instrumentation.startActivitySync уничтожил ActivityScenario Activity (NPE, run-iwl4w827). Возвращать task обычным startActivity с копией исходного intent и REORDER_TO_FRONT/SINGLE_TOP, без создания новой Activity; сохранить assertSame.
