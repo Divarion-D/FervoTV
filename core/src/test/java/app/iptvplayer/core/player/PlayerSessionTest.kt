@@ -1,5 +1,7 @@
 package app.iptvplayer.core.player
 
+import android.content.Context
+import android.content.SharedPreferences
 import android.view.SurfaceView
 import android.view.View
 import app.iptvplayer.core.model.Source
@@ -60,6 +62,7 @@ class FakeEngine : PlaybackEngine {
 class PlayerSessionTest {
     private val engine = FakeEngine()
     private val session = PlayerSession { engine }
+    private val epgSettings by lazy { RuntimeEnvironment.getApplication().getSharedPreferences("player-session-epg", Context.MODE_PRIVATE) }
 
     @Test fun externalSubtitleCommandsAndStateSurviveReopenAndClearOnMediaChange() {
         val movie = PlayItem("http://a/movie", live = false, key = "movie-7")
@@ -270,7 +273,7 @@ class PlayerSessionTest {
         val programmes = MutableStateFlow<Programme?>(first)
         session.open(PlayItem("http://a/1.ts"))
         val screenScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
-        screenScope.launch { session.observeProgramme("http://a/1.ts", programmes) }
+        screenScope.launch { session.observeProgramme("http://a/1.ts", epgSettings) { programmes } }
         shadowOf(Looper.getMainLooper()).idle()
         assertEquals(first, session.programme.value)
         screenScope.cancel()
@@ -287,27 +290,80 @@ class PlayerSessionTest {
 
     @Test
     @LooperMode(LooperMode.Mode.PAUSED)
+    fun programmeObservationReopensSourceOnShiftChangeAfterScreenExit() {
+        epgSettings.edit().putInt("epgShift", 0).commit()
+        var listeners = 0
+        val prefs = object : SharedPreferences by epgSettings {
+            override fun registerOnSharedPreferenceChangeListener(listener: SharedPreferences.OnSharedPreferenceChangeListener) {
+                listeners++
+                epgSettings.registerOnSharedPreferenceChangeListener(listener)
+            }
+            override fun unregisterOnSharedPreferenceChangeListener(listener: SharedPreferences.OnSharedPreferenceChangeListener) {
+                listeners--
+                epgSettings.unregisterOnSharedPreferenceChangeListener(listener)
+            }
+        }
+        val first = MutableStateFlow<Programme?>(Programme(0, 5_000, "Unshifted"))
+        val shifted = MutableStateFlow<Programme?>(Programme(0, 9_000, "Shifted"))
+        val shifts = mutableListOf<Int>()
+        session.open(PlayItem("http://a/1.ts"))
+        val screenScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+        screenScope.launch {
+            session.observeProgramme("http://a/1.ts", prefs) {
+                val shift = prefs.getInt("epgShift", 0)
+                shifts += shift
+                if (shift == 0) first else shifted
+            }
+        }
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals(first.value, session.programme.value)
+        assertEquals(1, listeners)
+        session.setSleepAtProgrammeEnd(1_000)
+        screenScope.cancel()
+        prefs.edit().putInt("epgShift", 60).commit()
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals(listOf(0, 60), shifts)
+        assertEquals(0, first.subscriptionCount.value)
+        assertEquals(1, shifted.subscriptionCount.value)
+        assertEquals(shifted.value, session.programme.value)
+        assertEquals(4_000L, session.sleepRemainingMs.value) // the already armed deadline stays fixed
+        prefs.edit().putBoolean("preview", false).commit()
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals(listOf(0, 60), shifts)
+        session.setSleepTimer(null)
+        assertEquals(true, session.setSleepAtProgrammeEnd(1_000))
+        assertEquals(8_000L, session.sleepRemainingMs.value)
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(8))
+        assertEquals(null, session.current)
+        assertEquals(0, shifted.subscriptionCount.value)
+        assertEquals(0, listeners)
+        session.release()
+        epgSettings.edit().clear().commit()
+    }
+
+    @Test
+    @LooperMode(LooperMode.Mode.PAUSED)
     fun programmeObservationCancelsOnChannelChangeCloseAndRelease() {
         val programmes = MutableStateFlow<Programme?>(Programme(0, 2_000, "Now"))
         session.open(PlayItem("http://a/1.ts"))
-        session.observeProgramme("http://a/1.ts", programmes)
+        session.observeProgramme("http://a/1.ts", epgSettings) { programmes }
         shadowOf(Looper.getMainLooper()).idle()
         assertEquals(1, programmes.subscriptionCount.value)
         session.open(PlayItem("http://a/2.ts"))
         shadowOf(Looper.getMainLooper()).idle()
         assertEquals(0, programmes.subscriptionCount.value)
         assertEquals(null, session.programme.value)
-        session.observeProgramme("http://a/1.ts", programmes)
+        session.observeProgramme("http://a/1.ts", epgSettings) { programmes }
         shadowOf(Looper.getMainLooper()).idle()
         assertEquals(0, programmes.subscriptionCount.value)
-        session.observeProgramme("http://a/2.ts", programmes)
+        session.observeProgramme("http://a/2.ts", epgSettings) { programmes }
         shadowOf(Looper.getMainLooper()).idle()
         assertEquals(1, programmes.subscriptionCount.value)
         session.close()
         shadowOf(Looper.getMainLooper()).idle()
         assertEquals(0, programmes.subscriptionCount.value)
         session.open(PlayItem("http://a/2.ts"))
-        session.observeProgramme("http://a/2.ts", programmes)
+        session.observeProgramme("http://a/2.ts", epgSettings) { programmes }
         shadowOf(Looper.getMainLooper()).idle()
         assertEquals(1, programmes.subscriptionCount.value)
         session.release()

@@ -1,3 +1,48 @@
+# FERVOTV-28 — повторное архитектурное ревью: изменение сдвига EPG
+
+Результат: A2 исправлен. Kotlin core/app-tv PASS; три затронутых programmeObservation-теста PASS, 0 skip. Это host-проверка, не физический TV и не UI-прогон эпики22.
+
+## Основание и изменение
+- Прочитаны новые REWORK.md обоих ревьюеров, TASK.md, git log и дифф epic/FERVOTV-22...HEAD. База 3901370ff3d9d94381b604830a45de185f2a0f7b; HEAD перед доработкой 42af2092db306bc87587249444e6694ae2d7ebc8. Обычное ревью сняло прежние замечания; остался только архитектурный A2 про смену epgShift вне LiveScreen.
+- Подтверждена причина: Repository.airing создаёт поток с текущим settings.epgShift; переживающая экран подписка продолжала читать старый поток. Settings в Repository хранятся в SharedPreferences settings; общей реактивной settings-flow нет.
+- PlayerSession.observeProgramme теперь получает SharedPreferences и фабрику EPG-потока. В scope сессии callbackFlow слушает только epgShift/сброс preferences, distinctUntilChanged отсекает прежний сдвиг, collectLatest отменяет старую подписку и заново вызывает Repository.airing через фабрику. Перед переключением состояние EPG очищается. Уже включённый таймер сохраняет свой зафиксированный deadline.
+- LiveScreen передаёт applicationContext settings preferences и фабрику. settings.epgShift убран из ключей его LaunchedEffect: обновление принадлежит сессии и работает при закрытом экране. Repository/MainActivity/SettingsScreen и файлы соседних задач не менялись.
+- При смене канала, close и release отменяется общий programmeJob; awaitClose снимает preference listener. Никаких новых зависимостей или общего settings-инфраструктурного слоя не добавлено.
+
+## Регрессия
+programmeObservationReopensSourceOnShiftChangeAfterScreenExit:
+- Реальные SharedPreferences с тестовым отдельным именем, фабрика потока читает текущий epgShift, как Repository.airing.
+- Экранный scope отменяется, затем shift меняется с 0 на 60. Проверены новый вызов фабрики, замена передачи и отмена старой подписки.
+- Уже включённый deadline остаётся 4000ms; после явной замены новый таймер использует 8000ms и закрывает сессию по виртуальному времени.
+- Посторонняя настройка preview не вызывает переподписку; после закрытия ноль listener и подписчиков.
+- Два прежних programmeObservation-теста адаптированы к новому контракту и проверяют уход с экрана, смену канала, wrong-key guard, close/release.
+
+## Проверки
+Один bounded runner, deadline720, общий /tmp/fervotv-p0p3-host.lock. Команда:
+```sh
+bash tools/run-scoped-check.sh --kind host --deadline 720 --filter 'app.iptvplayer.core.player.PlayerSessionTest.programmeObservation*' -- bash /tmp/fervotv28-check.sh :core:compileDebugKotlin :app-tv:compileDebugKotlin :core:testDebugUnitTest --tests 'app.iptvplayer.core.player.PlayerSessionTest.programmeObservation*'
+```
+
+/tmp/fervotv28-check.sh: Gradle --offline --no-daemon --max-workers=1 -Pkotlin.compiler.execution.strategy=in-process --console=plain -I /tmp/fervo-robolectric-offline.init.gradle. JAVA_HOME=/home/divarion_d/.local/share/jdk-17, ANDROID_HOME=/home/divarion_d/Android/Sdk, GRADLE_USER_HOME=$PWD/.gradle/user-home, JAVA_TOOL_OPTIONS=-Duser.home=$PWD/.gradle/java-home. Init использует готовые Robolectric SDK из основного checkout build/robolectric-sdk. Лимиты Gradle1g/core256m, один fork не менялись.
+
+- Runner HEAD `42af2092db306bc87587249444e6694ae2d7ebc8` + текущий diff исправления.
+- Exit **0**, elapsed **152.852s**. Kotlin core/app-tv скомпилирован.
+- JUnit: **3 PASS, 0 skip**, failures0, errors0; 3.885s.
+- Методы: programmeObservationReopensSourceOnShiftChangeAfterScreenExit, programmeObservationSurvivesScreenExitAndEnablesNextProgrammeTimer, programmeObservationCancelsOnChannelChangeCloseAndRelease.
+- JUnit: core/build/test-results/testDebugUnitTest/TEST-app.iptvplayer.core.player.PlayerSessionTest.xml.
+- Evidence: .gradle/scoped-check/run-eo4cmlok/result.json, output.log.
+- Cleanup: live_descendants=[], cleanup_errors=[]; exit получен, собственных Gradle/test/серверов/instrumentation нет.
+- git diff --check PASS; после успешного целевого прогона дополнительных тестов нет.
+
+## Пропущено по TASK.md
+ExternalPlayerTest/прочие принятые таймерные методы не повторялись: код и их контракты в этом раунде не менялись, отдельной регрессии нет. Их прежние результаты остаются историческими в отчёте ниже. Полный suite, release gate, FFmpeg, эмуляторы, ADB, ожидание реальных таймеров, phone touch/forced-TV и physical TV не запускались. UI-навигация в настройки не заявляется как проверенная: регрессия проверяет lifecycle сессии, реальные preferences callbacks и перепривязку фабрики на host.
+
+Новых блокеров для человека нет. Общие HUMAN.md/REPORT.md не менялись; унаследованный PlayerSettingsUiTest остаётся у эпики22, API25 не повторялся.
+
+---
+
+История предыдущего раунда сохранена без изменений:
+
 # FERVOTV-28 — исправления обоих ревью
 
 Результат: замечания A1/A2/P3 исправлены; compile core/app-tv Kotlin PASS; 11 core + 6 app host-тестов PASS, 0 skip. Это unit/Robolectric host-проверки, не phone/TV acceptance и не UI-прогон эпики22.
