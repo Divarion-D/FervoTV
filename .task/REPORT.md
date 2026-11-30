@@ -1,3 +1,43 @@
+# FERVOTV-23
+
+Реализован core scope, host acceptance BLOCKED.
+
+Изменения:
+- ExoEngine.kt: capability-based video codec filtering, HD-only software, запрет software UHD при adaptive codec reuse; аппаратный и secure выбор остаётся Media3.
+- PCM при DSP/усилении/offset; по умолчанию auto-surround через native DefaultAudioSink capabilities. Runtime переход на PCM сохраняет текущий media item/позицию, playWhenReady, speed/mute и offset. PCM остаётся до следующего play, чтобы не переключать вывод туда-сюда.
+- Media3 получает allowInvalidateSelectionsOnRendererCapabilitiesChange для смены capabilities маршрута.
+- FFmpeg decoder-init retry только один раз, только для ошибочного hardware audio renderer, при наличии FFmpeg с FORMAT_HANDLED, без DRM и принудительного play(). Retry-флаг сбрасывается только на новом play, не на READY/retry.
+- При AUDIO_TRACK_INIT/WRITE_FAILED один возврат на существующую supported mono/stereo track с PCM. Нет такой дорожки — штатная ошибка; фиктивного downmix и обхода DRM нет.
+- DecoderPolicy.kt, DecoderPolicyTest.kt: fixtures HD/UHD/unknown dimensions, PCM/DSP/default, output retry/DRM и host сценарий сохранения VOD позиции/паузы/speed/offset при PCM reprepare.
+- ExoRecoveryTest.hardwareDecoderInitFailureRetriesSoftwareOnlyOnce: guards отсутствующего FFmpeg и DRM.
+
+Остаток в HUMAN.md: общий PlaybackConfig в Playback.kt и MainActivity вне file ownership; явный выбор Auto/Stereo из settings и tunneling не подключены. Model/Repository/persistence не менялись. Tunneling выключен, нового switch нет. Другие video extensions здесь не добавляются (используется MediaCodecVideoRenderer); FFmpeg audio mode сохраняется.
+
+## Проверки
+
+Исходный HEAD: 40005b523492de3a7efff6ada33711e79247cf9c.
+Команда:
+`tools/run-scoped-check.sh --kind host --deadline 720 --filter app.iptvplayer.core.player.DecoderPolicyTest -- /tmp/fervotv23-check.sh :core:compileDebugKotlin :core:testDebugUnitTest --tests app.iptvplayer.core.player.DecoderPolicyTest`
+
+Обёртка /tmp/fervotv23-check.sh:
+```
+export GRADLE_USER_HOME="$PWD/.gradle/user-home"
+export JAVA_TOOL_OPTIONS="-Duser.home=$PWD/.gradle/java-home"
+export ANDROID_HOME=/home/divarion_d/Android/Sdk
+./gradlew --offline --no-daemon --max-workers=1 -Pkotlin.compiler.execution.strategy=in-process --console=plain -I /tmp/fervo-robolectric-offline.init.gradle "$@"
+```
+Init-script задаёт robolectric.offline=true и robolectric.dependency.dir=/mnt/FILES/Programming/Video-and-Downloaders/IPTV_PLAYER/build/robolectric-sdk.
+
+Результат: exit 124, elapsed 30.015s, host-lock timeout ДО запуска Gradle. 0 tests executed, JUnit skip count недоступен (runner не стартовал). Compile также НЕ выполнен. Повтор не запускался согласно TASK.md; последующие проверки остановлены. Оставшиеся обязательные отдельные фильтры:
+- app.iptvplayer.core.player.ExoRecoveryTest.hardwareDecoderInitFailureRetriesSoftwareOnlyOnce
+- app.iptvplayer.core.SettingsPersistenceTest.playerNetworkAndQualitySettingsSurviveRepositoryRecreation
+
+Evidence: `.gradle/scoped-check/run-ot7a2cu9/result.json`, `output.log` (пустой — команда не стартовала), `/tmp/fervotv23-policy.log`. Cleanup: live_descendants=[], cleanup_errors=[]; runner завершён exit 124. Копирование собственного Gradle cache также завершено exit 0. Работающих собственных тестов/Gradle/серверов/instrumentation нет.
+
+Host: BLOCKED. Phone touch/forced-TV: NOT RUN (пропущены по TASK). Physical TV, HDMI/ARC/passthrough/реальные задержки: NOT VERIFIED. FFmpeg AAR, release gate, full suite, ADB и реальные DRM серверы не запускались. Реализация не выдаётся за принятую или скомпилированную.
+
+---
+
 ## FERVOTV-17: назначенный per-frame/phase/sampling probe выполнен
 
 Внесена только opt-in диагностика `catalogDiagnostics=true` в CatalogPerformanceUiTest: каждый callback и все перечисленные стадии/timestamps, оба clock-domain, Trace-фазы/потоки listener/timed(), private sampling16MiB/1000мкс на first-screen/deep-page с finally. Обычный режим без sampling. Все прежние кадры, guards,100мс/200мс и assertions сохранены. Production не менялся.

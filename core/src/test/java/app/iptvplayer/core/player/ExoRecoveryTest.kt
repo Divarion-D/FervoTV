@@ -19,6 +19,8 @@ class ExoRecoveryTest {
         assertFalse(shouldRetryWithSoftwareAudio(PlaybackException.ERROR_CODE_DECODER_INIT_FAILED, alreadyTried = true, preferSoftwareAudio = false))
         assertFalse(shouldRetryWithSoftwareAudio(PlaybackException.ERROR_CODE_DECODER_INIT_FAILED, alreadyTried = false, preferSoftwareAudio = true))
         assertFalse(shouldRetryWithSoftwareAudio(PlaybackException.ERROR_CODE_DECODING_FAILED, alreadyTried = false, preferSoftwareAudio = false))
+        assertFalse(shouldRetryWithSoftwareAudio(PlaybackException.ERROR_CODE_DECODER_INIT_FAILED, false, false, softwareAvailable = false))
+        assertFalse(shouldRetryWithSoftwareAudio(PlaybackException.ERROR_CODE_DECODER_INIT_FAILED, false, false, protectedContent = true))
     }
 
     @Test fun retryAfterIsUsedOnlyForConnectionLimitResponses() {

@@ -1,0 +1,2 @@
+- Decoder-init может не заполнить ExoPlayer.audioFormat → capabilities/DRM проверяй по ExoPlaybackException.rendererFormat, затем по audioFormat.
+- UHD software guard → фильтруй getDecoderInfos и canReuseCodec: адаптивный переход способен переиспользовать уже запущенный HD codec.

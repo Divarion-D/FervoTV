@@ -30,6 +30,14 @@ import androidx.media3.common.ForwardingPlayer
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.audio.AudioSink
+import androidx.media3.exoplayer.audio.ForwardingAudioSink
+import androidx.media3.exoplayer.Renderer
+import androidx.media3.exoplayer.RendererCapabilities
+import androidx.media3.exoplayer.DecoderReuseEvaluation
+import androidx.media3.exoplayer.mediacodec.MediaCodecInfo
+import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
+import androidx.media3.exoplayer.video.MediaCodecVideoRenderer
+import androidx.media3.exoplayer.video.VideoRendererEventListener
 import androidx.media3.exoplayer.audio.DefaultAudioSink
 import androidx.media3.exoplayer.audio.MediaCodecAudioRenderer
 import androidx.media3.exoplayer.drm.DefaultDrmSessionManager
@@ -80,12 +88,44 @@ class ExoEngine(ctx: Context, private val config: PlaybackConfig = PlaybackConfi
     }
     private val audioDelay = AudioDelayProcessor()
     private val audioEffects = AudioEffectsProcessor()
+    @Volatile private var pcmRequired = requiresPcm(config.defaultVolume, config.nightMode, config.normalizeVolume, config.defaultAudioDelayMs.toLong())
+    private var stereoRetry = false
     private val renderers = object : DefaultRenderersFactory(ctx) {
         override fun buildAudioSink(context: Context, enableFloatOutput: Boolean, enableAudioOutputPlaybackParams: Boolean): AudioSink =
-            DefaultAudioSink.Builder(context).setAudioProcessors(arrayOf(audioDelay, audioEffects)).build()
+            object : ForwardingAudioSink(DefaultAudioSink.Builder(context).setAudioProcessors(arrayOf(audioDelay, audioEffects)).build()) {
+                override fun getFormatSupport(format: Format): Int =
+                    if (pcmRequired && format.sampleMimeType != MimeTypes.AUDIO_RAW) AudioSink.SINK_FORMAT_UNSUPPORTED
+                    else super.getFormatSupport(format)
+
+                override fun supportsFormat(format: Format): Boolean = getFormatSupport(format) != AudioSink.SINK_FORMAT_UNSUPPORTED
+            }
+
+        override fun buildVideoRenderers(
+            context: Context, extensionRendererMode: Int, mediaCodecSelector: MediaCodecSelector,
+            enableDecoderFallback: Boolean, eventHandler: Handler, eventListener: VideoRendererEventListener,
+            allowedVideoJoiningTimeMs: Long, out: ArrayList<Renderer>,
+        ) {
+            out.add(object : MediaCodecVideoRenderer(
+                context, getCodecAdapterFactory(), mediaCodecSelector, allowedVideoJoiningTimeMs,
+                enableDecoderFallback, eventHandler, eventListener, MAX_DROPPED_VIDEO_FRAME_COUNT_TO_NOTIFY,
+            ) {
+                override fun getDecoderInfos(selector: MediaCodecSelector, format: Format, requiresSecureDecoder: Boolean): List<MediaCodecInfo> =
+                    super.getDecoderInfos(selector, format, requiresSecureDecoder).filter {
+                        videoDecoderAllowed(it.softwareOnly, format.width, format.height)
+                    }
+
+                override fun canReuseCodec(codecInfo: MediaCodecInfo, oldFormat: Format, newFormat: Format): DecoderReuseEvaluation =
+                    if (videoDecoderAllowed(codecInfo.softwareOnly, newFormat.width, newFormat.height))
+                        super.canReuseCodec(codecInfo, oldFormat, newFormat)
+                    else DecoderReuseEvaluation(codecInfo.name, oldFormat, newFormat,
+                        DecoderReuseEvaluation.REUSE_RESULT_NO, DecoderReuseEvaluation.DISCARD_REASON_VIDEO_MAX_RESOLUTION_EXCEEDED)
+            })
+        }
     }.setExtensionRendererMode(extensionRendererMode(config.preferSoftwareAudio))
         .setEnableDecoderFallback(true)
-    private val trackSelector = DefaultTrackSelector(ctx)
+    private val trackSelector = DefaultTrackSelector(ctx).apply {
+        setParameters(parameters.buildUpon().setAllowInvalidateSelectionsOnRendererCapabilitiesChange(true))
+    }
 
     private val exo: ExoPlayer = run {
         ExoPlayer.Builder(ctx)
@@ -284,7 +324,14 @@ class ExoEngine(ctx: Context, private val config: PlaybackConfig = PlaybackConfi
             override fun onPlayerError(e: PlaybackException) {
                 val item = exo.currentMediaItem
                 val playItem = current
-                if (shouldRetryWithSoftwareAudio(e.errorCode, softwareAudioRetry, config.preferSoftwareAudio)) {
+                val failedFormat = (e as? ExoPlaybackException)?.rendererFormat ?: exo.audioFormat
+                val hasSoftwareAudio = (0 until exo.rendererCount).any {
+                    val renderer = exo.getRenderer(it)
+                    renderer.javaClass.name == "androidx.media3.decoder.ffmpeg.FfmpegAudioRenderer" &&
+                        failedFormat != null && RendererCapabilities.getFormatSupport(renderer.capabilities.supportsFormat(failedFormat)) == C.FORMAT_HANDLED
+                }
+                val protectedAudio = playItem?.drmScheme != null || failedFormat?.drmInitData != null
+                if (shouldRetryWithSoftwareAudio(e.errorCode, softwareAudioRetry, config.preferSoftwareAudio, hasSoftwareAudio, protectedAudio)) {
                     val hardwareAudio = (e as? ExoPlaybackException)?.rendererIndex
                         ?.takeIf { it in 0 until exo.rendererCount && exo.getRenderer(it) is MediaCodecAudioRenderer }
                     if (hardwareAudio != null) {
@@ -293,9 +340,17 @@ class ExoEngine(ctx: Context, private val config: PlaybackConfig = PlaybackConfi
                         trackSelector.setParameters(trackSelector.parameters.buildUpon().setRendererDisabled(hardwareAudio, true))
                         log.record(playItem?.url, "decoder-init:ffmpeg-retry")
                         exo.prepare()
-                        exo.play()
                         return
                     }
+                }
+                val stereo = _state.value.audioTracks.indexOfFirst { it.channels in 1..2 }
+                if (shouldRetryStereo(e.errorCode, stereoRetry, stereo >= 0, protectedAudio)) {
+                    stereoRetry = true
+                    pcmRequired = true
+                    selectAudioTrack(stereo)
+                    log.record(playItem?.url, "audio-output:stereo-retry")
+                    exo.prepare()
+                    return
                 }
                 if (playItem?.live == true && errorKind(e.errorCode) == PlaybackError.Kind.Network) {
                     val now = SystemClock.elapsedRealtime()
@@ -348,6 +403,8 @@ class ExoEngine(ctx: Context, private val config: PlaybackConfig = PlaybackConfi
         }
         disabledHardwareAudioRenderer = null
         softwareAudioRetry = false
+        stereoRetry = false
+        pcmRequired = requiresPcm(config.defaultVolume, config.nightMode, config.normalizeVolume, audioOffsetMs)
         current = item
         metrics.reset()
         if (config.verboseLogging) log.record(item.url, "play")
@@ -402,6 +459,7 @@ class ExoEngine(ctx: Context, private val config: PlaybackConfig = PlaybackConfi
     override fun setVolume(percent: Int) {
         volumePercent = percent.coerceIn(0, 150)
         audioEffects.setEffects(volumePercent, config.nightMode, config.normalizeVolume)
+        requirePcmIfNeeded()
         exo.volume = if (muted) 0f else minOf(volumePercent, 100) / 100f
         _state.update { it.copy(volume = volumePercent) }
     }
@@ -414,7 +472,19 @@ class ExoEngine(ctx: Context, private val config: PlaybackConfig = PlaybackConfi
     override fun setAudioOffset(ms: Long) {
         audioOffsetMs = ms.coerceIn(-500L, 500L)
         audioDelay.setDelayMs(audioOffsetMs)
+        requirePcmIfNeeded()
         _state.update { it.copy(audioOffsetMs = audioOffsetMs) }
+    }
+
+    private fun requirePcmIfNeeded() {
+        if (!pcmRequired && requiresPcm(volumePercent, config.nightMode, config.normalizeVolume, audioOffsetMs)) {
+            pcmRequired = true
+            // Recreate the encoded codec/sink at the same position; prepare retains playWhenReady.
+            if (current != null) {
+                exo.stop()
+                exo.prepare()
+            }
+        }
     }
 
     override fun selectAudioTrack(index: Int) = selectTrack(C.TRACK_TYPE_AUDIO, index)
@@ -692,8 +762,11 @@ internal fun extensionRendererMode(preferSoftwareAudio: Boolean): Int =
     if (preferSoftwareAudio) DefaultRenderersFactory.EXTENSION_RENDERER_MODE_PREFER
     else DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON
 
-internal fun shouldRetryWithSoftwareAudio(errorCode: Int, alreadyTried: Boolean, preferSoftwareAudio: Boolean): Boolean =
-    errorCode == PlaybackException.ERROR_CODE_DECODER_INIT_FAILED && !alreadyTried && !preferSoftwareAudio
+internal fun shouldRetryWithSoftwareAudio(
+    errorCode: Int, alreadyTried: Boolean, preferSoftwareAudio: Boolean,
+    softwareAvailable: Boolean = true, protectedContent: Boolean = false,
+): Boolean = errorCode == PlaybackException.ERROR_CODE_DECODER_INIT_FAILED &&
+    !alreadyTried && !preferSoftwareAudio && softwareAvailable && !protectedContent
 
 /**
  * What to do before showing a format error: try each explicit format once and keep the chain finite.
