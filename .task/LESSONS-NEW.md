@@ -1,3 +1,0 @@
-- Compose performKeyInput → добавляй @OptIn(ExperimentalTestApi::class), иначе host-тест не компилируется.
-- Robolectric television qualifier не меняет UiModeManager → задавай currentModeType через shadowOf и восстанавливай его после теста.
-- Compose 1.7.6 verticalScroll обрабатывает PageUp/PageDown → для D-pad по длинному тексту нужен обработчик ↑/↓ и проверка достижения конца.
