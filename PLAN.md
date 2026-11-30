@@ -353,6 +353,10 @@ files: [tools/media-fixtures.py, tools/media-fixtures.sh, tools/media-test-serve
 
 ## Keep the repository map auditable {#knowledge}
 
+- [x] Сохранить поручение отозвать раскрытый ключ до подтверждения владельца {#knowledge-f31-pat-handoff}
+  by: codex
+  from: agent
+
 kind: knowledge
 tech: component boundaries and status rules are defined in `AGENTS.md` and `CLAUDE.md`; supporting specifications and acceptance records live under `docs`.
 links: [delivery, experience, playback]
@@ -455,6 +459,8 @@ files: [PLAN.md, AGENTS.md, CLAUDE.md, README.md, docs/**, .task/HUMAN.md, .task
   tech: merge8951731 (F16@6759bc2), merge990149b (F15@f450813), оба --no-ff; объединены PLAN и отчёты, кодовых конфликтов нет; ancestry/содержимое тестов/сохранность записей/маркеры/diff PASS; новые тесты не запускались
 
 ## decisions
+
+- 2026-11-30: FERVOTV-31 re-review restores the unresolved PAT revocation action in HUMAN.md; retain it until the GitHub owner confirms revocation. No product changes or automatic repeat of the blocked host run.
 
 - 2026-11-30: Rework FERVOTV-31 fixes HTTP cancellation through Http.kt and Xtream helpers as required by both reviews; propagate an optional Job only for library imports. Serialize shell refreshes instead of dropping a new source, discard obsolete results. Offline uses a neutral message for manual and scheduled modes.
 
