@@ -1,3 +1,23 @@
+# FERVOTV-27: host PASS после нового назначения арбитра; функциональные остатки открыты
+
+Продолжение по новому явному назначению арбитра (не автоматический retry): HEAD production-кода `f0b40cde6b8a1e6fe08243959b5ba32150f59dac`, только отчётные изменения в рабочем diff.
+
+- CornerPlayerUiTest: **4 PASS/0 skip**, failures=0, errors=0; runner `run-dfomhq8_`, exit0/297.825s. Compile core и app-tv, включая новый тестовый код, успешно выполнен этим запуском.
+- Отдельно M3uParserTest.explicitRadioMetadataPreservesIdentity: **1 PASS/0 skip**, failures=0, errors=0; runner `run-v4lhcxqp`, exit0/80.481s. Другие методы M3uParserTest не запускались.
+- Оба запуска: deadline720, прежние env/init scripts и штатные heap/worker limits; `live_descendants=[]`, `cleanup_errors=[]`. Собственных фоновых процессов нет.
+- Evidence: `.gradle/scoped-check/run-dfomhq8_/{output.log,result.json}` и `.gradle/scoped-check/run-v4lhcxqp/{output.log,result.json}`.
+- JUnit: `app-tv/build/test-results/testDebugUnitTest/TEST-app.iptvplayer.CornerPlayerUiTest.xml` и `core/build/test-results/testDebugUnitTest/TEST-app.iptvplayer.core.source.m3u.M3uParserTest.xml`; имена cases сверены: только 4 новых UI-метода и один назначенный parser-метод.
+
+Команда UI-прогона — как в историческом разделе ниже; parser-прогон — те же env/Gradle flags и init scripts, `--filter app.iptvplayer.core.source.m3u.M3uParserTest.explicitRadioMetadataPreservesIdentity`, после `--`: `./gradlew --no-daemon --max-workers=1 -Pkotlin.compiler.execution.strategy=in-process --console=plain -I /tmp/fervo-robolectric-offline.init.gradle -I /tmp/fervotv-legacy-limits.init.gradle :core:testDebugUnitTest --tests app.iptvplayer.core.source.m3u.M3uParserTest.explicitRadioMetadataPreservesIdentity`.
+
+Удалён точный унаследованный HUMAN-пункт W3 о PlayerSettingsUiTest.displayAndAudioOutputControlsKeepSafeDefaults: открытый UI-остаток ведёт FERVOTV-22, evidence/статус в [F22-W3-CHECK.md](F22-W3-CHECK.md). Его метод не запускался и не объявляется PASS. API25 (уже 1 PASS/0 skip у эпики) не повторялся. Компиляция файла PlayerSettingsUiTest в общей test-задаче не означает выполнение его тестов.
+
+Backup новых настроек и radio→DB→PlayItem→UI остаются за текущим ownership и перечислены в HUMAN.md; функциональная приёмка неполная. Phone touch/forced-TV/physical TV/OEM PiP, ADB, полный suite и release gate пропущены по TASK.md.
+
+---
+
+## История предыдущего назначения (состояние BLOCKED ниже заменено результатами выше)
+
 # FERVOTV-27: реализация в разрешённом scope, host BLOCKED
 
 Исходный HEAD: `3901370ff3d9d94381b604830a45de185f2a0f7b`, ветка `feature/FERVOTV-27`; проверки относятся к рабочему diff поверх него, не к опубликованному commit.

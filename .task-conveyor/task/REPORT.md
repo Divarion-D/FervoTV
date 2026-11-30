@@ -1,6 +1,8 @@
-# FERVOTV-27: corner settings / явные radio metadata; host BLOCKED
+# FERVOTV-27: corner settings / явные radio metadata; host PASS
 
-Разрешённая часть реализована; backup и radio→DB→PlayItem→UI требуют расширения scope (HUMAN.md). Host runner exit124/30.084s на общем lock, Gradle не запускался, тестов 0, cleanup чистый. Команды, файлы и границы результата: [F27-CHECK.md](F27-CHECK.md). Полная приёмка не заявлена; передача в In Review. История эпики ниже сохранена.
+Разрешённая часть реализована; backup и radio→DB→PlayItem→UI требуют расширения scope (HUMAN.md). По новому назначению арбитра: CornerPlayerUiTest — 4 PASS/0 skip (run-dfomhq8_, exit0/297.825s), отдельно новый M3uParserTest.explicitRadioMetadataPreservesIdentity — 1 PASS/0 skip (run-v4lhcxqp, exit0/80.481s); compile core/app-tv PASS. Оба cleanup чистые. Предыдущий lock-timeout сохранён как история в F27-CHECK.md. Команды, файлы и границы результата: [F27-CHECK.md](F27-CHECK.md). Полная приёмка не заявлена; передача в In Review. История эпики ниже сохранена.
+
+Уточнение арбитра W4: из HUMAN.md удалён только унаследованный пункт о `PlayerSettingsUiTest.displayAndAudioOutputControlsKeepSafeDefaults`. Этот UI-остаток открыт у FERVOTV-22 и назначен агенту эпики; evidence и статус — [F22-W3-CHECK.md](F22-W3-CHECK.md). Он не блокер FERVOTV-27 и не объявлен PASS. API25 уже 1 PASS/0 skip; здесь не повторялся. Собственные пункты FERVOTV-27 сохранены.
 
 ---
 
