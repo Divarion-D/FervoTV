@@ -1,3 +1,30 @@
+# FERVOTV-27: назначенная parser-проверка PASS; A0 переданы FERVOTV-38/39
+
+Решение арбитра из TASK.md 30.11.2026: в FERVOTV-27 принимаются существующие corner/preferences/PiP и parser metadata. Backup размера/угла (PLR-026) остаётся открытым в FERVOTV-38 wave5; сквозной radio (PLR-027) — в FERVOTV-39 wave5 после объединения FERVOTV-28. Это назначение продолжений, не исправление A0 и не полная приёмка P3. Финализатор обязан сверить оба A0 и evidence перед приёмкой фазы. Связи добавлены в docs/spec/15-player.md, оба статуса остались частичными.
+
+Новое явное назначение host-слота после lock-only exit124: preflight `flock -n /tmp/fervotv-p0p3-host.lock true` завершился exit0; затем ровно один bounded runner720 с прежними env/init scripts и штатными heap/worker limits. Проверен production HEAD `4045ad9559def85b736556253b00683c13382bf9`; новый diff только отчётный/спецификация.
+
+```bash
+env JAVA_HOME=/home/divarion_d/.local/share/jdk-17 \
+GRADLE_USER_HOME=/mnt/FILES/Programming/Video-and-Downloaders/IPTV_PLAYER-RECOVERY/legacy-live-20261129T131439Z/gradle-user-home \
+ANDROID_HOME=/home/divarion_d/Android/Sdk \
+bash tools/run-scoped-check.sh --kind host --deadline 720 \
+--filter app.iptvplayer.core.source.m3u.M3uParserTest.explicitRadioMetadataPreservesIdentity -- \
+./gradlew --no-daemon --max-workers=1 -Pkotlin.compiler.execution.strategy=in-process --console=plain \
+-I /tmp/fervo-robolectric-offline.init.gradle -I /tmp/fervotv-legacy-limits.init.gradle \
+:core:testDebugUnitTest --tests app.iptvplayer.core.source.m3u.M3uParserTest.explicitRadioMetadataPreservesIdentity
+```
+
+- Результат **1 PASS/0 skip**, failures=0, errors=0, только `explicitRadioMetadataPreservesIdentity`; compile core и core test Kotlin успешно выполнены.
+- Runner `run-k4kfmg_u`: exit0/110.386s; `live_descendants=[]`, `cleanup_errors=[]`; runner завершён, собственных Gradle/Kotlin/test/fixture процессов нет.
+- Evidence: `.gradle/scoped-check/run-k4kfmg_u/{output.log,result.json}`; JUnit `core/build/test-results/testDebugUnitTest/TEST-app.iptvplayer.core.source.m3u.M3uParserTest.xml`, count и case сверены.
+- CornerPlayerUiTest ранее 4 PASS/0 skip на production f0b40cd; UI-код не менялся, по новому решению арбитра этот класс не повторялся. app-tv также не пересобирался: текущий кодовый rework затрагивал только core parser/test.
+- W3/API25, ADB, phone touch/forced-TV, physical TV/OEM PiP, полный suite/release gate пропущены по scope. Pre-existing удаление LESSONS-NEW.md не менялось и в commit не включается.
+
+---
+
+## История до решения арбитра и подтверждения parser-проверки
+
 # FERVOTV-27: REWORK — parser исправлен, новая проверка BLOCKED, два A0 открыты
 
 База ветки `epic/FERVOTV-22`: merge-base `3901370ff3d9d94381b604830a45de185f2a0f7b`. Прочитаны git log и diff ветки от базы. HEAD до rework `0416c3b2c7668d04652a9aec701487f18f76d70b` + текущий diff.

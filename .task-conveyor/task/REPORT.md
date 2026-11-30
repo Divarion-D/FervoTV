@@ -1,3 +1,11 @@
+# FERVOTV-27: rework подтверждён; два A0 назначены FERVOTV-38/39
+
+Конфликт type/tvg-type уже исправлен в 4045ad9559def85b736556253b00683c13382bf9. Назначенная арбитром проверка после свободного lock: M3uParserTest.explicitRadioMetadataPreservesIdentity — **1 PASS/0 skip**, compile core PASS, run-k4kfmg_u exit0/110.386s, cleanup чистый. UI 4 PASS не повторялись, UI production не менялся. Точная команда/HEAD/evidence: [F27-CHECK.md](F27-CHECK.md).
+
+По решению арбитра в TASK.md backup размера/угла (PLR-026) назначен FERVOTV-38 wave5, сквозной radio (PLR-027) — FERVOTV-39 wave5 после объединения FERVOTV-28. A0 не объявляются исправленными; их закрытие и evidence проверит финализатор перед приёмкой фазы. docs/spec/15-player.md явно связывает частичные PLR-026/027 с F38/F39; статус P3 не повышен. В HUMAN.md отражено решение, прежние запросы scope/host-слота закрыты. Передача только In Review, не тестирование. Ниже сохранена история предыдущих решений и запусков.
+
+---
+
 # FERVOTV-27: REWORK — исправлен конфликт type/tvg-type, два A0 требуют решения арбитра
 
 Оба radio-атрибута проверяются независимо; дополнен M3uParserTest.explicitRadioMetadataPreservesIdentity без изменения приоритета M3uEntry.type и ключей Channel. Новый bounded runner run-eqgiv_1j: exit124/30.048s на host-lock до Gradle, 0 тестов, новый compile/test BLOCKED; cleanup чистый, повторов нет. Предыдущие PASS ниже не относятся к этой правке.
