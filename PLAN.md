@@ -436,6 +436,10 @@ files: [tools/media-fixtures.py, tools/media-fixtures.sh, tools/media-test-serve
 
 ## Keep the repository map auditable {#knowledge}
 
+- [x] Отделить блокеры F20 от унаследованных передач {#knowledge-f20-human-archive}
+  by: codex
+  from: agent
+
 - [x] Сохранить поручение отозвать раскрытый ключ до подтверждения владельца {#knowledge-f31-pat-handoff}
   by: codex
   from: agent
@@ -443,7 +447,7 @@ files: [tools/media-fixtures.py, tools/media-fixtures.sh, tools/media-test-serve
 kind: knowledge
 tech: component boundaries and status rules are defined in `AGENTS.md` and `CLAUDE.md`; supporting specifications and acceptance records live under `docs`.
 links: [delivery, experience, playback]
-files: [PLAN.md, AGENTS.md, CLAUDE.md, README.md, docs/**, .task/HUMAN.md, .task/REPORT.md]
+files: [PLAN.md, AGENTS.md, CLAUDE.md, README.md, docs/**, .task/HUMAN.md, .task/HUMAN-ARCHIVE.md, .task/REPORT.md]
 
 
 - [x] Сохранить открытые передачи эпики при доработке справки {#knowledge-f19-human-handoff}
@@ -744,3 +748,5 @@ files: [PLAN.md, AGENTS.md, CLAUDE.md, README.md, docs/**, .task/HUMAN.md, .task
 ## decisions
 
 - FERVOTV-20: расширять только три разрешённых androidTest-файла; PLAN и task-отчёты сопровождают работу. ADB devices пуст: phone/forced-TV остаются BLOCKED, выполняется compile androidTest без запуска эмулятора. Для проверки реальной сессии тест читает private currentPlayer через reflection, production API не меняется.
+
+- FERVOTV-20: по уточнению арбитра перенести унаследованную часть HUMAN побайтно в .task/HUMAN-ARCHIVE.md; активный HUMAN содержит только три новых блокера F20. Старые результаты остаются историей. Поручение по PAT централизовано в F31, подтверждения исполнения нет; настройки/секреты и human-done не трогать.
