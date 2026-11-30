@@ -17,6 +17,7 @@ import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.Format
+import androidx.media3.common.Timeline
 import androidx.media3.common.TrackSelectionOverride
 import androidx.media3.common.VideoSize
 import androidx.media3.common.text.Cue
@@ -847,6 +848,8 @@ internal class ExternalSubtitleRenderer(private val output: TextOutput, private 
     private var lastCues: List<Cue>? = null
     private var sampleRead = false
     private var inputEnded = false
+    private var periodUid: Any? = null
+    private val period = Timeline.Period()
 
     override fun getName() = "ExternalSubtitleRenderer"
     override fun supportsFormat(format: Format): Int = RendererCapabilities.create(
@@ -854,10 +857,21 @@ internal class ExternalSubtitleRenderer(private val output: TextOutput, private 
             C.FORMAT_HANDLED else C.FORMAT_UNSUPPORTED_TYPE,
     )
     override fun isReady() = true
-    override fun isEnded() = inputEnded && timeline.all { shiftedTimeMs() >= it.endTimeUs / 1000 }
+    override fun isEnded() = atPeriodEnd() || (inputEnded && timeline.all { shiftedTimeMs() >= it.endTimeUs / 1000 })
+
+    private fun atPeriodEnd(): Boolean {
+        if (!isCurrentStreamFinal) return false
+        val uid = periodUid ?: return false
+        val index = getTimeline().getIndexOfPeriod(uid)
+        if (index == C.INDEX_UNSET) return false
+        val durationUs = getTimeline().getPeriod(index, period).durationUs
+        // Sidecar cues must never hold A/V playback past the current media period.
+        return durationUs != C.TIME_UNSET && positionUs - streamOffsetUs >= durationUs
+    }
 
     override fun onStreamChanged(formats: Array<Format>, startPositionUs: Long, offsetUs: Long, mediaPeriodId: MediaSource.MediaPeriodId) {
         format = formats.single()
+        periodUid = mediaPeriodId.periodUid
         streamOffsetUs = offsetUs
         timeline.clear()
         sampleRead = false
@@ -874,6 +888,7 @@ internal class ExternalSubtitleRenderer(private val output: TextOutput, private 
     override fun onDisabled() {
         timeline.clear()
         format = null
+        periodUid = null
         sampleRead = false
         inputEnded = false
         publish(emptyList())
@@ -890,8 +905,9 @@ internal class ExternalSubtitleRenderer(private val output: TextOutput, private 
         this.positionUs = positionUs
         if (!inputEnded) {
             input.clear()
-            when (readSource(formatHolder, input, 0)) {
-                C.RESULT_FORMAT_READ -> format = formatHolder.format
+            val holder = formatHolder
+            when (readSource(holder, input, 0)) {
+                C.RESULT_FORMAT_READ -> format = holder.format
                 C.RESULT_BUFFER_READ -> {
                     if (input.isEndOfStream) inputEnded = true
                     else if (!sampleRead) {
@@ -921,6 +937,10 @@ internal class ExternalSubtitleRenderer(private val output: TextOutput, private 
     }
 
     private fun updateCues() {
+        if (atPeriodEnd()) {
+            publish(emptyList())
+            return
+        }
         val shiftedMs = shiftedTimeMs()
         publish(timeline.filter { shiftedMs >= it.startTimeUs / 1000 && shiftedMs < it.endTimeUs / 1000 }.flatMap { it.cues })
     }

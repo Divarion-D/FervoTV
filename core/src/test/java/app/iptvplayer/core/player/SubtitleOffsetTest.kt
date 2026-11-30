@@ -4,6 +4,7 @@ import android.os.Handler
 import android.os.Looper
 import androidx.media3.common.C
 import androidx.media3.common.Format
+import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.text.CueGroup
 import androidx.media3.common.util.Clock
@@ -15,6 +16,7 @@ import androidx.media3.exoplayer.RendererCapabilities
 import androidx.media3.exoplayer.RendererConfiguration
 import androidx.media3.exoplayer.analytics.PlayerId
 import androidx.media3.exoplayer.source.MediaSource
+import androidx.media3.exoplayer.source.SinglePeriodTimeline
 import androidx.media3.exoplayer.source.SampleStream
 import androidx.media3.exoplayer.text.TextOutput
 import org.junit.Assert.*
@@ -100,8 +102,69 @@ class SubtitleOffsetTest {
         }
     }
 
+    @Test fun srtDelayedCueCannotHoldPlaybackPastMediaEnd() = checkMediaEnd(MimeTypes.APPLICATION_SUBRIP,
+        "1\n00:00:01,000 --> 00:00:20,000\nLong cue\n")
+
+    @Test fun webvttDelayedCueCannotHoldPlaybackPastMediaEnd() = checkMediaEnd(MimeTypes.TEXT_VTT,
+        "WEBVTT\n\n00:01.000 --> 00:20.000\nLong cue\n")
+
+    private fun checkMediaEnd(mime: String, text: String) {
+        val output = mutableListOf<CueGroup>()
+        val renderer = ExternalSubtitleRenderer(object : TextOutput {
+            override fun onCues(cueGroup: CueGroup) { output += cueGroup }
+        }, Handler(Looper.getMainLooper()))
+        val format = Format.Builder().setId(ExternalSubtitleRenderer.TRACK_ID).setSampleMimeType(mime).build()
+        val media = MediaItem.fromUri("file:///movie.mp4")
+        val movie = SinglePeriodTimeline(5_000_000, true, false, false, null, media)
+        val origin = 1_000_000_000_000L
+        renderer.init(0, PlayerId.UNSET, Clock.DEFAULT)
+        renderer.setTimeline(movie)
+        renderer.enable(RendererConfiguration.DEFAULT, arrayOf(format), SidecarStream(format, text.toByteArray()),
+            origin, false, true, origin, origin, MediaSource.MediaPeriodId(movie.getUidOfPeriod(0)))
+        renderer.setCurrentStreamFinal()
+        fun render(ms: Long) { repeat(3) { renderer.render(origin + ms * 1000, 0) }; shadowOf(Looper.getMainLooper()).idle() }
+        fun offset(ms: Long) { renderer.handleMessage(ExternalSubtitleRenderer.MSG_OFFSET, ms); shadowOf(Looper.getMainLooper()).idle() }
+        fun cues() = output.last().cues.map { it.text.toString() }
+        try {
+            render(1500)
+            assertEquals(listOf("Long cue"), cues())
+            offset(1000)
+            assertEquals(emptyList<String>(), cues())
+            render(4999)
+            assertEquals(listOf("Long cue"), cues())
+            assertFalse(renderer.isEnded())
+            render(5000)
+            assertTrue(renderer.isEnded())
+            assertEquals(emptyList<String>(), cues())
+            // Even an offset change after A/V end must not revive cues or block STATE_ENDED.
+            offset(-1000)
+            assertTrue(renderer.isEnded())
+            assertEquals(emptyList<String>(), cues())
+            offset(60_000)
+            assertTrue(renderer.isEnded())
+            assertEquals(emptyList<String>(), cues())
+            offset(0)
+            renderer.resetPosition(origin + 2_000_000)
+            renderer.setCurrentStreamFinal()
+            render(2000)
+            assertFalse(renderer.isEnded())
+            assertEquals(listOf("Long cue"), cues())
+            // Use the latest media timeline, including duration discovered/updated after prepare.
+            renderer.setTimeline(SinglePeriodTimeline(8_000_000, true, false, false, null, media))
+            render(6000)
+            assertFalse(renderer.isEnded())
+            assertEquals(listOf("Long cue"), cues())
+            render(8000)
+            assertTrue(renderer.isEnded())
+            assertEquals(emptyList<String>(), cues())
+        } finally {
+            renderer.disable()
+            renderer.release()
+        }
+    }
+
     @Test fun onlyMarkedExternalSrtAndWebvttUseOffsetRenderer() {
-        val renderer = ExternalSubtitleRenderer(object : TextOutput {}, Handler(Looper.getMainLooper()))
+        val renderer = ExternalSubtitleRenderer(object : TextOutput { override fun onCues(cueGroup: CueGroup) = Unit }, Handler(Looper.getMainLooper()))
         listOf(MimeTypes.APPLICATION_SUBRIP, MimeTypes.TEXT_VTT).forEach { mime ->
             val embedded = Format.Builder().setSampleMimeType(mime).build()
             assertEquals(C.FORMAT_UNSUPPORTED_TYPE, RendererCapabilities.getFormatSupport(renderer.supportsFormat(embedded)))
