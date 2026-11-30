@@ -1,0 +1,1 @@
+- subtitleOffsetMs есть в PlayItem → проверяй потребителя: текущий ExoEngine его не применяет, а addSubtitle вызывает setMediaItem/prepare/play.
