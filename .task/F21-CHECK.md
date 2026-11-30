@@ -1,6 +1,6 @@
 # FERVOTV-21
 
-Реализация завершена; текущий host PASS (3 fixtures + scoped compile), device acceptance BLOCKED. Подробности нового REWORK в конце; ранние BLOCKED ниже сохранены как история. База HEAD при проверке: `5728f0761470692823d82d66ec81fe8b81ab26e8`. Production не менялся.
+Реализация завершена; fixtures PASS3/3, scoped compile прошлой версии PASS; compile нового REWORK P2/A2 BLOCKED до host-окна после F20, device acceptance BLOCKED. Подробности нового REWORK в конце; ранние BLOCKED ниже сохранены как история. База HEAD при проверке: `5728f0761470692823d82d66ec81fe8b81ab26e8`. Production не менялся.
 
 ## Что добавлено
 
@@ -116,3 +116,12 @@ Host scope уже закрыт3/3 fixture tests и scoped compile PASS (run-tjz8
 На момент нового назначения арбитра F21 уже завершил bounded `run-hqj28zn3`: exit0,168.5с, `live_descendants=[]`, `cleanup_errors=[]`; runner вернул конечный результат и завершился. При штатном выходе runner его fd/flock освобождены, F21 общую блокировку больше не удерживает. Evidence: `.gradle/scoped-check/run-hqj28zn3/result.json`. Это факт освобождения со стороны F21, не новая проверка текущего владельца lock.
 
 Новых host-нагрузок F21 после этого не начинать. Следующее host-окно назначено арбитром F20: один `compileUiTestAndroidTestKotlin` финального HEAD F20; F21 не запускает его и не останавливает чужие процессы. Device-очередь сохраняется F20 → F21 с явной передачей свободного телефона. Новых тестов/Gradle/ADB в этом уточнении нет.
+
+
+## Третий REWORK P2/A2: точная граница first_screen_ms
+
+Сверены REWORK/TASK/log/diff ветки от базы epic/FERVOTV-17 `5728f0761470692823d82d66ec81fe8b81ab26e8`; HEAD до правки `b58deb4b6d1f1fd9733b27fce9d4ce0294504cea`. В CatalogPerformanceUiTest только граница timed-блока перенесена: `first_screen_ms` заканчивается после появления live0/movie0 и assertIsDisplayed. Долгое нажатие, ожидание/проверка названия импортированной передачи, сохранение visible_programme_title и ожидание post-import frame callback выполняются следом вне этого таймера. Они по-прежнему обязательны для PASS; guide=true, unpacked(), <200мс search,100мс frame и budgets не изменены. Новых зависимостей/тестовых сценариев нет.
+
+Проверки текущего изменения:0 tests/0 skips, compile не запускалась, exit/elapsed нового runner неприменимы. Последнее назначение арбитра передало host-окно F21 → F20 и запретило новую host-нагрузку F21; передачи обратно нет. Поэтому scoped compile этого изменения BLOCKED по расписанию, а не FAIL компилятора. Повтор неизменённых малых fixture tests пропущен согласно TASK.md. Предыдущие3/3 PASS и compile exit0/168.5с run-hqj28zn3 остаются доказательствами предыдущей версии; на новый HEAD compile PASS не переносится. Новых процессов нет, F21 lock не захватывал/не удерживает; чужие процессы не тронуты.
+
+Оставшаяся проверка после назначения host-окна: команда scoped compile из второго REWORK (JAVA_HOME JDK17, source init script, --no-daemon/--max-workers=1/in-process, deadline<=720с). Нового запуска здесь нет. Device по-прежнему ждёт явной передачи F20 → F21; ADB/телефонные метрики/TV не запускались. Текущие блокеры в HUMAN, история сохранена, исходное удаление LESSONS-NEW.md остаётся вне commit; новых уроков нет.

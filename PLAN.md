@@ -410,6 +410,12 @@ files: [settings.gradle.kts, build.gradle.kts, core/build.gradle.kts, app-tv/bui
 
 ## Exercise media compatibility locally {#media-lab}
 
+- [x] Измерять первый экран до проверки меню передачи {#media-lab-f21-screen-timing}
+  by: codex
+  from: agent
+  tech: REWORK P2/A2 выполнен: таймер до assertIsDisplayed; название передачи и кадры после него. Compile нового изменения BLOCKED до host-окна после F20; прежний PASS не переносится, новых процессов нет
+
+
 - [x] Показать импортированную передачу в телегиде {#media-lab-f21-guide-rework}
   by: codex
   from: agent
@@ -776,3 +782,5 @@ files: [PLAN.md, AGENTS.md, CLAUDE.md, README.md, docs/**, .task/HUMAN.md, .task
 - FERVOTV-21, назначение арбитра: SDK adb devices -l пуст по проверке арбитра; подключение уже передано владельцу через F20. Не дублировать запрос; serial-lock порядок F20 → F21, нагрузка F21 только после явной передачи свободного телефона. Host закрыт ранее и не повторяется.
 
 - FERVOTV-21, передача host-окна: завершённый run-hqj28zn3 exit0/168.5с с чистым cleanup освобождает host-lock штатным выходом runner; новых нагрузок F21 не запускать. Следующее окно — один compileUiTestAndroidTestKotlin финального HEAD F20; чужие процессы не трогать. Device остаётся F20 → F21.
+
+- FERVOTV-21 REWORK P2/A2: first_screen_ms заканчивается на видимой строке первого экрана. Долгое нажатие, название передачи и ожидание frame callback остаются обязательными проверками после замера. Новая host-нагрузка не назначается до передачи окна обратно от F20; прежний compile PASS не переносить на изменённый HEAD.

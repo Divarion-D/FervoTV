@@ -253,30 +253,30 @@ class CatalogPerformanceUiTest {
                         compose.onAllNodes(hasText(title, substring = true)).fetchSemanticsNodes().isNotEmpty()
                     }
                     compose.onAllNodes(hasText(title, substring = true)).onFirst().assertIsDisplayed()
-                    if (stage == "epg") {
-                        if (mode == "phone") {
-                            // Canvas cells have no text semantics; long press opens the hit programme without playback.
-                            val channel = compose.onNode(hasText("live 0") and hasClickAction()).fetchSemanticsNode().boundsInRoot
-                            val root = compose.onRoot().fetchSemanticsNode().boundsInRoot
-                            compose.onRoot().performTouchInput {
-                                longClick(Offset((channel.right + root.right) / 2 - root.left, channel.center.y - root.top))
-                            }
-                        }
-                        val programme = SemanticsMatcher("imported programme title") { node ->
-                            node.config.getOrNull(SemanticsProperties.Text).orEmpty().any { Regex("Show [0-9]+").matches(it.text) }
-                        }
-                        compose.waitUntil(10_000) { compose.onAllNodes(programme).fetchSemanticsNodes().isNotEmpty() }
-                        compose.onAllNodes(programme).onFirst().assertIsDisplayed()
-                        report.put("visible_programme_title", compose.onAllNodes(programme).onFirst()
-                            .fetchSemanticsNode().config[SemanticsProperties.Text].first().text)
-                    }
-                    compose.waitForIdle()
-                    compose.runOnUiThread {
-                        screenReady.set(true)
-                        compose.activity.window.decorView.invalidate()
-                    }
-                    compose.waitUntil(5_000) { screenFrames.get() > 0 }
                 }
+                if (stage == "epg") {
+                    if (mode == "phone") {
+                        // Canvas cells have no text semantics; long press opens the hit programme without playback.
+                        val channel = compose.onNode(hasText("live 0") and hasClickAction()).fetchSemanticsNode().boundsInRoot
+                        val root = compose.onRoot().fetchSemanticsNode().boundsInRoot
+                        compose.onRoot().performTouchInput {
+                            longClick(Offset((channel.right + root.right) / 2 - root.left, channel.center.y - root.top))
+                        }
+                    }
+                    val programme = SemanticsMatcher("imported programme title") { node ->
+                        node.config.getOrNull(SemanticsProperties.Text).orEmpty().any { Regex("Show [0-9]+").matches(it.text) }
+                    }
+                    compose.waitUntil(10_000) { compose.onAllNodes(programme).fetchSemanticsNodes().isNotEmpty() }
+                    compose.onAllNodes(programme).onFirst().assertIsDisplayed()
+                    report.put("visible_programme_title", compose.onAllNodes(programme).onFirst()
+                        .fetchSemanticsNode().config[SemanticsProperties.Text].first().text)
+                }
+                compose.waitForIdle()
+                compose.runOnUiThread {
+                    screenReady.set(true)
+                    compose.activity.window.decorView.invalidate()
+                }
+                compose.waitUntil(5_000) { screenFrames.get() > 0 }
                 if (movies > 0) {
                     timed("deep_page_ui_ms") {
                         val scroll = SemanticsMatcher.keyIsDefined(SemanticsActions.ScrollToIndex)
