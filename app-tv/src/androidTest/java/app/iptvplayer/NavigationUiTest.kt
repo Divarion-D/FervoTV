@@ -21,6 +21,9 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.printToString
+import androidx.compose.ui.test.ComposeTimeoutException
+import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.pressKey
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -71,6 +74,9 @@ class NavigationUiTest {
                 if (compose.onAllNodes(hasText(hint) and isFocused()).fetchSemanticsNodes().isEmpty()) {
                     key(KeyEvent.KEYCODE_DPAD_UP)
                 }
+            }
+            repeat(8) {
+                if (compose.onAllNodes(hasText(hint) and isFocused()).fetchSemanticsNodes().isEmpty()) key(KeyEvent.KEYCODE_DPAD_LEFT)
             }
             compose.onNodeWithText(hint).assertIsFocused()
             compose.onAllNodes(hasSetTextAction()).assertCountEquals(0)
@@ -157,6 +163,7 @@ class NavigationUiTest {
         key(KeyEvent.KEYCODE_CHANNEL_DOWN)
         compose.waitUntil(5_000) { compose.onAllNodes(hasText(firstPosition)).fetchSemanticsNodes().isNotEmpty() }
         key(KeyEvent.KEYCODE_BACK)
-        compose.waitUntil(5_000) { compose.onAllNodes(channel("Test MP4") and isFocused()).fetchSemanticsNodes().isNotEmpty() }
+        try { compose.waitUntil(5_000) { compose.onAllNodes(channel("Test MP4") and isFocused()).fetchSemanticsNodes().isNotEmpty() } }
+        catch (e: ComposeTimeoutException) { throw AssertionError(compose.onAllNodes(isRoot(), useUnmergedTree = true).printToString(maxDepth = 50), e) }
     }
 }

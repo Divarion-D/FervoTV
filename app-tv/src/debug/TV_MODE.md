@@ -25,6 +25,11 @@ to an existing Activity, changing the choice recreates it, rebuilding `remember`
 Activity and instrumentation `targetContext` read the same preferences. Instrumentation
 uses `BoundedDeviceRule` to apply `expectedMode` before Activity launch and restore the
 previous override after Activity teardown. Do not mutate it under an active Composition.
+The fixture selects touch/keyboard input before launch and keeps only its Activity
+window awake. On a forced-TV phone only the test Activity requests landscape so TV
+columns have usable width; global rotation settings are untouched. The Activity
+closes and input mode is restored after teardown. This does not simulate
+a physical television.
 
 Debug/uiTest startup logs under tag `TvMode` contain `realDeviceMode` (Android's
 numeric type, phone=1, television=4) and `effectiveAppMode` (`phone` / `tv`). A

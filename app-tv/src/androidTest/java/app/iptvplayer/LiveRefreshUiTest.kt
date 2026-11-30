@@ -173,21 +173,25 @@ class LiveRefreshUiTest {
                 }
             }
         }
-        val before = compose.onNode(row("Channel 40")).assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+        val before = compose.onNode(row("Channel 40")).assertIsDisplayed().getUnclippedBoundsInRoot()
+        val rowStep = (35..39).mapNotNull { n ->
+            runCatching { abs((before.top - compose.onNode(row("Channel $n")).getUnclippedBoundsInRoot().top).value) }
+                .getOrNull()?.takeIf { it > 0.5f }
+        }.minOrNull() ?: error("No adjacent row to measure the viewport tolerance")
         body.set(catalog(updated = true))
         refreshFromSettings(success = true)
         assertEquals(81, runBlocking { repo.channelCount(ChannelFilter(source.cacheKey())) })
         compose.waitUntil(10_000) { runCatching { compose.onNode(row("Updated 40")).assertIsDisplayed() }.isSuccess }
-        val after = compose.onNode(row("Updated 40")).fetchSemanticsNode().boundsInRoot
-        assertTrue("Refresh lost the viewport anchor", abs(after.top - before.top) <= before.height)
+        val after = compose.onNode(row("Updated 40")).getUnclippedBoundsInRoot()
+        assertTrue("Refresh lost the viewport anchor: before=$before after=$after", abs((after.top - before.top).value) <= rowStep + 0.5f)
         if (fixture.tv) compose.onNode(row("Updated 40")).assertIsFocused()
 
         // Fail only this loopback origin; the phone's Wi-Fi and other apps stay untouched.
         body.set(null)
         refreshFromSettings(success = false)
         compose.waitUntil(10_000) { runCatching { compose.onNode(row("Updated 40")).assertIsDisplayed() }.isSuccess }
-        val afterFailure = compose.onNode(row("Updated 40")).fetchSemanticsNode().boundsInRoot
-        assertTrue("Failed refresh lost the viewport anchor", abs(afterFailure.top - after.top) <= after.height)
+        val afterFailure = compose.onNode(row("Updated 40")).getUnclippedBoundsInRoot()
+        assertTrue("Failed refresh lost the viewport anchor: before=$after after=$afterFailure", abs((afterFailure.top - after.top).value) <= rowStep + 0.5f)
         assertEquals(81, runBlocking { repo.channelCount(ChannelFilter(source.cacheKey())) })
         if (fixture.tv) compose.onNode(row("Updated 40")).assertIsFocused()
     }

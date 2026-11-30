@@ -439,7 +439,9 @@ private fun App(repo: Repository, onLanguage: (String) -> Unit, onPlayer: (Playe
             } else {
                 playlistStatus = Txt(R.string.playlist_update_failed, errorText(ctx, e))
                 task = BgTask(ctx.getString(R.string.task_playlist_failed), ok = false)
-                Toast.makeText(ctx, ctx.getString(R.string.refresh_failed_toast), Toast.LENGTH_LONG).show()
+                withContext(Dispatchers.Main.immediate) {
+                    Toast.makeText(ctx, ctx.getString(R.string.refresh_failed_toast), Toast.LENGTH_LONG).show()
+                }
             }
             return
         } finally {

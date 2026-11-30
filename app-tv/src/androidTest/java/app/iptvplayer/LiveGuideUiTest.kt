@@ -1,7 +1,10 @@
 package app.iptvplayer
 
 import android.view.KeyEvent
+import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.ComposeTimeoutException
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.longClick
@@ -25,6 +28,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.printToString
 import androidx.compose.ui.test.pressKey
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -44,7 +48,7 @@ class LiveGuideUiTest {
     val compose = createAndroidComposeRule<MainActivity>()
 
     private fun tab(text: String) =
-        hasText(text) and SemanticsMatcher.keyIsDefined(SemanticsProperties.Selected)
+        (hasText(text) or hasContentDescription(text)) and SemanticsMatcher.keyIsDefined(SemanticsProperties.Selected)
 
     private fun channel(text: String) =
         hasText(text) and SemanticsMatcher.keyIsDefined(SemanticsActions.OnLongClick)
@@ -68,9 +72,13 @@ class LiveGuideUiTest {
         compose.waitForIdle()
     }
 
+    private fun awaitFocused(node: SemanticsNodeInteraction) {
+        try { compose.waitUntil(5_000) { runCatching { node.assertIsFocused() }.isSuccess } }
+        catch (e: ComposeTimeoutException) { throw AssertionError(compose.onRoot(useUnmergedTree = true).printToString(maxDepth = 50), e) }
+    }
+
     private fun choose(text: String) {
         val action = hasText(text) and hasClickAction()
-        compose.waitUntil(5_000) { compose.onAllNodes(action).fetchSemanticsNodes().isNotEmpty() }
         if (fixture.tv) {
             repeat(24) {
                 if (compose.onAllNodes(action and isFocused()).fetchSemanticsNodes().isNotEmpty()) {
@@ -79,8 +87,11 @@ class LiveGuideUiTest {
                 }
                 key(KeyEvent.KEYCODE_DPAD_DOWN)
             }
-            error("Remote could not reach $text")
-        } else compose.onNode(action).performTouchInput { click() }
+            error("Remote could not reach $text\n" + compose.onRoot(useUnmergedTree = true).printToString())
+        } else {
+            compose.waitUntil(5_000) { compose.onAllNodes(action).fetchSemanticsNodes().isNotEmpty() }
+            compose.onNode(action).performTouchInput { click() }
+        }
     }
 
     @Test
@@ -107,8 +118,9 @@ class LiveGuideUiTest {
         val all = category(context.getString(R.string.group_all))
         if (fixture.tv) {
             pressBack()
-            compose.onNode(all).assertIsFocused()
+            awaitFocused(compose.onNode(all))
             key(KeyEvent.KEYCODE_MENU)
+            awaitFocused(compose.onNode(hasText(context.getString(R.string.reset_all)) and hasClickAction()))
         } else compose.onNode(all).performTouchInput { longClick() }
         choose(context.getString(R.string.show_hidden))
         compose.waitUntil(5_000) { compose.onAllNodes(first).fetchSemanticsNodes().isNotEmpty() }
@@ -151,12 +163,14 @@ class LiveGuideUiTest {
 
         compose.waitUntil(10_000) { compose.onAllNodes(live).fetchSemanticsNodes().isNotEmpty() }
         compose.onNode(guide).performTouchInput { click() }
-        compose.onNode(guide).assertIsSelected()
+        try { compose.onNode(guide).assertIsSelected() }
+        catch (e: AssertionError) { throw AssertionError(compose.onRoot(useUnmergedTree = true).printToString(), e) }
         compose.onNodeWithText(context.getString(R.string.guide_none_title)).assertIsDisplayed()
 
         compose.onNode(live).performTouchInput { click() }
-        compose.onNode(live).assertIsSelected()
-        compose.onNodeWithText("Test MP4").assertIsDisplayed()
+        try { compose.onNode(live).assertIsSelected() }
+        catch (e: AssertionError) { throw AssertionError(compose.onRoot(useUnmergedTree = true).printToString(), e) }
+        compose.onNode(channel("Test MP4")).assertIsDisplayed()
     }
 
     private fun remoteSwitchesBetweenLiveAndGuide() {
@@ -173,21 +187,23 @@ class LiveGuideUiTest {
             runCatching { compose.onNode(category(context.getString(R.string.group_all))).assertIsFocused() }.isSuccess
         }
         pressBack()
-        compose.waitUntil(5_000) { runCatching { compose.onNodeWithContentDescription(liveText).assertIsFocused() }.isSuccess }
+        awaitFocused(compose.onNodeWithContentDescription(liveText))
         compose.onRoot().performKeyInput {
             pressKey(Key.DirectionDown)
             pressKey(Key.DirectionCenter)
         }
-        compose.onNode(guide).assertIsSelected()
+        try { compose.onNode(guide).assertIsSelected() }
+        catch (e: AssertionError) { throw AssertionError(compose.onRoot(useUnmergedTree = true).printToString(), e) }
         compose.onNodeWithText(context.getString(R.string.guide_none_title)).assertIsDisplayed()
 
         pressBack()
-        compose.waitUntil(5_000) { runCatching { compose.onNodeWithContentDescription(guideText).assertIsFocused() }.isSuccess }
+        awaitFocused(compose.onNodeWithContentDescription(guideText))
         compose.onRoot().performKeyInput {
             pressKey(Key.DirectionUp)
             pressKey(Key.DirectionCenter)
         }
-        compose.onNode(live).assertIsSelected()
-        compose.onNodeWithText("Test MP4").assertIsDisplayed()
+        try { compose.onNode(live).assertIsSelected() }
+        catch (e: AssertionError) { throw AssertionError(compose.onRoot(useUnmergedTree = true).printToString(), e) }
+        compose.onNode(channel("Test MP4")).assertIsDisplayed()
     }
 }

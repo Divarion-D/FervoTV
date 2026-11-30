@@ -7,6 +7,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -136,7 +137,7 @@ class EpgInteractionUiTest {
     private fun schedule(ch: Channel) = io { repo.schedule(source, ch.key, NOW - DAY, NOW + 2 * DAY) }
     private fun item(ch: Channel) = ChannelItem(ch, 1, false, false)
     private fun mount(content: @Composable () -> Unit) {
-        compose.runOnUiThread { compose.activity.setContent { AppTheme { content() } } }
+        compose.runOnUiThread { compose.activity.setContent { AppTheme { Box(Modifier.fillMaxSize()) { content() } } } }
     }
     private fun importGuide(id: Long) {
         val connection = URL("$root/guide.xml").openConnection().apply {
@@ -154,7 +155,7 @@ class EpgInteractionUiTest {
     }
     private fun button(id: Int) = compose.onNode(hasText(context.getString(id)) and hasClickAction())
     private fun activate(node: SemanticsNodeInteraction) {
-        node.performScrollTo()
+        if (generateSequence(node.fetchSemanticsNode().parent) { it.parent }.any { SemanticsActions.ScrollBy in it.config }) node.performScrollTo()
         if (fixture.tv) {
             node.performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.RequestFocus) { it() }
             node.assertIsFocused().performKeyInput { pressKey(Key.DirectionCenter) }
@@ -184,13 +185,15 @@ class EpgInteractionUiTest {
         val focus = FocusRequester()
         var chosen: Programme? = null
         var channelClicks = 0
+        val hits = mutableListOf<String>()
         mount {
             val paging = rows.collectAsLazyPagingItems()
             Column(Modifier.fillMaxSize()) {
                 GuideDetails(paging, window, cursor, NOW, Modifier.fillMaxWidth())
                 GuideGrid(paging, window, cursor, 3, NOW, null, true, focus,
                     Modifier.weight(1f).testTag("grid"), {},
-                    { _, _, _ -> channelClicks++ }, { _, _, p, _ -> chosen = p })
+                    { _, _, _ -> channelClicks++; hits += "channel@${cursor.viewStart}" },
+                    { _, _, p, _ -> chosen = p; hits += "${p?.title}@${cursor.viewStart}" })
             }
         }
         compose.waitUntil(5000) { compose.onAllNodesWithText("Bulletin").fetchSemanticsNodes().isNotEmpty() }
@@ -218,7 +221,9 @@ class EpgInteractionUiTest {
         compose.runOnIdle { cursor.inRow = true; cursor.show(NOW + DAY, NOW, 3) }
         compose.onNodeWithText("Tomorrow bulletin").assertIsDisplayed()
         if (fixture.tv) compose.onNodeWithTag("grid").performKeyInput { pressKey(Key.DirectionCenter) }
-        else tapTime(cursor, NOW + DAY)
+        else tapTime(cursor, NOW + DAY + HOUR_MS / 2)
+        try { compose.waitUntil(5000) { chosen?.title == "Tomorrow bulletin" } }
+        catch (e: ComposeTimeoutException) { throw AssertionError("hits=$hits view=${cursor.viewStart} at=${cursor.at} span=${cursor.span} density=${context.resources.displayMetrics.density}\n" + compose.onRoot().printToString(maxDepth = 50), e) }
         compose.runOnIdle { assertEquals("Tomorrow bulletin", chosen?.title); cursor.show(NOW, NOW, 3) }
         compose.onNodeWithText("Current bulletin").assertIsDisplayed()
     }
@@ -253,22 +258,37 @@ class EpgInteractionUiTest {
         }
     }
 
+    private fun bindingCandidateReady() {
+        compose.waitUntil(5000) { !compose.activity.window.decorView.hasWindowFocus() }
+        compose.waitUntil(5000) { runCatching { button(R.string.epg_binding_reset).assertIsEnabled() }.isSuccess }
+        compose.onNode(hasScrollAction()).performScrollToNode(hasText("Bulletin · bulletin"))
+        compose.onNodeWithText("Bulletin · bulletin").assertIsDisplayed()
+    }
+
     @Test fun manualBindingCancelLogoAndShiftSurviveRefresh() {
         var open by mutableStateOf(true)
         mount { if (open) EpgBindingDialog(repo, channel) { open = false } }
-        compose.waitUntil(5000) { compose.onAllNodesWithText("Bulletin · bulletin").fetchSemanticsNodes().isNotEmpty() }
+        bindingCandidateReady()
         button(R.string.epg_binding_apply).assertIsNotEnabled()
         activate(compose.onNodeWithText("Bulletin · bulletin"))
+        try { compose.waitUntil(5000) { runCatching { button(R.string.epg_binding_apply).assertIsEnabled() }.isSuccess } }
+        catch (e: ComposeTimeoutException) { throw AssertionError(compose.onAllNodes(isRoot(), useUnmergedTree = true).printToString(maxDepth = 50), e) }
         activate(button(R.string.epg_binding_close))
         compose.runOnIdle { assertFalse(open) }
+        compose.waitUntil(5000) { compose.activity.window.decorView.hasWindowFocus() }
         assertNull(io { UserStore(db).channelState(channel.key) }?.epg)
         compose.runOnIdle { open = true }
-        compose.waitUntil(5000) { compose.onAllNodesWithText("Bulletin · bulletin").fetchSemanticsNodes().isNotEmpty() }
+        bindingCandidateReady()
         activate(compose.onNodeWithText("Bulletin · bulletin"))
+        try { compose.waitUntil(5000) { runCatching { button(R.string.epg_binding_apply).assertIsEnabled() }.isSuccess } }
+        catch (e: ComposeTimeoutException) { throw AssertionError(compose.onAllNodes(isRoot(), useUnmergedTree = true).printToString(maxDepth = 50), e) }
         activate(compose.onNodeWithContentDescription(context.getString(R.string.epg_binding_logo)))
         activate(compose.onNodeWithText("+15"))
+        button(R.string.epg_binding_apply).assertIsEnabled()
         activate(button(R.string.epg_binding_apply))
-        compose.waitUntil(5000) { !open }
+        try { compose.waitUntil(5000) { !open } }
+        catch (e: ComposeTimeoutException) { throw AssertionError("requests=$requests responses=$responses errors=$serverErrors\n" + compose.onRoot(useUnmergedTree = true).printToString(maxDepth = 50), e) }
+        compose.waitUntil(5000) { compose.activity.window.decorView.hasWindowFocus() }
         val state = io { UserStore(db).channelState(channel.key) }!!
         assertEquals("bulletin", state.epg)
         assertEquals("$root/logo.png", state.logo)
@@ -279,7 +299,7 @@ class EpgInteractionUiTest {
         assertEquals(15, io { UserStore(db).channelState(channel.key) }!!.epgShift)
         assertEquals(programmes.first().start + 15 * 60_000, schedule(channel).first().start)
         compose.runOnIdle { open = true }
-        compose.waitUntil(5000) { compose.onAllNodesWithText("Bulletin · bulletin").fetchSemanticsNodes().isNotEmpty() }
+        bindingCandidateReady()
         activate(button(R.string.epg_binding_reset))
         compose.waitUntil(5000) { !open }
         assertNull(io { UserStore(db).channelState(channel.key) }?.epg)
@@ -302,9 +322,25 @@ class EpgInteractionUiTest {
             SemanticsMatcher.keyIsDefined(androidx.compose.ui.semantics.SemanticsActions.OnLongClick)
         fun select(ch: Channel, streamId: Int) {
             compose.waitUntil(5000) { compose.onAllNodes(row(ch)).fetchSemanticsNodes().isNotEmpty() }
-            val node = compose.onNode(row(ch)).performScrollTo()
+            val node = compose.onNode(row(ch))
+            if (!fixture.tv) node.performScrollTo()
             if (fixture.tv) {
-                node.performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.RequestFocus) { it() }
+                val channels = listOf(empty, failed, populated)
+                fun focusedIndex() = channels.indexOfFirst {
+                    compose.onAllNodes(row(it) and isFocused()).fetchSemanticsNodes().isNotEmpty()
+                }
+                compose.waitUntil(5000) { focusedIndex() >= 0 }
+                repeat(channels.size) {
+                    val at = focusedIndex()
+                    check(at >= 0) { "No channel has remote focus" }
+                    val target = channels.indexOf(ch)
+                    if (at != target) {
+                        InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(
+                            if (target > at) android.view.KeyEvent.KEYCODE_DPAD_DOWN else android.view.KeyEvent.KEYCODE_DPAD_UP,
+                        )
+                        compose.waitForIdle()
+                    }
+                }
                 node.assertIsFocused()
             } else node.performTouchInput { click() }
             compose.waitUntil(5000) {
@@ -339,7 +375,7 @@ class EpgInteractionUiTest {
     }
 
     private companion object {
-        const val NOW = 1_800_000_000_000L
+        val NOW = System.currentTimeMillis() / 60_000 * 60_000
         const val DAY = 24 * HOUR_MS
     }
 }

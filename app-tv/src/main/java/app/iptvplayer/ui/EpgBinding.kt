@@ -69,6 +69,7 @@ fun EpgBindingDialog(repo: Repository, channel: Channel, suggestions: List<Sugge
             finally { busy = false }
         }
     }
+    val canApply = ready && !busy && !saved && selected != null
     AlertDialog(
         onDismissRequest = { if (!busy) onClose() },
         properties = DialogProperties(dismissOnBackPress = !busy, dismissOnClickOutside = !busy),
@@ -99,7 +100,7 @@ fun EpgBindingDialog(repo: Repository, channel: Channel, suggestions: List<Sugge
                 }
             }
         },
-        confirmButton = { TextButton(onClick = { save() }, enabled = ready && !busy && !saved && selected != null) { Text(stringResource(R.string.epg_binding_apply)) } },
+        confirmButton = { TextButton(onClick = { save() }, enabled = canApply) { Text(stringResource(R.string.epg_binding_apply)) } },
         dismissButton = { TextButton(onClick = onClose, enabled = !busy) { Text(stringResource(R.string.epg_binding_close)) } },
     )
 }

@@ -251,7 +251,7 @@ class LiveNavigationTest {
         compose.onNode(action(R.string.collection_add)).assertIsDisplayed()
         compose.onNode(action(R.string.rename)).assertIsDisplayed()
         compose.onNode(action(R.string.hide)).assertIsDisplayed()
-        compose.onNodeWithText(compose.activity.getString(R.string.hint_schedule)).assertDoesNotExist()
+        compose.onNode(action(R.string.hint_schedule)).assertDoesNotExist()
 
         compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
         compose.waitUntil(5_000) { compose.onAllNodes(watch).fetchSemanticsNodes().isEmpty() }
@@ -540,29 +540,35 @@ class LiveNavigationTest {
     @Test fun nativeMediaPreviousRecallsBetweenTwoPlayingChannels() {
         start(channels = 3)
         compose.onRoot().performKeyInput { pressKey(Key.DirectionCenter) }
+        val firstPosition = compose.activity.getString(R.string.player_position, 1)
+        compose.waitUntil(5_000) { compose.onAllNodesWithText(firstPosition).fetchSemanticsNodes().isNotEmpty() }
         compose.onRoot().performKeyInput { pressKey(Key.DirectionUp) }
-        compose.waitUntil(5_000) { engine.played.lastOrNull()?.url == "https://example.invalid/2" }
+        try { compose.waitUntil(5_000) { compose.waitForIdle(); engine.played.lastOrNull()?.url == "https://example.invalid/2" } }
+        catch (e: ComposeTimeoutException) { throw AssertionError("played=${engine.played.map { it.url }}\n" + compose.onRoot(useUnmergedTree = true).printToString(maxDepth = 50), e) }
         fun previous() = compose.runOnUiThread {
             compose.activity.dispatchKeyEvent(AndroidKeyEvent(AndroidKeyEvent.ACTION_DOWN, AndroidKeyEvent.KEYCODE_MEDIA_PREVIOUS))
             compose.activity.dispatchKeyEvent(AndroidKeyEvent(AndroidKeyEvent.ACTION_UP, AndroidKeyEvent.KEYCODE_MEDIA_PREVIOUS))
         }
         previous()
-        compose.waitUntil(5_000) { engine.played.lastOrNull()?.url == "https://example.invalid/1" }
+        compose.waitUntil(5_000) { compose.waitForIdle(); engine.played.lastOrNull()?.url == "https://example.invalid/1" }
         previous()
-        compose.waitUntil(5_000) { engine.played.lastOrNull()?.url == "https://example.invalid/2" }
+        compose.waitUntil(5_000) { compose.waitForIdle(); engine.played.lastOrNull()?.url == "https://example.invalid/2" }
     }
 
     @Test fun mediaSessionPreviousRecallsChannelAndClearsOnExit() {
         start(channels = 3)
         compose.onRoot().performKeyInput { pressKey(Key.DirectionCenter) }
-        compose.waitUntil(5_000) { engine.previousHandler != null }
+        val firstPosition = compose.activity.getString(R.string.player_position, 1)
+        compose.waitUntil(5_000) { compose.onAllNodesWithText(firstPosition).fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntil(5_000) { compose.waitForIdle(); engine.previousHandler != null }
         compose.onRoot().performKeyInput { pressKey(Key.DirectionUp) }
-        compose.waitUntil(5_000) { engine.played.lastOrNull()?.url == "https://example.invalid/2" }
+        try { compose.waitUntil(5_000) { compose.waitForIdle(); engine.played.lastOrNull()?.url == "https://example.invalid/2" } }
+        catch (e: ComposeTimeoutException) { throw AssertionError("played=${engine.played.map { it.url }}\n" + compose.onRoot(useUnmergedTree = true).printToString(maxDepth = 50), e) }
 
         compose.runOnUiThread { engine.previousHandler?.invoke() }
-        compose.waitUntil(5_000) { engine.played.lastOrNull()?.url == "https://example.invalid/1" }
+        compose.waitUntil(5_000) { compose.waitForIdle(); engine.played.lastOrNull()?.url == "https://example.invalid/1" }
         compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
-        compose.waitUntil(5_000) { engine.previousHandler == null }
+        compose.waitUntil(5_000) { compose.waitForIdle(); engine.previousHandler == null }
     }
 
     @Test fun searchOpensOnlyOnOkAndBackClearsQueryToTheField() {

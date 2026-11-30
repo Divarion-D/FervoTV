@@ -125,6 +125,8 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlin.coroutines.cancellation.CancellationException
 
 /** Where the remote's focus is: decides Back, the key hints and where ▶ from the rail goes back to. */
@@ -184,6 +186,7 @@ fun LiveScreen(
 ) {
     fun currentTime() = repo.clock?.value ?: System.currentTimeMillis()
     val ctx = LocalContext.current
+    val backDispatcher = androidx.activity.compose.LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
     val tv = remember { ctx.isTv() }
     val conf = LocalConfiguration.current
     // Wide layout: TV, and any screen from 600 dp held in landscape (tablet, phone on its side); a phone in landscape
@@ -248,7 +251,7 @@ fun LiveScreen(
     val catState = rememberLazyListState()
     var returnKey by rememberSaveable { mutableStateOf<String?>(null) } // the channel to put the focus back on
     var listTarget by rememberSaveable { mutableIntStateOf(0) } // the row the list's focus requester sits on
-    var refocus by remember { mutableStateOf(true) } // on start, after the player and after Настройки
+    var refocus by rememberSaveable { mutableStateOf(true) } // on start, after the player and after Настройки
     val listFocus = remember { FocusRequester() }
     val catFocus = remember { FocusRequester() }
     var catTarget by remember { mutableIntStateOf(0) }
@@ -436,19 +439,19 @@ fun LiveScreen(
     }
 
     // --- Moving the focus from code ---
-    suspend fun focusRow(index: Int, wanted: () -> Boolean = { true }) {
+    suspend fun focusRow(index: Int, wanted: () -> Boolean = { true }) = withContext(Dispatchers.Main.immediate) {
         val generation = inputGeneration[0]
         val request = ++focusGeneration
         val i = index.coerceIn(0, (items.itemCount - 1).coerceAtLeast(0))
         val rowId = items.itemSnapshotList.getOrNull(i)?.channel?.id
         val stillWanted = {
-            wanted() && reorder == null && !management && generation == inputGeneration[0] && request == focusGeneration && i < items.itemCount &&
+            wanted() && !fullscreen && sheet == null && dialog == null && bindingChannel == null && reorder == null && !management && generation == inputGeneration[0] && request == focusGeneration && i < items.itemCount &&
                 (rowId == null || items.itemSnapshotList.getOrNull(i)?.channel?.id == rowId)
         }
-        if (!stillWanted()) return
+        if (!stillWanted()) return@withContext
         // A database lookup can resume off-thread in tests; remeasure the list on its next UI frame.
         withFrameNanos {}
-        if (!stillWanted()) return
+        if (!stillWanted()) return@withContext
         listTarget = i
         if (guideNow) {
             cursor.row = i
@@ -456,28 +459,28 @@ fun LiveScreen(
                 withFrameNanos {}
                 runCatching { gridFocus.requestFocus() }
             }
-            return
+            return@withContext
         }
         if (tilesNow) gridState.scrollToItem(i) else listState.scrollToItem(i, -listCenterOffset)
         if (tv) {
             items[i]
             snapshotFlow { !stillWanted() || items.itemSnapshotList.getOrNull(i) != null }.first { it }
-            if (!stillWanted()) return
+            if (!stillWanted()) return@withContext
             // Older TV devices can compose the first lazy row a frame later than the scroll request.
             repeat(2) {
                 withFrameNanos {}
-                if (!stillWanted()) return
+                if (!stillWanted()) return@withContext
                 runCatching { listFocus.requestFocus() }
             }
             delay(120)
-            if (!stillWanted()) return
+            if (!stillWanted()) return@withContext
             runCatching { listFocus.requestFocus() }
         }
         if (!tilesNow) listState.scrollToItem(i, -listCenterOffset)
     }
 
-    LaunchedEffect(selected?.channel?.key, fullscreen, guideNow, tilesNow, listCenterOffset, area) {
-        if (tv && !fullscreen && !guideNow && !tilesNow && selected != null && area == Area.List) focusRow(focusedRow[0])
+    LaunchedEffect(selected?.channel?.key, fullscreen, guideNow, tilesNow, listCenterOffset, area, refocus) {
+        if (!refocus && tv && !fullscreen && !guideNow && !tilesNow && selected != null && area == Area.List) focusRow(focusedRow[0]) { area == Area.List }
     }
 
     // Replacing database rows can move focus to the rail before the refreshed page is composed.
@@ -507,23 +510,26 @@ fun LiveScreen(
         }
     }
 
-    var enteredList by remember { mutableStateOf(false) }
-    LaunchedEffect(items.itemCount) {
-        if (enteredList || !tv || items.itemCount == 0) return@LaunchedEffect
-        enteredList = true
-        focusRow(returnKey?.let { repo.indexOf(currentFilter, it) } ?: listTarget)
+    LaunchedEffect(Unit) {
+        if (tv) refocus = true
     }
 
     fun focusCategory(index: Int) {
-        scope.launch {
-            catTarget = index.coerceIn(0, (groups.size - 1).coerceAtLeast(0))
+        val generation = inputGeneration[0]
+        val request = ++focusGeneration
+        scope.launch(Dispatchers.Main.immediate) {
+            area = Area.Categories
+            catTarget = index.coerceIn(0, (currentGroups.size - 1).coerceAtLeast(0))
             catState.scrollToItem(catTarget)
-            withFrameNanos {}
-            if (reorder == null && !management) runCatching { catFocus.requestFocus() }
+            repeat(2) {
+                withFrameNanos {}
+                if (generation != inputGeneration[0] || request != focusGeneration || fullscreen || sheet != null || dialog != null || bindingChannel != null || reorder != null || management) return@launch
+                runCatching { catFocus.requestFocus() }
+            }
         }
     }
 
-    fun focusSelectedCategory() = focusCategory(groups.indexOfFirst { it.group == group }.coerceAtLeast(0))
+    fun focusSelectedCategory() = focusCategory(currentGroups.indexOfFirst { it.group == group }.coerceAtLeast(0))
 
     fun enterSchedule() {
         if (scheduleFor(selected?.channel?.key).isEmpty()) return
@@ -1065,14 +1071,14 @@ fun LiveScreen(
 
     fun categoryKeys(a: Action, long: Boolean): Boolean {
         val i = focusedCat[0]
-        val g = groups.getOrNull(i)
+        val g = currentGroups.getOrNull(i)
         return when (a) {
             Action.Ok, Action.Menu -> {
                 if (g != null) { if (long || a == Action.Menu) groupMenu(g) else group = g.group }
                 true
             }
             // CH± only move the focus here; OK opens (LIVE-021).
-            Action.ChannelUp, Action.ChannelDown -> { focusCategory(page(a == Action.ChannelDown, long, i, groups.size, 1)); true }
+            Action.ChannelUp, Action.ChannelDown -> { focusCategory(page(a == Action.ChannelDown, long, i, currentGroups.size, 1)); true }
             Action.Right -> { scope.launch { focusRow(focusedRow[0]) }; true }
             else -> false
         }
@@ -1179,7 +1185,10 @@ fun LiveScreen(
                 var rowFocused by remember { mutableStateOf(false) }
                 val onFocus = {
                     focusedRow[0] = i
-                    if (item != null) selected = item
+                    if (item != null) {
+                        selected = item
+                        returnKey = item.channel.key
+                    }
                 }
                 LaunchedEffect(item, rowFocused) {
                     if (rowFocused && item != null) onFocus()
@@ -1333,7 +1342,8 @@ fun LiveScreen(
                         Column(Modifier.width(if (compact) 240.dp else 272.dp).fillMaxHeight()) {
                             if (!fullscreen) VideoWindow(
                                 preview, playingKey != null && playingKey == preview?.channel?.key, player, !online,
-                                if (!settings.preview) stringResource(R.string.preview_off) else null, Modifier, ::openPreviewFull,
+                                if (!settings.preview) stringResource(R.string.preview_off) else null,
+                                if (conf.screenHeightDp < 480) Modifier.height(72.dp) else Modifier, ::openPreviewFull,
                             )
                             Spacer(Modifier.height(12.dp))
                             val item = selected ?: preview
@@ -1451,7 +1461,11 @@ fun LiveScreen(
     Box(Modifier.fillMaxSize()
         .onPreviewKeyEvent { event ->
             if (event.type == KeyEventType.KeyDown) inputGeneration[0]++
-            false
+            // Focusable Compose children otherwise consume TV Back before BackHandler sees it.
+            if (tv && event.nativeKeyEvent.keyCode == android.view.KeyEvent.KEYCODE_BACK && backDispatcher != null) {
+                if (event.type == KeyEventType.KeyUp) backDispatcher.onBackPressed()
+                true
+            } else false
         }
         .pointerInput(Unit) {
             awaitEachGesture {

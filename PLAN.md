@@ -52,6 +52,12 @@ files: [core/src/main/java/app/iptvplayer/core/epg/**, core/src/main/java/app/ip
   from: agent
   tech: шаг 2 после F12; main 6bba669 интегрирована только в epic; compile core/app/uiTest/AndroidTest успешна; 2 core + 6 UI + Settings route + строгий Activity/Day/Now clock = 10 принятых host-методов; последний run-2ai7w2d2 exit0, cleanup чистый. docs/F10_MAIN_CLOCK.md сохраняет также все FAIL и единичный Compose-сбой. Device 7/20 остаётся FAIL; F15 первым, F16 ждёт телефон; ADB/acceptance не запускались
 
+- [x] Исправить подтверждённые ошибки телефонной матрицы {#experience-f10-device-fixes}
+  by: codex
+  from: agent
+  tech: 11 FAIL на26c4571; сохранить смысл assertions и пользовательские маршруты, исправлять причины в production/fixtures по evidence, проверять только затронутые методы последовательно под locks; без commit/push/приёмочных гейтов
+  tech: 2026-11-30: общая матрица cycle-22-final-matrix:20/20 PASS (phone10, phone-forced-tv10),0 skipped/infra; source/APK hashes, locks, forcedTv, исходные sleep/rotation/stay-on/reverse проверены. Landscape только у тестовой Activity. История19/1 и остановки15/20 из-за старого rotation fixture сохранена; исходные настройки восстановлены. Host8/8 PASS (run-iosbyy02), обе подписи и исходный keystore проверены. Device runtime/fixture/APK после20/20 неизменны; позже исправлен только host-тест (ожидания UI/main-loop и селектор меню). Итог в .task/F10-DEVICE-CHECK.md, JSON/JUnit/патчи/логи сохранены. Commit/push/гейтов нет.
+
 - [x] Выполнить телефонную матрицу W3 и сохранить ошибки по каждому методу {#experience-f10-phone-matrix-20261129}
   by: codex
   from: agent
@@ -61,10 +67,11 @@ files: [core/src/main/java/app/iptvplayer/core/epg/**, core/src/main/java/app/ip
   by: codex
   from: roadmap
   tech: FERVOTV-15; только NavigationUiTest, LiveGuideUiTest, LiveRefreshUiTest; native touch и phone-forced-tv отдельно
-- [!] Подтвердить новые маршруты ограниченными запусками на телефоне {#experience-f15-checks}
+- [x] Подтвердить новые маршруты ограниченными запусками на телефоне {#experience-f15-checks}
   by: codex
   from: roadmap
-  tech: FERVOTV-10@2a95853: device выполнены 5 методов × 2 режима; phone PASS4/FAIL1, forced-TV PASS0/FAIL5. Refresh phone: Updated 40 не виден после refresh (строка180); forced-TV: ожидание focus. Приёмка FAIL; .task/F10-DEVICE-CHECK.md.
+  tech: 2026-11-30: на рабочем дереве epic26c4571 с исправлениями все5 методов в phone и phone-forced-tv PASS (10/10); единая матрица cycle-22-final-matrix и финальная сверка cleanup/settings чистые. Это device-проверка; конвейерные гейты не запускались.
+  tech: История FERVOTV-10@2a95853: device выполнены 5 методов × 2 режима; phone PASS4/FAIL1, forced-TV PASS0/FAIL5. Refresh phone: Updated 40 не виден после refresh (строка180); forced-TV: ожидание focus. Приёмка FAIL; .task/F10-DEVICE-CHECK.md.
   tech: Исторический снимок владельца до передачи базы: 2026-11-29 USB ADB доступен (get-state=device); новый блокер — чистая обновлённая база F10 ещё не передана, база F15 2a95853, F10 HEAD af3452f после F12; [отчёт F15](.task/REPORT.md). Исторически: FERVOTV-15 rework: A1 UI refresh через Settings вместо прямого repo.load; compileUiTestAndroidTestKotlin PASS exit0/201.144s, run-c8efgkv4; A1 снято повторным ревью; A2 phone/forced-TV BLOCKED (ADB devices повторно пуст); runner cleanup чистый; .task/REPORT.md и HUMAN.md
 
 - [x] Route home, live TV, guide, VOD, search, favorites and history in one shell {#experience-route-sections}
@@ -172,10 +179,11 @@ files: [core/src/main/java/app/iptvplayer/core/epg/**, core/src/main/java/app/ip
   from: roadmap
   tech: EpgInteractionUiTest.kt; 5 методов: контролируемое время, сетка, binding/logo/shift, short EPG и подсказки LiveScreen; compileUiTestAndroidTestKotlin PASS, exit 0, 253.905 с, cleanup чистый; выполненных тестов 0, устройство отсутствует
 
-- [!] Подтвердить EPG на телефоне в touch и forced-TV {#experience-epg-interaction-phone}
+- [x] Подтвердить EPG на телефоне в touch и forced-TV {#experience-epg-interaction-phone}
   by: codex
   from: roadmap
-  tech: FERVOTV-10@2a95853: 5 методов × 2 режима выполнены; phone PASS2/FAIL3, forced-TV PASS1/FAIL4. Ошибки grid/day, scroll, focus/visibility и No compose hierarchies; cleanup чистый. ADB-блокер снят, device acceptance FAIL; .task/F10-DEVICE-CHECK.md.
+  tech: 2026-11-30: на рабочем дереве epic26c4571 с исправлениями все5 методов в phone и phone-forced-tv PASS (10/10); единая матрица cycle-22-final-matrix и финальная сверка cleanup/settings чистые. Это device-проверка; конвейерные гейты не запускались.
+  tech: История FERVOTV-10@2a95853: 5 методов × 2 режима выполнены; phone PASS2/FAIL3, forced-TV PASS1/FAIL4. Ошибки grid/day, scroll, focus/visibility и No compose hierarchies; cleanup чистый. ADB-блокер снят, device acceptance FAIL; .task/F10-DEVICE-CHECK.md.
   tech: Исторический снимок владельца до передачи базы: 2026-11-29: USB device доступен; REWORK требует передачи исправленной базы F10 и освобождения телефона F15. feature/FERVOTV-16 остаётся на 2a95853, epic на af3452f; передача не зафиксирована. В этом ходе тестов 0; .task/HUMAN.md и REPORT.md.
 
 - [x] Проверить short EPG через выбор канала в эфире {#experience-short-epg-screen}
@@ -432,6 +440,16 @@ files: [PLAN.md, AGENTS.md, CLAUDE.md, README.md, docs/**, .task/HUMAN.md, .task
   tech: merge8951731 (F16@6759bc2), merge990149b (F15@f450813), оба --no-ff; объединены PLAN и отчёты, кодовых конфликтов нет; ancestry/содержимое тестов/сохранность записей/маркеры/diff PASS; новые тесты не запускались
 
 ## decisions
+
+- 2026-11-30: По прямому назначению пользователя сохранить проверенные device-исправления локальным коммитом. Исходные dirty-записи PLAN от предыдущей проверки остаются вне коммита; .task/.gradle отчёты и логи сохраняются локально. Push и конвейерные гейты не запускать.
+
+- 2026-11-30: Итог device-доработки: глобальный UiAutomation rotation freeze исключён из fixture после измеренных ошибок восстановления; landscape запрашивает только тестовая Activity. Финальные20 device и8 host PASS; исходные FAIL/infra сохранены, данные основного приложения не тронуты. Product/AndroidTest источники после device-матрицы не менялись; host-only ожидания main-loop проверены отдельным чистым запуском.
+
+- 2026-11-29: Новый device-loop дошёл до настоящих UI-ошибок после repo IO: Toast и ExoPlayer вызываются с DefaultDispatcher-worker. Исправить MainActivity.refresh и PlayerScreen границей Dispatchers.Main.immediate. Для тестов сохранить один ряд допуска, измеряя реальный шаг соседних строк; TV rail проверять по устойчивому accessible label, двигаться к скрытым пунктам настоящими клавишами. Binding/дневной touch диагностировать через состояние диалога/события, не менять ожидание результата.
+
+- 2026-11-29: Диагностика physical forced-TV дала нулевую ширину канала в портретном TV-layout. Стенд phone-forced-tv будет явно горизонтальным через UiAutomation rotation с UNFREEZE после Activity; phone не вращать. Refresh проверять по unclipped геометрии полной строки, сохраняя допустимое смещение не более одной строки; проверка факта обновления/503/фокуса остаётся. Системную шторку закрывать и подтверждать Awake до instrumentation.
+
+- 2026-11-29: Пользователь назначил исправить11 device FAIL. Разрешены минимальные изменения LiveScreen (восстановление viewport/focus) и существующих instrumentation helper/fixtures (touch/remote mode, scroll и геометрия), без ослабления проверок и подмены экранного refresh прямым API. Espresso callback-сбой исследуется по первому InterruptedException, сетевой onlineFlow без evidence не менять. Исходный dirty PLAN/отчёт архивированы; одна общая последовательная проверка, без параллельных агентов/ADB, commit/push и конвейерных гейтов.
 
 - 2026-11-29: FERVOTV-16 сохраняет очередь REWORK: до явной передачи исправленной базы F10 и устройства F15 не менять EpgInteractionUiTest, не сливать промежуточную epic и не запускать Gradle/instrumentation. По текущему запросу пользователя публикуется только отчёт блокера, статус In Review; приёмка не пройдена.
 

@@ -2,6 +2,7 @@ package app.iptvplayer.ui
 
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.selected
 import android.view.TextureView
 import androidx.activity.compose.BackHandler
 import androidx.annotation.DrawableRes
@@ -183,6 +184,7 @@ private fun RailItem(e: RailEntry, expanded: Boolean, up: FocusRequester?, down:
             }
             .emberBar(e.current, Ext.now, 24.dp, x = (-12).dp)
             .background(if (focused) Ext.focus else Color.Transparent, CircleShape)
+            .semantics { selected = e.current }
             .focusRequester(e.focus)
             .clickable(interaction, indication = null, onClick = e.onClick)
             .padding(horizontal = 16.dp),
