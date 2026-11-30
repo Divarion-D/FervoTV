@@ -2,10 +2,15 @@
 
 ## Import provider catalogs {#ingestion}
 
+- [x] Завершать импорт и отмену без зависшего состояния {#ingestion-background-state}
+  by: codex
+  from: agent
+
+
 tech: `Repository.kt` coordinates the M3U and Xtream implementations under `core/source` and the shared HTTP client under `core/net`.
 needs: [persistence]
 links: [experience, playback, media-lab]
-files: [core/src/main/java/app/iptvplayer/core/Repository.kt, core/src/main/java/app/iptvplayer/core/source/**, core/src/main/java/app/iptvplayer/core/net/**, core/src/test/java/app/iptvplayer/core/source/**, core/src/test/java/app/iptvplayer/core/net/**]
+files: [core/src/main/java/app/iptvplayer/core/Repository.kt, core/src/main/java/app/iptvplayer/core/source/**, core/src/main/java/app/iptvplayer/core/net/**, core/src/test/java/app/iptvplayer/core/source/**, core/src/test/java/app/iptvplayer/core/net/**, core/src/test/java/app/iptvplayer/core/model/PlaylistRefreshTest.kt]
 
 - [x] Parse live and VOD entries from M3U and Xtream providers {#ingestion-parse-providers}
   tech: `core/src/main/java/app/iptvplayer/core/source/m3u/M3uParser.kt`; `core/src/main/java/app/iptvplayer/core/source/xtream/Xtream.kt`; `core/src/main/java/app/iptvplayer/core/source/xtream/XtreamLibrary.kt`
@@ -40,6 +45,17 @@ files: [core/src/main/java/app/iptvplayer/core/db/**, core/src/main/java/app/ipt
   tech: Repository.setHiddenRange/PlaylistStore.keysBetween; фильтр, порядок, occurrence; SQL-запись по 500 ключей внутри общей транзакции; прежние 2 core-теста PASS, новая регрессия 1001 ключа/отката не запущена по назначению 16:54
 
 ## Navigate live, guide and library content {#experience}
+
+- [x] Показывать счётчик импорта и возобновлять обновление после offline {#experience-background-status}
+  by: codex
+  from: agent
+- [x] Проверить фоновые состояния ограниченными host-тестами {#experience-background-checks}
+  by: codex
+  from: agent
+  tech: FERVOTV-31: compile core/app-tv и 5/5 targeted host tests PASS; run-mq0ofwvy, exit0, 291.417s, cleanup чистый; без APK/ADB/TV
+  tech: Rework: run-bx6wmb49 exit124/30.071s на общем host-lock до Gradle; 0 тестов, compile не запускалась, cleanup чистый; нужен назначенный арбитром повтор из HUMAN.md
+  tech: Назначенный арбитром run-ofoh27ee: compile core/app-tv и 7/7 targeted host PASS, exit0/276.717s, cleanup чистый; host-поручения HUMAN закрыты, PAT остаётся владельцу
+
 
 tech: the adaptive Compose shell in `app-tv` consumes home, search, guide and logo projections from `core`.
 needs: [ingestion, persistence]
@@ -356,6 +372,10 @@ files: [tools/media-fixtures.py, tools/media-fixtures.sh, tools/media-test-serve
 
 ## Keep the repository map auditable {#knowledge}
 
+- [x] Сохранить поручение отозвать раскрытый ключ до подтверждения владельца {#knowledge-f31-pat-handoff}
+  by: codex
+  from: agent
+
 kind: knowledge
 tech: component boundaries and status rules are defined in `AGENTS.md` and `CLAUDE.md`; supporting specifications and acceptance records live under `docs`.
 links: [delivery, experience, playback]
@@ -471,6 +491,16 @@ files: [PLAN.md, AGENTS.md, CLAUDE.md, README.md, docs/**, .task/HUMAN.md, .task
 - 2026-11-30: FERVOTV-19 rework проверяет чтение справки PLAYER до нижней границы настоящими D-pad событиями; прежние передачи HUMAN восстанавливаются из базы без объявления их закрытыми.
 
 - 2026-11-30: FERVOTV-19 добавляет справочную строку в существующие группы и прокручиваемое пояснение через штатный AlertDialog; рекомендуемые значения читаются из Settings(), справка не вызывает onChange.
+
+- 2026-11-30: Explicit arbitration authorizes one bounded host run for FERVOTV-31 after the prior lock timeout. Close only the host-run handoff on success; keep PAT revocation pending owner confirmation.
+
+- 2026-11-30: Latest FERVOTV-31 review reports no new product defects; PAT revocation remains with the GitHub owner, and the blocked host run requires arbitration. Historical F10 dismissals do not close these actions.
+
+- 2026-11-30: FERVOTV-31 re-review restores the unresolved PAT revocation action in HUMAN.md; retain it until the GitHub owner confirms revocation. No product changes or automatic repeat of the blocked host run.
+
+- 2026-11-30: Rework FERVOTV-31 fixes HTTP cancellation through Http.kt and Xtream helpers as required by both reviews; propagate an optional Job only for library imports. Serialize shell refreshes instead of dropping a new source, discard obsolete results. Offline uses a neutral message for manual and scheduled modes.
+
+- 2026-11-30: FERVOTV-31 reuses LibraryState counts with indeterminate progress because streaming producers have no total; shell owns presentation and offline scheduling, without changing sibling screens.
 
 - 2026-11-30: По прямому назначению пользователя сохранить проверенные device-исправления локальным коммитом. Исходные dirty-записи PLAN от предыдущей проверки остаются вне коммита; .task/.gradle отчёты и логи сохраняются локально. Push и конвейерные гейты не запускать.
 

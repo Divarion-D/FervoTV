@@ -17,6 +17,7 @@ import app.iptvplayer.core.net.httpStream
 import org.json.JSONArray
 import org.json.JSONObject
 import java.net.URLEncoder
+import kotlinx.coroutines.Job
 
 /**
  * Live categories (in provider order, via [onCategory]) and channels (via [onChannel], one at a time).
@@ -56,10 +57,11 @@ fun checkXtream(s: Source.Xtream) {
 
 internal fun api(s: Source.Xtream) = "${s.server.trimEnd('/')}/player_api.php?username=${enc(s.user)}&password=${enc(s.pass)}"
 
-internal fun get(s: Source.Xtream, url: String): String = httpGet(url, s.userAgent ?: Defaults.USER_AGENT, s.referer)
+internal fun get(s: Source.Xtream, url: String, cancellation: Job? = null): String =
+    httpGet(url, s.userAgent ?: Defaults.USER_AGENT, s.referer, cancellation)
 
-internal fun <T> stream(s: Source.Xtream, url: String, read: (java.io.InputStream) -> T): T =
-    httpStream(url, s.userAgent ?: Defaults.USER_AGENT, s.referer, read)
+internal fun <T> stream(s: Source.Xtream, url: String, cancellation: Job? = null, read: (java.io.InputStream) -> T): T =
+    httpStream(url, s.userAgent ?: Defaults.USER_AGENT, s.referer, cancellation, read)
 
 /** The account's full guide (EPG-002): connected as an ordinary XMLTV source. */
 fun xtreamXmltvUrl(s: Source.Xtream) = "${s.server.trimEnd('/')}/xmltv.php?username=${enc(s.user)}&password=${enc(s.pass)}"

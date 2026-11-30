@@ -1,0 +1,4 @@
+<resources>
+    <string name="background_import_count">Library import: %1$d processed. Total unknown</string>
+    <string name="background_offline">Offline. Check your connection.</string>
+</resources>
