@@ -1,9 +1,3 @@
-# Архив передач до разбора HUMAN F17
-
-Источник: `.task/HUMAN.md` из `5728f0761470692823d82d66ec81fe8b81ab26e8`. Ниже точный исходный текст; его заголовки и поручения являются историческими снимками, а не текущим списком F17. Текущие действия — в HUMAN.md; PAT централизован в F31-CHECK.md. Исходные evidence и формулировки сохранены без переоценки.
-
----
-
 ## FERVOTV-19: текущая передача
 
 - Арбитру: выделить свободное окно host-lock и выполнить `:app-tv:compileDebugKotlin` и `:app-tv:testDebugUnitTest --tests app.iptvplayer.SettingHelpUiTest` через bounded runner, deadline 720 с. Rework: production-компиляция PASS до последнего исправления прокрутки; 3/5 теста PASS, 2/5 FAIL на начальном фокусе из-за UiModeManager fixture. Fixture исправлен, затем run-g_so7d9m завершился exit 124 при ожидании lock за 30.053 с, Gradle не запускался; дальнейшие прогоны запрещены TASK.md. После этого добавлен D-pad scroll handler по анализу установленного ScrollableNode (обрабатывает только PageUp/PageDown). Нужно подтвердить финальную компиляцию и 5 тестов, включая RU/EN прокрутку до конца, обратную прокрутку, Back и отсутствие записи настроек. Evidence: `/mnt/FILES/Programming/Video-and-Downloaders/IPTV_PLAYER-TASKS/FERVOTV-19/.gradle/scoped-check/run-g_so7d9m/result.json`; подробности в `.task/REPORT.md`. Не останавливать чужой процесс, использующий lock.

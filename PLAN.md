@@ -452,10 +452,38 @@ files: [settings.gradle.kts, build.gradle.kts, core/build.gradle.kts, app-tv/bui
 
 ## Exercise media compatibility locally {#media-lab}
 
+- [x] Измерять первый экран до проверки меню передачи {#media-lab-f21-screen-timing}
+  by: codex
+  from: agent
+  tech: REWORK P2/A2 выполнен: таймер до assertIsDisplayed; название передачи и кадры после него. Compile нового изменения BLOCKED до host-окна после F20; прежний PASS не переносится, новых процессов нет
+
+
+- [x] Показать импортированную передачу в телегиде {#media-lab-f21-guide-rework}
+  by: codex
+  from: agent
+  tech: REWORK P2/A1; guide=true, видимое Show N, phone canvas через меню без playback. Fixtures3/3 PASS run-tjz8gm_x; compile PASS run-hqj28zn3 exit0/168.5с, cleanup чистый; device не назначен
+
+
+- [x] Показать импортированную программу и измерить кадры экрана {#media-lab-f21-xmltv-rework}
+  by: codex
+  from: agent
+  tech: REWORK P2/A1; unpacked(), LiveScreen после XMLTV, видимая строка + post_import_screen_frames>0 до PASS. Scoped host run-8gskb3aq exit124/30.056с на lock до Python/Gradle;0 tests, cleanup чистый, повторов нет
+
+
+- [x] Генерировать каталоги потоком и измерять их с жёстким бюджетом {#media-lab-catalog-budget}
+  by: codex
+  from: roadmap
+  tech: FERVOTV-21; streaming M3U/gzip XMLTV, small fixture tests, isolated on-disk DB + production LibraryScreen; RAM/storage/byte/time/DB guards, search <200ms, frame <=100ms; device not run
+- [!] Подтвердить телефонные метрики больших каталогов {#media-lab-catalog-checks}
+  by: codex
+  from: roadmap
+  tech: Host закрыт назначенным REWORK:3/3 fixtures PASS, scoped compile PASS exit0/168.5с; cleanup чистый. Исторические lock-timeout сохранены в .task/F21-CHECK.md. Device BLOCKED: очередь serial-lock F20 → F21, только явная передача свободного телефона; подключение через F20, без дублей. Нужен600с/input контракт, см.HUMAN.md
+
+
 tech: Python tools generate finite fixtures and launch on-demand FFmpeg processes for continuous HTTP streams with byte-range support.
 needs: [delivery]
 links: [ingestion, playback]
-files: [tools/media-fixtures.py, tools/media-fixtures.sh, tools/media-test-server.py, tools/tests/test_media_fixtures.py, tools/tests/test_media_server.py]
+files: [tools/catalog-fixtures.py, tools/tests/test_catalog_fixtures.py, tools/media-fixtures.py, tools/media-fixtures.sh, tools/media-test-server.py, tools/tests/test_media_fixtures.py, tools/tests/test_media_server.py]
 
 - [x] Generate and probe representative finite containers, manifests, tracks and subtitles {#media-lab-fixtures}
   tech: `tools/media-fixtures.py`; `tools/tests/test_media_fixtures.py`
@@ -468,6 +496,22 @@ files: [tools/media-fixtures.py, tools/media-fixtures.sh, tools/media-test-serve
   by: codex
   from: agent
 
+- [x] Передать завершённое host-окно F21 задаче F20 {#knowledge-f21-host-handoff}
+  by: codex
+  from: agent
+
+
+- [x] Закрепить очередь передачи телефона от F20 к F21 {#knowledge-f21-device-handoff}
+  by: codex
+  from: agent
+
+
+- [x] Отделить текущие блокеры F21 от унаследованных поручений {#knowledge-f21-handoff}
+  by: codex
+  from: agent
+  tech: сохранить исходный HUMAN из базы5728f07 отдельным архивом; старые проверки не запускать, PAT остаётся в F31
+
+
 - [x] Сохранить поручение отозвать раскрытый ключ до подтверждения владельца {#knowledge-f31-pat-handoff}
   by: codex
   from: agent
@@ -475,7 +519,8 @@ files: [tools/media-fixtures.py, tools/media-fixtures.sh, tools/media-test-serve
 kind: knowledge
 tech: component boundaries and status rules are defined in `AGENTS.md` and `CLAUDE.md`; supporting specifications and acceptance records live under `docs`.
 links: [delivery, experience, playback]
-files: [PLAN.md, AGENTS.md, CLAUDE.md, README.md, docs/**, .task/HUMAN.md, .task/REPORT.md, .task/F17-HUMAN-HISTORY.md, .task/F19-CHECK.md, .task/F31-CHECK.md, .task/HUMAN-ARCHIVE.md, .task/F20-PHONE-CHECK.md, .task/F20-PHONE-RESULTS.jsonl]
+files: [PLAN.md, AGENTS.md, CLAUDE.md, README.md, docs/**, .task/HUMAN.md, .task/REPORT.md, .task/F17-HUMAN-HISTORY.md, .task/F19-CHECK.md, .task/F31-CHECK.md, .task/HUMAN-ARCHIVE.md, .task/F20-PHONE-CHECK.md, .task/F20-PHONE-RESULTS.jsonl, .task/F21-CHECK.md, .task/F21-INHERITED-HUMAN.md]
+
 
 
 - [x] Отделить текущие остатки F17 от истории передач F10 {#knowledge-f17-human-triage}
@@ -799,3 +844,17 @@ files: [PLAN.md, AGENTS.md, CLAUDE.md, README.md, docs/**, .task/HUMAN.md, .task
 - FERVOTV-20 device: focus-wait исправил forced-TV URI и history/favorite menu; поиск должен открывать TV SearchField pill и завершать ввод IME Search до проверки Back. Изменяются только search/hidden сценарии, остальные уже пройденные ветки не повторяются.
 
 - FERVOTV-20 background: реальный moveTaskToBack достиг pause, но возврат через Instrumentation.startActivitySync уничтожил ActivityScenario Activity (NPE, run-iwl4w827). Возвращать task обычным startActivity с копией исходного intent и REORDER_TO_FRONT/SINGLE_TOP, без создания новой Activity; сохранить assertSame.
+
+- FERVOTV-21: целевой EPG — 300 000 000 байт распакованного XML по EPG-003 (12-epg.md); противоречие с 90-roadmap.md сохраняем в отчёте. Каждая ступень запускается отдельно, следующая требует PASS предыдущей; вход/БД/время/RAM/storage ограничены. Production и общий runner не меняются.
+
+- FERVOTV-21, уточнение арбитра: HUMAN содержит только текущие блокеры F21; унаследованные поручения сохраняются побайтно в .task/F21-INHERITED-HUMAN.md и не назначаются повторно. Отзыв PAT остаётся открытым в F31. Новые проверки после timeout не назначены; решение о XML300МБ уже принято по EPG-003 и само по себе не блокирует F21.
+
+- FERVOTV-21 REWORK: XMLTV содержит live-каналы, поэтому после импорта показываем LiveScreen с отключённым preview; VOD-ступени сохраняют LibraryScreen. PASS требует кадров после появления реального экрана, gzip проходит через общий unpacked(); ресурсные пороги и isolation не меняются.
+
+- FERVOTV-21 второй REWORK: XMLTV открывает guide=true; в phone portrait canvas проверяем через длинное нажатие на ячейку передачи и название её меню, в forced-TV — название в GuideDetails. Глобальная ориентация и production не меняются; назначение арбитра разрешает host-проход только после свободного nonblocking preflight.
+
+- FERVOTV-21, назначение арбитра: SDK adb devices -l пуст по проверке арбитра; подключение уже передано владельцу через F20. Не дублировать запрос; serial-lock порядок F20 → F21, нагрузка F21 только после явной передачи свободного телефона. Host закрыт ранее и не повторяется.
+
+- FERVOTV-21, передача host-окна: завершённый run-hqj28zn3 exit0/168.5с с чистым cleanup освобождает host-lock штатным выходом runner; новых нагрузок F21 не запускать. Следующее окно — один compileUiTestAndroidTestKotlin финального HEAD F20; чужие процессы не трогать. Device остаётся F20 → F21.
+
+- FERVOTV-21 REWORK P2/A2: first_screen_ms заканчивается на видимой строке первого экрана. Долгое нажатие, название передачи и ожидание frame callback остаются обязательными проверками после замера. Новая host-нагрузка не назначается до передачи окна обратно от F20; прежний compile PASS не переносить на изменённый HEAD.

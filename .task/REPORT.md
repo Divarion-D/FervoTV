@@ -20,6 +20,26 @@ P2/A2: ожидание URI import дополнено settings/source/passwordMi
 
 13 device-методов подготовлены; compile BLOCKED на host-lock (exit124,30.035s,0 tests, cleanup чистый), ADB пуст. Phone touch/forced-TV не приняты. Подробности и команды: `.task/F20-CHECK.md`.
 
+# FERVOTV-21: результат
+
+Текущий третий REWORK P2/A2: first_screen_ms заканчивается сразу после видимой первой строки; меню/название передачи и ожидание кадров проверяются отдельно после таймера. Новая compile BLOCKED: host-окно передано F20, обратного назначения нет; новых процессов/проверок нет. Прежние3/3 fixture PASS и compile PASS относятся к предыдущей версии и не подтверждают новый HEAD. Требуется только scoped compile после F20; device-очередь F20 → F21 сохранена. Подробности в конце F21-CHECK.md и HUMAN.md.
+
+Host-окно F21 передано: run-hqj28zn3 уже завершился exit0/168.5с, потомков/ошибок cleanup нет, flock F21 освобождён штатным выходом runner. Новых host-нагрузок F21 не начинать; следующее окно — один compileUiTestAndroidTestKotlin финального HEAD F20. Device-очередь F20 → F21 не меняется. Факт и evidence сохранены в HUMAN.md/F21-CHECK.md; чужие процессы не трогались.
+
+Очередь телефона уточнена арбитром: SDK devices пуст; подключение ведётся через F20 без дублирующего запроса от F21. Serial-lock F20 → F21, F21 ждёт явной передачи свободного телефона. Host уже PASS3/3 + scoped compile, код не менялся и проверки не повторялись; phone/forced-TV BLOCKED. Текущая передача в HUMAN.md, подробности в конце F21-CHECK.md.
+
+Текущий второй REWORK P2/A1: XMLTV открывает guide=true и требует видимое название импортированной передачи Show N (forced-TV GuideDetails, phone long-press ячейки canvas→меню передачи), название сохраняется в JSON. Fixtures3/3 PASS; compile нового класса+helpers PASS exit0/168.5с (run-hqj28zn3); cleanup чистый. Предварительный run-tjz8gm_x выполнил тесты, затем остановился до Gradle без JAVA_HOME; только compiler запущен с JDK из Makefile, тесты не повторялись. Host-блокер снят. Device не назначен: phone touch/forced-TV BLOCKED, physical TV не проверялся. Команды/evidence — в конце F21-CHECK.md; прежние результаты ниже исторические.
+
+REWORK P2/A1: исправлены XMLTV post-import экран/кадры и штатный unpacked(). После XMLTV показывается LiveScreen без preview; PASS требует видимой строки и post_import_screen_frames>0. Новый scoped run-8gskb3aq: BLOCKED на host-lock до Python/Gradle, exit124/30.056с,0 tests/0 skip, compile не запущена, cleanup чистый. Повторов нет; phone touch/forced-TV по-прежнему BLOCKED без явного serial. Подробности и команда в конце F21-CHECK.md. Это текущий результат; предыдущие записи ниже — история.
+
+Уточнение арбитра: исторический HUMAN из базы5728f07 сохранён побайтно в [F21-INHERITED-HUMAN.md](F21-INHERITED-HUMAN.md); текущий HUMAN содержит только host/device блокеры F21. Поручение PAT остаётся открытым в F31. Старые проверки не назначались повторно и не являются новым PASS. Код и результаты проверок не менялись.
+
+Подробный текущий отчёт: [F21-CHECK.md](F21-CHECK.md). Реализованы streaming fixtures и bounded device-сценарий; host run-441recgi остановился на lock до запуска тестов (exit124/30.053с, 0 tests, cleanup чистый). Компиляция не запускалась после timeout; ANDROID_SERIAL не задан, phone/forced-TV BLOCKED. Production и физический TV не проверялись. Открытые действия арбитру в начале HUMAN.md.
+
+---
+
+Сохранённый отчёт из базы (не результат FERVOTV-21):
+
 # FERVOTV-19
 
 Реализация: строка справки в каждой из 10 существующих групп, прокручиваемый штатный AlertDialog, RU/EN ресурсы; смысл, варианты, рекомендуемые значения из Settings(). Видимый фокус текста и кнопки, начальный фокус и возврат на строку справки. Ни одного вызова onChange или действий загрузки/сброса из справки.
