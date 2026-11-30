@@ -376,10 +376,10 @@ needs: [playback, configuration]
 links: [media-lab, knowledge]
 files: [settings.gradle.kts, build.gradle.kts, core/build.gradle.kts, app-tv/build.gradle.kts, gradle.properties, gradle/**, gradlew, gradlew.bat, Makefile, tools/run-scoped-check.sh, tools/tests/test_scoped_check.py, .github/workflows/**, app-tv/src/main/AndroidManifest.xml]
 
-- [~] Объединить задачи W1 и опубликовать epic/FERVOTV-17 {#delivery-f17-w1-merge}
+- [x] Объединить задачи W1 и опубликовать epic/FERVOTV-17 {#delivery-f17-w1-merge}
   by: codex
   from: agent
-  tech: ancestry для FERVOTV-19/31/18; последовательные --no-ff, разрешение конфликтов и push только epic/FERVOTV-17; повторная приёмка у владельца
+  tech: F19 уже в базе; F31 merge212e027 и F18 merge82b1d47 (--no-ff). Конфликты только PLAN/HUMAN/REPORT, записи сохранены. Ancestry, точное содержимое product/test, ID плана, XML, markers и diff --check проверены. Push только epic/FERVOTV-17; Gradle/device/приёмку повторяет конвейер.
 
 - [x] Assemble phone, tablet and TV support from the single `app-tv` module {#delivery-universal-app}
   tech: `settings.gradle.kts` includes `:core` and `:app-tv`; `app-tv/build.gradle.kts`; `app-tv/src/main/AndroidManifest.xml`
