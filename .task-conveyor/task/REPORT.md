@@ -1,6 +1,6 @@
-# FERVOTV-22: W3 — API25 PASS, UI BLOCKED на offline dependency
+# FERVOTV-22: W3 — оба назначенных остатка F25 подтверждены
 
-Новое назначение выполнено одним штатным runner на merged HEAD `18c9bdc5aa4ef26c8e8da96627517b3880afea5f`: точный DisplayPolicyTest engine-case `[25]` — 1 PASS/0 skip, API34 не запускался. PlayerSettingsUiTest не стартовал: compileDebugUnitTestKotlin не разрешил concurrent-futures-1.1.0.jar в прежнем offline cache. Exit1/365.335s, live_descendants=[],cleanup_errors=[]. Повторов нет. HUMAN сужен до UI; фаза, весь класс, hardware и tunneling не объявляются принятыми. Команда, JUnit, evidence и связь PLR-023/014: [F22-W3-CHECK.md](F22-W3-CHECK.md). Исторические результаты ниже сохранены.
+Новое назначение на HEAD `3901370ff3d9d94381b604830a45de185f2a0f7b`: после read-only копирования штатного cache в самостоятельный локальный cache эпики ровно PlayerSettingsUiTest.displayAndAudioOutputControlsKeepSafeDefaults — 1 PASS/0 skip, новый JUnit. Runner run-1gujnsmd exit0/175.129s, live_descendants=[],cleanup_errors=[]. Предыдущий точный DisplayPolicyTest engine-case `[25]` на HEAD18c9bdc — 1 PASS/0 skip — не повторялся. Ранее UI не стартовал из-за отсутствовавшего concurrent-futures-1.1.0.jar; эта причина и UI-остаток закрыты новым результатом. HUMAN закрыт по evidence. Фаза, весь класс, hardware и tunneling не объявляются принятыми; W4 не трогалась. Команды, cache repair, JUnit, evidence и PLR-023/014: [F22-W3-CHECK.md](F22-W3-CHECK.md). Исторические результаты ниже сохранены.
 
 ---
 

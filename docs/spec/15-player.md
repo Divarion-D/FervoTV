@@ -145,6 +145,8 @@
 - **Фаза:** P3
 - **Статус:** ⬜ внешний блокер (Auto/Stereo подключены к PlaybackConfig/engine, Stereo предпочитает дорожку до 2 каналов без обещания downmix; надёжная проверка passthrough/fallback требует HDMI/ARC-ресивера и AC3/E-AC3/DTS fixtures, manual FERVOTV-32; PCM DSP нельзя применять к закодированному bitstream)
 
+- **Назначенная host-проверка FERVOTV-25:** UI display/audio controls/defaults — 1 PASS/0 skip на merged W3 HEAD3901370; точный API25 engine-case ранее — 1 PASS/0 skip. Это host-проверки settings/engine, не реального surround/passthrough; [evidence W3](../../.task-conveyor/task/F22-W3-CHECK.md). Аппаратный статус не повышен.
+
 ### PLR-015 Громкость и обработка звука
 - **Суть:** ночной режим (сжатие динамики), выравнивание громкости между каналами, усиление до 150% с мягким ограничителем, громкость по умолчанию.
 - **Критерии приёмки:**
@@ -229,7 +231,7 @@
 - **Фаза:** P3
 - **Статус:** 🟡 частично (совпадение частоты передаётся ExoPlayer, фактический FPS принимается после двух согласованных замеров; FERVOTV-25 добавляет явный выбор из supportedModes окна на API23+ и паузу 0–2000 мс с default off, восстановление preference при detach/stop/release. Host-проверки отражены отдельно в отчёте задачи; автоматическое совпадение разрешения с фильмом и реальная смена режима TV не приняты, hardware gate FERVOTV-32 manual. Tunneling не включается, остаток [FERVOTV-37](https://github.com/Divarion-D/FervoTV/issues/37))
 
-- **Назначенные host-проверки FERVOTV-25:** core/app-tv Kotlin и 5 core-тестов PASS; DisplayPolicyTest — частично:6 случаев PASS,2 fixture FAIL (из списка режимов удалён активный mode0), после исправления fixture engine-case API34 PASS; на merged W3 HEAD точный engine-case API25 `[25]` — 1 PASS/0 skip. UI-метод не стартовал: в offline cache отсутствует concurrent-futures-1.1.0.jar. Полного host/TV/tunneling PASS нет; [evidence и ограничения W3](../../.task-conveyor/task/F22-W3-CHECK.md).
+- **Назначенные host-проверки FERVOTV-25:** core/app-tv Kotlin и 5 core-тестов PASS; DisplayPolicyTest — исторически6 PASS/2 fixture FAIL (удалён активный mode0), после исправления fixture engine-case API34 PASS; на merged W3 HEAD18c9bdc точный engine-case API25 `[25]` — 1 PASS/0 skip. После восстановления локального cache на HEAD3901370 ровно UI displayAndAudioOutputControlsKeepSafeDefaults — 1 PASS/0 skip с новым JUnit; API25 и старые PASS не повторялись. Это два отдельных результата, не полный прогон класса/фазы/TV/tunneling; [evidence и ограничения W3](../../.task-conveyor/task/F22-W3-CHECK.md).
 
 ### PLR-024 Сведения о потоке
 - **Суть:** экран с техническими данными текущего воспроизведения.

@@ -1,5 +1,35 @@
 # FERVOTV-22: W3 и назначенный остаток FERVOTV-25
 
+## Новое назначение: локальный cache восстановлен, UI 1/1 PASS
+
+Проверен HEAD **3901370ff3d9d94381b604830a45de185f2a0f7b**, без изменений product/test. Это новое явное назначение арбитра после dependency failure, а не автоматический retry. W4 не вливалась, агенты не запускались. До начала хода HUMAN.md уже был удалён из рабочего дерева конвейером; теперь закрытие единственного UI-пункта подтверждено результатом ниже, удаление включено в передачу.
+
+Подготовка до Gradle: обе .gradle/user-home и .gradle/java-home оказались broken symlink на удалённый worktree25. Прежние ссылки сохранены в `.gradle/scoped-check/w3-ui-assigned/previous-links/`, вместо них созданы обычные локальные каталоги. Существующих данных по целям не было. Из `/home/divarion_d/.gradle` скопированы caches (artifacts/metadata), wrapper и native командой `rsync -aL --ignore-existing --exclude='*.lock' --exclude='*.lck' --stats`; источник только читался, cache/PID W4 не затронуты. Новых ссылок на другие worktree нет. Downloads, версии/settings/init/runner/heaps не менялись.
+
+Локальный `caches/modules-2/files-2.1/androidx.concurrent/concurrent-futures/1.1.0/50b7fb98350d5f42a4e49704b03278542293ba48/concurrent-futures-1.1.0.jar` проверен: SHA1 равен имени hash-dir, SHA256 **0ce067c514a0d1049d1bebdf709e344ed3266fe9744275682937cdcb13334e9e**, ZIP CRC PASS. Metadata этой версии скопированы со штатным cache. Копирование полностью завершено до preflight.
+
+Foreground preflight `flock -w600 /tmp/fervotv-p0p3-host.lock true`: **exit0 / 0.004s**, отпущен до runner. Один штатный runner затем получил host-lock:
+
+```bash
+tools/run-scoped-check.sh --kind host --deadline 720 \
+  --filter 'app.iptvplayer.PlayerSettingsUiTest.displayAndAudioOutputControlsKeepSafeDefaults' \
+  -- /tmp/fervotv25-check.sh \
+  :app-tv:testDebugUnitTest --rerun \
+  --tests 'app.iptvplayer.PlayerSettingsUiTest.displayAndAudioOutputControlsKeepSafeDefaults'
+```
+
+Прежний launcher/env/init без изменений, приведены в историческом разделе ниже; .gradle/user-home и java-home теперь самостоятельные каталоги эпики. Offline/no-daemon/Kotlin in-process, worker1/fork1, Gradle heap1g, app host512m/core256m. `--rerun` применён только к выбранной test-задаче для нового JUnit. Отдельных compile или core test tasks не было; production compile в зависимостях UI task остался UP-TO-DATE.
+
+**PASS:** новый JUnit `TEST-app.iptvplayer.PlayerSettingsUiTest.xml` содержит ровно один testcase **displayAndAudioOutputControlsKeepSafeDefaults**, classname app.iptvplayer.PlayerSettingsUiTest: **1 test / 1 PASS / 0 failures / 0 errors / 0 skipped**, JUnit time **17.429s**. Runner **run-1gujnsmd / exit0 / elapsed175.129s / deadline720s**. Полная owned cleanup: **live_descendants=[] / cleanup_errors=[]**. Runner и launcher завершены, собственных Gradle/test потомков и фоновой нагрузки нет. Повторов не было.
+
+Evidence этого worktree: `.gradle/scoped-check/run-1gujnsmd/{result.json,output.log,TEST-app.iptvplayer.PlayerSettingsUiTest.xml}`; `.gradle/scoped-check/w3-ui-assigned/` содержит их копии, summary.json, preflight.json, command.json, launcher.log/launcher-exit.json, cache-preparation.json, cache-copy.log и jar-verification.json. Исходный JUnit — `app-tv/build/test-results/testDebugUnitTest/TEST-app.iptvplayer.PlayerSettingsUiTest.xml`, HTML — `app-tv/build/reports/tests/testDebugUnitTest/index.html`.
+
+PLR-023/014: UI host-case подтверждает безопасные defaults display/audio, отсутствие фиктивного выбора недоступного display mode, ограниченную настройку паузы и передачу выбора Stereo в settings. API25 engine-case уже закрыт предыдущим JUnit **1 PASS/0 skip** на HEAD18c9bdc и в этом назначении не повторялся. Оба назначенных остатка F25 закрыты двумя отдельными результатами; это не полный прогон класса, фазы или аппаратная приёмка. Статус PLR-023 остаётся частичным, PLR-014 — с внешним hardware blocker. Tunneling FERVOTV-37 и manual hardware FERVOTV-32 открыты. HUMAN больше не содержит открытых пунктов этой проверки.
+
+Пропущены API25/API34/core5/display6, отдельная compile-проверка, full suite, ADB/device/TV, FFmpeg и fixtures. Никаких merge/finalize/deploy/W4 изменений. Передача: документальный commit/push epic/FERVOTV-22 → issue to-review FERVOTV-22, In Review без заявления приёмки фаз.
+
+## История предыдущего назначения
+
 ## Слияние и проверенный HEAD
 
 Только FERVOTV-25/36: F25 уже входила через `7bc4c01`; F36 влита `--no-ff` коммитом `18c9bdc5aa4ef26c8e8da96627517b3880afea5f`. Единственный конфликт REPORT разрешён сохранением обоих блоков; production/test файлы F36 совпадают с её веткой, ручных изменений кода нет. Обе ветки являются предками HEAD. Другие ветки не сливались.
