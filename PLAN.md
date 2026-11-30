@@ -460,6 +460,8 @@ files: [PLAN.md, AGENTS.md, CLAUDE.md, README.md, docs/**, .task/HUMAN.md, .task
 
 ## decisions
 
+- 2026-11-30: Latest FERVOTV-31 review reports no new product defects; PAT revocation remains with the GitHub owner, and the blocked host run requires arbitration. Historical F10 dismissals do not close these actions.
+
 - 2026-11-30: FERVOTV-31 re-review restores the unresolved PAT revocation action in HUMAN.md; retain it until the GitHub owner confirms revocation. No product changes or automatic repeat of the blocked host run.
 
 - 2026-11-30: Rework FERVOTV-31 fixes HTTP cancellation through Http.kt and Xtream helpers as required by both reviews; propagate an optional Job only for library imports. Serialize shell refreshes instead of dropping a new source, discard obsolete results. Offline uses a neutral message for manual and scheduled modes.
