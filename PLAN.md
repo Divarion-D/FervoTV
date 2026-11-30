@@ -63,6 +63,56 @@ links: [playback, configuration]
 
 files: [core/src/main/java/app/iptvplayer/core/epg/**, core/src/main/java/app/iptvplayer/core/home/**, core/src/main/java/app/iptvplayer/core/search/**, core/src/main/java/app/iptvplayer/core/logos/**, app-tv/src/main/java/app/iptvplayer/MainActivity.kt, app-tv/src/main/java/app/iptvplayer/Input.kt, app-tv/src/main/java/app/iptvplayer/ui/HomeScreen.kt, app-tv/src/main/java/app/iptvplayer/ui/Live*.kt, app-tv/src/main/java/app/iptvplayer/ui/ReorderMode.kt, app-tv/src/main/java/app/iptvplayer/ui/GuideGrid.kt, app-tv/src/main/java/app/iptvplayer/ui/EpgBinding.kt, app-tv/src/main/java/app/iptvplayer/ui/LibraryScreen.kt, app-tv/src/main/java/app/iptvplayer/ui/SearchScreen.kt, app-tv/src/main/java/app/iptvplayer/ui/MoreScreen.kt, app-tv/src/main/java/app/iptvplayer/ui/VodPages.kt, app-tv/src/main/java/app/iptvplayer/ui/VodParts.kt, app-tv/src/main/java/app/iptvplayer/ui/Sections.kt, app-tv/src/main/java/app/iptvplayer/ui/ChannelLogo.kt, app-tv/src/main/res/**, app-tv/src/debug/**, app-tv/src/uiTest/**, app-tv/src/sharedUiTest/**, app-tv/src/testDebug/**, app-tv/src/androidTest/**]
 
+- [x] Подтвердить итоговый порядок после исправления тестового меню {#experience-f18-verification}
+  by: codex
+  from: agent
+  tech: новый REWORK; один compile + collectionAndCategoryOrderSaveWhileBackDiscardsItemDraft на f291125; без повторов принятых методов и без изменения кода; PASS compile+1 test/0 skip, exit0/59.380s, cleanup чистый, run-l9cj1597; HUMAN закрыт
+
+- [x] Завершить сохранение порядка после отмены черновика {#experience-f18-final-save}
+  by: codex
+  from: agent
+  tech: events.txt очищается; run-y7usyx6m подтвердил зависание в performScrollTo после завершённого waitFor; заменено на assertIsDisplayed + UI OnLongClick. Diagnostic compile PASS, timeout exit124/180.994s, cleanup чистый; финальный diff после timeout не запускался; открыто только подтверждение последнего Save, повторный запуск не назначен, старые поручения HUMAN сняты
+
+
+- [x] Сохранить меню и этапы управления видеотекой без буферизации {#experience-f18-file-diag}
+  by: codex
+  from: agent
+  tech: снимок доказал отсутствие overlay после Menu; host OnLongClick исправил восстановление: compile+1 PASS/0 skip exit0/73.428s (run-kmt_ur0z). Порядок: Back закрыл Dialog и assert отмены прошёл; timeout на повторном menu Alpha перед финальным Save, exit124/180.934s, cleanup чистый (run-wllzsmck); актуален один HUMAN, повторов нет
+
+
+- [x] Установить точку отказа меню и отмены черновика {#experience-f18-stage-rework}
+  by: codex
+  from: agent
+  tech: новое REWORK; test-only фокус+Menu и dispatcher ComponentDialog; compile PASS; timeout240s, exit124/241.017s, cleanup чистый (run-1qr46pqz); один видимый FAIL, второй без verdict/JUnit; буферизованные stage-логи не дали локализацию и удалены; HUMAN открыт, повторов нет
+
+
+- [x] Проверить восстановление скрытого фильма и отмену порядка {#experience-f18-two-rework}
+  by: codex
+  from: agent
+  tech: P2/A2; test-only scrollToNode и KEYCODE_BACK в Dialog; compile PASS;2 tests:0 PASS/2 FAIL/0 skip, exit1/476.703s, cleanup чистый (run-jjvmq3j1). Остатки: меню Shelf не появляется, OOM ShadowTrace в сценарии порядка; после OOM повторов/повышения heap нет, HUMAN открыт
+
+
+- [x] Устранить четыре отказа сценариев управления видеотекой {#experience-f18-four-fail-rework}
+  by: codex
+  from: agent
+  tech: первая доработка run-7u2r77ec; test-only ожидания/фокус lazy-меню/категорий/IO reorder; compile PASS;4 tests:2 PASS/2 FAIL/0 skip, exit1/118.602s, cleanup чистый (run-ilwl5b6f). Полностью PASS: episodeGrid, oversizedOrder; остатки Show hidden и Back Dialog переданы арбитру, повторов нет
+
+
+- [x] Проверить компиляцию и пять сценариев видеотеки в свободном host-окне {#experience-f18-arbiter-host}
+  by: codex
+  from: agent
+  tech: назначение арбитра; preflight до720s без Gradle, затем один bounded compileDebugKotlin + LibraryManagementUiTest; исходная dirty-правка .task/LESSONS-NEW.md сохранена; HEAD23405a9; preflight free10.002s; compile PASS; 5 tests:1 PASS/4 FAIL/0 skip, exit1/318.556s, cleanup чистый; run-7u2r77ec; повторов нет, нужна оценка арбитра
+
+- [x] Восстановить нажатие кнопок сериала пультом на узком экране {#experience-f18-remote-rework}
+  by: codex
+  from: agent
+  tech: A0/P1 из .task/REWORK.md; VodPages.kt, LibraryManagementUiTest.kt; handleOk=false и регрессия кнопок/сезона/эпизода; compile/test BLOCKED на host-lock, exit124/30.034s, 0 тестов, cleanup чистый (run-2j56et0x)
+
+- [x] Завершить управление подборками и вид эпизодов {#experience-f18-library}
+  by: codex
+  from: roadmap
+  tech: FERVOTV-18; LibraryScreen.kt, VodPages.kt, VodParts.kt, LibraryManagementUiTest.kt, values*/library_management.xml; общий ReorderMode, ограниченный черновик, сетка/список и сохранение сезона; 4 новых host-сценария; compile/test BLOCKED: общий lock занят, exit124/30.051s, Gradle не запущен, cleanup чистый (run-q2s_438c)
+
 - [x] Свести main с эфиром и провести единое время через Activity и телегид {#knowledge-f10-main-clock-step2}
   by: codex
   from: agent
@@ -654,3 +704,25 @@ files: [PLAN.md, AGENTS.md, CLAUDE.md, README.md, docs/**, .task/HUMAN.md, .task
 - 2026-11-29: FERVOTV-14 хранит только явные M3U tvg-quality/tvg-country (trim, пустое = null), без вывода из имени/URL. В модели и БД пути нет: добавить nullable quality/country и миграцию 7→8; Repository/LiveScreen не менять.
 
 - 2026-11-29: Rework FERVOTV-14 ограничивает группу меток одной третью остатка ширины после логотипа/номера/значков; название сохраняет две трети даже в мини-гиде 280 dp. Экспорт 8.json получить через KSP.
+
+- 2026-11-30: FERVOTV-18 переиспользует ReorderMode и Repository API без изменения общего контракта. Черновик элементов ограничен MAX_REORDER_CHANNELS, большие списки отклоняются без усечения. Вид эпизодов и выбранный сезон — отдельные ключи в существующих settings preferences (UiFixtures уже восстанавливает это хранилище), отдельно от SeriesView (порядок/hidden); каталог остаётся Paging.
+
+- 2026-11-30: Rework FERVOTV-18 A0/P1: обычный OK на странице сериала обрабатывают собственные clickable кнопок/эпизодов; общий remoteKeys(handleOk=false) сохраняет Menu/долгий OK эпизода. Общий Input.kt и соседние задачи не меняются.
+
+- 2026-11-30: Арбитр назначил FERVOTV-18 один дополнительный host-проход после лёгкого preflight до12мин; product/tests/shared core не менять, commit/push/review/ADB запрещены. Предел reorder2000 и отказ целиком остаются документированным ограничением; paged reorder API не назначается.
+
+- 2026-11-30: F18: назначена первая доработка четырёх FAIL run-7u2r77ec. Сначала исправляются подтверждённые разрывы синхронизации/видимости тестов; product менять только при доказанной необходимости. Один scoped проход четырёх методов, без narrow remote. Baseline dirty отчётов/LESSONS сохраняется отдельно от нового коммита.
+
+- 2026-11-30: F18 P2/A2: исправить только драйвер двух оставшихся UI-сценариев; ленивое меню прокручивать контейнером, Back доставлять Dialog. Product/shared API не менять, ранее PASS не повторять.
+
+- 2026-11-30: F18 новый REWORK: один новый ограниченный диагностический проход двух остающихся сценариев с отметками этапов. Открытие Shelf проверяется пультовым Menu, Back адресуется dispatcher ComponentDialog; причина прежнего OOM пока не установлена, heap/лимиты не повышать.
+
+- 2026-11-30: F18 новое REWORK/HUMAN: назначенная файловая диагностика двух методов раздельно, без изменения heap. Новый timeout/OOM останавливает всю нагрузку; baseline dirty сохраняется отдельно.
+
+- 2026-11-30: F18 новый REWORK: журнал диагностируемого теста очищается на старте. Повторное меню Alpha разбивается на ожидание/прокрутку/UI OnLongClick с файловыми отметками; исходные assertions и product не меняются.
+
+- 2026-11-30: Уточнение арбитра: второго запуска не назначено, текущую нагрузку не повторять. HUMAN содержит только фактически открытый результат финального Save, без старых поручений на новое назначение. Второе уведомление process-slow — событие серии ревью, не два новых timeout; problems/advice сохранить локально, внешний отчёт не отправлять.
+
+- 2026-11-30: Новый запрос доработки F18 по REWORK назначает проверку единственного оставшегося метода после уже внесённого assertIsDisplayed. Предыдущие runner завершены; один текущий scoped запуск, без product/test изменений.
+
+- 2026-11-30: Финальная целевая проверка F18 на f291125 PASS: compile+1 test,0 skip, exit0/59.380s, cleanup чистый (run-l9cj1597). Последний Save принят; диагностические задачи закрыты актуальным результатом, исторические FAIL не переписаны. HUMAN больше не содержит открытых поручений; единого5/5/device PASS не заявлять.
