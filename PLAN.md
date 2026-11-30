@@ -46,13 +46,15 @@ files: [core/src/main/java/app/iptvplayer/core/db/**, core/src/main/java/app/ipt
 
 ## Navigate live, guide and library content {#experience}
 
-- [~] Исправить подтверждённые отказы телефонных сценариев F20 {#experience-f20-phone-routes-fix}
+- [x] Исправить подтверждённые отказы телефонных сценариев F20 {#experience-f20-phone-routes-fix}
   by: codex
   from: agent
+  tech: bounded focus, каталогный OnLongClick, search scroll/IME и task return по исходному intent; production не менялся, проверены только затронутые ветки
 
-- [~] Выполнить новые сценарии F20 на подключённом телефоне {#experience-f20-phone-connected}
+- [x] Выполнить новые сценарии F20 на подключённом телефоне {#experience-f20-phone-connected}
   by: codex
   from: agent
+  tech: 51 запуск:33PASS/18FAIL в истории; последние28 ячеек PASS/0skip, принимаются без повтора неизменённых веток; own server/app/reverse cleanup подтверждён
 
 - [x] Исправить отмену и выход из TV-плеера в сценариях F20 {#experience-f20-review-back}
   by: codex
@@ -61,11 +63,11 @@ files: [core/src/main/java/app/iptvplayer/core/db/**, core/src/main/java/app/ipt
 - [x] Расширить телефонные маршруты продолжения, поиска и истории {#experience-f20-device-routes}
   by: codex
   from: roadmap
-  tech: 7 HomeResume + 4 LibrarySearchHistory сценария подготовлены, не выполнены; phone/forced-TV BLOCKED, .task/F20-CHECK.md
-- [!] Скомпилировать новые сценарии и проверить их на телефоне {#experience-f20-checks}
+  tech: 7 HomeResume + 4 LibrarySearchHistory ×2 режима:22/22 последних применимых PASS; головы и история FAIL — .task/F20-PHONE-CHECK.md
+- [x] Скомпилировать новые сценарии и проверить их на телефоне {#experience-f20-checks}
   by: codex
   from: roadmap
-  tech: REWORK-1 compile PASS run-s7vwv2xj; REWORK-2 compile BLOCKED на lock до Gradle exit124/30.055s run-a13yw1or,0 tests,cleanup чистый; финальный diff не скомпилирован; phone/forced-TV BLOCKED: ADB пуст
+  tech: телефон подключён: API33; финальный compile+2 APK PASS на2e56f16 exit0/53.355s run-_ke2281c; матрица28/28 последних применимых PASS,0 skip, cleanup чистый; .task/F20-PHONE-CHECK.md
 
 - [x] Показывать счётчик импорта и возобновлять обновление после offline {#experience-background-status}
   by: codex
@@ -307,7 +309,7 @@ files: [core/src/main/java/app/iptvplayer/core/player/**, core/src/main/java/app
 - [x] Дождаться полного восстановления копии в URI-сценарии {#configuration-f20-restore-wait}
   by: codex
   from: agent
-  tech: P2/A2 — settings/source/passwordMissing включены в waitUntil; compile BLOCKED до Gradle exit124/30.055s run-a13yw1or,0 tests, cleanup чистый; phone BLOCKED, ADB пуст
+  tech: P2/A2 wait полного restore принят: URI phone PASS run-yvbki4ke и forced-TV PASS run-lm_q69v8; ранние compile BLOCKED остаются историей
 
 - [x] Загрузить синтетическую копию через экран настроек {#configuration-f20-review-uri}
   by: codex
@@ -316,7 +318,7 @@ files: [core/src/main/java/app/iptvplayer/core/player/**, core/src/main/java/app
 - [x] Подготовить проверку синтетической копии настроек {#configuration-f20-backup}
   by: codex
   from: roadmap
-  tech: REWORK: 3 сценария — Repository roundtrip/privacy, UI cancel и settings UI import с синтетическим FileProvider URI/ActivityMonitor; compile PASS, runtime BLOCKED; внешний picker/межустановочный перенос не проверены
+  tech: 3 Settings ×2 режима:6/6 последних применимых PASS — Repository roundtrip/privacy, UI cancel и synthetic URI import; внешний picker/межустановочный перенос не проверены
 
 tech: settings are persisted in the core model, serialized by `SettingsFile`, and presented by the setup/settings Compose screens.
 needs: [persistence]
@@ -468,7 +470,7 @@ files: [tools/media-fixtures.py, tools/media-fixtures.sh, tools/media-test-serve
 kind: knowledge
 tech: component boundaries and status rules are defined in `AGENTS.md` and `CLAUDE.md`; supporting specifications and acceptance records live under `docs`.
 links: [delivery, experience, playback]
-files: [PLAN.md, AGENTS.md, CLAUDE.md, README.md, docs/**, .task/HUMAN.md, .task/HUMAN-ARCHIVE.md, .task/REPORT.md]
+files: [PLAN.md, AGENTS.md, CLAUDE.md, README.md, docs/**, .task/HUMAN.md, .task/HUMAN-ARCHIVE.md, .task/REPORT.md, .task/F20-PHONE-CHECK.md, .task/F20-PHONE-RESULTS.jsonl]
 
 
 - [x] Сохранить открытые передачи эпики при доработке справки {#knowledge-f19-human-handoff}

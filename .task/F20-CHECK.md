@@ -1,3 +1,9 @@
+## FERVOTV-20: телефонная проверка — актуальный итог
+
+Телефон TECNO CH6i/API33: последние применимые ячейки **28/28 PASS,0 FAIL,0 skip** (14 новых методов × phone/phone-forced-tv). Неизменённые принятые ветки не повторялись. История51 запуска:33PASS/18FAIL, с точными головами/командами/elapsed/exit/evidence в `.task/F20-PHONE-CHECK.md` и `.task/F20-PHONE-RESULTS.jsonl`. Финальный compile+оба APK PASS на2e56f16, run-_ke2281c,exit0/53.355s. Все собственные процессы/серверы/reverse очищены; `.gradle/f20-cleanup.json` это подтверждает. Пользовательские APK/backup/настройки не менялись. Активных новых блокеров F20 нет; HUMAN был удалён конвейером до начала и это удаление фиксируется без восстановления старых поручений. Архив HUMAN и централизованное поручение PAT/F31 не менялись.
+
+Внешний системный picker, перенос между установками и physical TV не проверены. URI import подтверждает настоящий экран/reader/Replace с синтетическим FileProvider URI и подставленным внешним OpenDocument result. Ниже сохранена история предыдущих ходов, не текущие блокеры.
+
 # FERVOTV-20 — REWORK-2: актуальный результат
 
 P2/A2 обоих ревьюеров исправлен в importsSyntheticDocumentThroughSettingsWithCancelAndError: waitUntil теперь ждёт history/library, settings, источник Xtream с пустым паролем и passwordMissing. Финальные assertions остаются после полного ожидания. Это соответствует порядку Repository.restore (DB → настройки → источник → passwordMissing); production и остальные device-методы не менялись.
