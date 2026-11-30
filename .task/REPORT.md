@@ -121,3 +121,22 @@ env JAVA_HOME=/home/divarion_d/.local/share/jdk-17 ANDROID_HOME=/home/divarion_d
 `<method>`: hiddenMovieLeavesCollectionAndSearchAndCanBeRestored в первых двух запусках (второй после конкретного исправления драйвера); collectionAndCategoryOrderSaveWhileBackDiscardsItemDraft в последнем. Полные argv/HEAD/deadline/exit/elapsed сохранены в result.json каждого run. После последнего timeout вся нагрузка остановлена, новых прогонов/повышения heap нет.
 
 Evidence: `.gradle/scoped-check/run-3oyf14k9/diagnostics/`, сохранённый JUnit; `.gradle/scoped-check/run-kmt_ur0z/diagnostics/` и `TEST-app.iptvplayer.LibraryManagementUiTest.xml`; `.gradle/scoped-check/run-wllzsmck/diagnostics/events.txt` и tested.patch; result.json/output.log во всех трёх. Все runner завершены, **live_descendants=[]**, **cleanup_errors=[]**. Старый JUnit не подменяет результат timeout. АDB/полный suite/ранее PASS методы/самостоятельный review/merge/deploy не запускались.
+
+## Новое ревью: изолировать повторное меню и журнал прогона
+
+Прочитаны REWORK/TASK/HUMAN, git log и diff epic/FERVOTV-17...HEAD; просмотрены callers menu/waitFor/checkpoint, возврат фокуса LibraryScreen и семантический host-драйвер OnLongClick. Исходный HEAD `4b93cba2db2527cad74f893cfc4dacdcf2aa298d`. Baseline dirty отчётов/PLAN/удаления LESSONS сохранён в `.gradle/scoped-check/f18-final-save/baseline.patch` и отдельных файлах, вне нового коммита.
+
+**Замечание о журнале исправлено:** в начале диагностируемого теста events.txt очищается через writeText перед первой записью. Сохранённый events.txt текущего run начинается с единственного order start и не содержит hidden/старых прогонов. Файлы прошлых run не очищаются.
+
+**Точка остановки установлена:** повторное меню разбито на waitFor, scroll и OnLongClick. После успешного Back/закрытия Dialog/assert исходного порядка журнал содержит `order reopen wait before`, затем `order reopen wait after; scroll before`; следующей записи нет. Значит, waitFor завершился, завис именно `group("Alpha").performScrollTo()`, до открытия меню тест не дошёл. Это воспроизведённая проблема драйвера прокрутки после возврата фокуса; более глубокая причина внутри Compose ScrollTo этим проходом не устанавливалась.
+
+После остановки диагностического прогона лишняя прокрутка уже видимого возвращённого элемента заменена на assertIsDisplayed; далее используется UI OnLongClick по проверенному в соседнем сценарии host-паттерну. Assert видимости усиливает предпосылку UI-действия, исходные проверки отмены/порядка/Save сохранены. Product/shared core/ReorderMode/предел2000 не менялись. **Финальный diff с assertIsDisplayed не перепроверен**: после timeout новые нагрузки запрещены TASK. Следовательно, весь сценарий и последний Save всё ещё не приняты; необходим только проверочный запуск оставшегося метода по назначению арбитра.
+
+Диагностическая команда:
+```bash
+env JAVA_HOME=/home/divarion_d/.local/share/jdk-17 ANDROID_HOME=/home/divarion_d/Android/Sdk GRADLE_USER_HOME="$PWD/.gradle/user-home" JAVA_TOOL_OPTIONS="-Duser.home=$PWD/.gradle/java-home" tools/run-scoped-check.sh --kind host --deadline 180 --filter app.iptvplayer.LibraryManagementUiTest.collectionAndCategoryOrderSaveWhileBackDiscardsItemDraft -- ./gradlew --no-daemon --max-workers=1 -Pkotlin.compiler.execution.strategy=in-process --console=plain :app-tv:compileDebugKotlin :app-tv:testDebugUnitTest --tests app.iptvplayer.LibraryManagementUiTest.collectionAndCategoryOrderSaveWhileBackDiscardsItemDraft
+```
+
+Preflight nonblocking свободен, lock отпущен перед runner. Исходные cache/heaps/worker/fork не повышались. Compile Kotlin PASS (app UP-TO-DATE, test Kotlin успешно завершён для diagnostic diff). **Timeout exit124/180.994s**, deadline180; новый JUnit не создан, итоговые test/skip counts неизвестны, ни одного завершённого текущего PASS не заявляется. Ранее принятые методы не запускались.
+
+Evidence `.gradle/scoped-check/run-y7usyx6m/result.json`, `output.log`, `diagnostics/events.txt`, `tested.patch`. tested.patch соответствует диагностическому запуску; после него изменены только описанные scroll→assertIsDisplayed и подписи checkpoints. Runner завершён, **live_descendants=[]**, **cleanup_errors=[]**. После timeout вся нагрузка остановлена; серверов/ffmpeg/instrumentation не было, ADB/полного suite/самостоятельного review/merge/deploy нет. HUMAN сужен до проверки этого финального исправления, старый диагноз Back/неизвестное menu более не актуален.

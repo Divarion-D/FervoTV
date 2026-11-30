@@ -36,3 +36,10 @@ Evidence: `/mnt/FILES/Programming/Video-and-Downloaders/IPTV_PLAYER-TASKS/FERVOT
 - **Открыто, арбитру:** назначить разбор повторного menu("Alpha") после успешной отмены reorder, не повторять диагноз Back. run-wllzsmck остановлен по deadline180: exit124/180.934s, cleanup чистый. events.txt содержит Back after, wait closed after, assert cancelled draft after и затем последнюю запись order item menu before; после этого нет завершения menu. Нужно различить waitFor/performScrollTo/touch longClick в этом вызове и завершить финальный Save. Причина product/OOM пока не доказана. После timeout повторной нагрузки нет; новые запуски требуют назначения.
 
 Evidence: `/mnt/FILES/Programming/Video-and-Downloaders/IPTV_PLAYER-TASKS/FERVOTV-18/.gradle/scoped-check/run-wllzsmck/diagnostics/events.txt`; PASS JUnit: `/mnt/FILES/Programming/Video-and-Downloaders/IPTV_PLAYER-TASKS/FERVOTV-18/.gradle/scoped-check/run-kmt_ur0z/TEST-app.iptvplayer.LibraryManagementUiTest.xml`. Предыдущие записи HUMAN — история, актуален один остаток выше.
+
+## Актуальный остаток: проверка устранённой лишней прокрутки
+
+- Замечание о смешивании events.txt устранено и подтверждено артефактом run-y7usyx6m: файл очищается в начале теста и содержит только текущий order start/этапы.
+- Арбитру назначить **проверочный** compile + только collectionAndCategoryOrderSaveWhileBackDiscardsItemDraft после текущего исправления. Диагностика установила точку: после успешной отмены и waitFor Alpha зависает performScrollTo; до OnLongClick тест не доходит. Прокрутка заменена на assertIsDisplayed, UI OnLongClick и все проверки Save/порядка сохранены. Финальное изменение не запускалось: diagnostic run завершился timeout180, exit124/180.994s; TASK запрещает автоматическую повторную нагрузку. Cleanup чистый. Root point установлен; новый общий разбор Back/поддержка >2000 не нужны. Весь метод и финальный Save до PASS не закрывать.
+
+Evidence: `/mnt/FILES/Programming/Video-and-Downloaders/IPTV_PLAYER-TASKS/FERVOTV-18/.gradle/scoped-check/run-y7usyx6m/diagnostics/events.txt`, диагностический diff в tested.patch. Старые HUMAN-пункты про неизвестное меню и Back — история; актуален только проверочный шаг выше.

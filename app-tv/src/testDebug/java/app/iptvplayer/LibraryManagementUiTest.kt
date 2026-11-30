@@ -160,6 +160,7 @@ class LibraryManagementUiTest {
     }
 
     @Test fun collectionAndCategoryOrderSaveWhileBackDiscardsItemDraft() {
+        diagnostics.resolve("events.txt").writeText("")
         checkpoint("order start")
         val first = runBlocking { repo.createVodCollection(VodKind.MOVIE, "First shelf") }
         val second = runBlocking { repo.createVodCollection(VodKind.MOVIE, "Second shelf") }
@@ -202,9 +203,13 @@ class LibraryManagementUiTest {
         val f = VodFilter(source.cacheKey(), VodKind.MOVIE, VodGroup.Collection(first))
         assertEquals(listOf("alpha", "beta"), runBlocking { repo.firstVod(f, 10).map { it.key } })
         checkpoint("order assert cancelled draft after")
-        checkpoint("order item menu before")
-        menu("Alpha")
-        checkpoint("order item menu after")
+        checkpoint("order reopen wait before")
+        waitFor("Alpha")
+        checkpoint("order reopen wait after; visibility before")
+        group("Alpha").assertIsDisplayed()
+        checkpoint("order reopen visible; UI long click before")
+        group("Alpha").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnLongClick)
+        checkpoint("order reopen UI long click after")
         click(R.string.fav_move)
         waitForOrder()
         compose.onNode(isDialog()).performKeyInput { pressKey(Key.DirectionDown) }

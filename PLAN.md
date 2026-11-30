@@ -47,6 +47,11 @@ links: [playback, configuration]
 
 files: [core/src/main/java/app/iptvplayer/core/epg/**, core/src/main/java/app/iptvplayer/core/home/**, core/src/main/java/app/iptvplayer/core/search/**, core/src/main/java/app/iptvplayer/core/logos/**, app-tv/src/main/java/app/iptvplayer/MainActivity.kt, app-tv/src/main/java/app/iptvplayer/Input.kt, app-tv/src/main/java/app/iptvplayer/ui/HomeScreen.kt, app-tv/src/main/java/app/iptvplayer/ui/Live*.kt, app-tv/src/main/java/app/iptvplayer/ui/ReorderMode.kt, app-tv/src/main/java/app/iptvplayer/ui/GuideGrid.kt, app-tv/src/main/java/app/iptvplayer/ui/EpgBinding.kt, app-tv/src/main/java/app/iptvplayer/ui/LibraryScreen.kt, app-tv/src/main/java/app/iptvplayer/ui/SearchScreen.kt, app-tv/src/main/java/app/iptvplayer/ui/MoreScreen.kt, app-tv/src/main/java/app/iptvplayer/ui/VodPages.kt, app-tv/src/main/java/app/iptvplayer/ui/VodParts.kt, app-tv/src/main/java/app/iptvplayer/ui/Sections.kt, app-tv/src/main/java/app/iptvplayer/ui/ChannelLogo.kt, app-tv/src/main/res/**, app-tv/src/debug/**, app-tv/src/uiTest/**, app-tv/src/sharedUiTest/**, app-tv/src/testDebug/**, app-tv/src/androidTest/**]
 
+- [!] Завершить сохранение порядка после отмены черновика {#experience-f18-final-save}
+  by: codex
+  from: agent
+  tech: events.txt очищается; run-y7usyx6m подтвердил зависание в performScrollTo после завершённого waitFor; заменено на assertIsDisplayed + UI OnLongClick. Diagnostic compile PASS, timeout exit124/180.994s, cleanup чистый; финальный diff после timeout не запускался, HUMAN только на проверочный прогон метода
+
 - [!] Сохранить меню и этапы управления видеотекой без буферизации {#experience-f18-file-diag}
   by: codex
   from: agent
@@ -635,3 +640,5 @@ files: [PLAN.md, AGENTS.md, CLAUDE.md, README.md, docs/**, .task/HUMAN.md, .task
 - 2026-11-30: F18 новый REWORK: один новый ограниченный диагностический проход двух остающихся сценариев с отметками этапов. Открытие Shelf проверяется пультовым Menu, Back адресуется dispatcher ComponentDialog; причина прежнего OOM пока не установлена, heap/лимиты не повышать.
 
 - 2026-11-30: F18 новое REWORK/HUMAN: назначенная файловая диагностика двух методов раздельно, без изменения heap. Новый timeout/OOM останавливает всю нагрузку; baseline dirty сохраняется отдельно.
+
+- 2026-11-30: F18 новый REWORK: журнал диагностируемого теста очищается на старте. Повторное меню Alpha разбивается на ожидание/прокрутку/UI OnLongClick с файловыми отметками; исходные assertions и product не меняются.
