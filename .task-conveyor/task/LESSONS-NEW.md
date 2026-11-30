@@ -1,1 +1,0 @@
-- Radio metadata в M3uEntry → для end-to-end нужны БД/миграция, обе SQL-проекции и PlayItem; не добавляй поле Channel без расширения ownership этих файлов.
