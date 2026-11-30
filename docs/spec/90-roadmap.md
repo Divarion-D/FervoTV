@@ -201,3 +201,20 @@ SET-007, SET-008, BAK-005, ✅ BAK-009, BAK-010.
 - интерфейс полностью переведён на русский и английский, мастер первого запуска начинается с выбора языка;
 - источник, ключ TMDB и файл копии передаются с телефона по QR и PIN;
 - приложение находит, показывает и устанавливает новую версию с GitHub Releases.
+
+## Мультиплатформенная дорожка M0–M4 (предложение 30.11.2026)
+
+P0–P6 выше сохранены. Новые [MPT-001…014](34-multiplatform.md) — сквозной технический scope, не новое выполнение существующих 220 функций. [Карточки/DAG](../MULTIPLATFORM_TASKS.md) для утверждения; GitHub не изменён.
+
+| Дорожка | Задач | Проверяемое окончание |
+|---|---:|---|
+| M0 исследование/PoC | 11 | G1 bundle/G2 network/G3 large import/G4 video+remote/G5 publication, owner ADR |
+| M1 контракты/фундамент | 8 | Models/fixtures без SDK, no-secret backup gap, Android reference |
+| M2 импорт/хранение | 17 | Parsers/transport/IDB/backup/Android consumers равны corpus, abort/quota безопасны |
+| M3 controller/TV UI | 14 | Common rules, platform engines, web routes/focus/overlay/capabilities |
+| M4 проверки/выпуск | 17 | Independent packages/device evidence/store dossiers; ads optional |
+| Всего | 67 | Приоритеты P0 18, P1 46, P2 3; все карточки ⬜ |
+
+P0 дополнить min21/target/store/common boundary; P1–P2 добавляют DOM adapters/contracts без ослабления performance; P3 — device capabilities и TV engines, не второй Android backend #33. P4–P6 проектировать через common contracts: source/archive/profile/backup/style rules общие, background/record/PiP/multiview/update — по capabilities. Ads не блокирует бесплатный выпуск.
+
+Сначала MP-001 (model groups/регионы/оборудование), MP-002 (конечный ES5 runtime); затем PoC. До MP-011/утверждения — никакого масштабного переноса. Каждый slice сохраняет Android API/данные/tests; old schemas/specs остаются. DAG и wave<N> — предложение, не смена одной активной очереди. Заявки, Issues/Projects и релизы требуют отдельного разрешения.

@@ -1,0 +1,148 @@
+# 34. Мультиплатформенность
+
+Срез: **30.11.2026**, исходники 6bba66981067df726414d968b5ae59080a4b6bbe. Продолжение существующей спецификации, не отмена P0–P6. Все MPT требования **⬜ запланированы**; аудит и proposed ADR не являются реализацией. MPT — требования, MP — задачи, номера независимы.
+
+Evidence/матрицы/ограничения: [аудит](../MULTIPLATFORM_AUDIT.md), [код](../MULTIPLATFORM_CODE_AUDIT.md), [LG](../MULTIPLATFORM_WEBOS.md), [Samsung](../MULTIPLATFORM_TIZEN.md). Матрицы являются приложениями к этому разделу, а не конкурирующей спецификацией.
+
+Цели: Android/TV/Google TV min21 при сохранении совместимости; webOS3+ и Tizen2.4+ — **неподтверждённые нижние цели PoC**. Samsung3.0+ — практический кандидат первого выпуска из-за TLS/streaming, тоже не принят. webOS1/2 и Tizen2.3 дополнительно; до-Tizen Samsung вне основного плана. Linux остаётся прежним будущим направлением.
+
+Категории: existing Android; planned TV; experimental PoC; unknown; unsupported с причиной. Прежние пульт/сенсор сценарии сохраняются, Magic pointer/Samsung virtual keys добавляются где применимо.
+
+### MPT-001 Сохранить Android и пользовательские данные
+
+- **Суть:** Android5+ остаётся целевым минимумом; Compose/Room/Paging/Media3 и история миграций сохраняются.
+- **Сценарий:** пользователь открывает свои источники на поддержанном устройстве и видит доступные функции и понятные ограничения.
+- **Критерии приёмки:** Upgrade без clear-data сохраняет keys/favorites/history/backup; прежние targeted tests и API21 checks проходят; зависимости не повышают minSdk молча.
+- **Фаза:** P0; техническая дорожка M0–M4.
+- **Статус:** ⬜ нет; документация подготовлена, реализация и hardware acceptance не выполнены.
+- **Задачи:** MP-001, MP-012, MP-018, MP-046, MP-047 в [реестре](../MULTIPLATFORM_TASKS.md).
+
+### MPT-002 Разделять совместимость, установку и публикацию
+
+- **Суть:** Для каждого поколения отдельно technical/dev/new listing/update/features и источник.
+- **Сценарий:** пользователь открывает свои источники на поддержанном устройстве и видит доступные функции и понятные ограничения.
+- **Критерии приёмки:** Android21+,webOS3+,Tizen2.4+ — цели PoC; webOS1/2,Tizen2.3 дополнительные; поддержка только после hardware/store evidence.
+- **Фаза:** P0; техническая дорожка M0–M4.
+- **Статус:** ⬜ нет; документация подготовлена, реализация и hardware acceptance не выполнены.
+- **Задачи:** MP-001, MP-010, MP-053, MP-065, MP-055, MP-056 в [реестре](../MULTIPLATFORM_TASKS.md).
+
+### MPT-003 Выделять общие правила без SDK типов
+
+- **Суть:** Модели/ключи/ошибки/matching/search/settings/timers/controllers общие, IO/SDK адаптеры.
+- **Сценарий:** пользователь открывает свои источники на поддержанном устройстве и видит доступные функции и понятные ограничения.
+- **Критерии приёмки:** Common signatures без Context/View/InputStream/Room/DOM/AVPlay; JVM+JS golden совпадают; Android facade сохранён.
+- **Фаза:** P0; техническая дорожка M0–M4.
+- **Статус:** ⬜ нет; документация подготовлена, реализация и hardware acceptance не выполнены.
+- **Задачи:** MP-013, MP-014, MP-015, MP-016, MP-017, MP-019, MP-031, MP-032, MP-060, MP-061, MP-062, MP-063 в [реестре](../MULTIPLATFORM_TASKS.md).
+
+### MPT-004 Проверять конечный JS на старом runtime
+
+- **Суть:** ES5 target не доказывает runtime/Regex/deps; Legacy/Modern только при измеренной необходимости.
+- **Сценарий:** пользователь открывает свои источники на поддержанном устройстве и видит доступные функции и понятные ограничения.
+- **Критерии приёмки:** Release bundle/UI/workers/polyfills AST+runtime/coroutines/serialization/Unicode/Long на baseline, без обязательных ESM/dynamic import/Wasm; размер известен; при No-Go утверждён TS fallback.
+- **Фаза:** P0; техническая дорожка M0–M4.
+- **Статус:** ⬜ нет; документация подготовлена, реализация и hardware acceptance не выполнены.
+- **Задачи:** MP-002, MP-011, MP-050 в [реестре](../MULTIPLATFORM_TASKS.md).
+
+### MPT-005 Сохранять прямую сеть и честные ограничения
+
+- **Суть:** Data/media plane отдельно, без обязательного proxy и передачи IPTV credentials третьим лицам.
+- **Сценарий:** пользователь открывает свои источники на поддержанном устройстве и видит доступные функции и понятные ограничения.
+- **Критерии приёмки:** Echo trace CORS/headers/redirect/auth/HTTP/TLS/timeout/cancel/gzip packaged app; невозможные UA/Referer сообщаются; local service только официальный.
+- **Фаза:** P0; техническая дорожка M0–M4.
+- **Статус:** ⬜ нет; документация подготовлена, реализация и hardware acceptance не выполнены.
+- **Задачи:** MP-003, MP-023, MP-024, MP-025, MP-064 в [реестре](../MULTIPLATFORM_TASKS.md).
+
+### MPT-006 Импортировать большие источники с bounded памятью
+
+- **Суть:** 100k каналов,150k VOD и большой XMLTV остаются; streaming не заменяется полной загрузкой.
+- **Сценарий:** пользователь открывает свои источники на поддержанном устройстве и видит доступные функции и понятные ограничения.
+- **Критерии приёмки:** Compressed/expanded размеры отдельно; bounded parse/gzip/batch/backpressure/cancel/rollback; Android <8MiB growth/256MiB tests не ослаблены; TV budgets измерены; unsafe import отказ до OOM.
+- **Фаза:** P0; техническая дорожка M0–M4.
+- **Статус:** ⬜ нет; документация подготовлена, реализация и hardware acceptance не выполнены.
+- **Задачи:** MP-004, MP-020, MP-021, MP-022, MP-064 в [реестре](../MULTIPLATFORM_TASKS.md).
+
+### MPT-007 Хранить каталоги, EPG и правки безопасно
+
+- **Суть:** Android Room сохраняется; TV IDB после PoC; pages/windows вместо full scan.
+- **Сценарий:** пользователь открывает свои источники на поддержанном устройстве и видит доступные функции и понятные ограничения.
+- **Критерии приёмки:** Quota/crash/versionchange не стирают active generation/favorites/history; IDs/search совпадают corpus; SQLite не предполагается без official API.
+- **Фаза:** P0; техническая дорожка M0–M4.
+- **Статус:** ⬜ нет; документация подготовлена, реализация и hardware acceptance не выполнены.
+- **Задачи:** MP-005, MP-026, MP-027, MP-028, MP-029, MP-063 в [реестре](../MULTIPLATFORM_TASKS.md).
+
+### MPT-008 Управлять playback через capabilities
+
+- **Суть:** Common intent/recovery/timers отдельно от engine/surface/tracks/lifecycle; недоступные функции объясняются.
+- **Сценарий:** пользователь открывает свои источники на поддержанном устройстве и видит доступные функции и понятные ограничения.
+- **Критерии приёмки:** Android/HTML5-LG/AVPlay adapters; HLS/TS/codec/DRM/tracks/offset/speed/seek/scaling/PiP/multistream матрица device/content; preview-fullscreen без нового open/prepare.
+- **Фаза:** P3; техническая дорожка M0–M4.
+- **Статус:** ⬜ нет; документация подготовлена, реализация и hardware acceptance не выполнены.
+- **Задачи:** MP-006, MP-032, MP-033, MP-034, MP-035, MP-044, MP-045 в [реестре](../MULTIPLATFORM_TASKS.md).
+
+### MPT-009 Сохранить стиль и управление пультом
+
+- **Суть:** Android UI остаётся; один DOM UI повторяет стиль и semantic actions.
+- **Сценарий:** пользователь открывает свои источники на поддержанном устройстве и видит доступные функции и понятные ограничения.
+- **Критерии приёмки:** Tokens/messages/icons без дрейфа, visible/restored focus,DPAD/Back/CH/IME/pointer,virtual lists/EPG/overlay/safe viewport; нет обязательных Menu/color/digits.
+- **Фаза:** P1; техническая дорожка M0–M4.
+- **Статус:** ⬜ нет; документация подготовлена, реализация и hardware acceptance не выполнены.
+- **Задачи:** MP-007, MP-037, MP-038, MP-039, MP-040, MP-041, MP-042, MP-043, MP-044, MP-045 в [реестре](../MULTIPLATFORM_TASKS.md).
+
+### MPT-010 Выпускать платформы независимо по правилам магазинов
+
+- **Суть:** Один repo,APK/AAB/IPK/WGT,signing/version/policies; аккаунты/заявки только с владельцем.
+- **Сценарий:** пользователь открывает свои источники на поддержанном устройстве и видит доступные функции и понятные ограничения.
+- **Критерии приёмки:** Play без sideload updater/permission; актуальный target,ABI/16KB; LG ACG/QA,Samsung author/privileges/Partner/groups; privacy/legal demo/reviewer instructions.
+- **Фаза:** P0; техническая дорожка M0–M4.
+- **Статус:** ⬜ нет; документация подготовлена, реализация и hardware acceptance не выполнены.
+- **Задачи:** MP-008, MP-009, MP-046, MP-047, MP-048, MP-049, MP-054, MP-055, MP-056 в [реестре](../MULTIPLATFORM_TASKS.md).
+
+### MPT-011 Собирать и тестировать воспроизводимо
+
+- **Суть:** Существующие unit/Room/Compose/device/Python/CI сохраняются; common/JS/contracts/release проверки добавляются.
+- **Сценарий:** пользователь открывает свои источники на поддержанном устройстве и видит доступные функции и понятные ограничения.
+- **Критерии приёмки:** Pinned deps/SDK,independent release manifest,secrets вне Git,SBOM/license,all-assets ES5/size/types; hardware/emulator/host evidence отдельно; old schemas/phases не удалены.
+- **Фаза:** P0; техническая дорожка M0–M4.
+- **Статус:** ⬜ нет; документация подготовлена, реализация и hardware acceptance не выполнены.
+- **Задачи:** MP-013, MP-050, MP-051, MP-066, MP-067, MP-059 в [реестре](../MULTIPLATFORM_TASKS.md).
+
+### MPT-012 Защищать секреты и переносить копии
+
+- **Суть:** URL/logs/backup/DOM/JSON/XML/images — trust boundaries, backup совместим.
+- **Сценарий:** пользователь открывает свои источники на поддержанном устройстве и видит доступные функции и понятные ограничения.
+- **Критерии приёмки:** No-secret copy без sentinel даже в M3U/ckey/XMLTV; Android-TV-Android roundtrip/prevalidate/recovery; текущий ZIP не encrypted; XSS/DTD/size/bomb/CSP/redirect tests.
+- **Фаза:** P5; техническая дорожка M0–M4.
+- **Статус:** ⬜ нет; документация подготовлена, реализация и hardware acceptance не выполнены.
+- **Задачи:** MP-018, MP-030, MP-052 в [реестре](../MULTIPLATFORM_TASKS.md).
+
+### MPT-013 Работать без рекламного провайдера
+
+- **Суть:** Optional монетизация,AdProvider intent/result; SDK/billing/consent отдельно.
+- **Сценарий:** пользователь открывает свои источники на поддержанном устройстве и видит доступные функции и понятные ограничения.
+- **Критерии приёмки:** No-provider/no-fill/offline/отказ consent не блокирует video;min21 сохранён,IPTV данные не передаются;store/country/payout/entitlement restore подтверждены до SDK.
+- **Фаза:** P6; техническая дорожка M0–M4.
+- **Статус:** ⬜ нет; документация подготовлена, реализация и hardware acceptance не выполнены.
+- **Задачи:** MP-036, MP-057, MP-058 в [реестре](../MULTIPLATFORM_TASKS.md).
+
+### MPT-014 Не мигрировать до Go/No-Go
+
+- **Суть:** Критические предположения изолированным PoC; owner утверждает решение и scope.
+- **Сценарий:** пользователь открывает свои источники на поддержанном устройстве и видит доступные функции и понятные ограничения.
+- **Критерии приёмки:** G1 runtime,G2 network,G3 memory/storage,G4 playback/remote,G5 store имеют evidence; план не реализация; каждый slice сохраняет Android с конкретными проверками/rollback.
+- **Фаза:** P0; техническая дорожка M0–M4.
+- **Статус:** ⬜ нет; документация подготовлена, реализация и hardware acceptance не выполнены.
+- **Задачи:** MP-010, MP-011, MP-012, MP-047, MP-050, MP-053, MP-059 в [реестре](../MULTIPLATFORM_TASKS.md).
+
+## Применимость прежних требований
+
+| Область | Android | LG/Samsung и будущая работа |
+|---|---|---|
+| SRC/LIVE/EPG/HOME/VOD P0–P2 | Статусы неизменны | Те же правила/fixtures, отдельные network/storage/UI; большой импорт только G3 |
+| PLR P3 | Media3/FFmpeg и прежняя приёмка | Capabilities по model/content, нет обещания Android PCM/HDMI/PiP/multistream паритета |
+| P4 источники/catch-up/reminders | Прежний backlog | Common DTO/provider windows; background reminders TV отдельно |
+| P5 profiles/record/download/multiview/backup | Прежний backlog/schema history | Capabilities диска/lifecycle/decoder count; encrypted backup отдельно от нынешнего ZIP |
+| P6 metadata/style/phone setup/update | Прежний backlog | Tokens/localization/правила общие; store updates вместо APK installer |
+| QA-UI-001/physical TV | Старые phone/forcedTV/TV статусы | DOM/hardware сценарии добавляются, старая приёмка не переименовывается в web PASS |
+
+14 MPT — сквозные технические требования. Исторические 220 функциональных P0–P6 не перенумерованы и не объявлены выполненными. Optional монетизация — planned scope; конкретные billing/provider implementations после коммерческого решения.

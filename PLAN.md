@@ -550,7 +550,46 @@ files: [PLAN.md, AGENTS.md, CLAUDE.md, README.md, docs/**, .task/HUMAN.md, .task
   from: agent
   tech: README.md, docs/PRE_RELEASE.md, app-tv/src/debug/TV_MODE.md; A2/A3 закрыты, 9 Make dry-runs (3 примера × 3 режима) и diff-check PASS; передача expectedMode и восстановление override сверены с кодом, Gradle/ADB не запускались
 
+- [x] Назначить безопасный перенос управления диапазоном каналов {#knowledge-fervotv11-scope}
+  by: codex
+  from: agent
+  tech: FERVOTV-11 owns the missing atomic range API and scoped checks; settings integration stays with the epic
+
+- [x] Назначить подключение источников EPG к общему Repository {#knowledge-fervotv12-integration}
+  by: codex
+  from: agent
+  tech: FERVOTV-12 MainActivity SettingsScreen argument and two corrected EpgSettingsUiTest methods
+
+- [x] Проверить невлитые ветки и несохранённые остатки прошлых этапов {#knowledge-unmerged-branches}
+  by: codex
+  tech: `docs/BRANCH_AUDIT.md`; audited the earlier main cc03288 snapshot, seven old LIVE heads retain changes, three AO trees equal merged squash PRs; dirty layers preserved
+
+- [!] Влить полезные остатки старых LIVE-веток без потери избранного и тестов {#knowledge-legacy-integration}
+  by: codex
+  from: agent
+  tech: prepared commit `6bba66981067df726414d968b5ae59080a4b6bbe`; 40 targeted checks and instrumentation compile PASS, cleanup empty; original .git/FETCH_HEAD is read-only, final fast-forward blocked; see `docs/LEGACY_LIVE_INTEGRATION.md`
+
+- [x] Подготовить и проверить объединение семи старых LIVE-веток {#knowledge-legacy-integration-ready}
+  by: codex
+  tech: `docs/LEGACY_LIVE_INTEGRATION.md`; preserved source dirty/index layers, retained all regression methods, integrated accepted FERVOTV-5 baseline; no push or branch deletion
+
+- [x] Подготовить проверенный аудит Android, webOS и Tizen и план миграции {#knowledge-multiplatform-audit}
+  by: codex
+  from: agent
+  tech: docs/MULTIPLATFORM_AUDIT.md и приложения CODE_AUDIT/WEBOS/TIZEN/TASKS, docs/spec/34-multiplatform.md; 67 planned задач, 14 MPT требований, DAG/links PASS; код/PoC/device не запускались, решение ждёт владельца
+
 ## decisions
+
+- 2026-11-30: По заданию владельца провести только аудит мультиплатформенности. Результаты размещаются в docs и существующей спецификации; архитектура условная до PoC/утверждения. Код, зависимости, схемы БД, GitHub и пользовательские документы не менять. Новые компоненты карты не нужны. Прежнее откладывание KMP «после P6» теперь отмечается как историческое: исследование разрешено текущим заданием до окончания P6, реализация по отдельному решению.
+
+
+- 2026-11-29: FERVOTV-12 исправляет атомарное сохранение EPG через существующий Repository.updateEpgSource → EpgStore.updateSource, без изменения Repository.kt, принадлежащего FERVOTV-11. Разрешены EpgStore.kt/EpgStoreTest.kt и MainActivity (передача repo и ключ расписания id/refresh/refreshDays); статус/время/позицию сохранять. Локальный TASK.md синхронизировать с опубликованным scope.
+
+- 2026-11-29: Owner-requested legacy integration is prepared in an independent checkout because original Git metadata is read-only. Include the seven useful LIVE heads and reviewed LIVE-007 net fixes; exclude LIVE-008/015 rollbacks and backup/AO duplicates. Keep the accepted FERVOTV-5 baseline. Final main fast-forward remains blocked by filesystem permissions; the verified bundle and all source worktree/index snapshots are preserved.
+
+- 2026-11-29: FERVOTV-12 дополнительно владеет только передачей epgRepository=repo в вызове SettingsScreen в MainActivity; FERVOTV-11 MainActivity не меняет. Не создавать второй Repository. После lock-only отказа назначить единственный прогон двух исправленных EpgSettingsUiTest; остальные успешные методы не повторять.
+
+- 2026-11-29: Расширить FERVOTV-11 только на Repository.setHiddenRange, PlaylistStore.keysBetween и узкую регрессию в PlaylistStoreTest: FERVOTV-12 эти файлы не меняет. SettingsScreen остаётся у FERVOTV-12 до приёмки W1; вход в управление из настроек подключит финализатор FERVOTV-10. После подтверждённого lock-only отказа назначить один новый ограниченный цикл обязательных проверок, без автоповторов.
 
 - 2026-11-29: Доработка финального ревью ограничена документацией: описать обязательный Class#method, отдельную сборку APK и действующий DEVICE_MODE/expectedMode. Проверить команды через Make dry-run; код и аппаратную приёмку не менять.
 

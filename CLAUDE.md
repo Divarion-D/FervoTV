@@ -1,16 +1,32 @@
+<!-- task-conveyor:rules v1: блок добавлен «Конвейером тасков» (Готовность → «ИИ проекта знает правила конвейера»); правь свободно, маркер оставь -->
+## TaskHarbor: правила для ИИ
 
-<!-- agenttrail -->
-## agenttrail plan convention
-Maintain PLAN.md as the living plan. It is read by the project OWNER, not by you — write it for them.
-- nodes are COMPONENTS of the system being built (`## Plain-language name {#id}`), not phases or sprints; keep the map at 5-9 components regardless of repo size — grow tasks, not cards, and split a component only when one agent could no longer own it for a session
-- naming rule: titles are verb-led, plain-language, and CONCRETE — the owner can tell when it is done ("Read alerts out loud", "Watch the repo"). Never engineer-speak ("fs watcher + activity signal") and never vague vibes ("Decide what matters"); put the engineer phrasing on a `tech:` line under the heading
-- tasks inside a component: `- [ ] Plain outcome {#id}`, optional indented `tech:` line beneath; mark a task `[~]` BEFORE you start it and save PLAN.md immediately — this drives the live in-progress view; flip it to `[x]` the moment it completes, `[!]` if stuck (clear once unblocked). Never batch plan updates for the end of the session
-- when you mark a task `[~]`, add an indented `by: <your name>` line under it (claude, codex, cursor, …) and leave it there when done — it is the record of who did what
-- edges under a component heading: `needs: [id, id]` = must come after those components; `links: [id, id]` = interconnected with / talks to
-- `files: [src/audio/**, config.py]` under a component declares which paths it owns — keep it current; it is how the live view knows which component you are really working in, including when you revisit finished work
-- `{#id}`s are stable — never rename, only add or remove nodes
-- if a component's job is storing or distilling KNOWLEDGE (a vault, research notes, learnings) rather than producing the product itself, add an indented `kind: knowledge` line under its heading — the map renders it as a knowledge organ. If a component is a HUMAN step (a person must act — review, approve, post by hand), mark it `kind: human` instead — it renders dashed in its own color so the owner can spot where they enter the loop. A component whose output is an operable artifact (a local console, dashboard, generated page) may add an indented `url:` line — the card becomes clickable and opens it; omit kind:/url: for everything else
-- open tasks carry an indented `from:` line naming their provenance — `from: agent` when YOU are declaring it as your own imminent build intent (the owner corrects these on sight if wrong), `from: roadmap` when it comes from planning documents (durable intent, backloggable); omit when neither
-- new work NEVER creates a component by default: it lands as your session todos plus tasks under the component whose files it touches. Add a NEW component only when the system grows a durable new part. Durable is not a prediction — test it NOW: something else already depends on it (load-bearing), deleting it would change what the product does, you can name a plausible second task for it, and it owns files no component claims. Record the addition under `## decisions`. Time corrects mistakes cheaply: merge a card back into its neighbor if no second change ever comes; promote a task to a card when work keeps clustering in files its siblings never touch. Remove a component only when that part is deleted from the product
-- before ending a session, graduate your plan-worthy completed todos into PLAN.md as `[x]` tasks (with `by:`) — housekeeping todos stay out of the plan
-- record any plan-affecting decision under `## decisions` BEFORE implementing it
+Задачи этого проекта ведёт TaskHarbor: GitHub Projects → воркспейсы → агенты → два ревью → мастер → спринт. ИИ в корне проекта планирует и заводит задачи; запускает агентов, ревью и мержи человек кнопкой.
+
+**Как устроен конвейер (важно для планирования):**
+
+- Задача: ветка feature/<КЛЮЧ> в отдельном worktree, агент задачи работает в ней изолированно и, закончив, переводит задачу «на ревью». Дальше конвейер сам: два ревью (обычное и архитектурное), при замечаниях отдаёт их агенту на доработку, при чистом ревью сливает ветку в мастер и добавляет задачу в спринт; деплой забирает спринт.
+- Эпика: задача-родитель в GitHub Projects с подзадачами и общей веткой epic/<КЛЮЧ>, фундаментом. Подзадачи в конвейере идут ВОЛНАМИ, это не просто список.
+- Волна: группа подзадач, которые агенты делают ПАРАЛЛЕЛЬНО, каждый в своём worktree от ветки эпики. Когда все задачи волны прошли ревью, конвейер принимает волну: сливает их ветки в epic/<КЛЮЧ>, и только после этого раздаёт следующую волну, уже от обновлённого фундамента. Последняя волна закрывается финализацией эпики, потом финальное ревью всего диффа и мерж в мастер.
+- Волна задаётся меткой wave<N> у подзадачи (без метки: волна 1). Подзадачи одной волны не должны править одни и те же файлы: их сливают вместе.
+- Метка волны: ТОЛЬКО wave<N> латиницей (wave1, wave2, wave3). Не «волна1», не «этап 2», не свои названия: конвейер читает именно wave<N>, иначе подзадачи попадут в одну волну и уйдут агентам разом.
+- Эпику и подзадачи заводи ТОЛЬКО командами моста ниже: epic create с --child ставит метки волн и связь с родителем сам. Не пиши своих скриптов к GitHub Projects и не создавай задачи другими инструментами: так теряются метки волн и родитель, и конвейер эпику не соберёт.
+- Как разбивать эпику на волны: волна 1, фундамент (общие модели, контракты, миграции, всё, от чего зависят остальные); следующие волны, независимые фичи, которые можно делать параллельно; если задача зависит от другой, она в следующей волне; 2–5 задач в волне. Каждую подзадачу формулируй для агента, который не видит соседей: цель, критерии готовности, какие файлы его, что не трогать. Описание волн и почему так, в описании эпики.
+- В описании каждой задачи и подзадачи — раздел «Проверки» из двух списков: обязательно (конкретные файлы тестов по изменённому коду, синтаксис или типы изменённых файлов, один живой сценарий, если без него никак) и пропустить (полный прогон тестов, замер вёрстки, прогон на стенде, повторная сверка с GitHub Projects и т.п.); агент делает только их. Полный прогон тестов в «обязательно» не пиши никогда: агент задачи его не делает, при нужде точечно это делает финальное ревью. Не можешь решить, что пропустить, — спроси человека до заведения задачи, а не пиши «всё на всякий случай». После epic create --child раздел дописывай через issue describe.
+
+**GitHub Projects (проект FERVOTV), через нейтральный мост конвейера:**
+
+    npx task-conveyor engine task-source-cli epic create -s 'Название эпики' -d 'описание с планом волн' --child 'Заголовок подзадачи @1' --child 'Ещё одна @1' --child 'Фича @2' …
+    npx task-conveyor engine task-source-cli issue create -s 'Заголовок' [-d 'описание'] [--parent КЛЮЧ-ЭПИКИ] [--labels wave2] [--after КЛЮЧ]
+    npx task-conveyor engine task-source-cli issue status КЛЮЧ · issue transition КЛЮЧ 'Статус' · issue export КЛЮЧ -o ПАПКА · epic children КЛЮЧ
+    npx task-conveyor engine task-source-cli issue describe КЛЮЧ -d 'текст' (или -f файл.md для длинного)
+    npx task-conveyor engine task-source-cli issue wave КЛЮЧ N — переставить существующую подзадачу в волну N
+    npx task-conveyor engine task-source-cli issue after КЛЮЧ КЛЮЧ-БЛОКЕРА[,…]|none — порядок у существующей задачи
+- Зависимые задачи вне эпики — метка after-КЛЮЧ (issue create --after КЛЮЧ: брать после того, как КЛЮЧ в мастере); три и больше зависимых — это эпика с волнами. Метку arbiter («можно арбитру») ставит только человек чекбоксом на карточке бэклога; ИИ её не ставит, а предлагает в ответе, какие задачи можно отдать арбитру.
+- Задача для человека, а не для агента (ручная сборка, проверка тестировщиком, решение владельца) — issue create --manual (метка manual; у существующей — issue manual КЛЮЧ on|off): она не показывается в бэклоге конвейера и в плане арбитра.
+- Эпику или задачу берёт в работу человек кнопкой в конвейере; агентов, ревью и мержи сам не запускай, это делает конвейер.
+- Воркспейсы задач: /mnt/FILES/Programming/Video-and-Downloaders/IPTV_PLAYER-TASKS/<КЛЮЧ>, файлы задачи в .task/ (TASK.md, REWORK.md, отчёты ревью).
+- Конфликты мержа разбирай в worktree задачи или эпики, не в корне проекта; ветку в корне без просьбы не переключай, долгих фоновых процессов не запускай.
+- Режим арбитра (тумблер в настройках, по умолчанию выключен): ход «Пробуждение арбитра» — штатное решай одной командой conveyor-cli act (разрешения, ответы, мерж, приёмка и раздача волны, перезапуск), нештатное — после why/feed/report; если агент не может создать `.git/index.lock` или `.git/worktrees/*/index.lock`, используй act commit-dirty КЛЮЧ; пункты «нужен человек» сначала твои (закрыл — act human-done), человеку — только решение владельца (доступ, ключ, оплата, чужой сервис, деплой, спор о продукте) через act escalate; одно действие не больше двух раз подряд, дальше другая стратегия. Цель — все задачи в спринте (в мастере), дальше нет: в конце хода act sprint-report. Никогда: deploy, закрытие спринта, удаление задач, настройки, push в master, задачи бэклога без метки arbiter (их берёт человек).
+
+<!-- /task-conveyor:rules -->
