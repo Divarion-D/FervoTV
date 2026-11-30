@@ -220,7 +220,16 @@ files: [core/src/main/java/app/iptvplayer/core/player/**, core/src/main/java/app
 tech: settings are persisted in the core model, serialized by `SettingsFile`, and presented by the setup/settings Compose screens.
 needs: [persistence]
 links: [experience, delivery]
-files: [core/src/main/java/app/iptvplayer/core/Defaults.kt, core/src/main/java/app/iptvplayer/core/Qr.kt, core/src/main/java/app/iptvplayer/core/backup/**, core/src/main/java/app/iptvplayer/core/update/**, core/src/test/java/app/iptvplayer/core/backup/**, core/src/test/java/app/iptvplayer/core/update/**, app-tv/src/main/java/app/iptvplayer/Language.kt, app-tv/src/main/java/app/iptvplayer/ui/SettingsFile.kt, app-tv/src/main/java/app/iptvplayer/ui/SettingsScreen.kt, app-tv/src/main/java/app/iptvplayer/ui/EpgSettings.kt, app-tv/src/main/res/values/epg_settings.xml, app-tv/src/main/res/values-en/epg_settings.xml, app-tv/src/testDebug/java/app/iptvplayer/EpgSettingsUiTest.kt, app-tv/src/main/java/app/iptvplayer/ui/SetupScreen.kt]
+files: [core/src/main/java/app/iptvplayer/core/Defaults.kt, core/src/main/java/app/iptvplayer/core/Qr.kt, core/src/main/java/app/iptvplayer/core/backup/**, core/src/main/java/app/iptvplayer/core/update/**, core/src/test/java/app/iptvplayer/core/backup/**, core/src/test/java/app/iptvplayer/core/update/**, app-tv/src/main/java/app/iptvplayer/Language.kt, app-tv/src/main/java/app/iptvplayer/ui/SettingsFile.kt, app-tv/src/main/java/app/iptvplayer/ui/SettingsScreen.kt, app-tv/src/main/java/app/iptvplayer/ui/SettingHelp.kt, app-tv/src/main/res/values/settings_help.xml, app-tv/src/main/res/values-en/settings_help.xml, app-tv/src/testDebug/java/app/iptvplayer/SettingHelpUiTest.kt, app-tv/src/main/java/app/iptvplayer/ui/EpgSettings.kt, app-tv/src/main/res/values/epg_settings.xml, app-tv/src/main/res/values-en/epg_settings.xml, app-tv/src/testDebug/java/app/iptvplayer/EpgSettingsUiTest.kt, app-tv/src/main/java/app/iptvplayer/ui/SetupScreen.kt]
+
+- [x] Объяснять смысл, варианты и рекомендуемые значения существующих групп {#configuration-setting-help}
+  by: codex
+  from: roadmap
+  tech: FERVOTV-19; RU/EN, touch/D-pad, Back и возврат фокуса без изменения настроек
+- [!] Проверить справку настроек на host и скомпилировать app-tv {#configuration-setting-help-checks}
+  from: roadmap
+  by: codex
+  tech: SettingHelpUiTest + compileDebugKotlin не запускались: host-lock timeout 30.048 с, exit 124, 0 тестов; .gradle/scoped-check/run-zjcr_60y/result.json, cleanup чистый; продолжение назначает арбитр, без автоматического повтора и ADB
 
 - [x] Persist settings and move them between devices in a validated backup file {#configuration-backup}
   tech: `core/src/main/java/app/iptvplayer/core/backup/SettingsFile.kt`; `Repository.kt` (`backup`, `saveSettingsFile`, `restore`); `core/src/test/java/app/iptvplayer/core/backup/SettingsFileTest.kt`
@@ -440,6 +449,8 @@ files: [PLAN.md, AGENTS.md, CLAUDE.md, README.md, docs/**, .task/HUMAN.md, .task
   tech: merge8951731 (F16@6759bc2), merge990149b (F15@f450813), оба --no-ff; объединены PLAN и отчёты, кодовых конфликтов нет; ancestry/содержимое тестов/сохранность записей/маркеры/diff PASS; новые тесты не запускались
 
 ## decisions
+
+- 2026-11-30: FERVOTV-19 добавляет справочную строку в существующие группы и прокручиваемое пояснение через штатный AlertDialog; рекомендуемые значения читаются из Settings(), справка не вызывает onChange.
 
 - 2026-11-30: По прямому назначению пользователя сохранить проверенные device-исправления локальным коммитом. Исходные dirty-записи PLAN от предыдущей проверки остаются вне коммита; .task/.gradle отчёты и логи сохраняются локально. Push и конвейерные гейты не запускать.
 

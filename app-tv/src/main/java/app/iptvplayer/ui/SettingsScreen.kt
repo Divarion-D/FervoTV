@@ -79,7 +79,7 @@ import app.iptvplayer.core.model.SubtitlePosition
 import app.iptvplayer.core.update.AppRelease
 
 @androidx.annotation.StringRes
-private fun StartScreen.title(): Int = when (this) {
+internal fun StartScreen.title(): Int = when (this) {
     StartScreen.HOME -> R.string.section_home
     StartScreen.LIVE -> R.string.section_live
 }
@@ -93,22 +93,22 @@ fun HomeRow.title(): Int = when (this) {
     HomeRow.RECENT_CHANNELS -> R.string.home_recent_channels
 }
 
-@androidx.annotation.StringRes private fun SubtitleFont.title() = when (this) {
+@androidx.annotation.StringRes internal fun SubtitleFont.title() = when (this) {
     SubtitleFont.SANS -> R.string.settings_subtitle_font_sans
     SubtitleFont.SERIF -> R.string.settings_subtitle_font_serif
     SubtitleFont.MONO -> R.string.settings_subtitle_font_mono
 }
-@androidx.annotation.StringRes private fun SubtitleColor.title() = when (this) {
+@androidx.annotation.StringRes internal fun SubtitleColor.title() = when (this) {
     SubtitleColor.WHITE -> R.string.settings_subtitle_color_white
     SubtitleColor.YELLOW -> R.string.settings_subtitle_color_yellow
     SubtitleColor.CYAN -> R.string.settings_subtitle_color_cyan
 }
-@androidx.annotation.StringRes private fun SubtitleBackground.title() = when (this) {
+@androidx.annotation.StringRes internal fun SubtitleBackground.title() = when (this) {
     SubtitleBackground.NONE -> R.string.settings_subtitle_background_none
     SubtitleBackground.BLACK -> R.string.settings_subtitle_background_black
     SubtitleBackground.TRANSLUCENT -> R.string.settings_subtitle_background_translucent
 }
-@androidx.annotation.StringRes private fun SubtitlePosition.title() = when (this) {
+@androidx.annotation.StringRes internal fun SubtitlePosition.title() = when (this) {
     SubtitlePosition.TOP -> R.string.settings_subtitle_position_top
     SubtitlePosition.CENTER -> R.string.settings_subtitle_position_center
     SubtitlePosition.BOTTOM -> R.string.settings_subtitle_position_bottom
@@ -175,6 +175,7 @@ fun SettingsScreen(
     var homeMoving by remember { mutableStateOf<HomeRow?>(null) }
     var groupName by rememberSaveable { mutableStateOf<String?>(null) }
     val group = groupName?.let(SettingsGroup::valueOf)
+    var helpDialog by remember { mutableStateOf(false) }
     var epgSaving by remember { mutableStateOf(false) }
     BackHandler(onBack = { if (!epgSaving) { if (group == null) onClose() else groupName = null } })
     val ctx = LocalContext.current
@@ -183,8 +184,8 @@ fun SettingsScreen(
         focusRequester(rows.getOrPut(key) { FocusRequester() }).onFocusChanged { if (it.isFocused) lastRow = key }
     // TV: focus on the first row when opened, on the row we left from when back.
     val tv = remember { ctx.isTv() }
-    LaunchedEffect(refreshDialog, daysDialog, languageDialog, resumeDialog, playerGiveUpDialog, startDialog) {
-        if (!tv || refreshDialog || daysDialog || languageDialog || resumeDialog || playerGiveUpDialog || startDialog) return@LaunchedEffect
+    LaunchedEffect(refreshDialog, daysDialog, languageDialog, resumeDialog, playerGiveUpDialog, startDialog, helpDialog, groupName) {
+        if (!tv || refreshDialog || daysDialog || languageDialog || resumeDialog || playerGiveUpDialog || startDialog || helpDialog) return@LaunchedEffect
         withFrameNanos {}
         runCatching { rows[lastRow]?.requestFocus() }
     }
@@ -196,7 +197,7 @@ fun SettingsScreen(
     }
 
     if (group == null) {
-        SettingsGroupList(onOpen = { groupName = it.name }, onClose = onClose)
+        SettingsGroupList(onOpen = { lastRow = "help"; groupName = it.name }, onClose = onClose)
         return
     }
 
@@ -230,6 +231,12 @@ fun SettingsScreen(
                 .padding(horizontal = 16.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
+            SettingItem(
+                R.drawable.ic_info, stringResource(R.string.settings_help_title),
+                stringResource(R.string.settings_help_summary), Modifier.row("help"),
+            ) { helpDialog = true }
+            if (helpDialog) SettingHelp(group) { helpDialog = false }
+
             if (group == SettingsGroup.PLAYLIST) {
             SectionTitle(stringResource(R.string.settings_playlist))
             SettingItem(
@@ -670,7 +677,7 @@ private fun SettingsGroupList(onOpen: (SettingsGroup) -> Unit, onClose: () -> Un
 @Composable
 private fun languageName(tag: String): String = languageName(LocalContext.current, tag)
 
-private fun languageName(ctx: Context, tag: String): String = when (tag) {
+internal fun languageName(ctx: Context, tag: String): String = when (tag) {
     "ru" -> ctx.getString(R.string.language_ru)
     "en" -> ctx.getString(R.string.language_en)
     else -> ctx.getString(R.string.language_system)
