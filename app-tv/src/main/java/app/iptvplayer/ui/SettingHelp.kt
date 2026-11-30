@@ -1,6 +1,7 @@
 package app.iptvplayer.ui
 
 import android.content.Context
+import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.rememberScrollState
@@ -9,7 +10,14 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -20,13 +28,31 @@ import app.iptvplayer.initialFocus
 
 @Composable
 internal fun SettingHelp(group: SettingsGroup, onDismiss: () -> Unit) {
+    val scroll = rememberScrollState()
+    val scope = rememberCoroutineScope()
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(group.title)) },
         text = {
             Column(
                 Modifier.focusRing(RoundedCornerShape(12))
-                    .initialFocus().focusable().verticalScroll(rememberScrollState()),
+                    .initialFocus()
+                    // Compose handles PageUp/PageDown; remote arrows must scroll before moving focus.
+                    .onPreviewKeyEvent { event ->
+                        val direction = when (event.key) {
+                            Key.DirectionDown -> 1
+                            Key.DirectionUp -> -1
+                            else -> 0
+                        }
+                        if (event.type != KeyEventType.KeyDown || direction == 0 ||
+                            (direction > 0 && !scroll.canScrollForward) ||
+                            (direction < 0 && !scroll.canScrollBackward)
+                        ) false else {
+                            scope.launch { scroll.scrollBy(direction * scroll.viewportSize / 2f) }
+                            true
+                        }
+                    }
+                    .verticalScroll(scroll).focusable(),
             ) {
                 Text(stringResource(when (group) {
                     SettingsGroup.PLAYLIST -> R.string.settings_help_playlist

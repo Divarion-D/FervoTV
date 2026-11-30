@@ -222,6 +222,10 @@ needs: [persistence]
 links: [experience, delivery]
 files: [core/src/main/java/app/iptvplayer/core/Defaults.kt, core/src/main/java/app/iptvplayer/core/Qr.kt, core/src/main/java/app/iptvplayer/core/backup/**, core/src/main/java/app/iptvplayer/core/update/**, core/src/test/java/app/iptvplayer/core/backup/**, core/src/test/java/app/iptvplayer/core/update/**, app-tv/src/main/java/app/iptvplayer/Language.kt, app-tv/src/main/java/app/iptvplayer/ui/SettingsFile.kt, app-tv/src/main/java/app/iptvplayer/ui/SettingsScreen.kt, app-tv/src/main/java/app/iptvplayer/ui/SettingHelp.kt, app-tv/src/main/res/values/settings_help.xml, app-tv/src/main/res/values-en/settings_help.xml, app-tv/src/testDebug/java/app/iptvplayer/SettingHelpUiTest.kt, app-tv/src/main/java/app/iptvplayer/ui/EpgSettings.kt, app-tv/src/main/res/values/epg_settings.xml, app-tv/src/main/res/values-en/epg_settings.xml, app-tv/src/testDebug/java/app/iptvplayer/EpgSettingsUiTest.kt, app-tv/src/main/java/app/iptvplayer/ui/SetupScreen.kt]
 
+- [x] Дочитывать длинную справку плеера пультом до конца {#configuration-setting-help-scroll}
+  by: codex
+  from: agent
+  tech: REWORK P2/A2; добавлены D-pad handler и RU/EN регрессии вниз до maxValue, вверх, Back и неизменность; финальная host-проверка BLOCKED, а не PASS
 - [x] Объяснять смысл, варианты и рекомендуемые значения существующих групп {#configuration-setting-help}
   by: codex
   from: roadmap
@@ -229,7 +233,7 @@ files: [core/src/main/java/app/iptvplayer/core/Defaults.kt, core/src/main/java/a
 - [!] Проверить справку настроек на host и скомпилировать app-tv {#configuration-setting-help-checks}
   from: roadmap
   by: codex
-  tech: SettingHelpUiTest + compileDebugKotlin не запускались: host-lock timeout 30.048 с, exit 124, 0 тестов; .gradle/scoped-check/run-zjcr_60y/result.json, cleanup чистый; продолжение назначает арбитр, без автоматического повтора и ADB
+  tech: rework compile app PASS до финального D-pad handler; 3/5 PASS + 2 fixture FAIL, исправлены OptIn и UiModeManager; run-g_so7d9m: lock-timeout 30.053 с, exit124, 0 тестов, cleanup чистый. Финальный код/регрессии переданы арбитру; повторов после таймаута и ADB нет
 
 - [x] Persist settings and move them between devices in a validated backup file {#configuration-backup}
   tech: `core/src/main/java/app/iptvplayer/core/backup/SettingsFile.kt`; `Repository.kt` (`backup`, `saveSettingsFile`, `restore`); `core/src/test/java/app/iptvplayer/core/backup/SettingsFileTest.kt`
@@ -353,6 +357,11 @@ links: [delivery, experience, playback]
 files: [PLAN.md, AGENTS.md, CLAUDE.md, README.md, docs/**, .task/HUMAN.md, .task/REPORT.md]
 
 
+- [x] Сохранить открытые передачи эпики при доработке справки {#knowledge-f19-human-handoff}
+  by: codex
+  from: agent
+  tech: .task/HUMAN.md из базы 198db43; текущий статус F19 отдельно, PAT не копировать
+
 - [x] Сохранить передачи эпики и убрать закрытые блокеры F12 {#knowledge-f12-human-handoff}
   by: codex
   from: agent
@@ -449,6 +458,10 @@ files: [PLAN.md, AGENTS.md, CLAUDE.md, README.md, docs/**, .task/HUMAN.md, .task
   tech: merge8951731 (F16@6759bc2), merge990149b (F15@f450813), оба --no-ff; объединены PLAN и отчёты, кодовых конфликтов нет; ancestry/содержимое тестов/сохранность записей/маркеры/diff PASS; новые тесты не запускались
 
 ## decisions
+
+- 2026-11-30: Установленный ScrollableNode Compose 1.7.6 принимает только PageUp/PageDown; FERVOTV-19 локально обрабатывает D-pad ↑/↓ в справке, границы оставляют обычный переход фокуса. Финальный прогон передан арбитру после lock-timeout.
+
+- 2026-11-30: FERVOTV-19 rework проверяет чтение справки PLAYER до нижней границы настоящими D-pad событиями; прежние передачи HUMAN восстанавливаются из базы без объявления их закрытыми.
 
 - 2026-11-30: FERVOTV-19 добавляет справочную строку в существующие группы и прокручиваемое пояснение через штатный AlertDialog; рекомендуемые значения читаются из Settings(), справка не вызывает onChange.
 

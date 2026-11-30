@@ -1,8 +1,11 @@
 package app.iptvplayer
 
+import android.app.UiModeManager
+import android.content.res.Configuration
 import android.view.KeyEvent
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -14,13 +17,17 @@ import app.iptvplayer.ui.SettingsScreen
 import app.iptvplayer.ui.settingHelpDefaults
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.After
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowDialog
 
+@OptIn(ExperimentalTestApi::class)
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], qualifiers = "en-land-television")
 class SettingHelpUiTest {
@@ -29,6 +36,18 @@ class SettingHelpUiTest {
     private val settings = mutableStateOf(original)
     private var changes = 0
     private var actions = 0
+
+    private var originalMode = Configuration.UI_MODE_TYPE_NORMAL
+
+    @Before fun setDeviceMode() {
+        val mode = compose.activity.getSystemService(UiModeManager::class.java)
+        originalMode = mode.currentModeType
+        shadowOf(mode).setCurrentModeType(compose.activity.resources.configuration.uiMode and Configuration.UI_MODE_TYPE_MASK)
+    }
+
+    @After fun restoreDeviceMode() {
+        shadowOf(compose.activity.getSystemService(UiModeManager::class.java)).setCurrentModeType(originalMode)
+    }
 
     private fun show() {
         val memory = PlayerMemory(compose.activity)
@@ -81,6 +100,29 @@ class SettingHelpUiTest {
     @Test @Config(qualifiers = "ru-port")
     fun russianTouchHelpCoversEveryExistingGroupWithoutChanges() = allGroupsByTouch()
 
+    private fun scrollPlayerHelpWithRemote() {
+        val scroll = compose.onNode(hasScrollAction() and hasAnyAncestor(isDialog()))
+        fun range() = scroll.fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange]
+        scroll.assertIsFocused()
+        assertTrue("Player help must overflow the dialog", range().maxValue() > 0f)
+        val initial = range().value()
+        scroll.performKeyInput { pressKey(Key.DirectionDown) }
+        compose.waitForIdle()
+        assertTrue("D-pad Down must scroll the focused help", range().value() > initial)
+        var steps = 0
+        while (range().value() < range().maxValue() && steps++ < 120) {
+            scroll.performKeyInput { pressKey(Key.DirectionDown) }
+            compose.waitForIdle()
+        }
+        assertEquals("D-pad must reach the last line", range().maxValue(), range().value(), 1f)
+        scroll.assertIsFocused()
+        val bottom = range().value()
+        scroll.performKeyInput { pressKey(Key.DirectionUp) }
+        compose.waitForIdle()
+        assertTrue("D-pad Up must scroll back", range().value() < bottom)
+        unchanged()
+    }
+
     private fun remoteHelpReturnsFocus() {
         show()
         for (group in listOf(SettingsGroup.PLAYER, SettingsGroup.EPG)) {
@@ -88,6 +130,7 @@ class SettingHelpUiTest {
             row(R.string.settings_help_title).assertIsFocused()
                 .performKeyInput { pressKey(Key.DirectionCenter) }
             compose.onNode(isDialog()).assertIsDisplayed()
+            if (group == SettingsGroup.PLAYER) scrollPlayerHelpWithRemote()
             // Deliver Android Back to the actual dialog window, rather than the Activity behind it.
             compose.runOnUiThread {
                 val dialog = ShadowDialog.getLatestDialog()
