@@ -504,12 +504,34 @@ fun LibraryScreen(
         }
     }
 
+    fun externalItem(item: VodItem) {
+        scope.launch {
+            try {
+                val episodes = if (item.kind == VodKind.SERIES) repo.episodes(source, item) else emptyList()
+                val episode = if (item.kind == VodKind.SERIES) continueEpisode(episodes) else null
+                if (item.kind == VodKind.SERIES && episode == null) {
+                    say(str(R.string.vod_no_episodes))
+                    return@launch
+                }
+                val progress = if (episode != null) episode.progress else item.progress
+                val at = progress?.takeIf { !it.watched }?.position ?: 0
+                val play = VodPlay(item, episode, at, episodes)
+                openExternalPlayer(ctx, PlayItem(play.url, live = false), at, item.title)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                say(str(R.string.player_external_unavailable))
+            }
+        }
+    }
+
     /** The library and organizing lines of a film or series (on a poster, the film card and the series page). */
     fun itemLines(item: VodItem): List<SheetGroup> {
         val g = group
         val watched = item.progress?.watched == true
         return listOf(
             str(R.string.menu_library) to listOfNotNull(
+                SheetItem(R.drawable.ic_link, str(R.string.player_external_position)) { externalItem(item) },
                 if (item.favorite) SheetItem(R.drawable.ic_favorite_fill, str(R.string.favorite_remove)) { scope.launch { repo.setVodFavorite(item.key, false); changed() } }
                 else SheetItem(R.drawable.ic_favorite, str(R.string.favorite_add)) { scope.launch { repo.setVodFavorite(item.key, true); changed() } },
                 if (item.kind == VodKind.MOVIE) SheetItem(
@@ -533,34 +555,12 @@ fun LibraryScreen(
         )
     }
 
-    fun externalItem(item: VodItem) {
-        scope.launch {
-            try {
-                val episodes = if (item.kind == VodKind.SERIES) repo.episodes(source, item) else emptyList()
-                val episode = if (item.kind == VodKind.SERIES) continueEpisode(episodes) else null
-                if (item.kind == VodKind.SERIES && episode == null) {
-                    say(str(R.string.vod_no_episodes))
-                    return@launch
-                }
-                val progress = if (episode != null) episode.progress else item.progress
-                val at = progress?.takeIf { !it.watched }?.position ?: 0
-                val play = VodPlay(item, episode, at, episodes)
-                openExternalPlayer(ctx, PlayItem(play.url, live = false), at, item.title)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                say(str(R.string.player_external_unavailable))
-            }
-        }
-    }
-
     fun itemMenu(index: Int, item: VodItem) {
         sheet = item.name to (
             listOf(
                 str(R.string.menu_watching) to listOf(
                     SheetItem(R.drawable.ic_play_arrow, str(R.string.watch)) { if (item.kind == VodKind.MOVIE) play(item, null, emptyList(), null) else watchSeries(item) },
                     SheetItem(R.drawable.ic_info, str(R.string.vod_details)) { openItem(index, item) },
-                    SheetItem(R.drawable.ic_link, str(R.string.player_external_position)) { externalItem(item) },
                 ),
             ) + itemLines(item)
         )

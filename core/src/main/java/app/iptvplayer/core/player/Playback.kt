@@ -16,6 +16,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -265,6 +267,7 @@ class PlayerSession(private val memory: PlayerMemory? = null, newEngine: () -> P
     val sleepAtProgrammeEnd: StateFlow<Boolean> = _sleepAtProgrammeEnd.asStateFlow()
     private val _programme = MutableStateFlow<Programme?>(null)
     val programme: StateFlow<Programme?> = _programme.asStateFlow()
+    private var programmeJob: Job? = null
     private val sleepTick = object : Runnable {
         override fun run() {
             val left = sleepDeadline - android.os.SystemClock.elapsedRealtime()
@@ -324,6 +327,7 @@ class PlayerSession(private val memory: PlayerMemory? = null, newEngine: () -> P
         if (selected == this.item && !dropped && engine.state.value.error == null) return
         if (this.item != null && (this.item?.key != selected.key || this.item?.live != selected.live)) {
             if (_sleepAtProgrammeEnd.value || _sleepAtEnd.value) setSleepTimer(null)
+            programmeJob?.cancel()
             _programme.value = null
         }
         this.item = selected
@@ -448,6 +452,16 @@ class PlayerSession(private val memory: PlayerMemory? = null, newEngine: () -> P
         }
     }
 
+    /** The shared session keeps EPG current even after the screen that supplied the flow leaves. */
+    fun observeProgramme(key: String, programmes: Flow<Programme?>) {
+        if (item?.live != true || item?.key != key) return
+        programmeJob?.cancel()
+        _programme.value = null
+        programmeJob = scope.launch {
+            programmes.catch { emit(null) }.collect { updateProgramme(key, it) }
+        }
+    }
+
     /** EPG updates only describe the playing channel; an armed deadline stays fixed until replaced. */
     fun updateProgramme(key: String, programme: Programme?) {
         if (item?.live == true && item?.key == key) _programme.value = programme
@@ -510,6 +524,7 @@ class PlayerSession(private val memory: PlayerMemory? = null, newEngine: () -> P
     fun close() {
         item = null
         _current.value = null
+        programmeJob?.cancel()
         _programme.value = null
         _sleepAtProgrammeEnd.value = false
         dropped = false
@@ -524,6 +539,7 @@ class PlayerSession(private val memory: PlayerMemory? = null, newEngine: () -> P
     fun release() {
         item = null
         _current.value = null
+        programmeJob?.cancel()
         _programme.value = null
         _sleepAtProgrammeEnd.value = false
         backgrounded = false

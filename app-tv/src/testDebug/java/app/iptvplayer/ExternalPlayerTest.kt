@@ -17,6 +17,18 @@ import org.robolectric.RobolectricTestRunner
 
 @RunWith(RobolectricTestRunner::class)
 class ExternalPlayerTest {
+    @Test fun newPlayerActionsUseRussianAndEnglishResources() {
+        val context = RuntimeEnvironment.getApplication()
+        val ru = android.content.res.Configuration(context.resources.configuration).apply { setLocale(java.util.Locale("ru")) }
+        val en = android.content.res.Configuration(context.resources.configuration).apply { setLocale(java.util.Locale("en")) }
+        val russian = context.createConfigurationContext(ru)
+        val english = context.createConfigurationContext(en)
+        assertEquals("Остановить в конце текущей передачи", russian.getString(R.string.player_sleep_end_programme))
+        assertEquals("Внешний плеер (позиция — если поддерживается)", russian.getString(R.string.player_external_position))
+        assertEquals("Stop at the end of this programme", english.getString(R.string.player_sleep_end_programme))
+        assertEquals("External player (position if supported)", english.getString(R.string.player_external_position))
+    }
+
     @Test fun vodIntentCarriesBestEffortPositionAndTitle() {
         val intent = externalPlayerIntent(PlayItem("https://example.test/movie.mp4", live = false), 12_345, "Movie")
         assertEquals(Intent.ACTION_VIEW, intent.action)

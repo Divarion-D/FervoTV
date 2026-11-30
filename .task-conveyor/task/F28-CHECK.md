@@ -1,3 +1,60 @@
+# FERVOTV-28 — исправления обоих ревью
+
+Результат: замечания A1/A2/P3 исправлены; compile core/app-tv Kotlin PASS; 11 core + 6 app host-тестов PASS, 0 skip. Это unit/Robolectric host-проверки, не phone/TV acceptance и не UI-прогон эпики22.
+
+## Дифф и исправления
+- Прочитаны REWORK.md обоих ревьюеров, TASK.md, git log и дифф epic/FERVOTV-22...HEAD. База: 3901370ff3d9d94381b604830a45de185f2a0f7b; HEAD до доработки: 87822a92906d9e4f3b0e2348c8987a39b9481ccb. Проверки ниже выполнены на этом HEAD + текущий diff исправлений.
+- A1: LiveScreen передаёт поток Repository.airing в PlayerSession.observeProgramme. Подпиской владеет scope сессии, поэтому уход с экрана не останавливает обновление передачи в угловом плеере. Подписка заменяется при новой привязке и отменяется при смене канала, close/release; ошибки источника дают unknown EPG. Ранее включённый таймер сохраняет зафиксированный deadline.
+- A1 regression: programmeObservationSurvivesScreenExitAndEnablesNextProgrammeTimer отменяет экранный scope, получает следующую передачу и проверяет её таймер с виртуальным временем. programmeObservationCancelsOnChannelChangeCloseAndRelease проверяет число живых подписчиков и отказ привязки чужого канала.
+- A2 меню: внешний плеер перенесён из poster-only itemMenu в общий itemLines. Его вызывают меню постера, onMenu страницы фильма и itemMenu страницы сериала; обработчик externalItem общий и поведение запуска не менялось. Повторного пункта на постере нет.
+- P3/A2 локализация: добавлен values-ru/player_actions.xml. Это прямое исправление по REWORK.md за пределами исходного списка двух resource-файлов; файлы соседних задач не менялись. newPlayerActionsUseRussianAndEnglishResources проверяет обе строки в ru/en через Android Resources.
+- Общие HUMAN.md/REPORT.md в этом ходе не менялись. Старые host-lock блокировки FERVOTV-28 из истории ниже сняты текущим прогоном; новых человеческих блокеров нет. PlayerSettingsUiTest остаётся у эпики22, API25 и унаследованный UI не запускались, повторного назначения не запрашиваем.
+
+## Ограниченные проверки
+Все три запуска: tools/run-scoped-check.sh, host deadline720, общий /tmp/fervotv-p0p3-host.lock. Gradle --no-daemon --max-workers=1 -Pkotlin.compiler.execution.strategy=in-process --console=plain. Gradle 1g/core tests256m, app tests512m и один test fork сохранены; heap не повышался. JAVA_HOME=/home/divarion_d/.local/share/jdk-17, ANDROID_HOME=/home/divarion_d/Android/Sdk, GRADLE_USER_HOME=$PWD/.gradle/user-home, JAVA_TOOL_OPTIONS=-Duser.home=$PWD/.gradle/java-home. Init /tmp/fervo-robolectric-offline.init.gradle использует готовые SDK из основного checkout build/robolectric-sdk.
+
+### run-xg112fos
+
+Компиляция production PASS; PlayerSessionTest 11 PASS/0 skip. App-тесты не стартовали: ошибочная generic-форма RuntimeEnvironment.getApplication в новом тесте. Исправлена до следующего запуска.
+
+```sh
+bash tools/run-scoped-check.sh --kind host --deadline 720 --filter 'PlayerSessionTest.programme*|sleep*|closingTheSession*|reconfigureKeepsVod*;ExternalPlayerTest' -- bash /tmp/fervotv28-check.sh :core:compileDebugKotlin :app-tv:compileDebugKotlin :core:testDebugUnitTest --tests 'app.iptvplayer.core.player.PlayerSessionTest.programme*' --tests 'app.iptvplayer.core.player.PlayerSessionTest.sleep*' --tests 'app.iptvplayer.core.player.PlayerSessionTest.closingTheSession*' --tests 'app.iptvplayer.core.player.PlayerSessionTest.reconfigureKeepsVod*' :app-tv:testDebugUnitTest --tests app.iptvplayer.ExternalPlayerTest
+```
+
+Exit 1; elapsed 213.459s; HEAD `87822a92906d9e4f3b0e2348c8987a39b9481ccb` + diff. Cleanup live_descendants=[], cleanup_errors=[]. Evidence: `.gradle/scoped-check/run-xg112fos/result.json`, `output.log`. Runner завершён, exit получен.
+
+### run-jhkt5oa1
+
+После исправления app unit-test Kotlin compilation PASS. JUnit 0: offline runtime dependency collection-ktx-1.4.4.jar отсутствовала в cache; это не падение теста.
+
+```sh
+bash tools/run-scoped-check.sh --kind host --deadline 720 --filter app.iptvplayer.ExternalPlayerTest -- bash /tmp/fervotv28-check.sh :app-tv:testDebugUnitTest --tests app.iptvplayer.ExternalPlayerTest
+```
+
+Exit 1; elapsed 67.482s; HEAD `87822a92906d9e4f3b0e2348c8987a39b9481ccb` + diff. Cleanup live_descendants=[], cleanup_errors=[]. Evidence: `.gradle/scoped-check/run-jhkt5oa1/result.json`, `output.log`. Runner завершён, exit получен.
+
+### run-_rwayy7p
+
+Тот же ExternalPlayerTest с обычным доступом Gradle к репозиториям загрузил штатную зависимость: 6 PASS/0 skip, failures0/errors0. Core не повторялся.
+
+```sh
+bash tools/run-scoped-check.sh --kind host --deadline 720 --filter app.iptvplayer.ExternalPlayerTest -- bash /tmp/fervotv28-online-check.sh :app-tv:testDebugUnitTest --tests app.iptvplayer.ExternalPlayerTest
+```
+
+Exit 0; elapsed 43.933s; HEAD `87822a92906d9e4f3b0e2348c8987a39b9481ccb` + diff. Cleanup live_descendants=[], cleanup_errors=[]. Evidence: `.gradle/scoped-check/run-_rwayy7p/result.json`, `output.log`. Runner завершён, exit получен.
+
+JUnit evidence:
+- core/build/test-results/testDebugUnitTest/TEST-app.iptvplayer.core.player.PlayerSessionTest.xml — tests11, failures0, errors0, skipped0; 3.678s.
+- app-tv/build/test-results/testDebugUnitTest/TEST-app.iptvplayer.ExternalPlayerTest.xml — tests6, failures0, errors0, skipped0.
+- После PASS дополнительных тестов не запускалось. Собственных фоновых Gradle/test/серверов/ffmpeg/instrumentation нет.
+
+## Не проверялось
+Полный suite, release gate, FFmpeg, эмуляторы, ADB, ожидание реальных таймеров, phone touch, phone forced-TV и physical TV пропущены по TASK.md. UI-навигация не прогонялась: включение общего пункта подтверждено просмотром callers itemLines, не выдаётся за UI PASS. Standby TV не обещается; внешний плеер может игнорировать best-effort position.
+
+---
+
+История предыдущего назначения, сохранена без изменений:
+
 # FERVOTV-28 — собственные проверки после уточнения арбитра
 
 ## Scope

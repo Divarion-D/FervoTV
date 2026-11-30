@@ -124,6 +124,7 @@ import app.iptvplayer.isTv
 import app.iptvplayer.remoteKeys
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.isActive
@@ -331,8 +332,7 @@ fun LiveScreen(
     val currentPlayback by player.currentItem.collectAsState()
     LaunchedEffect(source, currentPlayback?.key, currentPlayback?.live, settings.epgShift) {
         val playing = currentPlayback?.takeIf { it.live } ?: return@LaunchedEffect
-        player.updateProgramme(playing.key, null)
-        repo.airing(source, playing.key).collectLatest { player.updateProgramme(playing.key, it.now) }
+        player.observeProgramme(playing.key, repo.airing(source, playing.key).map { it.now })
     }
 
     LaunchedEffect(toast) {

@@ -3,6 +3,12 @@ package app.iptvplayer.core.player
 import android.view.SurfaceView
 import android.view.View
 import app.iptvplayer.core.model.Source
+import app.iptvplayer.core.model.Programme
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -254,6 +260,60 @@ class PlayerSessionTest {
         assertEquals(false, session.consumeSleepAtEnd())
         assertEquals(false, session.sleepAtEnd.value)
         assertEquals(listOf("play http://a/episode.mp4"), engine.calls)
+    }
+
+    @Test
+    @LooperMode(LooperMode.Mode.PAUSED)
+    fun programmeObservationSurvivesScreenExitAndEnablesNextProgrammeTimer() {
+        val first = Programme(0, 1_000, "First")
+        val next = Programme(1_000, 2_000, "Next")
+        val programmes = MutableStateFlow<Programme?>(first)
+        session.open(PlayItem("http://a/1.ts"))
+        val screenScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+        screenScope.launch { session.observeProgramme("http://a/1.ts", programmes) }
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals(first, session.programme.value)
+        screenScope.cancel()
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(1))
+        programmes.value = next
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals(next, session.programme.value)
+        assertEquals(true, session.setSleepAtProgrammeEnd(1_000))
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(1))
+        assertEquals(null, session.current)
+        assertEquals(0, programmes.subscriptionCount.value)
+        session.release()
+    }
+
+    @Test
+    @LooperMode(LooperMode.Mode.PAUSED)
+    fun programmeObservationCancelsOnChannelChangeCloseAndRelease() {
+        val programmes = MutableStateFlow<Programme?>(Programme(0, 2_000, "Now"))
+        session.open(PlayItem("http://a/1.ts"))
+        session.observeProgramme("http://a/1.ts", programmes)
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals(1, programmes.subscriptionCount.value)
+        session.open(PlayItem("http://a/2.ts"))
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals(0, programmes.subscriptionCount.value)
+        assertEquals(null, session.programme.value)
+        session.observeProgramme("http://a/1.ts", programmes)
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals(0, programmes.subscriptionCount.value)
+        session.observeProgramme("http://a/2.ts", programmes)
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals(1, programmes.subscriptionCount.value)
+        session.close()
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals(0, programmes.subscriptionCount.value)
+        session.open(PlayItem("http://a/2.ts"))
+        session.observeProgramme("http://a/2.ts", programmes)
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals(1, programmes.subscriptionCount.value)
+        session.release()
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals(0, programmes.subscriptionCount.value)
+        assertEquals(null, session.programme.value)
     }
 
     @Test
