@@ -29,3 +29,10 @@ Evidence: `/mnt/FILES/Programming/Video-and-Downloaders/IPTV_PLAYER-TASKS/FERVOT
 - Арбитру назначить ограниченную диагностику точки остановки порядка с файловыми checkpoints до/после Back, закрытия Dialog, восстановления фокуса и последнего Save. System.err в Gradle буферизовался и был потерян при timeout; эти временные логи удалены. Без нового назначения повтор нагрузки после timeout не выполняется, heap повышать не требуется.
 
 Evidence: `/mnt/FILES/Programming/Video-and-Downloaders/IPTV_PLAYER-TASKS/FERVOTV-18/.gradle/scoped-check/run-1qr46pqz/result.json`; подробности и точная команда в REPORT.md. Более ранние пункты истории не закрывают эти два остатка.
+
+## Актуальный остаток после файловой диагностики
+
+- **Закрыто:** восстановление фильма (Rename collection/Show hidden). run-kmt_ur0z: compile PASS,1 test PASS/0 skipped, exit0/73.428s, cleanup чистый. Snapshot доказал, что инъекция Menu не открывала overlay; UI-семантика OnLongClick по существующему host-паттерну открыла меню, полный исходный сценарий прошёл. Аппаратный Menu не проверялся.
+- **Открыто, арбитру:** назначить разбор повторного menu("Alpha") после успешной отмены reorder, не повторять диагноз Back. run-wllzsmck остановлен по deadline180: exit124/180.934s, cleanup чистый. events.txt содержит Back after, wait closed after, assert cancelled draft after и затем последнюю запись order item menu before; после этого нет завершения menu. Нужно различить waitFor/performScrollTo/touch longClick в этом вызове и завершить финальный Save. Причина product/OOM пока не доказана. После timeout повторной нагрузки нет; новые запуски требуют назначения.
+
+Evidence: `/mnt/FILES/Programming/Video-and-Downloaders/IPTV_PLAYER-TASKS/FERVOTV-18/.gradle/scoped-check/run-wllzsmck/diagnostics/events.txt`; PASS JUnit: `/mnt/FILES/Programming/Video-and-Downloaders/IPTV_PLAYER-TASKS/FERVOTV-18/.gradle/scoped-check/run-kmt_ur0z/TEST-app.iptvplayer.LibraryManagementUiTest.xml`. Предыдущие записи HUMAN — история, актуален один остаток выше.

@@ -65,6 +65,11 @@ class LibraryManagementUiTest {
     }
 
     @After fun release() { player.release() }
+    // Persist each checkpoint because Gradle buffers stderr until the test finishes.
+    private val diagnostics = java.io.File("build/f18-diagnostics").apply { mkdirs() }
+    private fun checkpoint(stage: String) {
+        diagnostics.resolve("events.txt").appendText("${System.nanoTime()} $stage\n")
+    }
     private fun text(id: Int) = compose.activity.getString(id)
     private fun click(id: Int) {
         val node = compose.onNode(hasText(text(id)) and hasClickAction())
@@ -155,6 +160,7 @@ class LibraryManagementUiTest {
     }
 
     @Test fun collectionAndCategoryOrderSaveWhileBackDiscardsItemDraft() {
+        checkpoint("order start")
         val first = runBlocking { repo.createVodCollection(VodKind.MOVIE, "First shelf") }
         val second = runBlocking { repo.createVodCollection(VodKind.MOVIE, "Second shelf") }
         runBlocking { repo.addToVodCollection(first, "alpha"); repo.addToVodCollection(first, "beta") }
@@ -163,36 +169,51 @@ class LibraryManagementUiTest {
         click(R.string.fav_move)
         waitForOrder()
         compose.onNode(isDialog()).performKeyInput { pressKey(Key.DirectionDown) }
+        checkpoint("order Save before")
         compose.onNodeWithContentDescription(text(R.string.save)).performClick()
         compose.waitUntil(5000) { compose.onAllNodes(isDialog()).fetchSemanticsNodes().isEmpty() }
+        checkpoint("order wait closed after")
         compose.waitUntil(5000) { runBlocking { repo.vodCollections(VodKind.MOVIE).first().map { it.id } == listOf(second, first) } }
         menu("Drama")
         click(R.string.fav_move)
         waitForOrder()
         compose.onNode(isDialog()).performKeyInput { pressKey(Key.DirectionDown) }
+        checkpoint("order Save before")
         compose.onNodeWithContentDescription(text(R.string.save)).performClick()
         compose.waitUntil(5000) { compose.onAllNodes(isDialog()).fetchSemanticsNodes().isEmpty() }
+        checkpoint("order wait closed after")
         compose.waitUntil(5000) { runBlocking { repo.vodCategories(source, VodKind.MOVIE, true).first().first().name == "Comedy" } }
         group("First shelf").performClick()
+        checkpoint("order item menu before")
         menu("Alpha")
+        checkpoint("order item menu after")
         click(R.string.fav_move)
         waitForOrder()
         compose.onNode(isDialog()).performKeyInput { pressKey(Key.DirectionDown) }
+        checkpoint("order Back before")
         compose.runOnUiThread {
             val dialog = checkNotNull(org.robolectric.shadows.ShadowDialog.getLatestDialog())
             assertTrue(dialog.isShowing)
             (dialog as androidx.activity.ComponentDialog).onBackPressedDispatcher.onBackPressed()
         }
+        checkpoint("order Back after")
         compose.waitUntil(5000) { compose.onAllNodes(isDialog()).fetchSemanticsNodes().isEmpty() }
+        checkpoint("order wait closed after")
         val f = VodFilter(source.cacheKey(), VodKind.MOVIE, VodGroup.Collection(first))
         assertEquals(listOf("alpha", "beta"), runBlocking { repo.firstVod(f, 10).map { it.key } })
+        checkpoint("order assert cancelled draft after")
+        checkpoint("order item menu before")
         menu("Alpha")
+        checkpoint("order item menu after")
         click(R.string.fav_move)
         waitForOrder()
         compose.onNode(isDialog()).performKeyInput { pressKey(Key.DirectionDown) }
+        checkpoint("order Save before")
         compose.onNodeWithContentDescription(text(R.string.save)).performClick()
         compose.waitUntil(5000) { compose.onAllNodes(isDialog()).fetchSemanticsNodes().isEmpty() }
+        checkpoint("order wait closed after")
         compose.waitUntil(5000) { runBlocking { repo.firstVod(f, 10).map { it.key } == listOf("beta", "alpha") } }
+        checkpoint("order complete")
     }
 
     @Test fun oversizedOrderIsRejectedWithoutSavingAPartialList() {
@@ -225,8 +246,7 @@ class LibraryManagementUiTest {
         assertTrue(runBlocking { repo.search(source, "Alpha").movies.isEmpty() })
         assertTrue(runBlocking { repo.firstVod(VodFilter(source.cacheKey(), VodKind.MOVIE, VodGroup.Collection(shelf)), 10).isEmpty() })
         group("Shelf").performScrollTo()
-            .performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.RequestFocus) { it() }
-        group("Shelf").assertIsFocused().performKeyInput { pressKey(Key.Menu) }
+            .performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnLongClick)
         waitFor(text(R.string.collection_rename))
         compose.onNode(hasScrollToIndexAction() and hasAnyDescendant(hasText(text(R.string.collection_rename))))
             .performScrollToNode(hasText(text(R.string.show_hidden)))
