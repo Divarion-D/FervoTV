@@ -1,3 +1,30 @@
+# FERVOTV-25
+
+База: 7442026f1e0ea1579552b4ec912743668a2e2174, feature/FERVOTV-25.
+
+Реализация:
+- DisplayPolicy получает только supportedModes окна (API >=23), хранит размеры/Hz вместо нестабильного mode ID; неподдерживаемый выбор не применяется. API21/22 и отсутствие альтернатив не предлагают переключение.
+- Запрос через preferredDisplayModeId, без global settings. Auto ничего не форсирует. Detach/stop/release/radio восстанавливают прежний preferred mode и не перезаписывают более нового владельца.
+- Пауза 0–2000 мс только при изменении запроса режима. Отложенное возобновление отменяется пользовательской паузой/stop/release; detach снимает временную паузу. Выбор явного режима имеет приоритет над seamless AFR hint.
+- Auto/Stereo: существующий track selector получает предпочтение <=2 каналов; downmix не обещается, ошибки не скрываются. Настройки доставлены Settings → PlaybackConfig → ExoEngine; PlayerSession.reconfigure сохраняет audio offset, subtitle offset, позицию, paused/play и decoder preference. Проверены все source callers изменённого контракта; необязательный Window сохраняет старых callers.
+- UI в существующей player-группе, RU/EN. Tunneling явно выключен, фиктивного переключателя нет; конкретный остаток в HUMAN.md. Это НЕ PASS tunneling.
+
+Область: Model/Repository, Playback/ExoEngine/DisplayPolicy, MainActivity/SettingsScreen, RU/EN display_policy.xml и целевые host-тесты. PlayerTools/PlaybackLog и файлы соседних задач не изменены.
+
+Проверки (BLOCKED):
+Команда: tools/run-scoped-check.sh --kind host --deadline 720 --filter app.iptvplayer.core.player.DisplayPolicyTest -- /tmp/fervotv25-check.sh :core:testDebugUnitTest --tests app.iptvplayer.core.player.DisplayPolicyTest :app-tv:compileDebugKotlin
+/tmp/fervotv25-check.sh задаёт writable GRADLE_USER_HOME/JAVA user.home, JDK17, Android SDK, --offline --no-daemon --max-workers=1 -Pkotlin.compiler.execution.strategy=in-process --console=plain и существующий Robolectric offline init-script. Heap не повышался.
+Head запуска: 7442026f1e0ea1579552b4ec912743668a2e2174.
+Exit 124, 30.107 с: host-lock занят, до запуска Gradle. Фактически выполнено 0 тестов, skip runner-ом не зарегистрирован (JUnit отсутствует). Лог пуст, result.json фиксирует итог.
+Evidence: .gradle/scoped-check/run-e0jttuh1/output.log и result.json.
+Cleanup: live_descendants=[], cleanup_errors=[]. Подготовительное копирование Gradle cache завершилось exit 0. Собственных фоновых процессов не осталось.
+После lock timeout проверки не повторялись, следующие не запускались согласно TASK.md. Нужные фильтры перечислены в HUMAN.md; неизменённые ExoRecoveryTest/DecoderPolicyTest не запускались: fallback и capability policy не менялись, tunneling не реализован.
+
+Host: компиляция и тесты НЕ ПОДТВЕРЖДЕНЫ. Phone touch / forced-TV / physical TV: не запускались по scope. Реальная смена режимов и HDMI/ARC/codec efficiency остаются manual gate FERVOTV-32; host-тесты не заменяют аппаратную приёмку.
+
+
+---
+
 # FERVOTV-26: A2 исправлен, UI host 3/3 PASS
 
 Экспортная coroutine в PlayerTools явно использует Dispatchers.Main.immediate: запись остаётся на IO, Toast показывается на UI. Host harness обрабатывает Main Looper при ожидании ShadowToast. **LogExportUiTest 3 PASS/0 skip**, exit0/93.760s, runner `run-zr_f7bjk`; проверены выбранный файл без секретов, успех/отказ/тихая отмена и сохранение playback. A2/P2 закрыто по host evidence; HUMAN по Toast очищен. P0/A0 core7/7 из `run-f5sw4egh` остаётся действующим: logger/core не менялись и не перезапускались.
