@@ -47,27 +47,32 @@ links: [playback, configuration]
 
 files: [core/src/main/java/app/iptvplayer/core/epg/**, core/src/main/java/app/iptvplayer/core/home/**, core/src/main/java/app/iptvplayer/core/search/**, core/src/main/java/app/iptvplayer/core/logos/**, app-tv/src/main/java/app/iptvplayer/MainActivity.kt, app-tv/src/main/java/app/iptvplayer/Input.kt, app-tv/src/main/java/app/iptvplayer/ui/HomeScreen.kt, app-tv/src/main/java/app/iptvplayer/ui/Live*.kt, app-tv/src/main/java/app/iptvplayer/ui/ReorderMode.kt, app-tv/src/main/java/app/iptvplayer/ui/GuideGrid.kt, app-tv/src/main/java/app/iptvplayer/ui/EpgBinding.kt, app-tv/src/main/java/app/iptvplayer/ui/LibraryScreen.kt, app-tv/src/main/java/app/iptvplayer/ui/SearchScreen.kt, app-tv/src/main/java/app/iptvplayer/ui/MoreScreen.kt, app-tv/src/main/java/app/iptvplayer/ui/VodPages.kt, app-tv/src/main/java/app/iptvplayer/ui/VodParts.kt, app-tv/src/main/java/app/iptvplayer/ui/Sections.kt, app-tv/src/main/java/app/iptvplayer/ui/ChannelLogo.kt, app-tv/src/main/res/**, app-tv/src/debug/**, app-tv/src/uiTest/**, app-tv/src/sharedUiTest/**, app-tv/src/testDebug/**, app-tv/src/androidTest/**]
 
-- [!] Завершить сохранение порядка после отмены черновика {#experience-f18-final-save}
+- [x] Подтвердить итоговый порядок после исправления тестового меню {#experience-f18-verification}
+  by: codex
+  from: agent
+  tech: новый REWORK; один compile + collectionAndCategoryOrderSaveWhileBackDiscardsItemDraft на f291125; без повторов принятых методов и без изменения кода; PASS compile+1 test/0 skip, exit0/59.380s, cleanup чистый, run-l9cj1597; HUMAN закрыт
+
+- [x] Завершить сохранение порядка после отмены черновика {#experience-f18-final-save}
   by: codex
   from: agent
   tech: events.txt очищается; run-y7usyx6m подтвердил зависание в performScrollTo после завершённого waitFor; заменено на assertIsDisplayed + UI OnLongClick. Diagnostic compile PASS, timeout exit124/180.994s, cleanup чистый; финальный diff после timeout не запускался, HUMAN только на проверочный прогон метода
 
-- [!] Сохранить меню и этапы управления видеотекой без буферизации {#experience-f18-file-diag}
+- [x] Сохранить меню и этапы управления видеотекой без буферизации {#experience-f18-file-diag}
   by: codex
   from: agent
   tech: снимок доказал отсутствие overlay после Menu; host OnLongClick исправил восстановление: compile+1 PASS/0 skip exit0/73.428s (run-kmt_ur0z). Порядок: Back закрыл Dialog и assert отмены прошёл; timeout на повторном menu Alpha перед финальным Save, exit124/180.934s, cleanup чистый (run-wllzsmck); актуален один HUMAN, повторов нет
 
-- [!] Установить точку отказа меню и отмены черновика {#experience-f18-stage-rework}
+- [x] Установить точку отказа меню и отмены черновика {#experience-f18-stage-rework}
   by: codex
   from: agent
   tech: новое REWORK; test-only фокус+Menu и dispatcher ComponentDialog; compile PASS; timeout240s, exit124/241.017s, cleanup чистый (run-1qr46pqz); один видимый FAIL, второй без verdict/JUnit; буферизованные stage-логи не дали локализацию и удалены; HUMAN открыт, повторов нет
 
-- [!] Проверить восстановление скрытого фильма и отмену порядка {#experience-f18-two-rework}
+- [x] Проверить восстановление скрытого фильма и отмену порядка {#experience-f18-two-rework}
   by: codex
   from: agent
   tech: P2/A2; test-only scrollToNode и KEYCODE_BACK в Dialog; compile PASS;2 tests:0 PASS/2 FAIL/0 skip, exit1/476.703s, cleanup чистый (run-jjvmq3j1). Остатки: меню Shelf не появляется, OOM ShadowTrace в сценарии порядка; после OOM повторов/повышения heap нет, HUMAN открыт
 
-- [!] Устранить четыре отказа сценариев управления видеотекой {#experience-f18-four-fail-rework}
+- [x] Устранить четыре отказа сценариев управления видеотекой {#experience-f18-four-fail-rework}
   by: codex
   from: agent
   tech: первая доработка run-7u2r77ec; test-only ожидания/фокус lazy-меню/категорий/IO reorder; compile PASS;4 tests:2 PASS/2 FAIL/0 skip, exit1/118.602s, cleanup чистый (run-ilwl5b6f). Полностью PASS: episodeGrid, oversizedOrder; остатки Show hidden и Back Dialog переданы арбитру, повторов нет
@@ -642,3 +647,7 @@ files: [PLAN.md, AGENTS.md, CLAUDE.md, README.md, docs/**, .task/HUMAN.md, .task
 - 2026-11-30: F18 новое REWORK/HUMAN: назначенная файловая диагностика двух методов раздельно, без изменения heap. Новый timeout/OOM останавливает всю нагрузку; baseline dirty сохраняется отдельно.
 
 - 2026-11-30: F18 новый REWORK: журнал диагностируемого теста очищается на старте. Повторное меню Alpha разбивается на ожидание/прокрутку/UI OnLongClick с файловыми отметками; исходные assertions и product не меняются.
+
+- 2026-11-30: Новый запрос доработки F18 по REWORK назначает проверку единственного оставшегося метода после уже внесённого assertIsDisplayed. Предыдущие runner завершены; один текущий scoped запуск, без product/test изменений.
+
+- 2026-11-30: Финальная целевая проверка F18 на f291125 PASS: compile+1 test,0 skip, exit0/59.380s, cleanup чистый (run-l9cj1597). Последний Save принят; диагностические задачи закрыты актуальным результатом, исторические FAIL не переписаны. HUMAN больше не содержит открытых поручений; единого5/5/device PASS не заявлять.
