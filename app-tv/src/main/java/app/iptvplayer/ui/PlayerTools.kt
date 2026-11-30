@@ -84,8 +84,9 @@ fun PlayerTools(
     val state by player.state.collectAsState()
     val current by player.currentItem.collectAsState()
     val subtitleUrl = current?.subtitleUrl
-    val subtitleName = remember(context, subtitleUrl) {
-        subtitleUrl?.let { displayName(context, Uri.parse(it)) }
+    var subtitleName by remember(context, subtitleUrl) { mutableStateOf<String?>(null) }
+    LaunchedEffect(context, subtitleUrl) {
+        subtitleName = subtitleUrl?.let { withContext(Dispatchers.IO) { displayName(context, Uri.parse(it)) } }
     }
     val remaining by player.sleepRemainingMs.collectAsState()
     val sleepAtEnd by player.sleepAtEnd.collectAsState()

@@ -6,6 +6,7 @@ import android.content.ContentValues
 import android.content.Intent
 import android.database.MatrixCursor
 import android.net.Uri
+import android.os.Looper
 import android.provider.OpenableColumns
 import android.view.View
 import androidx.activity.ComponentActivity
@@ -20,6 +21,7 @@ import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
@@ -46,13 +48,16 @@ class SubtitlePickerUiTest {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
     private val engine = SubtitleEngine()
     private val uri = Uri.parse("content://subtitle-test/document/42")
+    @Volatile private var metadataQueryOnMain: Boolean? = null
 
     private fun startPlayer(mime: String?, name: String?): PlayerSession {
         ShadowContentResolver.registerProviderInternal("subtitle-test", object : ContentProvider() {
             override fun onCreate() = true
             override fun getType(uri: Uri) = mime
-            override fun query(uri: Uri, projection: Array<out String>?, selection: String?, args: Array<out String>?, order: String?) =
-                MatrixCursor(arrayOf(OpenableColumns.DISPLAY_NAME)).apply { addRow(arrayOf(name)) }
+            override fun query(uri: Uri, projection: Array<out String>?, selection: String?, args: Array<out String>?, order: String?): MatrixCursor {
+                metadataQueryOnMain = Looper.myLooper() == Looper.getMainLooper()
+                return MatrixCursor(arrayOf(OpenableColumns.DISPLAY_NAME)).apply { addRow(arrayOf(name)) }
+            }
             override fun insert(uri: Uri, values: ContentValues?): Uri? = null
             override fun update(uri: Uri, values: ContentValues?, selection: String?, args: Array<out String>?) = 0
             override fun delete(uri: Uri, selection: String?, args: Array<out String>?) = 0
@@ -163,7 +168,11 @@ class SubtitlePickerUiTest {
             compose.onNodeWithContentDescription(compose.activity.getString(R.string.section_more)).performTouchInput { click() }
             compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText(offsetText(ms)))
             compose.onNodeWithText(offsetText(ms)).performSemanticsAction(SemanticsActions.OnClick)
+            compose.waitUntil(timeoutMillis = 5_000) {
+                compose.onAllNodesWithText("captions.srt").fetchSemanticsNodes().isNotEmpty()
+            }
             compose.onNodeWithText("captions.srt").assertIsDisplayed()
+            assertEquals(false, metadataQueryOnMain)
         }
         fun press(resource: Int) {
             compose.onNode(hasText(compose.activity.getString(resource)) and hasClickAction() and hasAnyAncestor(isDialog()))
