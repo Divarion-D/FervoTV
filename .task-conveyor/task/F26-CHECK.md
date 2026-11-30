@@ -1,3 +1,47 @@
+# FERVOTV-26: назначенная арбитром проверка актуального HEAD
+
+Проверен точный HEAD `2630923d1d2542910857dd5d1115b653a88cc9f7`. Код не менялся в этом ходе; новый коммит содержит только результаты и актуализацию статуса. Назначение: один LogExportUiTest после preflight, только PlaybackLogTest для JSON-регрессии. Это явное новое назначение после прежних lock timeout.
+
+## Фактический статус
+
+- P0/A0 (JSON credentials): подтверждено исправление — новый PlaybackLogTest 7 PASS, 0 failure/error/skip. Проверены raw crash log, read/export нового и legacy файла, quoted keys/values, пробелы, escaped quotes/backslashes; это новый результат, не старые core 6/6.
+- P2/A2 (UI): НЕ ЗАКРЫТО. На текущем исправленном HEAD выполнены все 3 LogExportUiTest: 1 PASS (cancellationIsSilentAndPickerCanReopen), 2 FAIL (selectedDocumentReceivesMaskedLogAndSuccessMessage и deniedWriteGrantShowsSafeErrorAndKeepsPlayback), 0 skip/error.
+- Оба UI FAIL: `NullPointerException: Can't toast on a thread that has not called Looper.prepare()` в `PlayerTools.kt:97`, stack через Compose ApplyingContinuationInterceptor и CoroutineScheduler worker после IO. Это подтверждённый host-дефект показа результата; поведение на реальном Android не проверялось. Ошибку не выдаём за доказанную утечку секрета или отказ SAF на устройстве.
+- Исправление нового дефекта и UI acceptance остаются отдельным остатком в HUMAN.md. По TASK.md новый найденный дефект воспроизведён и оставлен остатком; разрешённый один UI-прогон не повторялся.
+
+## Evidence / команды / cleanup
+
+Preflight: `flock -w 600 /tmp/fervotv-p0p3-host.lock true`; exit 0, elapsed 109.629 s. Lock отпущен, затем штатный runner взял собственный общий lock. Evidence: `.gradle/scoped-check/f26-assigned-preflight/result.json`. Чужие lock/PID не менялись.
+
+Окружение обоих runner:
+```bash
+JAVA_HOME=/home/divarion_d/.local/share/jdk-17
+ANDROID_HOME=/home/divarion_d/Android/Sdk
+GRADLE_USER_HOME=/mnt/FILES/Programming/Video-and-Downloaders/IPTV_PLAYER-RECOVERY/legacy-live-20261129T131439Z/gradle-user-home
+```
+Init/cache/heap сохранены: Gradle 1g, core tests 256m, UI tests 512m, worker1/fork1/no-daemon/Kotlin in-process. Deadline720; TERM/KILL и cleanup — штатный runner.
+
+Комбинированный запуск: core UP-TO-DATE (0 новых core executions); UI 3 executed, 2 FAIL, 0 skip. Kotlin app-tv/core UP-TO-DATE; UI test Kotlin compiled.
+exit=1, elapsed=135.258 s, head=2630923d1d2542910857dd5d1115b653a88cc9f7, live_descendants=[], cleanup_errors=[]
+Evidence: `/mnt/FILES/Programming/Video-and-Downloaders/IPTV_PLAYER-TASKS/FERVOTV-26/.gradle/scoped-check/run-o0rykhm8` — output.log, result.json и JUnit snapshot соответствующего класса.
+```bash
+tools/run-scoped-check.sh --kind host --deadline 720 --filter PlaybackLogTest+LogExportUiTest -- ./gradlew --no-daemon --max-workers=1 -Pkotlin.compiler.execution.strategy=in-process --console=plain -I /tmp/fervo-robolectric-offline.init.gradle -I /tmp/fervotv-legacy-limits.init.gradle :core:testDebugUnitTest --tests app.iptvplayer.core.player.PlaybackLogTest :app-tv:testDebugUnitTest --tests app.iptvplayer.LogExportUiTest
+```
+
+Отдельно только назначенный core test с --rerun: 7 executed/PASS, 0 failure/error/skip. Единственная реально выполненная Gradle task — :core:testDebugUnitTest; повторной компиляции нет. UI не запускался.
+exit=0, elapsed=47.499 s, head=2630923d1d2542910857dd5d1115b653a88cc9f7, live_descendants=[], cleanup_errors=[]
+Evidence: `/mnt/FILES/Programming/Video-and-Downloaders/IPTV_PLAYER-TASKS/FERVOTV-26/.gradle/scoped-check/run-f5sw4egh` — output.log, result.json и JUnit snapshot соответствующего класса.
+```bash
+tools/run-scoped-check.sh --kind host --deadline 720 --filter app.iptvplayer.core.player.PlaybackLogTest -- ./gradlew --no-daemon --max-workers=1 -Pkotlin.compiler.execution.strategy=in-process --console=plain -I /tmp/fervo-robolectric-offline.init.gradle -I /tmp/fervotv-legacy-limits.init.gradle :core:testDebugUnitTest --rerun --tests app.iptvplayer.core.player.PlaybackLogTest
+```
+
+Собственных живых потомков/cleanup errors нет. Новых автоматических повторов UI, preflight или lock не было; после UI FAIL (не timeout/OOM) отдельно выполнен только назначенный core, который в объединённом вызове не исполнялся.
+
+Пропущены: полный suite, отдельные compile, ADB/phone touch/phone forced-TV/physical TV, FFmpeg/fixtures/Downloads. Аппаратная приёмка, live last-crash и verbose остаются открытыми. PLR-025 в docs/spec/15-player.md синхронизирован с FERVOTV-26 и этим фактическим статусом; roadmap не менялся — финализатору.
+
+---
+
+Далее — исторические результаты, не актуальная приёмка.
 # FERVOTV-26: доработка после обоих AI-ревью
 
 Base epic/FERVOTV-22 = aa4ecfcb982d49c415729e2a870f77c3e8c3897d; проверяемый pre-commit HEAD ff814bb6cd0f9ce8e3f5571146b246fcabf659a6 + рабочий diff этого хода.
