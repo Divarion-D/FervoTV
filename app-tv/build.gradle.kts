@@ -67,6 +67,7 @@ dependencies {
     add("testDebugImplementation", "androidx.room:room-runtime:2.6.1")
     add("testDebugImplementation", "androidx.compose.ui:ui-test-junit4")
     debugImplementation("androidx.compose.ui:ui-test-manifest")
+    add("uiTestImplementation", "androidx.compose.ui:ui-test-manifest")
 
     androidTestImplementation("junit:junit:4.13.2")
     androidTestImplementation(platform("androidx.compose:compose-bom:2024.12.01"))

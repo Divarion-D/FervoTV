@@ -46,6 +46,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
@@ -90,6 +91,10 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.runtime.saveable.rememberSaveable
 import app.iptvplayer.core.Defaults
 import app.iptvplayer.core.net.onlineFlow
@@ -140,6 +145,20 @@ internal class SourceRefreshQueue {
 
     suspend fun run(source: Source, currentSource: () -> Source?, refresh: suspend () -> Unit) {
         lock.withLock { if (source == currentSource()) refresh() }
+    }
+}
+
+@Composable
+internal fun BackgroundStatusFrame(state: LibraryState?, online: Boolean, showStatus: Boolean, content: @Composable () -> Unit) {
+    val visible = showStatus && (state is LibraryState.Running || !online)
+    Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
+        // The footer owns the bottom inset; screen navigation must not reserve it a second time.
+        Box(Modifier.weight(1f).fillMaxWidth().then(
+            if (visible) Modifier.consumeWindowInsets(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom)) else Modifier,
+        )) { content() }
+        if (visible) BackgroundStatus(state, online, Modifier
+            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal))
+            .padding(8.dp))
     }
 }
 
@@ -613,7 +632,7 @@ private fun App(repo: Repository, onLanguage: (String) -> Unit, onPlayer: (Playe
 
     val err = error
     val src = source
-    Box(Modifier.fillMaxSize()) {
+    BackgroundStatusFrame(libraryState, online, showStatus = src != null && !editing && !askPassword) {
     when {
         changelogOpen -> DocScreen(stringResource(R.string.whats_new), "CHANGELOG.md", onClose = { changelogOpen = false })
         src == null || editing || askPassword -> SetupScreen(
@@ -749,10 +768,6 @@ private fun App(repo: Repository, onLanguage: (String) -> Unit, onPlayer: (Playe
                 ticks = repo.clock,
             )
         }
-    }
-
-    if (src != null && !editing && !askPassword) {
-        BackgroundStatus(libraryState, online, Modifier.align(Alignment.TopCenter).safeDrawingPadding().padding(8.dp))
     }
     }
 

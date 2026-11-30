@@ -1,7 +1,13 @@
 package app.iptvplayer
 
 import androidx.activity.ComponentActivity
+import android.app.UiModeManager
+import android.content.res.Configuration
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -14,8 +20,11 @@ import app.iptvplayer.core.db.PlaylistStore
 import app.iptvplayer.core.model.Channel
 import app.iptvplayer.core.model.PlaylistRefresh
 import app.iptvplayer.core.model.Source
+import app.iptvplayer.core.model.Settings
+import app.iptvplayer.core.player.PlayerMemory
 import app.iptvplayer.core.source.cacheKey
 import app.iptvplayer.ui.AppTheme
+import app.iptvplayer.ui.SettingsScreen
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -24,6 +33,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import java.net.InetAddress
 import java.net.ServerSocket
@@ -36,6 +46,57 @@ import java.util.concurrent.atomic.AtomicReference
 @Config(sdk = [34], qualifiers = "en-w400dp-h900dp-port")
 class BackgroundStatusUiTest {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
+
+    @Test fun settingsHeaderAndFocusedLastRowStayAboveStatusAndKeepFocus() {
+        val mode = compose.activity.getSystemService(UiModeManager::class.java)
+        val originalMode = mode.currentModeType
+        shadowOf(mode).setCurrentModeType(Configuration.UI_MODE_TYPE_TELEVISION)
+        val online = mutableStateOf(true)
+        val state = mutableStateOf<LibraryState?>(null)
+        val settings = Settings()
+        val memory = PlayerMemory(compose.activity)
+        var actions = 0
+        try {
+            compose.setContent { AppTheme {
+                BackgroundStatusFrame(state.value, online.value, showStatus = true) {
+                    Box(Modifier.fillMaxSize().testTag("settings-screen")) {
+                        SettingsScreen(settings, "Fixture", "", "", false, { actions++ },
+                            { actions++ }, { actions++ }, "", false, false, null,
+                            { actions++ }, { actions++ }, { actions++ }, { actions++ }, { actions++ },
+                            memory, { actions++ })
+                    }
+                }
+            } }
+            fun row(id: Int) = compose.onNode(hasText(compose.activity.getString(id)) and hasClickAction())
+            row(R.string.settings_player).performScrollTo().performClick()
+            val fullHeight = compose.onNodeWithTag("settings-screen").fetchSemanticsNode().boundsInRoot.height
+            val last = row(R.string.settings_player_reset_subtitle_tracks)
+            last.performScrollTo().performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.RequestFocus)
+            last.assertIsFocused()
+            val back = compose.onNodeWithContentDescription(compose.activity.getString(R.string.back))
+            for (running in listOf(false, true)) {
+                compose.runOnIdle {
+                    online.value = false
+                    state.value = if (running) LibraryState.Running(250) else null
+                }
+                last.performScrollTo().assertIsDisplayed().assertIsFocused()
+                back.assertIsDisplayed()
+                val screen = compose.onNodeWithTag("settings-screen").fetchSemanticsNode().boundsInRoot
+                val status = compose.onNodeWithText(if (running)
+                    "Library import: 250 processed. Total unknown" else "Offline. Check your connection.")
+                    .assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+                assertTrue("Status must reserve space below the screen", screen.bottom <= status.top)
+                assertTrue("Header must remain inside the screen", back.fetchSemanticsNode().boundsInRoot.bottom <= screen.bottom)
+                assertTrue("Focused last row must remain above status", last.fetchSemanticsNode().boundsInRoot.bottom <= screen.bottom)
+            }
+            compose.runOnIdle { online.value = true; state.value = null }
+            last.assertIsFocused()
+            assertEquals(fullHeight, compose.onNodeWithTag("settings-screen").fetchSemanticsNode().boundsInRoot.height, 1f)
+            assertEquals(0, actions)
+        } finally {
+            shadowOf(mode).setCurrentModeType(originalMode)
+        }
+    }
 
     @Test fun unknownTotalShowsCountAndIndeterminateThenClearsBusy() {
         val state = mutableStateOf<LibraryState?>(LibraryState.Running(0))

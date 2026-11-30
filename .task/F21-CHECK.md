@@ -1,3 +1,17 @@
+## FERVOTV-21: актуальный итог после нового назначения владельца
+
+Финальный scoped compile и оба APK подтверждены: run-tfz1hz47 exit0/419.658с, затем run-qi5173nv exit0/285.292с после добавления ui-test-manifest в uiTestImplementation. Общий host-lock, deadline720с,1worker/in-process/heap1g; cleanup чистый. Прежний compile BLOCKED и ошибочная настройка signing run-_j0usrki exit1/35.738с остаются историей. Fixture tests не повторялись. MainActivity A2 отдельно подтверждён одним host-методом (run-53kz_z69,1/1 PASS).
+
+**Device small/phone — FAIL, не PASS.** TECNO CH6i/API33, реальный режим phone/raw_tv=false, 100 live/150 movies. Итоговый run-b8aogvd4: exit1,12.836с, deadline300с; instrumentation1 FAIL/0skip. Импорт564.983385мс, live/VOD search14.938154/12.639384мс (<200), first page16.168мс, first screen1235.080077мс, deep page459.372мс. Кадры:6 всего,3 post-import,3>100мс,max824.015527мс,dropped0. Input26598байт, DB776624байт. Отказ именно по неизменённому исходному критерию кадров100мс; причинность не установлена. После него вся следующая нагрузка остановлена: medium/large/XMLTV и forced-TV не запускались, warming/ослабления порогов нет.
+
+Предшествующие попытки сохранены отдельно: run-t8sh93m2 exit1/8.674с — ActivityRule не нашёл ComponentActivity до measure(); исправлена одна variant dependency в app-tv/build.gradle.kts, release не менялся. Его cleanup_errors=["1"] вызван отсутствующим JSON в локальном adapter; отдельная recovery под serial-lock выполнена, исходный result не переписан. Run-4eq3d18f exit1/22.361с — импорт/поиск выполнены, дисплей Asleep, Compose hierarchies/frames отсутствуют. Read-only проверка установила sleeping display без показываемого keyguard; последний small выполнен после wakeup под тем же serial-lock. Это три отдельных FAIL, а не успешная device-матрица.
+
+На всём пути применяется существующий bounded device runner с исходным serial-lock/deadline300/TERM-KILL20 и локальным ADB adapter только для input/catalogRunId/сохранения private override. Сам runner, production и CatalogPerformance исходник не менялись; APK собраны отдельно до устройства. Команда, исходники adapter и init scripts, result/metrics в `.gradle/f17-finish/` и `.gradle/scoped-check/`. Малый input сгенерирован один раз, run-covxcpmf exit0/0.179с; прошлые3 fixture tests не повторялись.
+
+Итоговая cleanup проверена отдельно: test-процессов нет, собственные input/DB/sidecars удалены, private metrics собраны локально и каталог удалён, tv override восстановлен побайтно, экран возвращён в Asleep; release/debug и серверы/reverse не тронуты. Evidence `.gradle/f17-finish/{cleanup.json,validation.json,source-final.json,device-command.txt,input.json,phone-small-awake/metrics.json}`. HEAD запусков fcb18582a63846b807b4cc91891638f24882b88c плюс сохранённый рабочий патч; исходники A2/BackgroundStatus/CatalogPerformance не изменялись после проверки. Дальнейшая device-приёмка требует разбора кадров и нового назначения. Передача In Review не закрывает A1/PAT/hardware. Ниже исторические записи.
+
+---
+
 # FERVOTV-21
 
 Реализация завершена; fixtures PASS3/3, scoped compile прошлой версии PASS; compile нового REWORK P2/A2 BLOCKED до host-окна после F20, device acceptance BLOCKED. Подробности нового REWORK в конце; ранние BLOCKED ниже сохранены как история. База HEAD при проверке: `5728f0761470692823d82d66ec81fe8b81ab26e8`. Production не менялся.
@@ -125,3 +139,22 @@ Host scope уже закрыт3/3 fixture tests и scoped compile PASS (run-tjz8
 Проверки текущего изменения:0 tests/0 skips, compile не запускалась, exit/elapsed нового runner неприменимы. Последнее назначение арбитра передало host-окно F21 → F20 и запретило новую host-нагрузку F21; передачи обратно нет. Поэтому scoped compile этого изменения BLOCKED по расписанию, а не FAIL компилятора. Повтор неизменённых малых fixture tests пропущен согласно TASK.md. Предыдущие3/3 PASS и compile exit0/168.5с run-hqj28zn3 остаются доказательствами предыдущей версии; на новый HEAD compile PASS не переносится. Новых процессов нет, F21 lock не захватывал/не удерживает; чужие процессы не тронуты.
 
 Оставшаяся проверка после назначения host-окна: команда scoped compile из второго REWORK (JAVA_HOME JDK17, source init script, --no-daemon/--max-workers=1/in-process, deadline<=720с). Нового запуска здесь нет. Device по-прежнему ждёт явной передачи F20 → F21; ADB/телефонные метрики/TV не запускались. Текущие блокеры в HUMAN, история сохранена, исходное удаление LESSONS-NEW.md остаётся вне commit; новых уроков нет.
+
+
+## Возврат host-окна на объединённой эпике: один запуск
+
+Новое прямое назначение арбитра разрешило только scoped compile финального CatalogPerformanceUiTest с прежними UiFixtures/UiTestPackage, без fixture tests и прочих тестов. Прежний запрет новой host-нагрузки снят только для этого запуска; device/PAT/финальное ревью/master/deploy не назначены. HEAD: `fcb18582a63846b807b4cc91891638f24882b88c`. Исходная незакоммиченная запись финального ревью в PLAN.md сохранена до правок: `.gradle/f21-final-host/baseline.patch`.
+
+Preflight выполнялся короткими `flock -n /tmp/fervotv-p0p3-host.lock true`: exit1 на0.002с и10.006с, exit0 на20.013с (предел180с не достигнут). Preflight не резервирует блокировку. Затем выполнен ровно один существующий bounded runner:
+
+```sh
+JAVA_HOME=/home/divarion_d/.local/share/jdk-17 ANDROID_HOME=/home/divarion_d/Android/Sdk GRADLE_USER_HOME="$PWD/.gradle/user-home" ANDROID_USER_HOME="$PWD/.gradle/android-user-home" JAVA_TOOL_OPTIONS="-Duser.home=$PWD/.gradle/java-home" tools/run-scoped-check.sh --kind build --deadline 600 --filter 'CatalogPerformanceUiTest compile' -- ./gradlew --no-daemon --max-workers=1 -Pkotlin.compiler.execution.strategy=in-process --console=plain -I .gradle/scoped-check/f21-compile.init.gradle :app-tv:compileUiTestAndroidTestKotlin
+```
+
+Старый worktree F21 и его локальный init script/cache отсутствуют. Использованы существующие изолированные каталоги текущей эпики; локальный `.gradle/scoped-check/f21-compile.init.gradle` восстановлен по описанному прежнему setSource-контракту: только CatalogPerformanceUiTest.kt, sharedUiTest/UiFixtures.kt и UiTestPackage.kt. JDK17 взят из Makefile, heap1g не менялся. Product/test/build sources не редактировались; SHA256 трёх файлов до/после совпадает. Это подготовка команды, не подтверждение компиляции.
+
+Результат **BLOCKED**, `run-yo1t5bpi`: exit124, elapsed30.034с, deadline600с. Runner после успешного preflight не получил общий lock за собственный предел30с; output.log пуст (0 байт), Gradle не стартовал. Выполнено0 тестов, компиляция не выполнена; JUnit/skip неприменимы. `live_descendants=[]`, `cleanup_errors=[]`; runner завершён, чужие процессы не останавливались, повторов нет.
+
+Read-only диагностика до/после: `/tmp/fervotv-p0p3-host.lock`, device47/inode4911; доступный `/proc/locks` пуст, открыватели inode в видимых `/proc/*/fd` не найдены. Конкретный PID владельца из этого окружения установить нельзя; конкуренция за lock подтверждена отказом его захвата, источник блокировки не установлен. PID/причина чужой нагрузки не выдумываются.
+
+Evidence: `.gradle/scoped-check/run-yo1t5bpi/{result.json,output.log}`; `.gradle/f21-final-host/{head.txt,command.sh,result.json,preflight.json,lock-owner.json,lock-owner-after.json,source-before.json,source-after.json,baseline.patch}`. Открытый host-пункт обновлён фактическим результатом, не закрыт: финальный Kotlin diff остаётся без compile PASS. Для новой попытки требуется новое назначение согласованного окна; данное назначение исчерпано. Device-остаток, PAT и прежние записи финального ревью сохранены. APK/ADB/fixture tests/большие входы/финальное ревью/merge/deploy не запускались.

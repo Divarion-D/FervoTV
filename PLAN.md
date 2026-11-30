@@ -46,6 +46,21 @@ files: [core/src/main/java/app/iptvplayer/core/db/**, core/src/main/java/app/ipt
 
 ## Navigate live, guide and library content {#experience}
 
+- [!] Измерить малый каталог на подключённом телефоне перед большими ступенями {#experience-f17-catalog-phone}
+  by: codex
+  from: agent
+  tech: итоговый small/phone run-b8aogvd4 FAIL:3/6 кадров>100мс,max824.016мс,search14.94/12.64мс; exit1/12.836с,deadline300с. Medium/large/XMLTV/forced-TV остановлены. Ранние manifest/display отказы сохранены; итоговые cleanup/override/Asleep проверены, A1 device не принят; .gradle/f17-finish/.
+
+- [x] Разместить общий статус ниже экранов без перекрытия шапки и фокуса {#experience-f17-status-layout}
+  by: codex
+  from: agent
+  tech: A2; общий BackgroundStatusFrame выделяет место под экраном и переносит нижние системные отступы в footer; MainActivity использует тот же контейнер, что целевой тест настоящего SettingsScreen. Dirty записи сохранены в .gradle/f17-status-rework/baseline.patch; новое назначение владельца подтвердило compile и один host-метод PASS (run-53kz_z69), hardware не проверялось.
+
+- [x] Подтвердить совместную геометрию настроек и статуса одним целевым тестом {#experience-f17-status-check}
+  by: codex
+  from: agent
+  tech: новое назначение владельца: run-53kz_z69 compileDebugKotlin + один новый метод PASS1/1,0skip,exit0/218.235с,deadline720с,cleanup чистый. JUnit/result в .gradle/f17-finish/. Старый BLOCKED preflight сохранён историей; hardware не проверено.
+
 - [x] Исправить подтверждённые отказы телефонных сценариев F20 {#experience-f20-phone-routes-fix}
   by: codex
   from: agent
@@ -408,6 +423,11 @@ files: [core/src/main/java/app/iptvplayer/core/Defaults.kt, core/src/main/java/a
 
 ## Build and ship one universal Android app {#delivery}
 
+- [x] Объявить тестовую Activity в APK изолированных проверок каталога {#delivery-f17-catalog-manifest}
+  by: codex
+  from: agent
+  tech: добавлен уже используемый ui-test-manifest в uiTestImplementation; compile и два APK PASS run-qi5173nv exit0/285.292с,cleanup чистый. Новый small дошёл до реального экрана/кадров, отсутствие Activity исправлено; release не меняется, итоговые метрики отдельно FAIL.
+
 tech: Gradle includes only `core` and the universal `app-tv`; Make and GitHub Actions build, test, sign and verify that APK.
 needs: [playback, configuration]
 links: [media-lab, knowledge]
@@ -492,6 +512,26 @@ files: [tools/catalog-fixtures.py, tools/tests/test_catalog_fixtures.py, tools/m
 
 ## Keep the repository map auditable {#knowledge}
 
+- [x] Подготовить доработку эпики к публикации и ревью {#knowledge-f17-publish-review}
+  by: codex
+  from: agent
+  tech: scoped результаты и остаток A1 записаны в REPORT/F21-CHECK, исходные dirty и удаление HUMAN конвейером сохранены; A2 host PASS1/1, A3 docs обновлены, F21 compile/APK PASS, small device FAIL по кадрам. Подготовлены3 новых урока; публикация commit/push epic и issue to-review — по прямому назначению владельца, без merge/deploy.
+
+- [x] Обновить описание сетки эпизодов и перемещения видеотеки {#knowledge-f17-vod-docs}
+  by: codex
+  from: agent
+  tech: A3; VOD-005/012/013 и P0_P3_BACKLOG описывают сетку/список, сохранение сезона, reorder категорий/подборок/элементов и предел2000; загрузки/отдельный экран/hardware остаются открытыми. A1 не закрыт.
+
+- [x] Закрыть оставшуюся компиляцию замеров каталога на объединённой эпике {#knowledge-f21-final-host}
+  by: codex
+  from: agent
+  tech: новое назначение владельца: run-tfz1hz47 scoped compile финального CatalogPerformance + оба изолированных APK PASS,exit0/419.658с,deadline720с,cleanup чистый. Предыдущие lock-BLOCKED и ошибочная поздняя настройка debug signing run-_j0usrki exit1/35.738с остаются историей. Device/PAT этим не закрываются.
+
+- [x] Проверить полный дифф видеотеки, справки, фоновых задач и общей приёмки перед слиянием {#knowledge-f17-final-review}
+  by: codex
+  from: agent
+  tech: epic fcb1858; общая база с main198db43, main c5d0698 содержит ещё два docs-коммита. Дифф эпики37 файлов; сравнение концов веток52, main-only документы не удалены эпикой. diff --check PASS; merge-tree main/epic exit0 без конфликтов, ветки/index/worktree не слиты. Нужны доработки: финальная compile/device-проверка F21 открыта, общий статус перекрывает шапки экранов, VOD spec/backlog устарели. PAT остаётся владельцу в F31-CHECK.md; новых Gradle/ADB/массовых проверок, commit/push/merge нет.
+
 - [x] Отделить блокеры F20 от унаследованных передач {#knowledge-f20-human-archive}
   by: codex
   from: agent
@@ -519,7 +559,7 @@ files: [tools/catalog-fixtures.py, tools/tests/test_catalog_fixtures.py, tools/m
 kind: knowledge
 tech: component boundaries and status rules are defined in `AGENTS.md` and `CLAUDE.md`; supporting specifications and acceptance records live under `docs`.
 links: [delivery, experience, playback]
-files: [PLAN.md, AGENTS.md, CLAUDE.md, README.md, docs/**, .task/HUMAN.md, .task/REPORT.md, .task/F17-HUMAN-HISTORY.md, .task/F19-CHECK.md, .task/F31-CHECK.md, .task/HUMAN-ARCHIVE.md, .task/F20-PHONE-CHECK.md, .task/F20-PHONE-RESULTS.jsonl, .task/F21-CHECK.md, .task/F21-INHERITED-HUMAN.md]
+files: [PLAN.md, AGENTS.md, CLAUDE.md, README.md, docs/**, .task/HUMAN.md, .task/REPORT.md, .task/LESSONS-NEW.md, .task/F17-HUMAN-HISTORY.md, .task/F19-CHECK.md, .task/F31-CHECK.md, .task/HUMAN-ARCHIVE.md, .task/F20-PHONE-CHECK.md, .task/F20-PHONE-RESULTS.jsonl, .task/F21-CHECK.md, .task/F21-INHERITED-HUMAN.md]
 
 
 
@@ -629,6 +669,10 @@ files: [PLAN.md, AGENTS.md, CLAUDE.md, README.md, docs/**, .task/HUMAN.md, .task
   tech: merge8951731 (F16@6759bc2), merge990149b (F15@f450813), оба --no-ff; объединены PLAN и отчёты, кодовых конфликтов нет; ancestry/содержимое тестов/сохранность записей/маркеры/diff PASS; новые тесты не запускались
 
 ## decisions
+
+- 2026-11-30: Первый phone/small F21 обнаружил отсутствие ComponentActivity в uiTest manifest до выполнения measure(). Добавить существующий ui-test-manifest в uiTestImplementation, не менять release/пороги/production. После отдельного восстановления private override и уборки повторить только small на новом APK; ранее принятый A2 host-тест неизменён и не повторяется.
+
+- 2026-11-30: Новое назначение A2/A3 выполняется в эпике после удаления worktree F31. Общий статус получает собственное место под содержимым вместо наложения; совместную геометрию и сохранение фокуса проверяет один тест настоящего SettingsScreen в том же контейнере. A1/метрики/PAT остаются открытыми, повтор исчерпанного host-назначения F21 запрещён; новые проверки только по доступному lock в назначенном scope.
 
 - 2026-11-30: Новое назначение разрешает merge/push W2 F17 строго feature/FERVOTV-20 и feature/FERVOTV-21 после ancestry. Перед merge сохранить существующие изменения разбора HUMAN/F19, включая удалённый текущий HUMAN и полный архив. Прежний запрет merge W2 относится к прошлому ходу; новая работа не разрешает финализацию/приёмку/master и другие feature-ветки.
 
