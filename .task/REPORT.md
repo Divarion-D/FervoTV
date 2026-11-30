@@ -22,3 +22,15 @@ Base HEAD: `198db439cf7fa65bff4d932e5d81848e42a1a92d`. Проверяемая р
 Evidence: `.gradle/scoped-check/run-q2s_438c/result.json` и `output.log` (локальные артефакты, не коммитятся). Runner завершён; live_descendants=[], cleanup_errors=[]. Серверы, ffmpeg и instrumentation не запускались.
 
 Phone touch, phone forced-TV, physical TV, ADB, release gate и полный прогон: **не запускались по заданию**; host-проверка не означает device acceptance. Проверки переданы арбитру в HUMAN.md.
+
+## Rework A0/P1
+
+Оба ревью указали один дефект: remoteKeys с handleOk=true на узкой странице перехватывал OK кнопок шапки до их clickable. В VodPages.kt передан handleOk=false: обычный OK обрабатывают кнопки и EpisodeRow, Menu/долгий OK эпизода остаются у обработчика страницы. Общий Input.kt не изменён.
+
+LibraryManagementUiTest дополнен методом narrowSeriesRemoteActivatesHeaderControlsAndEpisodeOnce: узкий TV layout, RequestFocus + реальный Key.DirectionCenter для избранного, переключения grid/list, сезона и меню; эпизод запускается ровно один раз. Всего в классе 5 сценариев. Новый сценарий проверяет именно узкую ветку SeriesPage (wide=false), а не отдельный remoteKeys.
+
+Перед изменением прочитаны REWORK.md/TASK.md/LESSONS.md и docs/TESTING.md основного checkout; просмотрены git log и diff epic/FERVOTV-17...HEAD. Base 198db439cf7fa65bff4d932e5d81848e42a1a92d, HEAD до rework 171835be854233a1970e5d8b0a459f0414a69a13.
+
+Команда/среда те же, что выше, deadline 720 s, фильтр app.iptvplayer.LibraryManagementUiTest, задачи :app-tv:compileDebugKotlin :app-tv:testDebugUnitTest. Результат rework: **BLOCKED**, exit **124**, elapsed **30.034 s** — ожидание общего host lock; Gradle не запускался, output.log пуст, выполнено **0 тестов**, skipped не определён (JUnit не создан). Compile также BLOCKED; автоматического повторного запуска не было.
+
+Evidence: `.gradle/scoped-check/run-2j56et0x/result.json` и `output.log`. Процесс runner завершён, live_descendants=[], cleanup_errors=[]. Серверы/ffmpeg/instrumentation не запускались. ADB, phone touch/forced-TV, physical TV и полный прогон пропущены по задаче. Блокер проверки обновлён в HUMAN.md; реализация A0/P1 исправлена, host PASS не заявляется.

@@ -404,14 +404,14 @@ fun SeriesPage(
             }
         }
     }
-    // The remote: OK plays the focused episode, long OK / Menu opens its menu (rows take touch themselves).
-    val keys = Modifier.remoteKeys { a, long ->
+    // Buttons and episodes handle ordinary OK themselves; long OK / Menu opens the focused episode menu.
+    val keys = Modifier.remoteKeys(handle = { a, long ->
         val e = focused[0]
         if ((a == Action.Ok || a == Action.Menu) && e != null) {
             if (long || a == Action.Menu) episodeMenu(e) else onPlay(e, list, null)
             true
         } else false
-    }
+    }, handleOk = false)
 
     if (wide) Box(Modifier.fillMaxSize()) {
         Backdrop(series.backdrop ?: series.poster, Modifier.fillMaxSize())

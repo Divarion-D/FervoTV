@@ -111,6 +111,37 @@ class LibraryManagementUiTest {
         assertEquals(0, plays)
     }
 
+    @Test
+    @Config(sdk = [34], qualifiers = "en-w600dp-h960dp-port-television")
+    fun narrowSeriesRemoteActivatesHeaderControlsAndEpisodeOnce() {
+        var favorites = 0
+        val played = mutableListOf<String>()
+        compose.setContent { AppTheme {
+            SeriesPage(repo, source, series, false, null, { emptyList() },
+                { episode, _, _ -> played += episode.key }, { favorites++ }, {})
+        } }
+        waitFor("Season 1")
+        fun press(node: SemanticsNodeInteraction) {
+            node.performScrollTo().performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.RequestFocus) { it() }
+            node.assertIsFocused()
+            compose.onRoot().performKeyInput { pressKey(Key.DirectionCenter) }
+        }
+        press(compose.onNode(hasText(text(R.string.favorite_add)) and hasClickAction()))
+        compose.runOnIdle { assertEquals(1, favorites); assertTrue(played.isEmpty()) }
+        press(compose.onNodeWithContentDescription(text(R.string.library_episode_grid)))
+        compose.onNodeWithTag("episodes-grid").assertExists()
+        press(group("Season 2"))
+        compose.onNodeWithText("1. Return").assertExists()
+        press(compose.onNodeWithText("1. Return"))
+        compose.runOnIdle { assertEquals(listOf("two"), played) }
+        press(compose.onNodeWithContentDescription(text(R.string.view_list)))
+        compose.onNodeWithTag("episodes-list").assertExists()
+        press(compose.onNode(hasText(text(R.string.vod_menu)) and hasClickAction()))
+        compose.onNode(hasText(text(R.string.vod_hide_watched)) and hasAnyAncestor(isDialog())).assertExists()
+        back()
+        compose.runOnIdle { assertEquals(listOf("two"), played) }
+    }
+
     @Test fun collectionAndCategoryOrderSaveWhileBackDiscardsItemDraft() {
         val first = runBlocking { repo.createVodCollection(VodKind.MOVIE, "First shelf") }
         val second = runBlocking { repo.createVodCollection(VodKind.MOVIE, "Second shelf") }
