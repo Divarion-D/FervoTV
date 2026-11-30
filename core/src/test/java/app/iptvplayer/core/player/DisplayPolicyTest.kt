@@ -50,7 +50,7 @@ class DisplayPolicyTest {
             val context = activity.get()
             val window = context.window
             @Suppress("DEPRECATION") val display = window.windowManager.defaultDisplay
-            ShadowDisplayManager.setSupportedModes(display.displayId, mode(1, 1920, 1080, 60f), mode(2, 1920, 1080, 50f))
+            ShadowDisplayManager.setSupportedModes(display.displayId, display.mode, mode(1, 1920, 1080, 60f), mode(2, 1920, 1080, 50f))
             for (stereo in listOf(false, true)) {
                 val engine = ExoEngine(context, PlaybackConfig(stereo = stereo, displayMode = "1920x1080@50.0", displayPauseMs = 500), window)
                 try {
