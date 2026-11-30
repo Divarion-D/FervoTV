@@ -83,11 +83,11 @@ files: [core/src/main/java/app/iptvplayer/core/db/**, core/src/main/java/app/ipt
 - [x] Расширить телефонные маршруты продолжения, поиска и истории {#experience-f20-device-routes}
   by: codex
   from: roadmap
-  tech: 7 HomeResume + 4 LibrarySearchHistory ×2 режима:22/22 последних применимых PASS; головы и история FAIL — .task/F20-PHONE-CHECK.md
+  tech: 7 HomeResume + 4 LibrarySearchHistory ×2 режима:22/22 последних применимых PASS; головы и история FAIL — .task-conveyor/task/F20-PHONE-CHECK.md
 - [x] Скомпилировать новые сценарии и проверить их на телефоне {#experience-f20-checks}
   by: codex
   from: roadmap
-  tech: телефон подключён: API33; финальный compile+2 APK PASS на2e56f16 exit0/53.355s run-_ke2281c; матрица28/28 последних применимых PASS,0 skip, cleanup чистый; .task/F20-PHONE-CHECK.md
+  tech: телефон подключён: API33; финальный compile+2 APK PASS на2e56f16 exit0/53.355s run-_ke2281c; матрица28/28 последних применимых PASS,0 skip, cleanup чистый; .task-conveyor/task/F20-PHONE-CHECK.md
 
 - [x] Показывать счётчик импорта и возобновлять обновление после offline {#experience-background-status}
   by: codex
@@ -181,7 +181,7 @@ files: [core/src/main/java/app/iptvplayer/core/epg/**, core/src/main/java/app/ip
   from: roadmap
   tech: 2026-11-30: на рабочем дереве epic26c4571 с исправлениями все5 методов в phone и phone-forced-tv PASS (10/10); единая матрица cycle-22-final-matrix и финальная сверка cleanup/settings чистые. Это device-проверка; конвейерные гейты не запускались.
   tech: История FERVOTV-10@2a95853: device выполнены 5 методов × 2 режима; phone PASS4/FAIL1, forced-TV PASS0/FAIL5. Refresh phone: Updated 40 не виден после refresh (строка180); forced-TV: ожидание focus. Приёмка FAIL; .task/F10-DEVICE-CHECK.md.
-  tech: Исторический снимок владельца до передачи базы: 2026-11-29 USB ADB доступен (get-state=device); новый блокер — чистая обновлённая база F10 ещё не передана, база F15 2a95853, F10 HEAD af3452f после F12; [отчёт F15](.task/REPORT.md). Исторически: FERVOTV-15 rework: A1 UI refresh через Settings вместо прямого repo.load; compileUiTestAndroidTestKotlin PASS exit0/201.144s, run-c8efgkv4; A1 снято повторным ревью; A2 phone/forced-TV BLOCKED (ADB devices повторно пуст); runner cleanup чистый; .task/REPORT.md и HUMAN.md
+  tech: Исторический снимок владельца до передачи базы: 2026-11-29 USB ADB доступен (get-state=device); новый блокер — чистая обновлённая база F10 ещё не передана, база F15 2a95853, F10 HEAD af3452f после F12; [отчёт F15](.task-conveyor/task/REPORT.md). Исторически: FERVOTV-15 rework: A1 UI refresh через Settings вместо прямого repo.load; compileUiTestAndroidTestKotlin PASS exit0/201.144s, run-c8efgkv4; A1 снято повторным ревью; A2 phone/forced-TV BLOCKED (ADB devices повторно пуст); runner cleanup чистый; .task-conveyor/task/REPORT.md и HUMAN.md
 
 - [x] Route home, live TV, guide, VOD, search, favorites and history in one shell {#experience-route-sections}
   tech: `app-tv/src/main/java/app/iptvplayer/MainActivity.kt`; `ui/Sections.kt`; `ui/HomeScreen.kt`; `ui/LiveScreen.kt`; `ui/LibraryScreen.kt`; `ui/SearchScreen.kt`; `ui/MoreScreen.kt`
@@ -356,7 +356,7 @@ files: [core/src/main/java/app/iptvplayer/core/Defaults.kt, core/src/main/java/a
 - [x] Проверить справку настроек на host и скомпилировать app-tv {#configuration-setting-help-checks}
   from: roadmap
   by: codex
-  tech: Назначенный арбитром один run-ffofluj5 на epic5728f076: compileDebugKotlin PASS, SettingHelpUiTest5/5 PASS, fail/error/skip0, exit0/574.152s, cleanup чистый. .task/F19-CHECK.md. Прежний lock-timeout сохранён как история; product/tests/ADB не менялись, повторов нет
+  tech: Назначенный арбитром один run-ffofluj5 на epic5728f076: compileDebugKotlin PASS, SettingHelpUiTest5/5 PASS, fail/error/skip0, exit0/574.152s, cleanup чистый. .task-conveyor/task/F19-CHECK.md. Прежний lock-timeout сохранён как история; product/tests/ADB не менялись, повторов нет
 
 - [x] Persist settings and move them between devices in a validated backup file {#configuration-backup}
   tech: `core/src/main/java/app/iptvplayer/core/backup/SettingsFile.kt`; `Repository.kt` (`backup`, `saveSettingsFile`, `restore`); `core/src/test/java/app/iptvplayer/core/backup/SettingsFileTest.kt`
@@ -366,17 +366,17 @@ files: [core/src/main/java/app/iptvplayer/core/Defaults.kt, core/src/main/java/a
 - [x] Не возвращать обработанный канал после дозагрузки телегида {#configuration-epg-handled-during-refetch}
   by: codex
   from: agent
-  tech: handled в EpgMatchReview сохраняет принятый ключ при result=null; пересчёт и финальный StateFlow исключают обработанные каналы. run-z8mu4xfa: reset/success/failure PASS3/3, fail/error/skip0, compileDebugKotlin PASS, exit0/243.612s, cleanup чистый; .task/F12-ATOMIC-CREATE.md
+  tech: handled в EpgMatchReview сохраняет принятый ключ при result=null; пересчёт и финальный StateFlow исключают обработанные каналы. run-z8mu4xfa: reset/success/failure PASS3/3, fail/error/skip0, compileDebugKotlin PASS, exit0/243.612s, cleanup чистый; .task-conveyor/task/F12-ATOMIC-CREATE.md
 
 - [x] Сохранять ручной выбор после успешной дозагрузки телегида {#configuration-epg-refetch-review}
   by: codex
   from: agent
-  tech: Repository.autoMatchEpg пересчитывает инвалидированные unsure по текущему гиду, исключает привязанные XMLTV, сохраняет sure/dismissed; run-u8vpdwaq: три точных EpgBindingUiTest PASS3/3, fail/error/skip0, compileDebugKotlin PASS, exit0/216.131s, cleanup чистый; .task/F12-ATOMIC-CREATE.md
+  tech: Repository.autoMatchEpg пересчитывает инвалидированные unsure по текущему гиду, исключает привязанные XMLTV, сохраняет sure/dismissed; run-u8vpdwaq: три точных EpgBindingUiTest PASS3/3, fail/error/skip0, compileDebugKotlin PASS, exit0/216.131s, cleanup чистый; .task-conveyor/task/F12-ATOMIC-CREATE.md
 
 - [x] Обновлять кандидатов сопоставления после замены XMLTV {#configuration-epg-refresh-candidates}
   by: codex
   from: agent
-  tech: Repository.matchReviews/refreshEpg, LiveScreen.autoMatch; успешный импорт очищает result, ошибка сохраняет; публикация под epgLock. run-3il1qnz1: compileDebugKotlin и два точных EpgBindingUiTest PASS2/2, fail/error/skip0, exit0/234.855s, cleanup чистый; .task/F12-ATOMIC-CREATE.md
+  tech: Repository.matchReviews/refreshEpg, LiveScreen.autoMatch; успешный импорт очищает result, ошибка сохраняет; публикация под epgLock. run-3il1qnz1: compileDebugKotlin и два точных EpgBindingUiTest PASS2/2, fail/error/skip0, exit0/234.855s, cleanup чистый; .task-conveyor/task/F12-ATOMIC-CREATE.md
 
 - [x] Добавлять пустой XMLTV без обхода существующих каналов {#configuration-epg-create-without-rebind}
   by: codex
@@ -390,7 +390,7 @@ files: [core/src/main/java/app/iptvplayer/core/Defaults.kt, core/src/main/java/a
 - [x] Проверить атомарное создание и затронутый CRUD {#configuration-epg-atomic-create-checks}
   by: codex
   from: agent
-  tech: run-pnw0f1lc на 2a958537; compileDebugKotlin + EpgStoreTest.addSourcePublishesSelectedSettingsAtomically и touchCrudScheduleAndCancelledDeletion PASS2/2, fail/error/skip0, exit0/324.166s, cleanup чистый; .task/F12-ATOMIC-CREATE.md; device не запускался
+  tech: run-pnw0f1lc на 2a958537; compileDebugKotlin + EpgStoreTest.addSourcePublishesSelectedSettingsAtomically и touchCrudScheduleAndCancelledDeletion PASS2/2, fail/error/skip0, exit0/324.166s, cleanup чистый; .task-conveyor/task/F12-ATOMIC-CREATE.md; device не запускался
 
 - [x] Управлять XMLTV-источниками, расписанием и сдвигом времени {#configuration-epg-settings}
   by: codex
@@ -507,7 +507,7 @@ files: [settings.gradle.kts, build.gradle.kts, core/build.gradle.kts, app-tv/bui
 - [!] Подтвердить телефонные метрики больших каталогов {#media-lab-catalog-checks}
   by: codex
   from: roadmap
-  tech: Host закрыт назначенным REWORK:3/3 fixtures PASS, scoped compile PASS exit0/168.5с; cleanup чистый. Исторические lock-timeout сохранены в .task/F21-CHECK.md. Device BLOCKED: очередь serial-lock F20 → F21, только явная передача свободного телефона; подключение через F20, без дублей. Нужен600с/input контракт, см.HUMAN.md
+  tech: Host закрыт назначенным REWORK:3/3 fixtures PASS, scoped compile PASS exit0/168.5с; cleanup чистый. Исторические lock-timeout сохранены в .task-conveyor/task/F21-CHECK.md. Device BLOCKED: очередь serial-lock F20 → F21, только явная передача свободного телефона; подключение через F20, без дублей. Нужен600с/input контракт, см.HUMAN.md
 
 
 tech: Python tools generate finite fixtures and launch on-demand FFmpeg processes for continuous HTTP streams with byte-range support.
@@ -574,14 +574,14 @@ files: [tools/catalog-fixtures.py, tools/tests/test_catalog_fixtures.py, tools/m
 kind: knowledge
 tech: component boundaries and status rules are defined in `AGENTS.md` and `CLAUDE.md`; supporting specifications and acceptance records live under `docs`.
 links: [delivery, experience, playback]
-files: [PLAN.md, AGENTS.md, CLAUDE.md, README.md, docs/**, .task/HUMAN.md, .task/REPORT.md, .task/F17-FRAME-ANALYSIS.md, .task/LESSONS-NEW.md, .task/F17-HUMAN-HISTORY.md, .task/F19-CHECK.md, .task/F31-CHECK.md, .task/HUMAN-ARCHIVE.md, .task/F20-PHONE-CHECK.md, .task/F20-PHONE-RESULTS.jsonl, .task/F21-CHECK.md, .task/F21-INHERITED-HUMAN.md]
+files: [PLAN.md, AGENTS.md, CLAUDE.md, README.md, docs/**, .task/HUMAN.md, .task-conveyor/task/REPORT.md, .task-conveyor/task/F17-FRAME-ANALYSIS.md, .task/LESSONS-NEW.md, .task-conveyor/task/F17-HUMAN-HISTORY.md, .task-conveyor/task/F19-CHECK.md, .task-conveyor/task/F31-CHECK.md, .task-conveyor/task/HUMAN-ARCHIVE.md, .task-conveyor/task/F20-PHONE-CHECK.md, .task-conveyor/task/F20-PHONE-RESULTS.jsonl, .task-conveyor/task/F21-CHECK.md, .task-conveyor/task/F21-INHERITED-HUMAN.md]
 
 
 
 - [x] Отделить текущие остатки F17 от истории передач F10 {#knowledge-f17-human-triage}
   by: codex
   from: agent
-  tech: исходный HUMAN5728f076 побайтно сохранён в .task/F17-HUMAN-HISTORY.md; текущий F19 host закрыт5/5, PAT открыт только в F31-CHECK.md. Финализация ждёт завершения и чистых ревью F20/F21; W2/accept/final-review/master не запускались
+  tech: исходный HUMAN5728f076 побайтно сохранён в .task/F17-HUMAN-HISTORY.md; текущий F19 host закрыт5/5, PAT открыт только в F31-CHECK.md. Финализация ждёт завершения и чистых ревью F20/F21; W2/accept/final-review/master не запускались Текущий путь архива: `.task-conveyor/task/F17-HUMAN-HISTORY.md`.
 
 - [x] Сохранить открытые передачи эпики при доработке справки {#knowledge-f19-human-handoff}
   by: codex
@@ -596,11 +596,11 @@ files: [PLAN.md, AGENTS.md, CLAUDE.md, README.md, docs/**, .task/HUMAN.md, .task
 - [x] Разобрать замечание об устаревших кандидатах телегида {#knowledge-f12-review-a1}
   by: codex
   from: agent
-  tech: diff F12 от 2a958537 — 7 файлов; A1 относится к LiveScreen/Repository из F13, вне scope; передан арбитру в .task/HUMAN.md, не исправлен; подробности .task/F12-ATOMIC-CREATE.md; production/tests не менялись, повторов нет
+  tech: diff F12 от 2a958537 — 7 файлов; A1 относится к LiveScreen/Repository из F13, вне scope; передан арбитру в .task/HUMAN.md, не исправлен; подробности .task-conveyor/task/F12-ATOMIC-CREATE.md; production/tests не менялись, повторов нет
 - [x] Зафиксировать доступность телефона и готовность базы F10 для F15 {#knowledge-f15-adb-handoff}
   by: codex
   from: agent
-  tech: [отчёт F15](.task/REPORT.md); get-state=device, exit0/0.019s; база F15 2a95853, F10 HEAD af3452f после F12, F10 staged без unmerged-файлов, передача базы не подтверждена; сборок/методов 0, ожидание интеграции
+  tech: [отчёт F15](.task-conveyor/task/REPORT.md); get-state=device, exit0/0.019s; база F15 2a95853, F10 HEAD af3452f после F12, F10 staged без unmerged-файлов, передача базы не подтверждена; сборок/методов 0, ожидание интеграции
 
 - [x] Влить оставшиеся изменения W3 и опубликовать эпику {#knowledge-f10-w3-current-merge}
   by: codex
@@ -676,7 +676,7 @@ files: [PLAN.md, AGENTS.md, CLAUDE.md, README.md, docs/**, .task/HUMAN.md, .task
 - [x] Зафиксировать владельца времени и границу сквозной приёмки {#knowledge-live-clock-handoff}
   by: codex
   from: agent
-  tech: назначение арбитра для финализатора F10; PLAN.md, .task/REPORT.md и HUMAN.md
+  tech: назначение арбитра для финализатора F10; PLAN.md, .task-conveyor/task/REPORT.md и HUMAN.md
 
 - [x] Влить ветки третьей волны FERVOTV-10 {#knowledge-fervotv10-w3-merge}
   by: codex
@@ -731,7 +731,7 @@ files: [PLAN.md, AGENTS.md, CLAUDE.md, README.md, docs/**, .task/HUMAN.md, .task
 
 - 2026-11-29: Повторное назначение F15 разрешает commit/push и issue to-review даже при внешнем блокере. A1 снято; A2 остаётся открытым до передачи чистой базы F10 после интеграции main/clock. F12 уже в epic@af3452f, но это не передача базы F15; старые APK не запускать.
 
-- 2026-11-29: По обоим ревью F15 доказательство ADB и ожидание базы хранятся в отслеживаемом .task/REPORT.md; ссылки на локальный неотслеживаемый handoff убрать. Проверки устройства по-прежнему ждут передачи базы F10.
+- 2026-11-29: По обоим ревью F15 доказательство ADB и ожидание базы хранятся в отслеживаемом .task-conveyor/task/REPORT.md; ссылки на локальный неотслеживаемый handoff убрать. Проверки устройства по-прежнему ждут передачи базы F10.
 
 - 2026-11-29: Оба ревью сняли замечание о ссылке; остаётся A2 device. В F10 больше нет unmerged-файлов, но интеграция ещё staged на af3452f, чистая база не передана. Сохраняем гейт F10 → F15, старую базу не запускаем.
 
@@ -933,7 +933,7 @@ files: [PLAN.md, AGENTS.md, CLAUDE.md, README.md, docs/**, .task/HUMAN.md, .task
 
 - FERVOTV-20: расширять только три разрешённых androidTest-файла; PLAN и task-отчёты сопровождают работу. ADB devices пуст: phone/forced-TV остаются BLOCKED, выполняется compile androidTest без запуска эмулятора. Для проверки реальной сессии тест читает private currentPlayer через reflection, production API не меняется.
 
-- FERVOTV-20: по уточнению арбитра перенести унаследованную часть HUMAN побайтно в .task/HUMAN-ARCHIVE.md; активный HUMAN содержит только три новых блокера F20. Старые результаты остаются историей. Поручение по PAT централизовано в F31, подтверждения исполнения нет; настройки/секреты и human-done не трогать.
+- FERVOTV-20: по уточнению арбитра перенести унаследованную часть HUMAN побайтно в .task/HUMAN-ARCHIVE.md; активный HUMAN содержит только три новых блокера F20. Старые результаты остаются историей. Поручение по PAT централизовано в F31, подтверждения исполнения нет; настройки/секреты и human-done не трогать. Текущий путь архива: `.task-conveyor/task/HUMAN-ARCHIVE.md`.
 
 - FERVOTV-20 REWORK: A1 исправляется аппаратным Back в TV-сценариях (после ошибки первый Back скрывает panel, второй закрывает плеер). A2: использовать существующий FileProvider .uitest cache/updates и ActivityMonitor для возврата синтетического URI в настоящий OpenDocument launcher; production/provider/manifest не менять. Это проверка UI-контракта импорта, а не внешнего системного picker. Новый REWORK назначает один ограниченный compile androidTest; ADB перепроверен, список пуст. Исходное удаление LESSONS-NEW конвейером не включать в коммит.
 
@@ -949,7 +949,7 @@ files: [PLAN.md, AGENTS.md, CLAUDE.md, README.md, docs/**, .task/HUMAN.md, .task
 
 - FERVOTV-21: целевой EPG — 300 000 000 байт распакованного XML по EPG-003 (12-epg.md); противоречие с 90-roadmap.md сохраняем в отчёте. Каждая ступень запускается отдельно, следующая требует PASS предыдущей; вход/БД/время/RAM/storage ограничены. Production и общий runner не меняются.
 
-- FERVOTV-21, уточнение арбитра: HUMAN содержит только текущие блокеры F21; унаследованные поручения сохраняются побайтно в .task/F21-INHERITED-HUMAN.md и не назначаются повторно. Отзыв PAT остаётся открытым в F31. Новые проверки после timeout не назначены; решение о XML300МБ уже принято по EPG-003 и само по себе не блокирует F21.
+- FERVOTV-21, уточнение арбитра: HUMAN содержит только текущие блокеры F21; унаследованные поручения сохраняются побайтно в .task/F21-INHERITED-HUMAN.md и не назначаются повторно. Отзыв PAT остаётся открытым в F31. Новые проверки после timeout не назначены; решение о XML300МБ уже принято по EPG-003 и само по себе не блокирует F21. Текущий путь архива: `.task-conveyor/task/F21-INHERITED-HUMAN.md`.
 
 - FERVOTV-21 REWORK: XMLTV содержит live-каналы, поэтому после импорта показываем LiveScreen с отключённым preview; VOD-ступени сохраняют LibraryScreen. PASS требует кадров после появления реального экрана, gzip проходит через общий unpacked(); ресурсные пороги и isolation не меняются.
 

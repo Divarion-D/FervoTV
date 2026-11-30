@@ -4,7 +4,7 @@
 
 Последние применимые проверки: **28 PASS / 0 FAIL / 0 skip** = 14 методов × phone/phone-forced-tv. Это не один повторный прогон всех методов на последней голове: в соответствии с TASK неизменённые уже принятые ветки не повторялись. Ниже указаны фактические головы и evidence каждой ячейки. Все production-файлы и общие fixtures неизменны; изменены только три разрешённых androidTest-файла.
 
-Всего выполнено 51 instrumentation-запуск:33 PASS/18 FAIL/0 skip. Исторические FAIL сохранены, а не объявлены PASS. Каждый запуск — отдельный метод, deadline300, явный ANDROID_SERIAL, serial lock, готовые APK. Runner каждого завершён: live_descendants=[],cleanup_errors=[]. JUnit XML runner не генерирует; сырые instrumentation verdict/stack — в output.log и command-*.log каждого evidence. Полный индекс51 запусков: `.task/F20-PHONE-RESULTS.jsonl` (`latest=true` — принятые ячейки).
+Всего выполнено 51 instrumentation-запуск:33 PASS/18 FAIL/0 skip. Исторические FAIL сохранены, а не объявлены PASS. Каждый запуск — отдельный метод, deadline300, явный ANDROID_SERIAL, serial lock, готовые APK. Runner каждого завершён: live_descendants=[],cleanup_errors=[]. JUnit XML runner не генерирует; сырые instrumentation verdict/stack — в output.log и command-*.log каждого evidence. Полный индекс51 запусков: `.task-conveyor/task/F20-PHONE-RESULTS.jsonl` (`latest=true` — принятые ячейки).
 
 ## Циклы
 

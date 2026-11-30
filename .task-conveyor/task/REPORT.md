@@ -1,3 +1,98 @@
+# FERVOTV-23: P2 / A2 — ссылки после миграции
+
+Действующие ссылки на перенесённые tracked-документы исправлены в F20-CHECK, F20-PHONE-CHECK, REPORT и PLAN. У исторических записей о переносе в F21-CHECK/PLAN добавлен текущий путь архива без изменения прежнего пути, SHA256 или факта выполненного действия. Архивы HUMAN, JSONL evidence, команды и цитаты прежних ревью сохранены без правок. Старые ссылки в этих цитатах описывают прежнюю структуру, а не текущий маршрут чтения.
+
+Проверки этого хода: поиск действующих ссылок через rg, наличие и tracked-статус всех новых целей, git diff --check, просмотр staged diff (только документы). Gradle/compile/host/device/fixtures не запускались. Auto/Stereo/tunneling не расширялись; остаток назначен FERVOTV-25 W3. Предыдущие результаты ниже остаются историческими.
+
+---
+
+# FERVOTV-23: исправление замечаний P2 / A2 о передаче оставшихся действий
+
+Все три пункта из удалённого конвейером файла перенесены в постоянный раздел ниже; ссылки FERVOTV-23 обновлены. Это исправление документации: production и тесты не менялись, Gradle/ADB не запускались согласно «Пропустить → тесты неизменённой функции». Последний host-результат остаётся 8 PASS / 0 skip с compile core, evidence приведены далее. Аппаратная приёмка остаётся открытой.
+
+## Оставшиеся действия FERVOTV-23
+
+- Расширить file ownership следующей задачи на `core/src/main/java/app/iptvplayer/core/player/Playback.kt` и `app-tv/src/main/java/app/iptvplayer/MainActivity.kt`: текущий PlaybackConfig не содержит audio-output/tunneling policy, а менять эти файлы FERVOTV-23 запрещено. Нужна передача явного выбора Auto/Stereo из settings в engine; сейчас действует безопасная автоматическая policy без нового переключателя.
+- Отдельно согласовать tunneling API и его конфликт с PCM AudioProcessors, runtime offset, speed и DSP; сейчас tunneling оставлен выключенным. Media3 умеет capability gating, но переключатель без общего контракта и однократного runtime fallback был бы фиктивным.
+- На manual gate проверить реальные HDMI/ARC/Bluetooth маршруты, passthrough и задержки на TV/ресивере. Host-тесты этого не подтверждают; устройство/DRM обходы не добавлены. Если нет поддерживаемой стереодорожки, автоматического downmix нет: сохраняется ошибка вывода.
+
+---
+
+# FERVOTV-23: исправление AI-ревью A1
+
+A1 исправлен: Media3 supportsFormat использует внутренний static query и не вызывает переопределённый getDecoderInfos. PolicyVideoRenderer теперь передаёт один format-aware policySelector в оба пути. Фильтр применяется также к альтернативным MIME и secure/tunneling queries без изменения их флагов. canReuseCodec guard сохранён.
+
+Production: ExoEngine.kt использует PolicyVideoRenderer из DecoderPolicy.kt. DecoderPolicyTest проверяет реальные renderer capabilities и init candidates на software HD/UHD/unknown и mixed hardware/software fixtures, а также secure query. В fixtures hardware CodecCapabilities не заданы: проверяется наличие аппаратного кандидата/флаг hardware acceleration, а не реальная поддержка UHD устройством. Обычное ревью не содержало других кодовых замечаний.
+
+## Разрешённые проверки — PASS
+
+HEAD при прогонах: 8c002ac9ed13228248673ad66ad9771284c517c2 + текущий rework diff (после проверок production и тесты не менялись).
+
+Каждый запуск: `tools/run-scoped-check.sh --kind host --deadline 720 --filter FILTER -- /tmp/fervotv23-check.sh TASKS --tests FILTER`.
+Обёртка:
+```
+export GRADLE_USER_HOME="$PWD/.gradle/user-home"
+export JAVA_TOOL_OPTIONS="-Duser.home=$PWD/.gradle/java-home"
+export JAVA_HOME=/home/divarion_d/.local/share/jdk-17
+export ANDROID_HOME=/home/divarion_d/Android/Sdk
+./gradlew --no-daemon --max-workers=1 -Pkotlin.compiler.execution.strategy=in-process --console=plain -I /tmp/fervo-robolectric-offline.init.gradle "$@"
+```
+Init-script оставляет Robolectric offline с dependency.dir=/mnt/FILES/Programming/Video-and-Downloaders/IPTV_PLAYER/build/robolectric-sdk. Gradle dependencies разрешены из штатных repositories. Heap Gradle 1g, core tests 256m, один fork; общий host-lock.
+
+| Фильтр | Gradle tasks | Тесты / skip | exit | elapsed | evidence |
+| --- | --- | --- | --- | --- | --- |
+| app.iptvplayer.core.player.DecoderPolicyTest | :core:compileDebugKotlin :core:testDebugUnitTest | 6 / 0 | 0 | 67.867s | .gradle/scoped-check/run-v3v7_1xu/ |
+| app.iptvplayer.core.player.ExoRecoveryTest.hardwareDecoderInitFailureRetriesSoftwareOnlyOnce | :core:testDebugUnitTest | 1 / 0 | 0 | 28.147s | .gradle/scoped-check/run-f9xoi_89/ |
+| app.iptvplayer.core.SettingsPersistenceTest.playerNetworkAndQualitySettingsSurviveRepositoryRecreation | :core:testDebugUnitTest | 1 / 0 | 0 | 31.955s | .gradle/scoped-check/run-6a78bkqh/ |
+
+Итого 8 PASS / 0 fail / 0 skip, core Kotlin compiled. В каждой evidence-папке output.log, result.json и сохранённый TEST-*.xml. На всех исходах live_descendants=[], cleanup_errors=[]; все runner завершены. Собственных Gradle/test/instrumentation/серверов не осталось.
+
+Первый rework-запуск run-77bmdmma: core compile PASS, затем offline dependency resolution FAILED до тестов, exit1/81.995s/0tests; недостающие штатные AAR загружены при следующем запуске без --offline. Это не timeout/OOM; лимиты памяти не менялись. Прежний lock timeout предыдущего хода остаётся в историческом отчёте ниже, текущий host blocker снят; подтверждённые результаты приведены выше.
+
+Остатки прежнего scope перечислены в разделе «Оставшиеся действия FERVOTV-23» этого отчёта: явный выбор Auto/Stereo и tunneling требуют контракта в файлах вне ownership. Phone touch/forced-TV, physical TV, HDMI/ARC/Bluetooth/passthrough/реальные задержки: NOT VERIFIED, device-прогоны пропущены по TASK. Full suite, release gate, FFmpeg rebuild, реальные DRM серверы не запускались.
+
+---
+
+# FERVOTV-23
+
+Реализован core scope, host acceptance BLOCKED.
+
+Изменения:
+- ExoEngine.kt: capability-based video codec filtering, HD-only software, запрет software UHD при adaptive codec reuse; аппаратный и secure выбор остаётся Media3.
+- PCM при DSP/усилении/offset; по умолчанию auto-surround через native DefaultAudioSink capabilities. Runtime переход на PCM сохраняет текущий media item/позицию, playWhenReady, speed/mute и offset. PCM остаётся до следующего play, чтобы не переключать вывод туда-сюда.
+- Media3 получает allowInvalidateSelectionsOnRendererCapabilitiesChange для смены capabilities маршрута.
+- FFmpeg decoder-init retry только один раз, только для ошибочного hardware audio renderer, при наличии FFmpeg с FORMAT_HANDLED, без DRM и принудительного play(). Retry-флаг сбрасывается только на новом play, не на READY/retry.
+- При AUDIO_TRACK_INIT/WRITE_FAILED один возврат на существующую supported mono/stereo track с PCM. Нет такой дорожки — штатная ошибка; фиктивного downmix и обхода DRM нет.
+- DecoderPolicy.kt, DecoderPolicyTest.kt: fixtures HD/UHD/unknown dimensions, PCM/DSP/default, output retry/DRM и host сценарий сохранения VOD позиции/паузы/speed/offset при PCM reprepare.
+- ExoRecoveryTest.hardwareDecoderInitFailureRetriesSoftwareOnlyOnce: guards отсутствующего FFmpeg и DRM.
+
+Остаток перечислен в разделе «Оставшиеся действия FERVOTV-23» этого отчёта: общий PlaybackConfig в Playback.kt и MainActivity вне file ownership; явный выбор Auto/Stereo из settings и tunneling не подключены. Model/Repository/persistence не менялись. Tunneling выключен, нового switch нет. Другие video extensions здесь не добавляются (используется MediaCodecVideoRenderer); FFmpeg audio mode сохраняется.
+
+## Проверки
+
+Исходный HEAD: 40005b523492de3a7efff6ada33711e79247cf9c.
+Команда:
+`tools/run-scoped-check.sh --kind host --deadline 720 --filter app.iptvplayer.core.player.DecoderPolicyTest -- /tmp/fervotv23-check.sh :core:compileDebugKotlin :core:testDebugUnitTest --tests app.iptvplayer.core.player.DecoderPolicyTest`
+
+Обёртка /tmp/fervotv23-check.sh:
+```
+export GRADLE_USER_HOME="$PWD/.gradle/user-home"
+export JAVA_TOOL_OPTIONS="-Duser.home=$PWD/.gradle/java-home"
+export ANDROID_HOME=/home/divarion_d/Android/Sdk
+./gradlew --offline --no-daemon --max-workers=1 -Pkotlin.compiler.execution.strategy=in-process --console=plain -I /tmp/fervo-robolectric-offline.init.gradle "$@"
+```
+Init-script задаёт robolectric.offline=true и robolectric.dependency.dir=/mnt/FILES/Programming/Video-and-Downloaders/IPTV_PLAYER/build/robolectric-sdk.
+
+Результат: exit 124, elapsed 30.015s, host-lock timeout ДО запуска Gradle. 0 tests executed, JUnit skip count недоступен (runner не стартовал). Compile также НЕ выполнен. Повтор не запускался согласно TASK.md; последующие проверки остановлены. Оставшиеся обязательные отдельные фильтры:
+- app.iptvplayer.core.player.ExoRecoveryTest.hardwareDecoderInitFailureRetriesSoftwareOnlyOnce
+- app.iptvplayer.core.SettingsPersistenceTest.playerNetworkAndQualitySettingsSurviveRepositoryRecreation
+
+Evidence: `.gradle/scoped-check/run-ot7a2cu9/result.json`, `output.log` (пустой — команда не стартовала), `/tmp/fervotv23-policy.log`. Cleanup: live_descendants=[], cleanup_errors=[]; runner завершён exit 124. Копирование собственного Gradle cache также завершено exit 0. Работающих собственных тестов/Gradle/серверов/instrumentation нет.
+
+Host: BLOCKED. Phone touch/forced-TV: NOT RUN (пропущены по TASK). Physical TV, HDMI/ARC/passthrough/реальные задержки: NOT VERIFIED. FFmpeg AAR, release gate, full suite, ADB и реальные DRM серверы не запускались. Реализация не выдаётся за принятую или скомпилированную.
+
+---
+
 ## FERVOTV-17: назначенный per-frame/phase/sampling probe выполнен
 
 Внесена только opt-in диагностика `catalogDiagnostics=true` в CatalogPerformanceUiTest: каждый callback и все перечисленные стадии/timestamps, оба clock-domain, Trace-фазы/потоки listener/timed(), private sampling16MiB/1000мкс на first-screen/deep-page с finally. Обычный режим без sampling. Все прежние кадры, guards,100мс/200мс и assertions сохранены. Production не менялся.
@@ -69,17 +164,17 @@ Evidence: `.gradle/f17-status-rework/{baseline.patch,head.txt,command.sh,preflig
 
 ## FERVOTV-20: телефонная проверка — актуальный итог
 
-Телефон TECNO CH6i/API33: последние применимые ячейки **28/28 PASS,0 FAIL,0 skip** (14 новых методов × phone/phone-forced-tv). Неизменённые принятые ветки не повторялись. История51 запуска:33PASS/18FAIL, с точными головами/командами/elapsed/exit/evidence в `.task/F20-PHONE-CHECK.md` и `.task/F20-PHONE-RESULTS.jsonl`. Финальный compile+оба APK PASS на2e56f16, run-_ke2281c,exit0/53.355s. Все собственные процессы/серверы/reverse очищены; `.gradle/f20-cleanup.json` это подтверждает. Пользовательские APK/backup/настройки не менялись. Активных новых блокеров F20 нет; HUMAN был удалён конвейером до начала и это удаление фиксируется без восстановления старых поручений. Архив HUMAN и централизованное поручение PAT/F31 не менялись.
+Телефон TECNO CH6i/API33: последние применимые ячейки **28/28 PASS,0 FAIL,0 skip** (14 новых методов × phone/phone-forced-tv). Неизменённые принятые ветки не повторялись. История51 запуска:33PASS/18FAIL, с точными головами/командами/elapsed/exit/evidence в `.task-conveyor/task/F20-PHONE-CHECK.md` и `.task-conveyor/task/F20-PHONE-RESULTS.jsonl`. Финальный compile+оба APK PASS на2e56f16, run-_ke2281c,exit0/53.355s. Все собственные процессы/серверы/reverse очищены; `.gradle/f20-cleanup.json` это подтверждает. Пользовательские APK/backup/настройки не менялись. Активных новых блокеров F20 нет; HUMAN был удалён конвейером до начала и это удаление фиксируется без восстановления старых поручений. Архив HUMAN и централизованное поручение PAT/F31 не менялись.
 
 Внешний системный picker, перенос между установками и physical TV не проверены. URI import подтверждает настоящий экран/reader/Replace с синтетическим FileProvider URI и подставленным внешним OpenDocument result. Ниже сохранена история предыдущих ходов, не текущие блокеры.
 
 ## FERVOTV-20: REWORK-2 — актуальный результат
 
-P2/A2: ожидание URI import дополнено settings/source/passwordMissing, чтобы не завершаться после одной DB-транзакции. Один compile BLOCKED до Gradle: host-lock, run-a13yw1or, exit124/30.055s,0 tests, cleanup чистый; финальный diff не скомпилирован. ADB пуст, device-проверки не запускались. Прежний compile PASS остаётся результатом REWORK-1. Команда, SHA256 и остатки: .task/F20-CHECK.md; текущие поручения — HUMAN.md. Архив HUMAN и PAT не менялись.
+P2/A2: ожидание URI import дополнено settings/source/passwordMissing, чтобы не завершаться после одной DB-транзакции. Один compile BLOCKED до Gradle: host-lock, run-a13yw1or, exit124/30.055s,0 tests, cleanup чистый; финальный diff не скомпилирован. ADB пуст, device-проверки не запускались. Прежний compile PASS остаётся результатом REWORK-1. Команда, SHA256 и остатки: .task-conveyor/task/F20-CHECK.md; текущие поручения — HUMAN.md. Архив HUMAN и PAT не менялись.
 
 ## FERVOTV-20: REWORK — актуальный результат
 
-Два A1 исправлены в HomeResumeUiTest: TV Back отменяет auto-next и закрывает плеер после скрытия панели. A2 URI реализован новым SettingsUiTest через реальный экран и существующий FileProvider + intercepted OpenDocument result; внешний picker/межустановочный перенос не проверены. P2/A2 compile PASS: run-s7vwv2xj, exit0,183.596s,0 tests, cleanup чистый, финальный Kotlin diff скомпилирован. ADB пуст; phone touch/forced-TV BLOCKED. HUMAN оставляет только назначение phone-приёмки; архив старых задач/PAT не менялся. Полные команды, SHA256 исходников и границы: .task/F20-CHECK.md.
+Два A1 исправлены в HomeResumeUiTest: TV Back отменяет auto-next и закрывает плеер после скрытия панели. A2 URI реализован новым SettingsUiTest через реальный экран и существующий FileProvider + intercepted OpenDocument result; внешний picker/межустановочный перенос не проверены. P2/A2 compile PASS: run-s7vwv2xj, exit0,183.596s,0 tests, cleanup чистый, финальный Kotlin diff скомпилирован. ADB пуст; phone touch/forced-TV BLOCKED. HUMAN оставляет только назначение phone-приёмки; архив старых задач/PAT не менялся. Полные команды, SHA256 исходников и границы: .task-conveyor/task/F20-CHECK.md.
 
 Ниже — сохранённая история предыдущих ходов, не новые результаты.
 
@@ -87,7 +182,7 @@ P2/A2: ожидание URI import дополнено settings/source/passwordMi
 
 Уточнение арбитра: активные пункты F20 отделены в HUMAN.md; унаследованный HUMAN из базы 5728f076 сохранён побайтно в HUMAN-ARCHIVE.md (SHA256 34ad49a6c69c96125970ebad6f7cf9afc747d1c080399289559f82fa3530fc07). Архив не назначает старые проверки F20 и не подтверждает новый PASS. PAT остаётся централизованным открытым поручением F31; настройки/секреты и human-done не затронуты. Новых сборок/ADB/тестов не выполнялось.
 
-13 device-методов подготовлены; compile BLOCKED на host-lock (exit124,30.035s,0 tests, cleanup чистый), ADB пуст. Phone touch/forced-TV не приняты. Подробности и команды: `.task/F20-CHECK.md`.
+13 device-методов подготовлены; compile BLOCKED на host-lock (exit124,30.035s,0 tests, cleanup чистый), ADB пуст. Phone touch/forced-TV не приняты. Подробности и команды: `.task-conveyor/task/F20-CHECK.md`.
 
 # FERVOTV-21: результат
 
