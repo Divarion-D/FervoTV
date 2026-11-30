@@ -29,7 +29,7 @@ class FakeEngine : PlaybackEngine {
     override fun selectAudioTrack(index: Int) { calls += "audio $index" }
     override fun selectSubtitleTrack(index: Int) { calls += "subtitle $index" }
     override fun disableSubtitles() { calls += "subtitles off" }
-    override fun setAudioOffset(ms: Long) { calls += "delay $ms" }
+    override fun setAudioOffset(ms: Long) { calls += "delay $ms"; state.value = state.value.copy(audioOffsetMs = ms) }
     override fun addSubtitle(url: String, mimeType: String?, offsetMs: Long) { calls += "attach subtitle $mimeType $offsetMs" }
     override fun setSubtitleOffset(ms: Long) { calls += "subtitle offset $ms" }
     override fun selectVideoTrack(index: Int) { calls += "video $index" }
@@ -104,17 +104,36 @@ class PlayerSessionTest {
         player.setSpeed(1.25f)
         player.setPaused(true)
         player.setSleepAtEnd(true)
+        player.setAudioOffset(75)
+        player.addSubtitle("content://sidecar", "text/vtt", -500)
 
         player.reconfigure { second }
 
-        assertEquals(listOf("play http://a/film.mkv", "muted true", "speed 1.25", "pause", "release"), first.calls)
+        assertEquals(listOf("play http://a/film.mkv", "muted true", "speed 1.25", "pause", "delay 75", "attach subtitle text/vtt -500", "release"), first.calls)
         assertEquals("http://a/film.mkv", player.current?.url)
         assertEquals(42_000L, player.current?.start)
+        assertEquals(-500L, second.item?.subtitleOffsetMs)
+        assertEquals(75L, second.state.value.audioOffsetMs)
         assertEquals(true, player.sleepAtEnd.value)
         assertEquals(
-            listOf("play http://a/film.mkv @42000", "muted true", "speed 1.25", "pause"),
+            listOf("play http://a/film.mkv @42000", "muted true", "delay 75", "speed 1.25", "pause"),
             second.calls.filterNot { it == "view null" },
         )
+    }
+
+    @Test fun reconfigureKeepsPlayingAndBothOffsetsForOutputPolicy() {
+        val first = FakeEngine()
+        val second = FakeEngine()
+        val player = PlayerSession { first }
+        player.open(PlayItem("http://a/film", live = false, subtitleUrl = "content://sidecar", subtitleMimeType = "text/vtt", subtitleOffsetMs = 500))
+        first.position = 12345
+        player.setAudioOffset(-75)
+        player.reconfigure { second }
+        assertEquals(false, second.state.value.paused)
+        assertEquals(-75L, second.state.value.audioOffsetMs)
+        assertEquals(12345L, second.item?.start)
+        assertEquals(500L, second.item?.subtitleOffsetMs)
+        player.release()
     }
 
     @Test fun sourcePlaybackHeadersIgnoreBlanks() {

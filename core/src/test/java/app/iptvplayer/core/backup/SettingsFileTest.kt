@@ -150,6 +150,29 @@ class SettingsFileTest {
 
     private fun state(repo: Repository) = runBlocking { repo.backup() }.let { it.copy(guides = it.guides?.map { g -> g.copy(id = 0) }) }
 
+    @Test fun displayAndAudioOutputRoundTrip() {
+        val repo = Repository(ctx, newDb())
+        val selected = repo.settings.copy(playerDisplayMode = "1920x1080@50.0", playerDisplayPauseMs = 500, playerStereo = true)
+        repo.settings = selected
+        val bytes = save(repo, withPassword = false)
+        val fresh = cleanInstall()
+        restore(fresh, bytes)
+        assertEquals(selected, Repository(ctx, dbs.last()).settings)
+    }
+
+    @Test fun displayAndAudioOutputLegacyDefaultsAndPauseBounds() {
+        val bytes = save(Repository(ctx, newDb()), withPassword = false)
+        fun settings(json: String) = readBackup(rezip(bytes) { name, text ->
+            if (name == "settings.json") json else text
+        }.inputStream()).settings!!
+        val legacy = settings("{}")
+        assertEquals("", legacy.playerDisplayMode)
+        assertEquals(0, legacy.playerDisplayPauseMs)
+        assertEquals(false, legacy.playerStereo)
+        assertEquals(0, settings("""{"playerDisplayPauseMs":-1}""").playerDisplayPauseMs)
+        assertEquals(2000, settings("""{"playerDisplayPauseMs":9000}""").playerDisplayPauseMs)
+    }
+
     @Test
     fun roundTripGivesTheSameState() {
         val old = configured()

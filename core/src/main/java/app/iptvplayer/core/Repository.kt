@@ -249,6 +249,9 @@ class Repository(private val ctx: Context, private val db: AppDb = AppDb.get(ctx
             playerAudioLanguages = settingsPrefs.getString("playerAudioLanguages", "").orEmpty(),
             playerSoftwareAudio = settingsPrefs.getBoolean("playerSoftwareAudio", false),
             playerSubtitleLanguages = settingsPrefs.getString("playerSubtitleLanguages", "").orEmpty(),
+            playerDisplayMode = settingsPrefs.getString("playerDisplayMode", "") ?: "",
+            playerDisplayPauseMs = settingsPrefs.getInt("playerDisplayPauseMs", 0).coerceIn(0, 2000),
+            playerStereo = settingsPrefs.getBoolean("playerStereo", false),
             playerMatchFrameRate = settingsPrefs.getBoolean("playerMatchFrameRate", false),
             playerAudioOnly = settingsPrefs.getBoolean("playerAudioOnly", false),
             playerVolume = settingsPrefs.getInt("playerVolume", Defaults.PLAYER_VOLUME).coerceIn(0, 150),
@@ -304,6 +307,9 @@ class Repository(private val ctx: Context, private val db: AppDb = AppDb.get(ctx
                 .putString("playerAudioLanguages", v.playerAudioLanguages)
                 .putBoolean("playerSoftwareAudio", v.playerSoftwareAudio)
                 .putString("playerSubtitleLanguages", v.playerSubtitleLanguages)
+                .putString("playerDisplayMode", v.playerDisplayMode)
+                .putInt("playerDisplayPauseMs", v.playerDisplayPauseMs.coerceIn(0, 2000))
+                .putBoolean("playerStereo", v.playerStereo)
                 .putBoolean("playerMatchFrameRate", v.playerMatchFrameRate)
                 .putBoolean("playerAudioOnly", v.playerAudioOnly)
                 .putInt("playerVolume", v.playerVolume)

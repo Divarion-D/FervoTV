@@ -105,6 +105,9 @@ data class PlaybackConfig(
     val maxBufferMs: Int = Defaults.PLAYER_MAX_BUFFER_MS,
     val bufferForPlaybackMs: Int = Defaults.PLAYER_BUFFER_FOR_PLAYBACK_MS,
     val matchFrameRate: Boolean = false,
+    val displayMode: String = "",
+    val displayPauseMs: Int = 0,
+    val stereo: Boolean = false,
     /** 0 = automatic device/display limit. */
     val maxVideoHeight: Int = 0,
     val defaultAudioDelayMs: Int = 0,
@@ -283,6 +286,7 @@ class PlayerSession(private val memory: PlayerMemory? = null, newEngine: () -> P
         val playing = item
         val position = old.position
         val paused = old.state.value.paused
+        val audioOffset = old.state.value.audioOffsetMs
         stateJob?.cancel()
         old.release()
         lazyEngine = lazyEngine(newEngine)
@@ -297,6 +301,7 @@ class PlayerSession(private val memory: PlayerMemory? = null, newEngine: () -> P
         subtitleView?.let(engine::setSubtitleView)
         engine.setMediaNavigationHandlers(previousHandler, nextHandler)
         engine.setMuted(muted)
+        engine.setAudioOffset(audioOffset)
         engine.setSpeed(speed)
         if (paused) engine.pause()
     }

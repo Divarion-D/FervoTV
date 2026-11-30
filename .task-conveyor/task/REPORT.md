@@ -1,3 +1,81 @@
+# FERVOTV-25: назначенный арбитром комплект после A0
+
+Новое явное назначение пользователя после lock-timeout, не автоматический retry прежней нагрузки. HEAD проверок d7f7c7fc892ac35c9e78d4368a07ba5c75c97438 + diff переноса backup regression в SettingsFileTest. Production A0 уже исправлен в HEAD; SettingsPersistenceTest оставлен только для preference persistence. Два новых метода SettingsFileTest используют существующие save/restore/rezip, проверяют реальный backup/Repository round-trip, defaults старого backup и границы паузы. Остальной backup не менялся. P2 reattach снят архитектурным ревью, гипотетическая правка не вносилась.
+
+Tunneling остаётся выключенным по умолчанию; это допустимая граница FERVOTV-25, НЕ полный tunneling PASS. Безопасный capability/conflict/text/fallback pipeline назначен отдельно: FERVOTV-37, after-FERVOTV-22. Hardware acceptance — FERVOTV-32 manual, здесь не запускается. Spec docs/spec/15-player.md сохраняет частичный статус; roadmap оставлен финализатору.
+Конкретные ограничения: закреплённая Media3 1.5.1, [DefaultAudioSink](https://github.com/androidx/media/blob/1.5.1/libraries/exoplayer/src/main/java/androidx/media3/exoplayer/audio/DefaultAudioSink.java), Javadoc/writeBuffer/enableTunnelingV21 требуют неизменной длительности и немедленного выхода AudioProcessors. Локальный AudioDelayProcessor.queueInput добавляет/удаляет PCM; speed !=1 несовместим. Для DSP/PCM, audio runtime offset и ExternalSubtitleRenderer отсутствует проверенный общий tunneled clock/capability/fallback контракт. Эти ограничения не обходятся скрытым выключением пользовательских настроек. Остаток назначен в [FERVOTV-37](https://github.com/Divarion-D/FervoTV/issues/37).
+
+Для каждого выбранного запуска /tmp/f25-assigned-run.sh выполняет foreground flock -w600 /tmp/fervotv-p0p3-host.lock true, записывает exit/elapsed, отпускает preflight; штатный runner самостоятельно берёт lock. Каждый runner deadline720. Wrapper /tmp/fervotv25-check.sh прежний: writable env/cache, JDK17, offline Robolectric init, --offline --no-daemon --max-workers=1 -Pkotlin.compiler.execution.strategy=in-process --console=plain, heap Gradle1g/core256m, fork1. Чужие lock/PID не снимались.
+
+Первый прогон f25-core: preflight exit0/57с; runner .gradle/scoped-check/run-gur5ph9m exit0/352.868с. Compile core/app-tv Kotlin выполнены, не UP-TO-DATE. JUnit: SettingsFileTest2, PlayerSessionTest2, SettingsPersistenceTest1 — ровно5 PASS/0 failures/0 errors/0 skip. Точные filters: SettingsFileTest.displayAndAudioOutputRoundTrip, .displayAndAudioOutputLegacyDefaultsAndPauseBounds; PlayerSessionTest.reconfigureKeepsVodPositionPauseAndSessionControls, .reconfigureKeepsPlayingAndBothOffsetsForOutputPolicy; SettingsPersistenceTest.displayAndAudioOutputDefaultsAndPersistence. Команда/HEAD/deadline — result.json, лог output.log, снимки TEST-*.xml и junit-summary.json в runner evidence. Cleanup live_descendants=[],cleanup_errors=[].
+
+DisplayPolicyTest: preflight exit0/413с; runner .gradle/scoped-check/run-ms2fwlqf exit1/55.219с, 8 tests/6 PASS/2 failures/0 errors/0 skip. TEST-app.iptvplayer.core.player.DisplayPolicyTest.xml сохранён в evidence. Обе ошибки engineReceivesStereoAndBoundedPauseHonorsUserPauseAndDetach (API25/34) воспроизведены: fixture заменял supportedModes на ID1/2, удаляя активный ID0. При создании DefaultTrackSelector Media3 читает display.mode и падает Unable to locate mode0 ещё до проверяемого поведения. Минимальная правка только fixture сохраняет текущий display.mode в advertised modes, production-код не менялся. Повторяется только этот изменённый метод; остальные6 PASS не повторяются. Cleanup первого display runner: live_descendants=[],cleanup_errors=[].
+
+Исправленный engine-метод: preflight exit0/78с; runner .gradle/scoped-check/run-393726si exit0/103.843с, JUnit ровно1 PASS/0 failures/0 errors/0 skip — только основной SDK34. Exact method filter не выбирает Robolectric case с суффиксом [25]; это замечено по XML, утверждение «2 PASS» исправлено. Evidence: output.log/result.json, снимок TEST-*.xml/junit-summary.json. Cleanup live_descendants=[],cleanup_errors=[]. Для API25 назначен только точный case engineReceivesStereoAndBoundedPauseHonorsUserPauseAndDetach[25], без повторения SDK34.
+
+HUMAN: удалены только решённые запросы назначения отдельного tunneling и комплекта host-проверок. Ограничения tunneling и ссылка FERVOTV-37 сохранены выше и в spec. Новые фактические блокеры, если возникнут в оставшихся проверках, будут записаны отдельно.
+
+UI-проверка BLOCKED: preflight exit0/209с, затем .gradle/scoped-check/run-v281tovr exit124/30.046с на ожидании lock. Output.log пуст, Gradle не запускался, JUnit/skip отсутствуют, фактически0 тестов; cleanup live_descendants=[],cleanup_errors=[]. После неполучения lock весь комплект остановлен согласно назначению, без циклов/повтора/повышения heap. Запланированный точный API25 case не запускался после этой остановки. Новое открытое HUMAN содержит только API25 и UI; разрешение назначения уже не запрашивается повторно, требуется последовательный слот выполнения этих остатков.
+
+Итог проверки: compile core/app-tv PASS; core 5/5 PASS; первый DisplayPolicyTest6 PASS/2 fixture FAIL; после минимальной правки fixture engine-case API34 ровно1/1 PASS. API25 на исправленной fixture и UI остаются НЕ ПОДТВЕРЖДЕНЫ. Это НЕ единый финальный8/8 или полный host PASS. Исходные FAIL сохранены, hardware/tunneling не повышены до PASS.
+
+Все четыре runner завершены: run-gur5ph9m, run-ms2fwlqf, run-393726si, run-v281tovr; в каждом result.json live_descendants=[],cleanup_errors=[]. Все preflight завершены, foreground flock отпущены. Своих фоновых процессов, Gradle/test JVM/серверов/ffmpeg/instrumentation не осталось. Точные команды/фильтры/HEAD/elapsed/exit — в result.json каждого runner, JUnit snapshots сохранены до перезаписи следующих тестовых результатов. Сводка: .gradle/scoped-check/f25-assigned/summary.json, логи preflight там же. Копии env/launcher: fervotv25-check.sh и f25-assigned-run.sh в том же evidence.
+
+Передача результата: commit/push → In Review, не тестирование. Изменены только разрешённые тесты (перенос backup regression и исправление display fixture), отчёт/HUMAN и затронутые PLR spec; production A0 уже в d7f7c7f, новых production-правок в этом назначении нет. Полный suite, неизменённые ExoRecoveryTest/DecoderPolicyTest, FFmpeg/fixtures/ADB/device/TV не запускаются.
+
+---
+
+# FERVOTV-25: доработка AI-ревью
+
+База ветки: epic/FERVOTV-22, 7442026f1e0ea1579552b4ec912743668a2e2174. До доработки HEAD 69dff5c5c2b683337fc06cdd7a4ff52675d6861d, рабочее дерево чистое. TASK/REWORK, git log и diff ветки от базы прочитаны.
+
+A0 исправлен в коде: SettingsFile.kt записывает и читает playerDisplayMode/playerDisplayPauseMs/playerStereo, отсутствующие поля используют defaults, пауза при импорте ограничена 0–2000 мс. Формат архива совместим: поля необязательные, FORMAT_VERSION не менялся. Явный запрос пользователя устранить A0 распространяет доработку на SettingsFile.kt; остальные production-файлы в этом ходе не менялись.
+
+В разрешённый SettingsPersistenceTest добавлен метод displayAndAudioOutputBackupRestoresSettingsAndReadsLegacyDefaults: реальные writeBackup/readBackup, восстановление в Repository и его повторное создание, старый архив без новых полей, отрицательная/слишком большая пауза. Существующие readSettings/settingsJson и callers writeBackup/readBackup просмотрены, исправление в общей точке сериализации.
+
+P2 обычного ревью уже снят архитектурным ревью и не требует изменения: PlayerSession.setVideoEnabled(true) повторно вызывает engine.setVideoView(view), который вызывает attachDisplay; это проверено чтением текущего пути, НЕ runtime PASS.
+
+Проверки BLOCKED на HEAD 69dff5c5c2b683337fc06cdd7a4ff52675d6861d + diff A0:
+- Readiness flock -n и flock -w55: exit1, Gradle не запускался. Затем preflight flock -w300 /tmp/fervotv-p0p3-host.lock true: exit0,157.926с; evidence .gradle/scoped-check/f25-rework/preflight.json. Это не резервирование слота.
+- Единственный новый bounded runner: deadline720, filter SettingsPersistenceTest.displayAndAudioOutput*,PlayerSessionTest.reconfigureKeeps*. Команда:
+```
+tools/run-scoped-check.sh --kind host --deadline 720 --filter 'SettingsPersistenceTest.displayAndAudioOutput*,PlayerSessionTest.reconfigureKeeps*' -- /tmp/fervotv25-check.sh :core:testDebugUnitTest --tests app.iptvplayer.core.SettingsPersistenceTest.displayAndAudioOutputDefaultsAndPersistence --tests app.iptvplayer.core.SettingsPersistenceTest.displayAndAudioOutputBackupRestoresSettingsAndReadsLegacyDefaults --tests app.iptvplayer.core.player.PlayerSessionTest.reconfigureKeepsVodPositionPauseAndSessionControls --tests app.iptvplayer.core.player.PlayerSessionTest.reconfigureKeepsPlayingAndBothOffsetsForOutputPolicy :app-tv:compileDebugKotlin
+```
+- Exit124/30.101с: другой процесс захватил host-lock после preflight, Gradle не запущен. Фактическое количество тестов0, JUnit/skip отсутствуют; компиляция НЕ ПОДТВЕРЖДЕНА. Evidence .gradle/scoped-check/run-8a693o7e/{output.log,result.json}, output.log пуст.
+- Cleanup live_descendants=[],cleanup_errors=[]. Preflight и runner завершены, фоновой нагрузки/серверов/ffmpeg/instrumentation нет. После timeout никаких повторов/следующих тестов не было; выделение слота и непроверенные фильтры перечислены в HUMAN.md.
+- DisplayPolicyTest и UI-метод не запускались после timeout. Полный suite, ADB/device/physical TV не запускались по scope. Tunneling остаётся явно выключенным и не объявлен реализованным.
+
+Передача: commit/push в feature/FERVOTV-25 → In Review, не тестирование. История предыдущих задач и первой реализации сохранена ниже.
+
+---
+
+# FERVOTV-25
+
+База: 7442026f1e0ea1579552b4ec912743668a2e2174, feature/FERVOTV-25.
+
+Реализация:
+- DisplayPolicy получает только supportedModes окна (API >=23), хранит размеры/Hz вместо нестабильного mode ID; неподдерживаемый выбор не применяется. API21/22 и отсутствие альтернатив не предлагают переключение.
+- Запрос через preferredDisplayModeId, без global settings. Auto ничего не форсирует. Detach/stop/release/radio восстанавливают прежний preferred mode и не перезаписывают более нового владельца.
+- Пауза 0–2000 мс только при изменении запроса режима. Отложенное возобновление отменяется пользовательской паузой/stop/release; detach снимает временную паузу. Выбор явного режима имеет приоритет над seamless AFR hint.
+- Auto/Stereo: существующий track selector получает предпочтение <=2 каналов; downmix не обещается, ошибки не скрываются. Настройки доставлены Settings → PlaybackConfig → ExoEngine; PlayerSession.reconfigure сохраняет audio offset, subtitle offset, позицию, paused/play и decoder preference. Проверены все source callers изменённого контракта; необязательный Window сохраняет старых callers.
+- UI в существующей player-группе, RU/EN. Tunneling явно выключен, фиктивного переключателя нет; конкретный остаток в HUMAN.md. Это НЕ PASS tunneling.
+
+Область: Model/Repository, Playback/ExoEngine/DisplayPolicy, MainActivity/SettingsScreen, RU/EN display_policy.xml и целевые host-тесты. PlayerTools/PlaybackLog и файлы соседних задач не изменены.
+
+Проверки (BLOCKED):
+Команда: tools/run-scoped-check.sh --kind host --deadline 720 --filter app.iptvplayer.core.player.DisplayPolicyTest -- /tmp/fervotv25-check.sh :core:testDebugUnitTest --tests app.iptvplayer.core.player.DisplayPolicyTest :app-tv:compileDebugKotlin
+/tmp/fervotv25-check.sh задаёт writable GRADLE_USER_HOME/JAVA user.home, JDK17, Android SDK, --offline --no-daemon --max-workers=1 -Pkotlin.compiler.execution.strategy=in-process --console=plain и существующий Robolectric offline init-script. Heap не повышался.
+Head запуска: 7442026f1e0ea1579552b4ec912743668a2e2174.
+Exit 124, 30.107 с: host-lock занят, до запуска Gradle. Фактически выполнено 0 тестов, skip runner-ом не зарегистрирован (JUnit отсутствует). Лог пуст, result.json фиксирует итог.
+Evidence: .gradle/scoped-check/run-e0jttuh1/output.log и result.json.
+Cleanup: live_descendants=[], cleanup_errors=[]. Подготовительное копирование Gradle cache завершилось exit 0. Собственных фоновых процессов не осталось.
+После lock timeout проверки не повторялись, следующие не запускались согласно TASK.md. Нужные фильтры перечислены в HUMAN.md; неизменённые ExoRecoveryTest/DecoderPolicyTest не запускались: fallback и capability policy не менялись, tunneling не реализован.
+
+Host: компиляция и тесты НЕ ПОДТВЕРЖДЕНЫ. Phone touch / forced-TV / physical TV: не запускались по scope. Реальная смена режимов и HDMI/ARC/codec efficiency остаются manual gate FERVOTV-32; host-тесты не заменяют аппаратную приёмку.
+
+
+---
+
 # FERVOTV-26: A2 исправлен, UI host 3/3 PASS
 
 Экспортная coroutine в PlayerTools явно использует Dispatchers.Main.immediate: запись остаётся на IO, Toast показывается на UI. Host harness обрабатывает Main Looper при ожидании ShadowToast. **LogExportUiTest 3 PASS/0 skip**, exit0/93.760s, runner `run-zr_f7bjk`; проверены выбранный файл без секретов, успех/отказ/тихая отмена и сохранение playback. A2/P2 закрыто по host evidence; HUMAN по Toast очищен. P0/A0 core7/7 из `run-f5sw4egh` остаётся действующим: logger/core не менялись и не перезапускались.

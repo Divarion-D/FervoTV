@@ -245,6 +245,9 @@ private fun settingsJson(s: Settings): JSONObject = JSONObject()
     .put("playerSoftwareAudio", s.playerSoftwareAudio)
     .put("playerSubtitleLanguages", s.playerSubtitleLanguages)
     .put("playerMatchFrameRate", s.playerMatchFrameRate)
+    .put("playerDisplayMode", s.playerDisplayMode)
+    .put("playerDisplayPauseMs", s.playerDisplayPauseMs)
+    .put("playerStereo", s.playerStereo)
     .put("playerAudioOnly", s.playerAudioOnly)
     .put("playerVolume", s.playerVolume)
     .put("playerMinBufferSeconds", s.playerMinBufferSeconds)
@@ -302,6 +305,9 @@ private fun readSettings(j: JSONObject): Settings {
         playerSoftwareAudio = j.optBoolean("playerSoftwareAudio", d.playerSoftwareAudio),
         playerSubtitleLanguages = j.optString("playerSubtitleLanguages", d.playerSubtitleLanguages),
         playerMatchFrameRate = j.optBoolean("playerMatchFrameRate", d.playerMatchFrameRate),
+        playerDisplayMode = j.optString("playerDisplayMode", d.playerDisplayMode),
+        playerDisplayPauseMs = j.optInt("playerDisplayPauseMs", d.playerDisplayPauseMs).coerceIn(0, 2000),
+        playerStereo = j.optBoolean("playerStereo", d.playerStereo),
         playerAudioOnly = j.optBoolean("playerAudioOnly", d.playerAudioOnly),
         playerVolume = j.optInt("playerVolume", d.playerVolume).coerceIn(0, 150),
         playerMinBufferSeconds = j.optInt("playerMinBufferSeconds", d.playerMinBufferSeconds).coerceIn(1, 60),

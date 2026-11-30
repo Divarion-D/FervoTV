@@ -139,6 +139,10 @@ data class Settings(
     val playerSubtitleLanguages: String = "",
     /** PLR-023: match display frame rate when the platform allows it. */
     val playerMatchFrameRate: Boolean = false,
+    val playerDisplayMode: String = "",
+    val playerDisplayPauseMs: Int = 0,
+    /** Prefer a stereo track; does not promise downmix. */
+    val playerStereo: Boolean = false,
     /** PLR-027: start playback with the picture hidden. */
     val playerAudioOnly: Boolean = false,
     /** PLR-015: default output volume, 0..150. */

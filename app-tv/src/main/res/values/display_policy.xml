@@ -1,0 +1,11 @@
+<resources>
+    <string name="display_mode">Режим экрана</string>
+    <string name="display_auto">Авто (системный режим)</string>
+    <string name="display_unavailable">Альтернативные режимы недоступны. Можно сбросить сохранённый выбор в Авто.</string>
+    <string name="display_pause">Пауза при смене режима</string>
+    <string name="display_pause_summary">%1$d мс (0–2000). Только при запросе другого режима экрана.</string>
+    <string name="audio_output">Аудиовыход</string>
+    <string name="audio_output_auto">Авто — безопасный выбор вывода</string>
+    <string name="audio_output_stereo">Stereo — предпочтение дорожки до 2 каналов; без гарантии downmix</string>
+    <string name="tunneling_unavailable">Tunneling недоступен: текущий PCM и runtime pipeline субтитров не прошёл проверку совместимости. Настройки звука и субтитров сохраняются.</string>
+</resources>

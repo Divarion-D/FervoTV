@@ -78,7 +78,7 @@ import java.util.UUID
  * TS, MP4, …); see [recovery] for what is retried before an error is reported.
  */
 @OptIn(UnstableApi::class)
-class ExoEngine(ctx: Context, private val config: PlaybackConfig = PlaybackConfig()) : PlaybackEngine {
+class ExoEngine(ctx: Context, private val config: PlaybackConfig = PlaybackConfig(), window: android.view.Window? = null) : PlaybackEngine {
     private val _state = MutableStateFlow(PlaybackState())
     override val state: StateFlow<PlaybackState> = _state.asStateFlow()
 
@@ -131,7 +131,8 @@ class ExoEngine(ctx: Context, private val config: PlaybackConfig = PlaybackConfi
     }.setExtensionRendererMode(extensionRendererMode(config.preferSoftwareAudio))
         .setEnableDecoderFallback(true)
     private val trackSelector = DefaultTrackSelector(ctx).apply {
-        setParameters(parameters.buildUpon().setAllowInvalidateSelectionsOnRendererCapabilitiesChange(true))
+        // Runtime PCM delay and the sidecar renderer have no verified tunneling contract.
+        setParameters(parameters.buildUpon().setTunnelingEnabled(false).setAllowInvalidateSelectionsOnRendererCapabilitiesChange(true))
     }
 
     private val exo: ExoPlayer = run {
@@ -163,6 +164,11 @@ class ExoEngine(ctx: Context, private val config: PlaybackConfig = PlaybackConfi
     private var nextHandler: (() -> Unit)? = null
     private var workingFormatListener: ((String) -> Unit)? = null
     private val sessionPlayer = object : ForwardingPlayer(exo) {
+        override fun pause() = this@ExoEngine.pause()
+        override fun play() = this@ExoEngine.resume()
+        override fun setPlayWhenReady(playWhenReady: Boolean) {
+            if (playWhenReady) this@ExoEngine.resume() else this@ExoEngine.pause()
+        }
         override fun getAvailableCommands(): Player.Commands = Player.Commands.Builder()
             .addAll(super.getAvailableCommands())
             .add(Player.COMMAND_SEEK_TO_PREVIOUS)
@@ -177,6 +183,25 @@ class ExoEngine(ctx: Context, private val config: PlaybackConfig = PlaybackConfi
     private val metrics = StreamMetrics()
 
     private val main = Handler(Looper.getMainLooper())
+    private val displayMode = DisplayModeRequest(window)
+    private var displayAttached = false
+    private var displayHolding = false
+    private val finishDisplayPause = Runnable { displayHolding = false; exo.play() }
+
+    private fun cancelDisplayPause(resume: Boolean = false) {
+        val wasHolding = displayHolding
+        main.removeCallbacks(finishDisplayPause)
+        displayHolding = false
+        if (resume && wasHolding) exo.play()
+    }
+
+    private fun attachDisplay() {
+        if (displayMode.apply(config.displayMode) && config.displayPauseMs > 0 && exo.playWhenReady) {
+            displayHolding = true
+            exo.pause()
+            main.postDelayed(finishDisplayPause, config.displayPauseMs.coerceIn(0, 2000).toLong())
+        }
+    }
     private val stall = StallWatch(Defaults.BUFFER_STALL_TIMEOUT_MS)
     private var formatRetries = 0
     private var softwareAudioRetry = false
@@ -215,7 +240,7 @@ class ExoEngine(ctx: Context, private val config: PlaybackConfig = PlaybackConfi
             }
         }
         exo.setVideoChangeFrameRateStrategy(
-            if (config.matchFrameRate) C.VIDEO_CHANGE_FRAME_RATE_STRATEGY_ONLY_IF_SEAMLESS
+            if (config.matchFrameRate && config.displayMode.isEmpty()) C.VIDEO_CHANGE_FRAME_RATE_STRATEGY_ONLY_IF_SEAMLESS
             else C.VIDEO_CHANGE_FRAME_RATE_STRATEGY_OFF,
         )
         if (config.maxVideoHeight > 0) {
@@ -303,7 +328,7 @@ class ExoEngine(ctx: Context, private val config: PlaybackConfig = PlaybackConfi
             }
 
             override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) =
-                _state.update { it.copy(paused = !playWhenReady) }
+                _state.update { it.copy(paused = !playWhenReady && !displayHolding) }
 
             override fun onVideoSizeChanged(size: VideoSize) {
                 if (size.width > 0 && size.height > 0) {
@@ -417,6 +442,7 @@ class ExoEngine(ctx: Context, private val config: PlaybackConfig = PlaybackConfi
     }
 
     override fun play(item: PlayItem) {
+        cancelDisplayPause()
         disabledHardwareAudioRenderer?.let { renderer ->
             trackSelector.setParameters(trackSelector.parameters.buildUpon().setRendererDisabled(renderer, false))
         }
@@ -447,11 +473,13 @@ class ExoEngine(ctx: Context, private val config: PlaybackConfig = PlaybackConfi
         // Without a start position a live stream begins at its live edge; with one, a film resumes (VOD-010).
         if (item.start > 0) exo.setMediaItem(mediaItem(item), item.start) else exo.setMediaItem(mediaItem(item))
         exo.trackSelectionParameters = exo.trackSelectionParameters.buildUpon()
+            .setMaxAudioChannelCount(if (config.stereo) 2 else Int.MAX_VALUE)
             .setPreferredAudioLanguages(*config.preferredAudioLanguages.toTypedArray())
             .setPreferredTextLanguages(*config.preferredSubtitleLanguages.toTypedArray())
             .build()
         exo.prepare()
         exo.play()
+        if (displayAttached && videoEnabled) attachDisplay()
     }
 
     override fun retry() {
@@ -467,9 +495,13 @@ class ExoEngine(ctx: Context, private val config: PlaybackConfig = PlaybackConfi
         exo.play()
     }
 
-    override fun pause() = exo.pause()
+    override fun pause() {
+        cancelDisplayPause()
+        exo.pause()
+        _state.update { it.copy(paused = true) }
+    }
 
-    override fun resume() = exo.play()
+    override fun resume() { cancelDisplayPause(); exo.play() }
 
     override fun setMuted(muted: Boolean) {
         this.muted = muted
@@ -525,6 +557,7 @@ class ExoEngine(ctx: Context, private val config: PlaybackConfig = PlaybackConfi
 
     override fun setVideoEnabled(enabled: Boolean) {
         videoEnabled = enabled
+        if (!enabled) { cancelDisplayPause(resume = true); displayMode.restore() }
         exo.videoComponent?.setVideoSurface(null)
         _state.update { it.copy(videoEnabled = enabled) }
     }
@@ -575,6 +608,8 @@ class ExoEngine(ctx: Context, private val config: PlaybackConfig = PlaybackConfi
     }
 
     override fun stop() {
+        cancelDisplayPause()
+        displayMode.restore()
         main.removeCallbacks(reconnect)
         main.removeCallbacks(reconnectCountdown)
         reconnectStartedAt = 0L
@@ -584,11 +619,15 @@ class ExoEngine(ctx: Context, private val config: PlaybackConfig = PlaybackConfi
         _state.update { it.copy(error = null, buffering = false, reconnecting = false, reconnectAttempt = 0, reconnectInSeconds = 0) }
     }
 
-    override fun setVideoView(view: View?) = when (view) {
-        is SurfaceView -> if (videoEnabled) exo.setVideoSurfaceView(view) else exo.clearVideoSurface()
-        is TextureView -> if (videoEnabled) exo.setVideoTextureView(view) else exo.clearVideoSurface()
-        null -> exo.clearVideoSurface()
-        else -> error("Unsupported video view: ${view::class.java.name}")
+    override fun setVideoView(view: View?) {
+        displayAttached = view != null
+        if (view == null || !videoEnabled) { cancelDisplayPause(resume = true); displayMode.restore() } else attachDisplay()
+        when (view) {
+            is SurfaceView -> if (videoEnabled) exo.setVideoSurfaceView(view) else exo.clearVideoSurface()
+            is TextureView -> if (videoEnabled) exo.setVideoTextureView(view) else exo.clearVideoSurface()
+            null -> exo.clearVideoSurface()
+            else -> error("Unsupported video view: ${view::class.java.name}")
+        }
     }
 
     override fun createSubtitleView(context: Context): View = SubtitleView(context)
@@ -639,6 +678,8 @@ class ExoEngine(ctx: Context, private val config: PlaybackConfig = PlaybackConfi
     }
 
     override fun release() {
+        cancelDisplayPause()
+        displayMode.restore()
         main.removeCallbacks(checkStall)
         main.removeCallbacks(reconnect)
         main.removeCallbacks(reconnectCountdown)
