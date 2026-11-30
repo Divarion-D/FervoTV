@@ -103,7 +103,8 @@ class LibrarySearchHistoryUiTest {
         epg.import(guide.id, xml.byteInputStream(), 1, now)
         openSearch()
         if (fixture.tv) activate(action(context.getString(R.string.search_everything)))
-        compose.onNode(hasSetTextAction()).performTextReplacement("Test").performImeAction()
+        compose.onNode(hasSetTextAction()).performTextReplacement("Test")
+        compose.onNode(hasSetTextAction()).performImeAction()
         fun await(text: String) = compose.waitUntil(10_000) {
             compose.onAllNodes(hasText(text, substring = true) and hasClickAction()).fetchSemanticsNodes().isNotEmpty()
         }
@@ -209,7 +210,8 @@ class LibrarySearchHistoryUiTest {
         runBlocking { repo.setVodCategoriesHidden(source, VodKind.MOVIE, listOf("Movies"), true) }
         openSearch()
         if (fixture.tv) activate(action(context.getString(R.string.search_everything)))
-        compose.onNode(hasSetTextAction()).performTextReplacement("Test multi").performImeAction()
+        compose.onNode(hasSetTextAction()).performTextReplacement("Test multi")
+        compose.onNode(hasSetTextAction()).performImeAction()
         // Wait for the final empty result, so an unfinished debounce cannot pass this assertion.
         compose.waitUntil(10_000) {
             compose.onAllNodes(hasText(context.getString(R.string.nothing_found))).fetchSemanticsNodes().isNotEmpty()
