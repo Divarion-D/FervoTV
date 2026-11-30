@@ -1,3 +1,3 @@
-Открытых запросов владельцу по FERVOTV-28 нет. Разбор и история: F28-HUMAN-RESOLVED.md. Остаток UI W3 остаётся у FERVOTV-22; приёмка P3 не закрыта.
+Открытых запросов владельцу по FERVOTV-28 нет. Разбор и история: [F28-CHECK.md](F28-CHECK.md). Остаток UI W3 остаётся у FERVOTV-22; приёмка P3 не закрыта.
 
 - FERVOTV-28 / архитектурный A1: нужен реактивный EPG-контракт от Repository без доступа PlayerSession/LiveScreen к SharedPreferences и ключу epgShift. Repository.kt принадлежит FERVOTV-27 той же волны (его TASK.md:15); TASK F28 запрещает менять соседний файл и обходить очередь. Арбитру — назначить владельцу F27 перенос реакции на сдвиг в Repository.airing либо явно передать владение этим контрактом. Готовый проверенный diff и реальный Repository/Room regression: F28-REPOSITORY-EPG.patch, candidate compile core/app-tv и 3 tests PASS, evidence run-m7meuvf7. До применения владельцем A1 не снят; подробности F28-CHECK.md.
