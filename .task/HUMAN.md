@@ -1,3 +1,11 @@
+## FERVOTV-20: текущая передача
+
+- Арбитру назначить один compileUiTestAndroidTestKotlin в свободное host-окно: run-woag41ay завершился exit124/30.035s на host-lock ДО Gradle, 0 tests, cleanup чистый. Финальные тесты не скомпилированы; повтор автоматически запрещён. Команда и границы в .task/F20-CHECK.md.
+- Арбитру предоставить ADB-телефон со статусом device и явный ANDROID_SERIAL, затем назначить 13 новых методов по одному в phone/phone-forced-tv с serial lock/deadline300 и готовыми .uitest APK. Сейчас adb devices -l пуст. Для HomeResume нужны существующие H264/AAC файлы >=60s и принадлежащий прогону reverse8765; стандартные12s clips попадают в10s end-margin. Без этих результатов приёмка не подтверждена.
+- Арбитру определить владельца безопасного SAF fixture: общий контракт подстановки синтетического URI в settingsFile отсутствует (launchers внутри private composition; тестового DocumentProvider/intent-stubbing нет). В разрешённых файлах подготовлены только сценарии Repository roundtrip и UI cancel save-dialog; безопасный UI import/Replace/отмена picker/перенос ещё не реализован и не принят. Нужен общий test-only URI/provider seam или отдельное назначение владельцу fixture; реальные Downloads/копии пользователя не использовать.
+
+## Сохранённые передачи из базы
+
 ## FERVOTV-19: текущая передача
 
 - Арбитру: выделить свободное окно host-lock и выполнить `:app-tv:compileDebugKotlin` и `:app-tv:testDebugUnitTest --tests app.iptvplayer.SettingHelpUiTest` через bounded runner, deadline 720 с. Rework: production-компиляция PASS до последнего исправления прокрутки; 3/5 теста PASS, 2/5 FAIL на начальном фокусе из-за UiModeManager fixture. Fixture исправлен, затем run-g_so7d9m завершился exit 124 при ожидании lock за 30.053 с, Gradle не запускался; дальнейшие прогоны запрещены TASK.md. После этого добавлен D-pad scroll handler по анализу установленного ScrollableNode (обрабатывает только PageUp/PageDown). Нужно подтвердить финальную компиляцию и 5 тестов, включая RU/EN прокрутку до конца, обратную прокрутку, Back и отсутствие записи настроек. Evidence: `/mnt/FILES/Programming/Video-and-Downloaders/IPTV_PLAYER-TASKS/FERVOTV-19/.gradle/scoped-check/run-g_so7d9m/result.json`; подробности в `.task/REPORT.md`. Не останавливать чужой процесс, использующий lock.

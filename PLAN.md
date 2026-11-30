@@ -46,6 +46,15 @@ files: [core/src/main/java/app/iptvplayer/core/db/**, core/src/main/java/app/ipt
 
 ## Navigate live, guide and library content {#experience}
 
+- [x] Расширить телефонные маршруты продолжения, поиска и истории {#experience-f20-device-routes}
+  by: codex
+  from: roadmap
+  tech: 7 HomeResume + 4 LibrarySearchHistory сценария подготовлены, не выполнены; phone/forced-TV BLOCKED, .task/F20-CHECK.md
+- [!] Скомпилировать новые сценарии и проверить их на телефоне {#experience-f20-checks}
+  by: codex
+  from: roadmap
+  tech: compile BLOCKED до Gradle: host-lock exit124/30.035s,0 tests, cleanup чистый; ADB пуст; финальный diff не скомпилирован
+
 - [x] Показывать счётчик импорта и возобновлять обновление после offline {#experience-background-status}
   by: codex
   from: agent
@@ -282,6 +291,11 @@ files: [core/src/main/java/app/iptvplayer/core/player/**, core/src/main/java/app
   tech: `PLR-017` and `PLR-018` remain open in `docs/spec/90-roadmap.md`; `Playback.kt` names libmpv only as a possible backend and no implementation exists
 
 ## Configure, back up and update installations {#configuration}
+
+- [x] Подготовить проверку синтетической копии настроек {#configuration-f20-backup}
+  by: codex
+  from: roadmap
+  tech: 2 сценария Repository roundtrip/privacy + UI cancel подготовлены; SAF URI/provider contract передан арбитру, device PASS не заявлен
 
 tech: settings are persisted in the core model, serialized by `SettingsFile`, and presented by the setup/settings Compose screens.
 needs: [persistence]
@@ -726,3 +740,7 @@ files: [PLAN.md, AGENTS.md, CLAUDE.md, README.md, docs/**, .task/HUMAN.md, .task
 - 2026-11-30: Новый запрос доработки F18 по REWORK назначает проверку единственного оставшегося метода после уже внесённого assertIsDisplayed. Предыдущие runner завершены; один текущий scoped запуск, без product/test изменений.
 
 - 2026-11-30: Финальная целевая проверка F18 на f291125 PASS: compile+1 test,0 skip, exit0/59.380s, cleanup чистый (run-l9cj1597). Последний Save принят; диагностические задачи закрыты актуальным результатом, исторические FAIL не переписаны. HUMAN больше не содержит открытых поручений; единого5/5/device PASS не заявлять.
+
+## decisions
+
+- FERVOTV-20: расширять только три разрешённых androidTest-файла; PLAN и task-отчёты сопровождают работу. ADB devices пуст: phone/forced-TV остаются BLOCKED, выполняется compile androidTest без запуска эмулятора. Для проверки реальной сессии тест читает private currentPlayer через reflection, production API не меняется.

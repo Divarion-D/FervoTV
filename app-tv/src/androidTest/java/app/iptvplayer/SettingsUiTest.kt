@@ -1,6 +1,7 @@
 package app.iptvplayer
 
 import android.view.KeyEvent
+import androidx.activity.compose.setContent
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -23,6 +24,17 @@ import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+
+import androidx.compose.ui.test.*
+import app.iptvplayer.core.Repository
+import app.iptvplayer.core.CoreException
+import app.iptvplayer.core.backup.writeBackup
+import app.iptvplayer.core.model.Source
+import app.iptvplayer.core.model.VodKind
+import app.iptvplayer.core.source.userKey
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.*
+import java.io.ByteArrayOutputStream
 
 @RunWith(AndroidJUnit4::class)
 @OptIn(ExperimentalTestApi::class)
@@ -56,6 +68,66 @@ class SettingsUiTest {
     fun opensSettingsAndReturnsWithTheDeviceInputMode() {
         val tv = fixture.tv
         if (tv) remoteOpensSettingsAndReturns() else touchOpensSettingsGroupAndReturns()
+    }
+
+    @Test fun cancellingSettingsSaveDialogChangesNothing() {
+        val repo = Repository(context)
+        val before = runBlocking { repo.backup() }
+        compose.runOnUiThread {
+            compose.activity.setContent {
+                app.iptvplayer.ui.AppTheme {
+                    val files = app.iptvplayer.ui.settingsFile(repo) { error("Cancel must not restore") }
+                    androidx.compose.material3.Button(onClick = files.save) { androidx.compose.material3.Text("F20 save") }
+                }
+            }
+        }
+        fun activate(matcher: SemanticsMatcher) {
+            val node = compose.onNode(matcher)
+            if (fixture.tv) {
+                node.performSemanticsAction(SemanticsActions.RequestFocus)
+                node.assertIsFocused().performKeyInput { pressKey(Key.DirectionCenter) }
+            } else node.performTouchInput { click() }
+        }
+        activate(hasText("F20 save") and hasClickAction())
+        compose.onNodeWithText(context.getString(R.string.settings_file_save_text)).assertIsDisplayed()
+        activate(hasText(context.getString(R.string.cancel)) and hasClickAction() and hasAnyAncestor(isDialog()))
+        compose.onNodeWithText(context.getString(R.string.settings_file_save_text)).assertDoesNotExist()
+        assertEquals(before, runBlocking { repo.backup() })
+    }
+
+    @Test fun syntheticSettingsFileRestoresHistoryFavoritesAndHidesXtreamPassword() = runBlocking {
+        requireUiTestPackage(context.packageName)
+        val repo = Repository(context)
+        val source = repo.source!!
+        val key = "${source.userKey()}|movie|multi"
+        repo.setVodFavorite(key, true)
+        repo.setVodCategoriesHidden(source, VodKind.MOVIE, listOf("Movies"), true)
+        val original = repo.backup()
+        val bytes = ByteArrayOutputStream().also { repo.saveSettingsFile(it, false, "F20-synthetic") }.toByteArray()
+        repo.setVodFavorite(key, false)
+        repo.forget(listOf(key))
+        repo.settings = repo.settings.copy(homeVisible = !original.settings!!.homeVisible)
+        val changed = repo.backup()
+        val pending = repo.readSettingsFile(bytes.inputStream())
+        assertEquals(changed, repo.backup()) // Reading, or cancelling before Replace, writes nothing.
+        repo.restore(pending)
+        assertEquals(original, repo.backup())
+        assertEquals(30_000L, repo.watch(key)!!.position)
+
+        val beforeInvalid = repo.backup()
+        try {
+            repo.readSettingsFile("not a settings file".byteInputStream())
+            fail("Damaged settings file must be rejected")
+        } catch (_: CoreException) {
+            assertEquals(beforeInvalid, repo.backup())
+        }
+        val synthetic = original.copy(source = Source.Xtream("http://127.0.0.1:8765", "f20-user", "f20-password"))
+        val sanitized = ByteArrayOutputStream().also { writeBackup(it, synthetic, false, "F20-synthetic", 0) }.toByteArray()
+        val noPassword = repo.readSettingsFile(sanitized.inputStream())
+        assertTrue(noPassword.passwordMissing)
+        assertEquals("", (noPassword.source as Source.Xtream).pass)
+        val included = ByteArrayOutputStream().also { writeBackup(it, synthetic, true, "F20-synthetic", 0) }.toByteArray()
+        assertEquals("f20-password", (repo.readSettingsFile(included.inputStream()).source as Source.Xtream).pass)
     }
 
     private fun touchOpensSettingsGroupAndReturns() {
