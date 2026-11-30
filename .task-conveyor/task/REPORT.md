@@ -76,6 +76,70 @@ Host: компиляция и тесты НЕ ПОДТВЕРЖДЕНЫ. Phone to
 
 ---
 
+# FERVOTV-36: сверка назначения арбитра с выполненным rework
+
+Назначение после исходного `run-5mau46bb` уже исполнено единственным новым compile/host прогоном `run-2niiezrn`, описанным ниже. Сохранённый JUnit повторно прочитан: ровно два назначенных метода, 2 PASS / 0 failures / 0 errors / 0 skipped. Runner exit0, elapsed531.416s, deadline720, cleanup чистый. В этом ходе новые Gradle/test нагрузки не запускались.
+
+Исправления и проверенный рабочий diff из предыдущего хода сохранены коммитом `e8e6f8fff83544ae23fee0a2b6229b6707e76047` (push выполнен); после него product/test изменений нет. Поле HEAD в runner metadata содержит исходный `2da154c`, поскольку проверка выполнена до коммита исправлений; это не прогон старой реализации. Рабочее дерево перед текущей документальной сверкой чистое. Последний подтверждённый статус: In Review, ответ `issue to-review FERVOTV-36` exit0. HUMAN уже пуст: решённый запрос отдельного назначения удалён в e8e6f8f.
+
+PLR-009/011: host fake-engine проверки подтверждают UI runtime offset и сохранение состояния. Изменение spec не требуется: требования, формат субтитров и контракт runtime API не менялись; исправлены выполнение IO и локализация. Полная аппаратная приёмка этих ID не объявляется: живой SRT/WebVTT +/-/reset сценарий остаётся FERVOTV-29. Roadmap оставлен финализатору. Новый diff этого хода — только REPORT.md.
+
+---
+
+# FERVOTV-36: исправления обоих ревью — PASS
+
+Прочитаны REWORK/TASK, docs/TESTING.md, git log и полный product/test diff `epic/FERVOTV-22...HEAD`. База `7442026f1e0ea1579552b4ec912743668a2e2174`; HEAD перед исправлениями `2da154c6a0673089c5566dd8815c06fdd555a68c`, исходное рабочее дерево чистое. Проверен текущий product/test diff поверх этого HEAD, затем меняются только отчёт/HUMAN.
+
+- P2 / A1 (ContentProvider): новое чтение displayName вынесено из композиции в LaunchedEffect → withContext(Dispatchers.IO). Состояние имени привязано к context/subtitleUrl, отмена эффекта не позволяет вернуть имя предыдущего файла. Не менялись SAF-обработчик и runtime API.
+- A1 (локализация): английские строки перенесены в `values/subtitle_offset.xml`, русский перевод — в `values-ru/subtitle_offset.xml`. Избыточный `values-en/subtitle_offset.xml` удалён: EN и прочие языки получают английский fallback по правилу проекта. Этот дополнительный путь RU прямо требуется REWORK.
+- Два существующих runtimeOffsetPreserves* теста дополнены ожиданием асинхронного имени и проверкой, что query провайдера выполнен вне main Looper. Сохранены проверки −/+/reset, наблюдаемого состояния, имени/переоткрытия, paused/позиции, отсутствия повторного addSubtitle/play/seek/transport.
+
+## Единственный compile/host прогон в этом назначении
+
+Preflight `flock -n /tmp/fervotv-p0p3-host.lock true` показал занятость. Затем `flock -w 600 /tmp/fervotv-p0p3-host.lock true` завершился exit0 и отпустил lock; штатный runner получил его сам. Это ожидание до запуска, без повторения нагрузки. Предыдущий timeout до Gradle относится к прошлому ходу и сохранён ниже.
+
+```bash
+env JAVA_HOME=/home/divarion_d/.local/share/jdk-17 ANDROID_HOME=/home/divarion_d/Android/Sdk GRADLE_USER_HOME="$PWD/.gradle/user-home" JAVA_TOOL_OPTIONS="-Duser.home=$PWD/.gradle/java-home" tools/run-scoped-check.sh --kind host --deadline 720 --filter 'app.iptvplayer.SubtitlePickerUiTest.runtimeOffsetPreserves*' -- ./gradlew --no-daemon --max-workers=1 -Pkotlin.compiler.execution.strategy=in-process --console=plain :app-tv:compileDebugKotlin :app-tv:testDebugUnitTest --tests 'app.iptvplayer.SubtitlePickerUiTest.runtimeOffsetPreserves*' > .gradle/f36-rework-host.log 2>&1
+```
+
+**PASS:** compileDebugKotlin, compileDebugUnitTestKotlin; ровно **2 tests / 2 PASS / 0 failures / 0 errors / 0 skipped**. RuntimeOffsetPreservesPausedAndReopensWithObservedState и runtimeOffsetPreservesPlayingAndReopensWithObservedState. Runner exit0, elapsed531.416s, deadline720. Gradle1g, worker1/fork1, core heap256m, app host heap512m, no-daemon/Kotlin in-process; исходные лимиты не повышались.
+
+Отдельная проверка ресурсов PASS: XML parse, четыре ключа/ссылки PlayerTools, совпадение format placeholders EN/RU, английский default и русский values-ru. Полного suite и принятых SAF-методов не было: их product-путь не менялся, в fake-провайдер добавлено только наблюдение потока.
+
+Evidence: `.gradle/scoped-check/run-2niiezrn/{result.json,output.log,TEST-app.iptvplayer.SubtitlePickerUiTest.xml}`, `.gradle/f36-rework-host.log`, `.gradle/f36-rework-lock.log`. Оригинальный JUnit: `app-tv/build/test-results/testDebugUnitTest/TEST-app.iptvplayer.SubtitlePickerUiTest.xml`. Runner завершён, exit получен, **live_descendants=[] / cleanup_errors=[]**, своих фоновых процессов нет.
+
+HUMAN очищен: оставшийся compile/host пункт закрыт этим прогоном. Все замечания REWORK обработаны; новых владельческих решений не требуется. Пропущены полный suite/release, core regression, ADB/device/TV, эмуляторы, FFmpeg и живой файловый менеджер по TASK. Host PASS не равен аппаратной приёмке; живой SRT/WebVTT сценарий остаётся FERVOTV-29. Новых уроков для LESSONS-NEW нет.
+
+---
+
+# FERVOTV-36: UI runtime subtitle offset
+
+База / проверяемый HEAD: `7442026f1e0ea1579552b4ec912743668a2e2174`, ветка `feature/FERVOTV-36`; проверки относятся к рабочему diff поверх этого HEAD. Исходное дерево было чистым. Прочитаны EPIC, LESSONS, TASK, REQUIREMENTS, docs/TESTING.md и отчёт принятой W2 из commit ba3f3e5.
+
+## Изменения
+
+- PlayerTools наблюдает PlayerSession.currentItem. Для выбранного внешнего файла в меню «Ещё» доступно окно смещения с названием файла, актуальным значением, −500/+500 мс, сбросом и закрытием.
+- Все изменения смещения вызывают только PlayerSession.setSubtitleOffset. Повторного addSubtitle, play, seek, pause/resume нет. Смещение не хранится в локальном UI state; смена subtitleUrl закрывает окно.
+- Добавлены четыре согласованные RU/EN строки в subtitle_offset.xml. Core, SubtitleOverlay, MainActivity, SettingsScreen и обработчик SAF не менялись; принятые SAF-тесты не повторялись.
+- В SubtitlePickerUiTest добавлены два метода runtimeOffsetPreservesPlayingAndReopensWithObservedState / runtimeOffsetPreservesPausedAndReopensWithObservedState: −/+/reset, внешнее обновление runtime, имя файла, повторное открытие, команды engine, сохранение paused/позиции и отсутствие повторного прикрепления/перезапуска. Это host fake-engine сценарии, не аппаратная приёмка.
+
+## Проверки
+
+PASS: XML parse, совпадение четырёх RU/EN ключей, ссылок из PlayerTools и форматных аргументов `%1$+d` (локальный Python ElementTree/assert check).
+
+Назначенный compile/host запуск в фоне через bounded runner, deadline720, общий host-lock, Gradle1g, worker1/fork1, no-daemon/in-process:
+```bash
+env JAVA_HOME=/home/divarion_d/.local/share/jdk-17 ANDROID_HOME=/home/divarion_d/Android/Sdk GRADLE_USER_HOME="$PWD/.gradle/user-home" JAVA_TOOL_OPTIONS="-Duser.home=$PWD/.gradle/java-home" tools/run-scoped-check.sh --kind host --deadline 720 --filter 'app.iptvplayer.SubtitlePickerUiTest.runtimeOffsetPreserves*' -- ./gradlew --no-daemon --max-workers=1 -Pkotlin.compiler.execution.strategy=in-process --console=plain :app-tv:compileDebugKotlin :app-tv:testDebugUnitTest --tests 'app.iptvplayer.SubtitlePickerUiTest.runtimeOffsetPreserves*' > .gradle/f36-host.log 2>&1
+```
+
+BLOCKED до запуска Gradle: общий host-lock был занят, runner завершил ожидание через 30.033s, exit124. В output.log нет строки `+ ./gradlew`. Kotlin compile и оба теста **не выполнены**; выполнено 0 tests, 0 PASS/0 FAIL, JUnit отсутствует; это не результат skip от JUnit. После timeout повторов и новых нагрузок не было. Чужие процессы/lock не трогались. Готовый cache скопирован полностью до запуска в локальный writable GRADLE_USER_HOME; исходный cache не изменён.
+
+Evidence: `.gradle/scoped-check/run-5mau46bb/result.json`, `output.log`, `.gradle/f36-host.log`. Cleanup подтверждён runner: `live_descendants=[]`, `cleanup_errors=[]`; runner exit получен, своих фоновых Gradle/test процессов нет. Оставшаяся проверка передана в HUMAN.md.
+
+Пропущены полный suite/release, core regression, ADB/device/TV/эмуляторы/FFmpeg/файловый менеджер по TASK. Живой SRT/WebVTT сценарий — FERVOTV-29. Риск: компиляция Kotlin и два новых host-теста пока не подтверждены из-за host-lock. Новых уроков сверх существующего LESSONS о lock-timeout нет.
+
+---
+
 # FERVOTV-26: A2 исправлен, UI host 3/3 PASS
 
 Экспортная coroutine в PlayerTools явно использует Dispatchers.Main.immediate: запись остаётся на IO, Toast показывается на UI. Host harness обрабатывает Main Looper при ожидании ShadowToast. **LogExportUiTest 3 PASS/0 skip**, exit0/93.760s, runner `run-zr_f7bjk`; проверены выбранный файл без секретов, успех/отказ/тихая отмена и сохранение playback. A2/P2 закрыто по host evidence; HUMAN по Toast очищен. P0/A0 core7/7 из `run-f5sw4egh` остаётся действующим: logger/core не менялись и не перезапускались.

@@ -82,6 +82,12 @@ fun PlayerTools(
     val context = LocalContext.current
     val horizontal = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
     val state by player.state.collectAsState()
+    val current by player.currentItem.collectAsState()
+    val subtitleUrl = current?.subtitleUrl
+    var subtitleName by remember(context, subtitleUrl) { mutableStateOf<String?>(null) }
+    LaunchedEffect(context, subtitleUrl) {
+        subtitleName = subtitleUrl?.let { withContext(Dispatchers.IO) { displayName(context, Uri.parse(it)) } }
+    }
     val remaining by player.sleepRemainingMs.collectAsState()
     val sleepAtEnd by player.sleepAtEnd.collectAsState()
     var timer by remember { mutableStateOf(false) }
@@ -89,6 +95,7 @@ fun PlayerTools(
     var more by remember { mutableStateOf(false) }
     var audio by remember { mutableStateOf(false) }
     var subtitles by remember { mutableStateOf(false) }
+    var subtitleOffset by remember(subtitleUrl) { mutableStateOf(false) }
     var quality by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val logExport = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { uri ->
@@ -110,8 +117,8 @@ fun PlayerTools(
             player.addSubtitle(uri.toString(), mime)
         }.onFailure { Toast.makeText(context, R.string.player_subtitle_file_error, Toast.LENGTH_LONG).show() }
     }
-    DisposableEffect(timer, details, more, audio, subtitles, quality) {
-        onDialogOpen(timer || details || more || audio || subtitles || quality)
+    DisposableEffect(timer, details, more, audio, subtitles, subtitleOffset, quality) {
+        onDialogOpen(timer || details || more || audio || subtitles || subtitleOffset || quality)
         onDispose { onDialogOpen(false) }
     }
     val transport: @Composable () -> Unit = {
@@ -181,6 +188,9 @@ fun PlayerTools(
             },
             SheetItem(R.drawable.ic_image, context.getString(R.string.player_quality)) { more = false; quality = true },
             SheetItem(R.drawable.ic_folder_open, context.getString(R.string.player_subtitle_file)) { subtitlePicker.launch(arrayOf("text/vtt", "application/x-subrip", "text/plain")) },
+            current?.takeIf { it.subtitleUrl != null }?.let { item ->
+                SheetItem(R.drawable.ic_subtitles, context.getString(R.string.player_subtitle_offset, item.subtitleOffsetMs)) { subtitleOffset = true }
+            },
             SheetItem(R.drawable.ic_folder_open, context.getString(R.string.log_export_action)) {
                 runCatching { logExport.launch("fervotv-playback-errors.log") }
                     .onFailure { Toast.makeText(context, R.string.log_export_failed, Toast.LENGTH_LONG).show() }
@@ -197,6 +207,25 @@ fun PlayerTools(
         ) { sheet() } else sheet()
     }
     val unknown = stringResource(R.string.player_info_unknown)
+    if (subtitleOffset && subtitleUrl != null) AlertDialog(
+        onDismissRequest = { subtitleOffset = false },
+        title = { Text(stringResource(R.string.player_subtitle_offset, current?.subtitleOffsetMs ?: 0L)) },
+        text = { Text(subtitleName?.takeIf { it.isNotBlank() } ?: unknown) },
+        confirmButton = {
+            Row {
+                TextButton(onClick = { player.setSubtitleOffset((player.current?.subtitleOffsetMs ?: 0L) - 500L) }) {
+                    Text(stringResource(R.string.player_subtitle_offset_decrease))
+                }
+                TextButton(onClick = { player.setSubtitleOffset((player.current?.subtitleOffsetMs ?: 0L) + 500L) }) {
+                    Text(stringResource(R.string.player_subtitle_offset_increase))
+                }
+                TextButton(onClick = { player.setSubtitleOffset(0L) }) {
+                    Text(stringResource(R.string.player_subtitle_offset_reset))
+                }
+            }
+        },
+        dismissButton = { TextButton(onClick = { subtitleOffset = false }) { Text(stringResource(R.string.close)) } },
+    )
     if (audio && state.audioTracks.isEmpty()) AlertDialog(
         onDismissRequest = { audio = false }, title = { Text(stringResource(R.string.player_audio)) },
         text = { Text(stringResource(R.string.player_no_tracks)) },
