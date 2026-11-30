@@ -206,7 +206,10 @@ interface PlaybackEngine {
     fun setAudioOffset(ms: Long) = Unit
     fun setVideoEnabled(enabled: Boolean) = Unit
     fun setScale(scale: VideoScale) = Unit
+    /** Attaching a new file may prepare again; changing its offset must use [setSubtitleOffset]. */
     fun addSubtitle(url: String, mimeType: String? = null, offsetMs: Long = 0) = Unit
+    /** External SRT/WebVTT only, milliseconds: positive delays cues, negative advances them; 0 resets. */
+    fun setSubtitleOffset(ms: Long) = Unit
     fun streamInfo(): StreamInfo? = null
     fun setMediaNavigationHandlers(previous: (() -> Unit)?, next: (() -> Unit)?) = Unit
     fun setWorkingFormatListener(listener: ((String) -> Unit)?) = Unit
@@ -305,11 +308,14 @@ class PlayerSession(private val memory: PlayerMemory? = null, newEngine: () -> P
             rememberedSubtitleTrack = memory?.get(item.key, item.live, PlayerMemory.Kind.SUBTITLE_TRACK)?.toIntOrNull(),
             rememberedFormat = if (item.live) memory?.get(item.key, live = true, PlayerMemory.Kind.FORMAT) else null,
         )
-        if (effective == this.item && !dropped && engine.state.value.error == null) return
-        this.item = effective
-        _current.value = effective
+        val selected = this.item?.takeIf {
+            effective.subtitleUrl == null && effective == it.copy(subtitleUrl = null, subtitleMimeType = null, subtitleOffsetMs = 0)
+        } ?: effective
+        if (selected == this.item && !dropped && engine.state.value.error == null) return
+        this.item = selected
+        _current.value = selected
         dropped = false
-        engine.play(effective)
+        engine.play(selected)
         memory?.get(item.key, item.live, PlayerMemory.Kind.SCALE)
             ?.let { runCatching { VideoScale.valueOf(it) }.getOrNull() }
             ?.let(engine::setScale)
@@ -388,7 +394,19 @@ class PlayerSession(private val memory: PlayerMemory? = null, newEngine: () -> P
         engine.setScale(scale)
         item?.let { memory?.put(it.key, it.live, PlayerMemory.Kind.SCALE, scale.name) }
     }
-    fun addSubtitle(url: String, mimeType: String? = null, offsetMs: Long = 0) = engine.addSubtitle(url, mimeType, offsetMs)
+    /** Selected external file and offset are observable through [currentItem], and cleared by opening another item. */
+    fun addSubtitle(url: String, mimeType: String? = null, offsetMs: Long = 0) {
+        val playing = item ?: return
+        engine.addSubtitle(url, mimeType, offsetMs)
+        item = playing.copy(subtitleUrl = url, subtitleMimeType = mimeType, subtitleOffsetMs = offsetMs)
+        _current.value = item
+    }
+    fun setSubtitleOffset(ms: Long) {
+        val playing = item?.takeIf { it.subtitleUrl != null } ?: return
+        engine.setSubtitleOffset(ms)
+        item = playing.copy(subtitleOffsetMs = ms)
+        _current.value = item
+    }
     fun streamInfo(): StreamInfo? = engine.streamInfo()
     fun setMediaNavigationHandlers(previous: (() -> Unit)?, next: (() -> Unit)?) {
         previousHandler = previous

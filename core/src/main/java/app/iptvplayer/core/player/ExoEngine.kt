@@ -20,6 +20,16 @@ import androidx.media3.common.Format
 import androidx.media3.common.TrackSelectionOverride
 import androidx.media3.common.VideoSize
 import androidx.media3.common.text.Cue
+import androidx.media3.common.text.CueGroup
+import androidx.media3.decoder.DecoderInputBuffer
+import androidx.media3.exoplayer.BaseRenderer
+import androidx.media3.exoplayer.source.MediaSource
+import androidx.media3.exoplayer.source.MergingMediaSource
+import androidx.media3.exoplayer.source.SingleSampleMediaSource
+import androidx.media3.exoplayer.text.TextOutput
+import androidx.media3.extractor.text.CuesWithTiming
+import androidx.media3.extractor.text.DefaultSubtitleParserFactory
+import androidx.media3.extractor.text.SubtitleParser
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.DefaultHttpDataSource
@@ -87,6 +97,7 @@ class ExoEngine(ctx: Context, private val config: PlaybackConfig = PlaybackConfi
     private val audioEffects = AudioEffectsProcessor()
     @Volatile private var pcmRequired = requiresPcm(config.defaultVolume, config.nightMode, config.normalizeVolume, config.defaultAudioDelayMs.toLong())
     private var stereoRetry = false
+    private lateinit var externalTextRenderer: ExternalSubtitleRenderer
     private val renderers = object : DefaultRenderersFactory(ctx) {
         override fun buildAudioSink(context: Context, enableFloatOutput: Boolean, enableAudioOutputPlaybackParams: Boolean): AudioSink =
             object : ForwardingAudioSink(DefaultAudioSink.Builder(context).setAudioProcessors(arrayOf(audioDelay, audioEffects)).build()) {
@@ -96,6 +107,15 @@ class ExoEngine(ctx: Context, private val config: PlaybackConfig = PlaybackConfi
 
                 override fun supportsFormat(format: Format): Boolean = getFormatSupport(format) != AudioSink.SINK_FORMAT_UNSUPPORTED
             }
+
+        override fun buildTextRenderers(
+            context: Context, output: TextOutput, outputLooper: Looper,
+            extensionRendererMode: Int, out: ArrayList<Renderer>,
+        ) {
+            externalTextRenderer = ExternalSubtitleRenderer(output, Handler(outputLooper))
+            out.add(externalTextRenderer)
+            super.buildTextRenderers(context, output, outputLooper, extensionRendererMode, out)
+        }
 
         override fun buildVideoRenderers(
             context: Context, extensionRendererMode: Int, mediaCodecSelector: MediaCodecSelector,
@@ -123,7 +143,19 @@ class ExoEngine(ctx: Context, private val config: PlaybackConfig = PlaybackConfi
                     .setBufferDurationsMs(config.minBufferMs, config.maxBufferMs, config.bufferForPlaybackMs, config.bufferForPlaybackMs)
                     .build(),
             )
-            .setMediaSourceFactory(DefaultMediaSourceFactory(dataSource).setDrmSessionManagerProvider(drm))
+            .setMediaSourceFactory(run {
+                val factory = DefaultMediaSourceFactory(dataSource).setDrmSessionManagerProvider(drm)
+                object : MediaSource.Factory by factory {
+                    override fun createMediaSource(mediaItem: MediaItem): MediaSource {
+                        val subtitle = mediaItem.localConfiguration?.subtitleConfigurations?.singleOrNull()
+                        if (subtitle?.id != ExternalSubtitleRenderer.TRACK_ID) return factory.createMediaSource(mediaItem)
+                        // Keep the whole sidecar sample: extraction-time seeking would discard earlier cues.
+                        val main = factory.createMediaSource(mediaItem.buildUpon().setSubtitleConfigurations(emptyList()).build())
+                        val text = SingleSampleMediaSource.Factory(dataSource).createMediaSource(subtitle, C.TIME_UNSET)
+                        return MergingMediaSource(main, text)
+                    }
+                }
+            })
             .build()
     }
     private var previousHandler: (() -> Unit)? = null
@@ -392,6 +424,7 @@ class ExoEngine(ctx: Context, private val config: PlaybackConfig = PlaybackConfi
         stereoRetry = false
         pcmRequired = requiresPcm(config.defaultVolume, config.nightMode, config.normalizeVolume, audioOffsetMs)
         current = item
+        sendSubtitleOffset(item.subtitleOffsetMs)
         metrics.reset()
         if (config.verboseLogging) log.record(item.url, "play")
         pendingAudioTrack = item.rememberedAudioTrack
@@ -503,10 +536,22 @@ class ExoEngine(ctx: Context, private val config: PlaybackConfig = PlaybackConfi
     override fun addSubtitle(url: String, mimeType: String?, offsetMs: Long) {
         current?.let { item ->
             current = item.copy(subtitleUrl = url, subtitleMimeType = mimeType, subtitleOffsetMs = offsetMs)
+            val playWhenReady = exo.playWhenReady
+            sendSubtitleOffset(offsetMs)
             exo.setMediaItem(mediaItem(current!!), exo.currentPosition)
             exo.prepare()
-            exo.play()
+            exo.playWhenReady = playWhenReady
         }
+    }
+
+    override fun setSubtitleOffset(ms: Long) {
+        val item = current?.takeIf { it.subtitleUrl != null } ?: return
+        current = item.copy(subtitleOffsetMs = ms)
+        sendSubtitleOffset(ms)
+    }
+
+    private fun sendSubtitleOffset(ms: Long) {
+        exo.createMessage(externalTextRenderer).setType(ExternalSubtitleRenderer.MSG_OFFSET).setPayload(ms).send()
     }
 
     override fun streamInfo(): StreamInfo? = streamInfoInternal()
@@ -608,6 +653,7 @@ class ExoEngine(ctx: Context, private val config: PlaybackConfig = PlaybackConfi
                 listOf(
                     MediaItem.SubtitleConfiguration.Builder(Uri.parse(subtitle))
                         .setMimeType(item.subtitleMimeType)
+                        .setId(if (item.subtitleMimeType == MimeTypes.APPLICATION_SUBRIP || item.subtitleMimeType == MimeTypes.TEXT_VTT) ExternalSubtitleRenderer.TRACK_ID else null)
                         .setLanguage("und")
                         .setSelectionFlags(C.SELECTION_FLAG_DEFAULT)
                         .build(),
@@ -777,4 +823,112 @@ internal fun errorKind(errorCode: Int): PlaybackError.Kind = when (errorCode / 1
     4 -> PlaybackError.Kind.Decoder
     6 -> PlaybackError.Kind.Drm
     else -> PlaybackError.Kind.Other
+}
+
+
+/**
+ * Whole-file SRT/WebVTT only. Retain the timeline so either sign of runtime offset can revisit cues,
+ * even while paused or after the original last cue. Embedded/streaming subtitles use TextRenderer.
+ * Memory is proportional to the sidecar file; migrate the single-sample source when Media3 removes it.
+ */
+@OptIn(UnstableApi::class)
+internal class ExternalSubtitleRenderer(private val output: TextOutput, private val outputHandler: Handler) : BaseRenderer(C.TRACK_TYPE_TEXT) {
+    companion object {
+        const val TRACK_ID = "fervotv-external-text"
+        const val MSG_OFFSET = 10_001
+    }
+
+    private val input = DecoderInputBuffer(DecoderInputBuffer.BUFFER_REPLACEMENT_MODE_NORMAL)
+    private val timeline = mutableListOf<CuesWithTiming>()
+    private var format: Format? = null
+    private var streamOffsetUs = 0L
+    private var offsetMs = 0L
+    private var positionUs = 0L
+    private var lastCues: List<Cue>? = null
+    private var sampleRead = false
+    private var inputEnded = false
+
+    override fun getName() = "ExternalSubtitleRenderer"
+    override fun supportsFormat(format: Format): Int = RendererCapabilities.create(
+        if (format.id == TRACK_ID && (format.sampleMimeType == MimeTypes.APPLICATION_SUBRIP || format.sampleMimeType == MimeTypes.TEXT_VTT))
+            C.FORMAT_HANDLED else C.FORMAT_UNSUPPORTED_TYPE,
+    )
+    override fun isReady() = true
+    override fun isEnded() = inputEnded && timeline.all { shiftedTimeMs() >= it.endTimeUs / 1000 }
+
+    override fun onStreamChanged(formats: Array<Format>, startPositionUs: Long, offsetUs: Long, mediaPeriodId: MediaSource.MediaPeriodId) {
+        format = formats.single()
+        streamOffsetUs = offsetUs
+        timeline.clear()
+        sampleRead = false
+        inputEnded = false
+        publish(emptyList())
+    }
+
+    override fun onPositionReset(positionUs: Long, joining: Boolean) {
+        this.positionUs = positionUs
+        inputEnded = false
+        publish(emptyList())
+    }
+
+    override fun onDisabled() {
+        timeline.clear()
+        format = null
+        sampleRead = false
+        inputEnded = false
+        publish(emptyList())
+    }
+
+    override fun handleMessage(messageType: Int, message: Any?) {
+        if (messageType == MSG_OFFSET) {
+            offsetMs = message as Long
+            if (state != STATE_DISABLED) updateCues()
+        } else super.handleMessage(messageType, message)
+    }
+
+    override fun render(positionUs: Long, elapsedRealtimeUs: Long) {
+        this.positionUs = positionUs
+        if (!inputEnded) {
+            input.clear()
+            when (readSource(formatHolder, input, 0)) {
+                C.RESULT_FORMAT_READ -> format = formatHolder.format
+                C.RESULT_BUFFER_READ -> {
+                    if (input.isEndOfStream) inputEnded = true
+                    else if (!sampleRead) {
+                        sampleRead = true
+                        input.flip()
+                        val data = checkNotNull(input.data)
+                        val bytes = ByteArray(data.remaining())
+                        data.get(bytes)
+                        try {
+                            DefaultSubtitleParserFactory().create(checkNotNull(format))
+                                .parse(bytes, SubtitleParser.OutputOptions.allCues()) { timeline.add(it) }
+                        } catch (e: RuntimeException) {
+                            throw createRendererException(e, format, PlaybackException.ERROR_CODE_PARSING_CONTAINER_MALFORMED)
+                        }
+                    }
+                }
+            }
+        }
+        updateCues()
+    }
+
+    private fun shiftedTimeMs(): Long {
+        // Split into ms before subtraction so any Long offset is safe from microsecond overflow.
+        val timeMs = (positionUs - streamOffsetUs) / 1000
+        return if (offsetMs > 0 && timeMs < Long.MIN_VALUE + offsetMs) Long.MIN_VALUE
+            else if (offsetMs < 0 && timeMs > Long.MAX_VALUE + offsetMs) Long.MAX_VALUE else timeMs - offsetMs
+    }
+
+    private fun updateCues() {
+        val shiftedMs = shiftedTimeMs()
+        publish(timeline.filter { shiftedMs >= it.startTimeUs / 1000 && shiftedMs < it.endTimeUs / 1000 }.flatMap { it.cues })
+    }
+
+    private fun publish(cues: List<Cue>) {
+        if (cues == lastCues) return
+        lastCues = cues
+        val group = CueGroup(cues, (positionUs - streamOffsetUs).coerceAtLeast(0))
+        outputHandler.post { output.onCues(group) }
+    }
 }
