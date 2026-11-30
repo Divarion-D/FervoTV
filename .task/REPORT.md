@@ -35,6 +35,37 @@ LibraryManagementUiTest дополнен методом narrowSeriesRemoteActiva
 
 Evidence: `.gradle/scoped-check/run-2j56et0x/result.json` и `output.log`. Процесс runner завершён, live_descendants=[], cleanup_errors=[]. Серверы/ffmpeg/instrumentation не запускались. ADB, phone touch/forced-TV, physical TV и полный прогон пропущены по задаче. Блокер проверки обновлён в HUMAN.md; реализация A0/P1 исправлена, host PASS не заявляется.
 
+## Единственный дополнительный host-проход по назначению арбитра
+
+Назначение: ждать свободного окна лёгким nonblocking preflight до720s, затем один штатный bounded runner. Product/test/shared core/ReorderMode не менять, нагрузку после ошибки не повторять; без ADB, полного suite, commit/push/merge/review.
+
+Проверенный HEAD: `23405a925545e56768f7ee022b35a550b7b92145`. Исходная dirty-правка — удаление `.task/LESSONS-NEW.md`; сохранена без изменений, не относится к этой проверке. Снимки до правок отчёта: `.gradle/scoped-check/arbiter-f18-host/initial-status.txt`, `initial-dirty.patch`, `head.txt`. Product/test diff относительно HEAD пуст, HEAD неизменён.
+
+Preflight: каждые5s краткий LOCK_EX|LOCK_NB на существующем `/tmp/fervotv-p0p3-host.lock`, немедленное освобождение и закрытие fd. Свободное окно найдено на попытке3 через **10.002s**; чужие процессы/lock не менялись, Gradle в preflight не запускался. Evidence: `.gradle/scoped-check/arbiter-f18-host/preflight.json`. Штатный runner вызван после освобождения lock; он самостоятельно получил общий lock.
+
+Exact command (cwd — FERVOTV-18):
+```bash
+env JAVA_HOME=/home/divarion_d/.local/share/jdk-17 ANDROID_HOME=/home/divarion_d/Android/Sdk GRADLE_USER_HOME="$PWD/.gradle/user-home" JAVA_TOOL_OPTIONS="-Duser.home=$PWD/.gradle/java-home" tools/run-scoped-check.sh --kind host --deadline 720 --filter app.iptvplayer.LibraryManagementUiTest -- ./gradlew --no-daemon --max-workers=1 -Pkotlin.compiler.execution.strategy=in-process --console=plain :app-tv:compileDebugKotlin :app-tv:testDebugUnitTest --tests app.iptvplayer.LibraryManagementUiTest
+```
+
+Фильтр — ровно **app.iptvplayer.LibraryManagementUiTest**, deadline **720s**. Heap/worker/fork не повышались. **compileDebugKotlin PASS**, compileDebugUnitTestKotlin также завершилась без ошибок. Исполнено **5 тестов: 1 PASS, 4 FAIL, 0 errors, 0 skipped**. Время JUnit класса **29.1s**; общий runner **318.556s**, exit **1**. Это фактический тестовый FAIL, прежний lock-only BLOCKED больше не описывает результат текущего прохода. После ошибки повторной нагрузки не было.
+
+- PASS: `narrowSeriesRemoteActivatesHeaderControlsAndEpisodeOnce` — узкая страница, кнопки/сезон/grid/list/меню и однократный запуск эпизода пультом.
+- FAIL: `hiddenMovieLeavesCollectionAndSearchAndCanBeRestored`, строка198 — после Hide узел Alpha не исчез за5000ms; последующие проверки поиска/коллекции не достигнуты.
+- FAIL: `episodeGridKeepsSeasonProgressHiddenAndBackAcrossReopen`, строка102 — после Hide watched остался узел `2. Finale` с ContentDescription Watched; дальнейшее Back/reopen этим проходом не подтверждено.
+- FAIL: `oversizedOrderIsRejectedWithoutSavingAPartialList`, строка181 — не найден clickable узел Drama; отказ большого reorder этим тестом не достигнут и не подтверждён.
+- FAIL: `collectionAndCategoryOrderSaveWhileBackDiscardsItemDraft`, строка152 — после Move не найден IsDialog; дальнейшее сохранение/Back не достигнуты.
+
+Это наблюдаемые точки отказа, не установленная причина в product-коде. Разбор/исправления не выполнялись: текущий scope допускает только один проход и отчёт.
+
+Evidence: `.gradle/scoped-check/run-7u2r77ec/result.json`, `output.log`, сохранённый `TEST-app.iptvplayer.LibraryManagementUiTest.xml`; оригинал JUnit — `app-tv/build/test-results/testDebugUnitTest/TEST-app.iptvplayer.LibraryManagementUiTest.xml`, HTML — `app-tv/build/reports/tests/testDebugUnitTest/index.html`. Итоговая сводка — `.gradle/scoped-check/arbiter-f18-host/summary.json`.
+
+Cleanup: runner завершился с exit1, **live_descendants=[]**, **cleanup_errors=[]**. Серверы/ffmpeg/instrumentation не запускались. HUMAN о проверке **не закрыт**, вместо ожидания lock переданы четыре фактических FAIL для оценки арбитром. PLAN обновлён.
+
+Предел reorder2000 и отказ операции целиком при превышении остаются документированным ограничением, а не поддержкой больших списков. Отдельный paged reorder API сейчас не назначен и не добавлялся; условный HUMAN-пункт о выделении scope убран из списка действий. В прочитанном TASK нет явного обязательного критерия reorder >2000; массовый каталог и его Paging не равны массовому черновику reorder.
+
+Phone touch/phone forced-TV/physical TV, ADB и полный suite не выполнялись. Commit/push/merge/review не выполнялись.
+
 ## Первая доработка четырёх FAIL run-7u2r77ec
 
 Назначение арбитра: минимально разобрать четыре FAIL, сохранить реальные UI-действия/assertions; один compile + четыре точных метода. Пройденный narrowSeriesRemoteActivatesHeaderControlsAndEpisodeOnce не повторять. Shared core/ReorderMode, соседний scope и предел2000 не менять.
@@ -140,6 +171,14 @@ env JAVA_HOME=/home/divarion_d/.local/share/jdk-17 ANDROID_HOME=/home/divarion_d
 Preflight nonblocking свободен, lock отпущен перед runner. Исходные cache/heaps/worker/fork не повышались. Compile Kotlin PASS (app UP-TO-DATE, test Kotlin успешно завершён для diagnostic diff). **Timeout exit124/180.994s**, deadline180; новый JUnit не создан, итоговые test/skip counts неизвестны, ни одного завершённого текущего PASS не заявляется. Ранее принятые методы не запускались.
 
 Evidence `.gradle/scoped-check/run-y7usyx6m/result.json`, `output.log`, `diagnostics/events.txt`, `tested.patch`. tested.patch соответствует диагностическому запуску; после него изменены только описанные scroll→assertIsDisplayed и подписи checkpoints. Runner завершён, **live_descendants=[]**, **cleanup_errors=[]**. После timeout вся нагрузка остановлена; серверов/ffmpeg/instrumentation не было, ADB/полного suite/самостоятельного review/merge/deploy нет. HUMAN сужен до проверки этого финального исправления, старый диагноз Back/неизвестное menu более не актуален.
+
+## Уточнение арбитра для будущего отчёта
+
+problems: второе уведомление process-slow FERVOTV-18 в текущей серии (обычное и архитектурное ревью). Это уведомления процесса, **не доказательство двух новых таймаутов**. Причины замечаний: незавершённое повторное меню и смешение диагностических запусков. Точка остановки уже локализована в performScrollTo, журнал уже очищается перед тестом; открыто только подтверждение финального Save после исправления.
+
+advice: доработка уже запущена; второго запуска арбитр не назначает. Старые поручения HUMAN не должны требовать нового назначения. При проверке следовать существующему scope: только оставшийся сценарий через scoped runner/host-lock, без повторения PASS сценариев и без увеличения heap/timeout без доказанной причины. В этом ходе новых запусков нет. Спринт пуст; отчёт сейчас наружу не отправлять.
+
+HUMAN сведён к одному фактически открытому результату без запроса второго запуска. Его прежний текст сохранён локально в `.gradle/scoped-check/f18-arbiter-note/HUMAN.md`; предыдущие результаты и коммиты остаются историей. В этом ходе product/test-код, HEAD и исходное удаление LESSONS-NEW не менялись; compile/tests/commit/push/смена статуса/внешняя отправка отчёта не выполнялись.
 
 ## Финальная проверка единственного остатка по новому REWORK
 
