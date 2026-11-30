@@ -13,3 +13,5 @@ signing/
 *.jks
 *.keystore
 .agenttrail/
+.deploy-merged-tickets
+.task/
