@@ -171,6 +171,67 @@ class LiveNavigationTest {
         compose.waitForIdle()
     }
 
+    private fun phoneLandscapeViewport() {
+        shadowOf(compose.activity.windowManager.defaultDisplay).apply {
+            setWidth(800)
+            setRealWidth(800)
+            setHeight(360)
+            setRealHeight(360)
+        }
+        compose.activity.window.setLayout(800, 360)
+    }
+
+    @Test
+    @Config(qualifiers = "en-w800dp-h360dp-land")
+    fun landscapePhoneKeepsMainSectionsAtTheLeft() {
+        phoneLandscapeViewport()
+        start(tv = false)
+        val home = compose.onNodeWithContentDescription(compose.activity.getString(R.string.section_home))
+        val more = compose.onNodeWithContentDescription(compose.activity.getString(R.string.section_more))
+        home.assertIsDisplayed()
+        more.assertIsDisplayed()
+        val channelLeft = compose.onNodeWithText("Channel 1").getUnclippedBoundsInRoot().left
+        assertTrue(home.getUnclippedBoundsInRoot().right <= channelLeft)
+        assertTrue(more.getUnclippedBoundsInRoot().right <= channelLeft)
+    }
+
+    @Test
+    @Config(qualifiers = "en-w800dp-h360dp-land")
+    fun compactLandscapeUsesCategoryChooserAndLeavesRoomForChannelNames() {
+        phoneLandscapeViewport()
+        start(tv = false, channels = 3)
+        compose.onNodeWithText(compose.activity.getString(R.string.categories)).assertDoesNotExist()
+        val row = compose.onNode(hasText("Channel 1") and SemanticsMatcher.keyIsDefined(SemanticsActions.OnLongClick))
+        val rowBounds = row.getUnclippedBoundsInRoot()
+        assertTrue(rowBounds.right - rowBounds.left >= androidx.compose.ui.unit.Dp(300f))
+        row.performSemanticsAction(SemanticsActions.RequestFocus)
+        compose.onRoot().performKeyInput { pressKey(Key.DirectionLeft) }
+        compose.onNodeWithContentDescription(compose.activity.getString(R.string.categories)).assertIsFocused().performClick()
+        compose.onNodeWithText("News").assertIsDisplayed().performClick()
+        compose.onNodeWithText(compose.activity.getString(R.string.guide_category)).assertDoesNotExist()
+        compose.waitUntil(10_000) { compose.onAllNodes(hasText("Channel 1") and SemanticsMatcher.keyIsDefined(SemanticsActions.OnLongClick)).fetchSemanticsNodes().isNotEmpty() }
+        row.assertIsDisplayed()
+    }
+
+    @Test
+    @Config(qualifiers = "en-w800dp-h360dp-land")
+    fun compactPreviewErrorStaysBelowTheToolbar() {
+        phoneLandscapeViewport()
+        start(tv = false, channels = 3, settings = Settings(preview = true, rememberLive = false, liveTiles = false))
+        compose.onNode(hasText("Channel 1") and SemanticsMatcher.keyIsDefined(SemanticsActions.OnLongClick)).performClick()
+        compose.runOnIdle {
+            engine.state.value = PlaybackState(
+                paused = false,
+                error = app.iptvplayer.core.player.PlaybackError(app.iptvplayer.core.player.PlaybackError.Kind.Network, "synthetic"),
+            )
+        }
+        compose.onNodeWithText(compose.activity.getString(R.string.preview_error_touch)).assertIsDisplayed()
+        val toolbarBottom = compose.onNodeWithTag("live-toolbar").getUnclippedBoundsInRoot().bottom
+        val preview = compose.onNodeWithTag("live-preview-overlay").getUnclippedBoundsInRoot()
+        assertTrue("Preview must not cover the toolbar", preview.top >= toolbarBottom)
+        assertTrue("Preview retains its video aspect ratio", kotlin.math.abs((preview.right - preview.left).value / (preview.bottom - preview.top).value - 16f / 9f) < 0.02f)
+    }
+
     @Test fun managementStartsOnAVisibleRemoteTarget() {
         start(channels = 1, management = true)
         compose.onNodeWithContentDescription(compose.activity.getString(R.string.back)).assertIsFocused()

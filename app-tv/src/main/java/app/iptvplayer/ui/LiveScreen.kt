@@ -64,6 +64,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -190,7 +193,7 @@ fun LiveScreen(
     val tv = remember { ctx.isTv() }
     val conf = LocalConfiguration.current
     // Wide layout: TV, and any screen from 600 dp held in landscape (tablet, phone on its side); a phone in landscape
-    // (height under 480 dp) gets it compact: no rail (Настройки go to the top bar), narrower columns, small margins.
+    // (height under 480 dp) gets narrower columns and small margins, while keeping the section rail.
     val wide = isWideLayout()
     val guideNow by rememberUpdatedState(guide)
     val compact = !tv && conf.screenHeightDp < 480
@@ -515,6 +518,10 @@ fun LiveScreen(
     }
 
     fun focusCategory(index: Int) {
+        if (compact) {
+            runCatching { catFocus.requestFocus() }
+            return
+        }
         val generation = inputGeneration[0]
         val request = ++focusGeneration
         scope.launch(Dispatchers.Main.immediate) {
@@ -950,7 +957,11 @@ fun LiveScreen(
     fun categorySheet() {
         sheet = SheetSpec(
             str(R.string.guide_category), null,
-            listOf(null to groupsAll.orEmpty().map { g -> SheetItem(groupIcon(g.group), g.title, selected = g.group == group) { group = g.group } }),
+            listOf(null to groupsAll.orEmpty().map { g -> SheetItem(groupIcon(g.group), g.title, selected = g.group == group) { group = g.group } }) +
+                if (compact) listOf(null to listOf(SheetItem(R.drawable.ic_category, str(R.string.manage_live)) {
+                    managementCategory = null
+                    management = true
+                })) else emptyList(),
         )
     }
 
@@ -1232,6 +1243,7 @@ fun LiveScreen(
     // Back to this screen's default view = no saved choice, so each layout keeps its own default.
     val toggleView = { onSettings(settings.copy(liveTiles = (!useTiles).takeIf { it == wide })) }
     val guideLabel = stringResource(R.string.section_guide)
+    val categoriesLabel = stringResource(R.string.categories)
     val listLabel = stringResource(R.string.view_list)
 
     // The grid's tools (EPG-010): day, now, category, order, search, matching.
@@ -1259,7 +1271,7 @@ fun LiveScreen(
     val wideLayout: @Composable BoxScope.() -> Unit = {
             val c = MaterialTheme.colorScheme
             Row(Modifier.fillMaxSize().then(if (tv) Modifier else Modifier.safeDrawingPadding())) {
-                if (!compact) Spacer(Modifier.width(80.dp)) // the rail is drawn over the content (it opens over it)
+                Spacer(Modifier.width(if (compact) 64.dp else 80.dp)) // the rail is drawn over the content (it opens over it)
                 Column(
                     Modifier.weight(1f).fillMaxHeight().padding(
                         start = 16.dp, end = if (tv) 48.dp else if (compact) 16.dp else 24.dp,
@@ -1268,11 +1280,11 @@ fun LiveScreen(
                 ) {
                     // Top bar (4.6)
                     Row(
-                        Modifier.fillMaxWidth().height(40.dp)
-                            .then(if (compact) Modifier.horizontalScroll(rememberScrollState()) else Modifier)
+                        Modifier.fillMaxWidth().height(if (compact) 48.dp else 40.dp).testTag("live-toolbar")
+                            .then(if (compact && guide) Modifier.horizontalScroll(rememberScrollState()) else Modifier)
                             .onFocusChanged { if (it.hasFocus) area = Area.Top },
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(if (compact) 8.dp else 12.dp),
                     ) {
                         if (guide) {
                             Text(guideLabel, style = TvType.titleSmall, maxLines = 1)
@@ -1280,23 +1292,30 @@ fun LiveScreen(
                             guideTools(40.dp)
                             ToolButton(R.drawable.ic_view_list, listLabel) { onGuide(false) } // LIVE-022: back to the list
                         } else {
-                            Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                            if (compact) ToolChip(
+                                groupIcon(group), groupTitle,
+                                Modifier.widthIn(max = 144.dp).focusRequester(catFocus).semantics { contentDescription = categoriesLabel },
+                                height = 48.dp, onClick = ::categorySheet,
+                            ) else Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
                                 Text(stringResource(R.string.section_live), style = TvType.titleSmall)
                                 Text(
                                     " " + stringResource(R.string.title_with_list, groupTitle), style = TvType.titleSmall.copy(fontWeight = FontWeight.Normal), color = c.onSurfaceVariant,
                                     maxLines = 1, overflow = TextOverflow.Ellipsis,
                                 )
                             }
-                            SearchField(query, { query = it }, searchHint, searchFocus, Modifier.width(240.dp), height = 40.dp, onEdit = { inputGeneration[0]++ })
-                            ToolButton(viewIcon, viewLabel, onClick = toggleView)
-                            ToolButton(R.drawable.ic_sort, orderLabel, onClick = ::sortMenu)
-                            ToolButton(R.drawable.ic_guide, stringResource(R.string.view_guide)) { onGuide(true) } // LIVE-022
+                            SearchField(
+                                query, { query = it }, searchHint, searchFocus,
+                                if (compact) Modifier.weight(1f) else Modifier.width(240.dp),
+                                height = if (compact) 48.dp else 40.dp, onEdit = { inputGeneration[0]++ },
+                            )
+                            ToolButton(viewIcon, viewLabel, size = if (compact) 48.dp else 40.dp, onClick = toggleView)
+                            ToolButton(R.drawable.ic_sort, orderLabel, size = if (compact) 48.dp else 40.dp, onClick = ::sortMenu)
+                            if (!compact) ToolButton(R.drawable.ic_guide, stringResource(R.string.view_guide)) { onGuide(true) } // LIVE-022
                         }
-                        if (compact) {
-                            // No rail on a phone held sideways: the other sections are buttons here.
-                            SectionButtons(Section.Live, library, settings.homeVisible, onSection)
-                        }
-                        ContinueButton(continueItem, onClick = onContinue) // HOME-006
+                        ContinueButton(
+                            continueItem, if (compact) Modifier.widthIn(max = 112.dp) else Modifier,
+                            height = if (compact) 48.dp else 40.dp, onClick = onContinue,
+                        ) // HOME-006
                         if (!online) OfflineMark()
                         if (!compact) Clock() // a phone shows its own clock
                     }
@@ -1315,27 +1334,29 @@ fun LiveScreen(
                         Spacer(Modifier.height(8.dp))
                         guideGrid(Modifier.weight(1f).fillMaxWidth(), false)
                     } else Row(Modifier.weight(1f)) {
-                        // Categories (176)
-                        Column(
-                            Modifier.width(if (compact) 160.dp else 176.dp).fillMaxHeight().background(c.surfaceContainerLow, RoundedCornerShape(24.dp))
-                                .padding(horizontal = 8.dp, vertical = 12.dp)
-                                .onFocusChanged { if (it.hasFocus) area = Area.Categories },
-                        ) {
-                            Text(stringResource(R.string.categories), style = TvType.label, color = c.onSurfaceVariant, modifier = Modifier.padding(start = 10.dp, bottom = 8.dp))
-                            groupSearch?.invoke(Modifier.fillMaxWidth().padding(bottom = 8.dp))
-                            LazyColumn(Modifier.remoteKeys(::categoryKeys, handleOk = false), catState) {
-                                itemsIndexed(groups, key = { _, g -> g.group.encode() }) { i, g ->
-                                    CategoryItem(
-                                        g, g.group == group,
-                                        if (i == catTarget) Modifier.focusRequester(catFocus) else Modifier,
-                                        onFocus = { focusedCat[0] = i },
-                                        onClick = { group = g.group },
-                                        onLongClick = { groupMenu(g) },
-                                    )
+                        // A short phone uses the category chooser in the toolbar.
+                        if (!compact) {
+                            Column(
+                                Modifier.width(176.dp).fillMaxHeight().background(c.surfaceContainerLow, RoundedCornerShape(24.dp))
+                                    .padding(horizontal = 8.dp, vertical = 12.dp)
+                                    .onFocusChanged { if (it.hasFocus) area = Area.Categories },
+                            ) {
+                                Text(stringResource(R.string.categories), style = TvType.label, color = c.onSurfaceVariant, modifier = Modifier.padding(start = 10.dp, bottom = 8.dp))
+                                groupSearch?.invoke(Modifier.fillMaxWidth().padding(bottom = 8.dp))
+                                LazyColumn(Modifier.remoteKeys(::categoryKeys, handleOk = false), catState) {
+                                    itemsIndexed(groups, key = { _, g -> g.group.encode() }) { i, g ->
+                                        CategoryItem(
+                                            g, g.group == group,
+                                            if (i == catTarget) Modifier.focusRequester(catFocus) else Modifier,
+                                            onFocus = { focusedCat[0] = i },
+                                            onClick = { group = g.group },
+                                            onLongClick = { groupMenu(g) },
+                                        )
+                                    }
                                 }
                             }
+                            Spacer(Modifier.width(16.dp))
                         }
-                        Spacer(Modifier.width(16.dp))
                         channelArea(Modifier.weight(1f).fillMaxHeight(), false)
                         Spacer(Modifier.width(16.dp))
                         // Preview and programme (272)
@@ -1343,7 +1364,7 @@ fun LiveScreen(
                             if (!fullscreen) VideoWindow(
                                 preview, playingKey != null && playingKey == preview?.channel?.key, player, !online,
                                 if (!settings.preview) stringResource(R.string.preview_off) else null,
-                                if (conf.screenHeightDp < 480) Modifier.height(72.dp) else Modifier, ::openPreviewFull,
+                                Modifier, ::openPreviewFull,
                             )
                             Spacer(Modifier.height(12.dp))
                             val item = selected ?: preview
@@ -1381,7 +1402,7 @@ fun LiveScreen(
                     }
                 }
             }
-            if (!compact) SectionRail(
+            SectionRail(
                 if (guide) Section.Guide else Section.Live, library, railFocus, settings.homeVisible,
                 onSection = onSection,
                 onCurrent = { scope.launch { focusRow(focusedRow[0]) } },

@@ -165,14 +165,6 @@ fun PhoneNav(current: Section, library: Set<VodKind>, homeVisible: Boolean = tru
     }
 }
 
-/** A phone held sideways has no rail: the other sections are buttons in the top bar (the guide has its own). */
-@Composable
-fun SectionButtons(current: Section, library: Set<VodKind>, homeVisible: Boolean = true, onSection: (Section) -> Unit) {
-    railSections(library, homeVisible).filter { it != current && it != Section.Guide }.forEach { s ->
-        ToolButton(s.icon(), stringResource(s.label())) { onSection(s) }
-    }
-}
-
 // --- Jumps into a section (HOME-002, HOME-006, HOME-012) ---
 
 /** What the section does with the item it is opened on: focus it in its list, open its page, or play it. */
@@ -263,7 +255,7 @@ fun SectionFrame(
     Box(Modifier.fillMaxSize()) {
         if (wide) {
             Row(Modifier.fillMaxSize().then(if (tv) Modifier else Modifier.safeDrawingPadding())) {
-                if (!compact) Spacer(Modifier.width(80.dp)) // the rail is drawn over the content
+                Spacer(Modifier.width(if (compact) 64.dp else 80.dp)) // the rail is drawn over the content
                 Column(
                     Modifier.weight(1f).fillMaxHeight().padding(
                         start = 16.dp, end = if (tv) 48.dp else if (compact) 16.dp else 24.dp,
@@ -278,7 +270,6 @@ fun SectionFrame(
                         Text(title, style = TvType.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                         tools(40.dp)
                         ContinueButton(continueItem, onClick = onContinue)
-                        if (compact) SectionButtons(section, library, homeVisible, onSection)
                         if (!online) OfflineMark()
                         if (!compact) Clock()
                     }
@@ -287,7 +278,7 @@ fun SectionFrame(
                     if (task != null) Row(Modifier.fillMaxWidth().padding(top = 4.dp).height(32.dp), horizontalArrangement = Arrangement.End) { TaskPill(task, Modifier) }
                 }
             }
-            if (!compact) SectionRail(section, library, railFocus, homeVisible, onSection, onCurrent, onRight = onCurrent)
+            SectionRail(section, library, railFocus, homeVisible, onSection, onCurrent, onRight = onCurrent)
         } else {
             Column(Modifier.fillMaxSize()) {
                 Column(

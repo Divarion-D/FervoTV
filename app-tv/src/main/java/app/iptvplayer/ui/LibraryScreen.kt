@@ -699,7 +699,7 @@ fun LibraryScreen(
     val wideLayout: @Composable BoxScope.() -> Unit = {
         val c = MaterialTheme.colorScheme
         Row(Modifier.fillMaxSize().then(if (tv) Modifier else Modifier.safeDrawingPadding())) {
-            if (!compact) Spacer(Modifier.width(80.dp)) // the rail is drawn over the content
+            Spacer(Modifier.width(if (compact) 64.dp else 80.dp)) // the rail is drawn over the content
             Column(
                 Modifier.weight(1f).fillMaxHeight().padding(
                     start = 16.dp, end = if (tv) 48.dp else if (compact) 16.dp else 24.dp,
@@ -725,8 +725,6 @@ fun LibraryScreen(
                     ToolButton(viewIcon, viewLabel, onClick = toggleView)
                     ToolButton(R.drawable.ic_sort, orderLabel, onClick = ::sortMenu)
                     ContinueButton(continueItem, onClick = onContinue) // HOME-006
-                    // No rail on a phone held sideways: the other sections are buttons here.
-                    if (compact) SectionButtons(kind.section(), library, settings.homeVisible, onSection)
                     if (!online) OfflineMark()
                     if (!compact) Clock()
                 }
@@ -773,7 +771,7 @@ fun LibraryScreen(
                 }
             }
         }
-        if (!compact) SectionRail(
+        SectionRail(
             kind.section(), library, railFocus, settings.homeVisible,
             onSection = onSection,
             onCurrent = { scope.launch { focusCell(focused[0]) } },

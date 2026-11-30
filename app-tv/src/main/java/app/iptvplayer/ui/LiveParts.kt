@@ -13,6 +13,8 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
@@ -79,6 +81,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathFillType
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
@@ -141,22 +144,27 @@ class RailEntry(@DrawableRes val icon: Int, val label: String, val current: Bool
 @Composable
 fun Rail(top: List<RailEntry>, bottom: List<RailEntry>, modifier: Modifier, onFocusIn: (Boolean) -> Unit, suppressExpansion: Boolean = false) {
     val c = MaterialTheme.colorScheme
+    val compact = !LocalContext.current.isTv() && LocalConfiguration.current.screenHeightDp < 480
     var expanded by remember { mutableStateOf(false) }
     val open = expanded && !suppressExpansion
-    val width by animateDpAsState(if (open) 240.dp else 80.dp, tween(if (suppressExpansion) 0 else if (open) 250 else 150), label = "rail")
+    val width by animateDpAsState(if (open) 240.dp else if (compact) 64.dp else 80.dp, tween(if (suppressExpansion) 0 else if (open) 250 else 150), label = "rail")
     LaunchedEffect(suppressExpansion) { if (suppressExpansion) expanded = false }
     Box(modifier.fillMaxHeight()) {
         if (open) Box(Modifier.fillMaxHeight().width(4000.dp).background(Color.Black.copy(alpha = 0.5f)))
         Column(
             Modifier.fillMaxHeight().width(width).background(c.surfaceContainerLow)
                 .onFocusChanged { expanded = it.hasFocus && !suppressExpansion; onFocusIn(it.hasFocus) }
-                .padding(vertical = 24.dp, horizontal = 12.dp),
+                .padding(vertical = if (compact) 8.dp else 24.dp, horizontal = if (compact) 4.dp else 12.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            top.forEachIndexed { i, entry ->
-                RailItem(entry, expanded, top.getOrNull(i - 1)?.focus, top.getOrNull(i + 1)?.focus ?: bottom.firstOrNull()?.focus)
+            Column(
+                Modifier.weight(1f).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                top.forEachIndexed { i, entry ->
+                    RailItem(entry, expanded, top.getOrNull(i - 1)?.focus, top.getOrNull(i + 1)?.focus ?: bottom.firstOrNull()?.focus)
+                }
             }
-            Spacer(Modifier.weight(1f))
             bottom.forEachIndexed { i, entry ->
                 RailItem(entry, expanded, bottom.getOrNull(i - 1)?.focus ?: top.lastOrNull()?.focus, bottom.getOrNull(i + 1)?.focus)
             }
@@ -167,6 +175,8 @@ fun Rail(top: List<RailEntry>, bottom: List<RailEntry>, modifier: Modifier, onFo
 @Composable
 private fun RailItem(e: RailEntry, expanded: Boolean, up: FocusRequester?, down: FocusRequester?) {
     val c = MaterialTheme.colorScheme
+    val tv = LocalContext.current.isTv()
+    val compact = !tv && LocalConfiguration.current.screenHeightDp < 480
     val interaction = remember { MutableInteractionSource() }
     val focused by interaction.collectIsFocusedAsState()
     val fg = when {
@@ -176,13 +186,13 @@ private fun RailItem(e: RailEntry, expanded: Boolean, up: FocusRequester?, down:
     }
     Row(
         Modifier
-            .height(40.dp)
+            .height(if (tv) 40.dp else 48.dp)
             .then(if (expanded) Modifier.fillMaxWidth() else Modifier.width(56.dp))
             .focusProperties {
                 if (up != null) this.up = up
                 if (down != null) this.down = down
             }
-            .emberBar(e.current, Ext.now, 24.dp, x = (-12).dp)
+            .emberBar(e.current, Ext.now, 24.dp, x = if (compact) (-4).dp else (-12).dp)
             .background(if (focused) Ext.focus else Color.Transparent, CircleShape)
             .semantics { selected = e.current }
             .focusRequester(e.focus)
@@ -599,7 +609,7 @@ fun VideoWindow(item: ChannelItem?, playing: Boolean, player: PlayerSession, off
     val shape = RoundedCornerShape(12.dp)
     val state: PlaybackState by player.state.collectAsState()
     val bg = c.surface
-    Box(modifier.fillMaxWidth().aspectRatio(16f / 9f).background(c.surfaceContainerLowest, shape)) {
+    Box(modifier.fillMaxWidth().aspectRatio(16f / 9f).clipToBounds().background(c.surfaceContainerLowest, shape)) {
         if (playing) {
             AndroidView(
                 factory = {
@@ -622,7 +632,7 @@ fun VideoWindow(item: ChannelItem?, playing: Boolean, player: PlayerSession, off
         }
         // Everything over the video is drawn by the window itself: corners, scrims, badges (a SurfaceView ignores clip).
         Box(
-            Modifier.matchParentSize()
+            Modifier.matchParentSize().testTag("live-preview-overlay")
                 .drawWithContent {
                     drawContent()
                     val r = 12.dp.toPx()
