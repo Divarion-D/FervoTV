@@ -30,3 +30,11 @@ Evidence: `.gradle/scoped-check/run-kcsyd8pw/output.log`, `.gradle/scoped-check/
 ```sh
 tools/run-scoped-check.sh --kind host --deadline 720 --filter "SubtitlePickerUiTest.canceledPickerPreservesPlaybackAndCanReopen,missingMetadataLeavesPlaybackAndSubtitleUnchanged,knownMimeWithoutDisplayNameIsAccepted" -- ./gradlew --no-daemon --max-workers=1 -Pkotlin.compiler.execution.strategy=in-process --console=plain -I /tmp/fervo-robolectric-offline.init.gradle :app-tv:compileDebugKotlin :app-tv:testDebugUnitTest --tests app.iptvplayer.SubtitlePickerUiTest.canceledPickerPreservesPlaybackAndCanReopen --tests app.iptvplayer.SubtitlePickerUiTest.missingMetadataLeavesPlaybackAndSubtitleUnchanged --tests app.iptvplayer.SubtitlePickerUiTest.knownMimeWithoutDisplayNameIsAccepted
 ```
+
+## Доработка после AI-ревью
+
+Повторно прочитаны REWORK.md и актуальный TASK.md. База ветки — epic/FERVOTV-22; `git log epic/FERVOTV-22..HEAD` содержит только de604ad. Дифф от базы содержит тесты SAF и документы, production-код отсутствует. Повторное чтение текущих ExoEngine.kt:447–454, 547–563 и поиск всех subtitleOffsetMs/addSubtitle в core подтверждают архитектурный A0: значение offset только сохраняется, runtime setter отсутствует, addSubtitle перезапускает media item. Замечание принято по существу, но НЕ исправлено.
+
+Требование REWORK «реализовать runtime offset в core» противоречит действующим ограничениям TASK «Не редактировать core/ExoEngine этой волны» и «Если общий контракт отсутствует, записать конкретный блокер; не обходить очередь». В HUMAN.md вынесено необходимое решение арбитра: отдельный core-остаток либо явное изменение scope/проверок и согласование владения с соседней FERVOTV-23. Автоматическое повторное ревью без такого решения этот блокер не устраняет. Функциональная приёмка и A0 остаются открытыми.
+
+В этой доработке изменены только HUMAN.md и этот отчёт. Kotlin и методы SubtitlePickerUiTest не менялись; повторный Gradle/тестовый прогон пропущен согласно запрету повторять проверки уже принятого неизменённого кода. Новых результатов PASS не заявляется; выше приведены результаты предыдущего прогона. Новые фоновые процессы, ADB и device-проверки не запускались. Уже существующее удаление LESSONS-NEW.md конвейером оставлено вне коммита; урок уже перенесён в LESSONS.md, новых уроков нет.
