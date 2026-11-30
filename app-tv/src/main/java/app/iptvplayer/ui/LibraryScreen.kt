@@ -68,6 +68,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.unit.dp
 import androidx.paging.LoadState
 import androidx.paging.compose.collectAsLazyPagingItems
@@ -203,6 +205,7 @@ fun LibraryScreen(
     var lastEpisode by remember { mutableStateOf<String?>(null) }
     var sheet by remember { mutableStateOf<Pair<String, List<SheetGroup>>?>(null) }
     var reorder by remember { mutableStateOf<VodReorderSpec?>(null) }
+    var reorderSaving by remember { mutableStateOf(false) }
     var dialog by remember { mutableStateOf<(@Composable () -> Unit)?>(null) }
     var toast by remember { mutableStateOf<Pair<String, Long>?>(null) }
     fun say(text: String) {
@@ -470,10 +473,14 @@ fun LibraryScreen(
         if (list !is VodGroup.Category && list !is VodGroup.Collection && list != VodGroup.Favorites) return
         scope.launch {
             val f = filter.copy(group = list, search = "", sort = VodSort.PROVIDER, visibility = Visibility.ALL)
-            val rows = repo.firstVod(f, repo.vodCount(f)).distinctBy { it.key }
+            val rows = repo.firstVod(f, MAX_REORDER_CHANNELS + 1)
+            if (rows.size > MAX_REORDER_CHANNELS) {
+                say(str(R.string.reorder_too_large, MAX_REORDER_CHANNELS))
+                return@launch
+            }
             reorder = VodReorderSpec(
                 groups.find { it.group == list.asChannelGroup() }?.title ?: str(R.string.vod_order),
-                rows.map { ReorderEntry(it.key, it.title) }, item.key,
+                rows.distinctBy { it.key }.map { ReorderEntry(it.key, it.title) }, item.key,
             ) { keys -> repo.reorderVod(source, kind, list, keys) }
         }
     }
@@ -485,6 +492,15 @@ fun LibraryScreen(
             reorder = VodReorderSpec(
                 str(R.string.reset_category_order), rows.map { ReorderEntry(it.name, it.title) }, category.name,
             ) { names -> repo.reorderVodCategories(source, kind, names) }
+        }
+    }
+
+    fun startCollectionOrder(id: Long) {
+        scope.launch {
+            val rows = repo.vodCollections(kind).first()
+            reorder = VodReorderSpec(
+                str(R.string.library_collection_order), rows.map { ReorderEntry(it.id.toString(), it.name) }, id.toString(),
+            ) { keys -> repo.reorderVodCollections(keys.map { it.toLong() }) }
         }
     }
 
@@ -566,6 +582,7 @@ fun LibraryScreen(
                 lines += SheetItem(R.drawable.ic_replay, str(R.string.vod_reset_category)) { resetEdits(g.name, gc.title) }
             }
             is VodGroup.Collection -> {
+                lines += SheetItem(R.drawable.ic_swap_vert, str(R.string.fav_move)) { startCollectionOrder(g.id) }
                 lines += SheetItem(R.drawable.ic_edit, str(R.string.collection_rename)) {
                     dialog = {
                         TextDialog(str(R.string.collection_name), gc.title, null, { if (it.isNotBlank()) scope.launch { repo.renameVodCollection(g.id, it) } }) { closeDialog() }
@@ -861,11 +878,39 @@ fun LibraryScreen(
             Toast(text, Modifier.align(Alignment.BottomCenter).then(if (wide) Modifier.padding(bottom = 84.dp) else Modifier.navigationBarsPadding().padding(bottom = 136.dp)))
         }
         reorder?.let { r ->
-            ReorderMode(
-                r.title, r.items, r.startKey,
-                onSave = { keys -> scope.launch { r.save(keys); reorder = null; restoreFocus() } },
-                onCancel = { reorder = null; restoreFocus() },
-            )
+            val cancel = { if (!reorderSaving) { reorder = null; restoreFocus() } }
+            Dialog(
+                onDismissRequest = cancel,
+                properties = DialogProperties(
+                    usePlatformDefaultWidth = false, decorFitsSystemWindows = false,
+                    dismissOnBackPress = !reorderSaving, dismissOnClickOutside = !reorderSaving,
+                ),
+            ) {
+                Box(Modifier.fillMaxSize()) {
+                    ReorderMode(
+                        r.title, r.items, r.startKey,
+                        onSave = { keys -> if (!reorderSaving) {
+                            reorderSaving = true
+                            scope.launch {
+                                try {
+                                    r.save(keys)
+                                    reorder = null
+                                    restoreFocus()
+                                } catch (e: CancellationException) {
+                                    throw e
+                                } catch (e: Exception) {
+                                    say(errorText(ctx, e))
+                                } finally {
+                                    reorderSaving = false
+                                }
+                            }
+                        } },
+                        onCancel = cancel,
+                        saving = reorderSaving,
+                    )
+                    toast?.let { (text, _) -> Toast(text, Modifier.align(Alignment.BottomCenter)) }
+                }
+            }
         }
     }
     dialog?.invoke()

@@ -30,11 +30,14 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyGridScope
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -63,6 +66,7 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -254,7 +258,11 @@ fun SeriesPage(
     var refresh by remember { mutableStateOf(false) }
     var episodes by remember { mutableStateOf<Episodes>(Episodes.Loading) }
     var view by remember(series.key) { mutableStateOf(repo.seriesView(series.key)) }
-    var season by remember(series.key) { mutableStateOf<Int?>(null) }
+    val presentation = remember { ctx.getSharedPreferences("settings", android.content.Context.MODE_PRIVATE) }
+    var grid by remember(series.key) { mutableStateOf(presentation.getBoolean("episodes-grid:${series.key}", false)) }
+    var season by remember(series.key) {
+        mutableStateOf<Int?>(if (presentation.contains("episodes-season:${series.key}")) presentation.getInt("episodes-season:${series.key}", 1) else null)
+    }
     var sheet by remember { mutableStateOf<Pair<String, List<SheetGroup>>?>(null) }
     LaunchedEffect(series.key, reload) {
         episodes = try {
@@ -269,7 +277,14 @@ fun SeriesPage(
     val list = (episodes as? Episodes.Loaded)?.list.orEmpty()
     val next = remember(list) { continueEpisode(list) }
     val back = remember(list, focusKey) { list.find { it.key == focusKey } }
-    LaunchedEffect(list.isNotEmpty()) { if (season == null) season = (back ?: next)?.season }
+    LaunchedEffect(list.isNotEmpty(), focusKey) {
+        if (list.isNotEmpty()) {
+            season = back?.season ?: season?.takeIf { n -> list.any { it.season == n } } ?: next?.season
+        }
+    }
+    LaunchedEffect(season) {
+        season?.let { presentation.edit().putInt("episodes-season:${series.key}", it).apply() }
+    }
     val tabs = remember(list, view) { seasonTabs(list, view) }
     val shown = remember(list, season, view) { season?.let { seasonEpisodes(list, it, view) }.orEmpty() }
 
@@ -319,9 +334,9 @@ fun SeriesPage(
 
     val playFocus = remember { FocusRequester() }
     val rowFocus = remember { FocusRequester() }
-    val listState = rememberLazyListState()
+    val listState = rememberLazyGridState()
     // TV: the focus starts on «Продолжить», or back on the episode just watched.
-    LaunchedEffect(episodes is Episodes.Loading, shown.isNotEmpty()) {
+    LaunchedEffect(episodes is Episodes.Loading, shown.isNotEmpty(), grid) {
         if (!tv || episodes is Episodes.Loading) return@LaunchedEffect
         withFrameNanos {}
         val i = back?.let { b -> shown.indexOfFirst { it.key == b.key } } ?: -1
@@ -362,22 +377,29 @@ fun SeriesPage(
         }
     }
     val tabRow: @Composable () -> Unit = {
+        ToolButton(
+            if (grid) R.drawable.ic_view_list else R.drawable.ic_grid_view,
+            stringResource(if (grid) R.string.view_list else R.string.library_episode_grid),
+        ) {
+            grid = !grid
+            presentation.edit().putBoolean("episodes-grid:${series.key}", grid).apply()
+        }
         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(vertical = 8.dp)) {
             items(tabs, key = { it.first }) { (n, count) ->
                 SeasonTab(stringResource(R.string.season_tab, seasonName(ctx, n), count), n == season) { season = n }
             }
         }
     }
-    val episodeItems: LazyListScope.() -> Unit = {
+    val episodeItems: LazyGridScope.() -> Unit = {
         when (val e = episodes) {
-            Episodes.Loading -> item { Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() } }
-            is Episodes.Failed -> item { EpisodesError(e.error) { refresh = true; reload++ } }
-            is Episodes.Loaded -> if (shown.isEmpty()) item {
+            Episodes.Loading -> item(span = { GridItemSpan(maxLineSpan) }) { Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() } }
+            is Episodes.Failed -> item(span = { GridItemSpan(maxLineSpan) }) { EpisodesError(e.error) { refresh = true; reload++ } }
+            is Episodes.Loaded -> if (shown.isEmpty()) item(span = { GridItemSpan(maxLineSpan) }) {
                 EmptyState(R.drawable.ic_series, stringResource(R.string.vod_no_episodes), null, Modifier.fillMaxWidth())
             } else items(shown, key = { it.key }) { ep ->
                 EpisodeRow(
-                    ep, wide, if (ep.key == back?.key) Modifier.focusRequester(rowFocus) else Modifier,
-                    onFocus = { focused[0] = ep }, onClick = { onPlay(ep, list, null) }, onLongClick = { episodeMenu(ep) },
+                    ep, wide, grid, if (ep.key == back?.key) Modifier.focusRequester(rowFocus) else Modifier,
+                    onFocus = { focused[0] = if (it) ep else null }, onClick = { onPlay(ep, list, null) }, onLongClick = { episodeMenu(ep) },
                 )
             }
         }
@@ -401,14 +423,20 @@ fun SeriesPage(
             Spacer(Modifier.width(32.dp))
             Column(Modifier.weight(1f).fillMaxHeight()) {
                 tabRow()
-                LazyColumn(Modifier.weight(1f).then(if (shown.isNotEmpty()) keys else Modifier), listState, verticalArrangement = Arrangement.spacedBy(4.dp)) { episodeItems() }
+                LazyVerticalGrid(
+                    columns = if (grid) GridCells.Adaptive(220.dp) else GridCells.Fixed(1),
+                    modifier = Modifier.weight(1f).testTag(if (grid) "episodes-grid" else "episodes-list").then(keys),
+                    state = listState, verticalArrangement = Arrangement.spacedBy(8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) { episodeItems() }
             }
         }
-    } else LazyColumn(
-        Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)),
-        listState, contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(4.dp),
+    } else LazyVerticalGrid(
+        columns = if (grid) GridCells.Fixed(2) else GridCells.Fixed(1),
+        modifier = Modifier.fillMaxSize().testTag(if (grid) "episodes-grid" else "episodes-list").then(keys).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)),
+        state = listState, contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        item {
+        item(key = "header", span = { GridItemSpan(maxLineSpan) }) {
             Column {
                 BackButton(onBack)
                 Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f)) {
@@ -452,7 +480,7 @@ private fun SeasonTab(label: String, selected: Boolean, onClick: () -> Unit) {
 /** An episode: still, "3. Title", date · length, two lines of description, progress or the watched mark. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun EpisodeRow(e: Episode, wide: Boolean, modifier: Modifier, onFocus: () -> Unit, onClick: () -> Unit, onLongClick: () -> Unit) {
+private fun EpisodeRow(e: Episode, wide: Boolean, grid: Boolean, modifier: Modifier, onFocus: (Boolean) -> Unit, onClick: () -> Unit, onLongClick: () -> Unit) {
     val ctx = LocalContext.current
     val c = MaterialTheme.colorScheme
     val shape = RoundedCornerShape(12.dp)
@@ -460,16 +488,13 @@ private fun EpisodeRow(e: Episode, wide: Boolean, modifier: Modifier, onFocus: (
     val focused by interaction.collectIsFocusedAsState()
     val fg = if (focused) Ext.onFocus else c.onSurface
     val dim = if (focused) Ext.onFocus else c.onSurfaceVariant
-    Row(
-        modifier.fillMaxWidth().height(if (wide) 88.dp else 96.dp)
-            .then(if (focused) Modifier.background(Ext.focus, shape) else Modifier)
-            .then(if (focused) Modifier.clip(shape) else Modifier)
-            .onFocusChanged { if (it.isFocused) onFocus() }
-            .combinedClickable(interaction, ripple(), onLongClick = onLongClick, onClick = onClick)
-            .padding(6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(Modifier.fillMaxHeight().aspectRatio(16f / 9f)) {
+    val cell = modifier.fillMaxWidth()
+        .then(if (focused) Modifier.background(Ext.focus, shape).clip(shape) else Modifier)
+        .onFocusChanged { onFocus(it.isFocused) }
+        .combinedClickable(interaction, ripple(), onLongClick = onLongClick, onClick = onClick)
+        .padding(6.dp)
+    val image: @Composable (Modifier) -> Unit = { m ->
+        Box(m.aspectRatio(16f / 9f)) {
             Poster(e.image, episodeCode(ctx, e), Modifier.matchParentSize(), radius = 8.dp)
             val share = e.progress?.share()
             if (share != null) Spacer(Modifier.matchParentSize().padding(4.dp).progressLine(share, Ext.nowTrack, Ext.now, 3.dp))
@@ -478,13 +503,21 @@ private fun EpisodeRow(e: Episode, wide: Boolean, modifier: Modifier, onFocus: (
                 modifier = Modifier.align(Alignment.TopEnd).padding(4.dp).size(18.dp).background(c.surfaceContainerLowest, CircleShape),
             )
         }
+    }
+    val details: @Composable () -> Unit = {
+        Text(stringResource(R.string.episode_line, e.episode, episodeName(ctx, e)), style = TvType.titleSmall, color = fg, maxLines = if (grid) 2 else 1, overflow = TextOverflow.Ellipsis)
+        val facts = listOfNotNull(e.released?.take(10), e.duration?.let { durationText(it) }).joinToString(" · ")
+        if (facts.isNotEmpty()) Text(facts, style = TvType.badge, color = dim, maxLines = 1)
+        e.plot?.takeIf { it.isNotBlank() }?.let { Text(it, style = TvType.bodySmall, color = dim, maxLines = 2, overflow = TextOverflow.Ellipsis) }
+    }
+    if (grid) Column(cell) {
+        image(Modifier.fillMaxWidth())
+        Spacer(Modifier.height(6.dp))
+        details()
+    } else Row(cell.height(if (wide) 76.dp else 84.dp), verticalAlignment = Alignment.CenterVertically) {
+        image(Modifier.fillMaxHeight())
         Spacer(Modifier.width(12.dp))
-        Column(Modifier.weight(1f)) {
-            Text(stringResource(R.string.episode_line, e.episode, episodeName(ctx, e)), style = TvType.titleSmall, color = fg, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            val facts = listOfNotNull(e.released?.take(10), e.duration?.let { durationText(it) }).joinToString(" · ")
-            if (facts.isNotEmpty()) Text(facts, style = TvType.badge, color = dim, maxLines = 1)
-            e.plot?.takeIf { it.isNotBlank() }?.let { Text(it, style = TvType.bodySmall, color = dim, maxLines = 2, overflow = TextOverflow.Ellipsis) }
-        }
+        Column(Modifier.weight(1f)) { details() }
     }
 }
 
