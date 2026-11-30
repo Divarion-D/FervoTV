@@ -310,6 +310,11 @@ needs: [playback, configuration]
 links: [media-lab, knowledge]
 files: [settings.gradle.kts, build.gradle.kts, core/build.gradle.kts, app-tv/build.gradle.kts, gradle.properties, gradle/**, gradlew, gradlew.bat, Makefile, tools/run-scoped-check.sh, tools/tests/test_scoped_check.py, .github/workflows/**, app-tv/src/main/AndroidManifest.xml]
 
+- [~] Объединить задачи W1 и опубликовать epic/FERVOTV-17 {#delivery-f17-w1-merge}
+  by: codex
+  from: agent
+  tech: ancestry для FERVOTV-19/31/18; последовательные --no-ff, разрешение конфликтов и push только epic/FERVOTV-17; повторная приёмка у владельца
+
 - [x] Assemble phone, tablet and TV support from the single `app-tv` module {#delivery-universal-app}
   tech: `settings.gradle.kts` includes `:core` and `:app-tv`; `app-tv/build.gradle.kts`; `app-tv/src/main/AndroidManifest.xml`
 - [x] Gate debug and release builds with tests, lint, signing and APK verification {#delivery-gates}
@@ -458,6 +463,8 @@ files: [PLAN.md, AGENTS.md, CLAUDE.md, README.md, docs/**, .task/HUMAN.md, .task
   tech: merge8951731 (F16@6759bc2), merge990149b (F15@f450813), оба --no-ff; объединены PLAN и отчёты, кодовых конфликтов нет; ancestry/содержимое тестов/сохранность записей/маркеры/diff PASS; новые тесты не запускались
 
 ## decisions
+
+- 2026-11-30: W1 FERVOTV-17 принимает строго feature/FERVOTV-19, feature/FERVOTV-31, feature/FERVOTV-18 после merge-base --is-ancestor. F19 уже влита; F31 и F18 вливаются последовательно с --no-ff. F20/F21 и остальные ветки исключены; публикация только epic/FERVOTV-17.
 
 - 2026-11-30: Установленный ScrollableNode Compose 1.7.6 принимает только PageUp/PageDown; FERVOTV-19 локально обрабатывает D-pad ↑/↓ в справке, границы оставляют обычный переход фокуса. Финальный прогон передан арбитру после lock-timeout.
 
