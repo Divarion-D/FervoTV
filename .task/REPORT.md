@@ -82,3 +82,22 @@ env JAVA_HOME=/home/divarion_d/.local/share/jdk-17 ANDROID_HOME=/home/divarion_d
 - collectionAndCategoryOrder...: `OutOfMemoryError: Java heap space`, `Arrays.copyOf → ArrayDeque.grow → org.robolectric.shadows.ShadowTrace.endSection → Compose Recomposer/TestMonotonicFrameClock`. JUnit не указывает точную строку теста для OOM. Доставка Back изменена на Dialog, но результат отмены/последнего Save не подтверждён. Нельзя приписать OOM конкретному product-handler без отдельного исследования.
 
 Evidence: `.gradle/scoped-check/run-jjvmq3j1/result.json`, `output.log`, `TEST-app.iptvplayer.LibraryManagementUiTest.xml`, `tested.patch`; HTML `app-tv/build/reports/tests/testDebugUnitTest/index.html`. Runner завершён, **live_descendants=[]**, **cleanup_errors=[]**. После OOM вся нагрузка остановлена, повторов/увеличения heap нет; серверов/ffmpeg/instrumentation не было. Оба замечания P2/A2 остаются открытыми в HUMAN; нужен отдельный scope арбитра. Ранее PASS трёх других методов не превращается в PASS всего класса на новом head.
+
+## Новое ревью: ограниченная диагностика меню и Back
+
+HEAD до изменений: `9519741063c620e3d0b7e4f53585cfed030a483d`. Прочитаны REWORK/TASK/HUMAN/REPORT, git log и diff epic/FERVOTV-17...HEAD; callers menu/back/click, categoryKeys/groupMenu, ReorderMode BackHandler, Dialog и restoreFocus. Product/core/ReorderMode не менялись. Baseline dirty отчётов/PLAN и удаление LESSONS-NEW сохранены в `.gradle/scoped-check/f18-stage-rework/baseline.patch`, не относятся к новому коммиту.
+
+Проверены версии: (1) touch longClick не открыл Shelf; (2) нативный Back в Robolectric отличается от dispatcher ComponentDialog; (3) остановка позже при восстановлении/повторном reorder. В скрытии только открытие Shelf заменено на RequestFocus/assertIsFocused + реальную Key.Menu. Back адресован onBackPressedDispatcher открытого ComponentDialog, вместо native dispatchKeyEvent. Assert результата отмены, восстановление/поиск/коллекции/порядок сохранены. Эти изменения **не получили подтверждения PASS**: первый FAIL повторился, второй метод не завершился. Следовательно, root cause обоих замечаний остаётся не установлен.
+
+Временные отметки этапов через System.err не дали локализацию: Gradle буферизовал вывод, output.bin остался0 bytes при принудительном завершении. Отметки удалены после прогона; это единственное отличие финального теста от `.gradle/scoped-check/run-1qr46pqz/tested.patch`. Для дальнейшей диагностики нужен checkpoint с немедленной записью в файл и ограниченное число кадров; простое увеличение timeout/heap не обосновано.
+
+Preflight: lock свободен сразу, немедленно отпущен перед штатным runner; `.gradle/scoped-check/f18-stage-rework/preflight.json`.
+
+Команда (исходные cache/heap/worker):
+```bash
+env JAVA_HOME=/home/divarion_d/.local/share/jdk-17 ANDROID_HOME=/home/divarion_d/Android/Sdk GRADLE_USER_HOME="$PWD/.gradle/user-home" JAVA_TOOL_OPTIONS="-Duser.home=$PWD/.gradle/java-home" tools/run-scoped-check.sh --kind host --deadline 240 --filter 'LibraryManagementUiTest: menu and dialog Back diagnosis' -- ./gradlew --no-daemon --max-workers=1 -Pkotlin.compiler.execution.strategy=in-process --console=plain :app-tv:compileDebugKotlin :app-tv:testDebugUnitTest --tests app.iptvplayer.LibraryManagementUiTest.hiddenMovieLeavesCollectionAndSearchAndCanBeRestored --tests app.iptvplayer.LibraryManagementUiTest.collectionAndCategoryOrderSaveWhileBackDiscardsItemDraft
+```
+
+**Compile PASS** (app Kotlin UP-TO-DATE, test Kotlin завершён). **Timeout/BLOCKED**, exit**124**, elapsed**241.017s**, deadline240. В текущем output.log подтверждён один завершённый FAIL hiddenMovie на waitFor:81; второй метод не вернул verdict. Точные итоговые counts/skips не определены: новый JUnit не создан, лежащий в build JUnit от прошлого прогона НЕ используется как новый результат. Ни одного текущего PASS не подтверждено. Ранее PASS методы не запускались.
+
+Evidence `.gradle/scoped-check/run-1qr46pqz/result.json`, `output.log`, `tested.patch`. Runner завершён, **live_descendants=[]**, **cleanup_errors=[]**. После таймаута нагрузка остановлена, повторов и повышения heap нет. ADB/полный suite/самостоятельный review/merge/deploy не запускались. Оба замечания остаются открытыми в HUMAN, требуется новое диагностическое назначение арбитра.

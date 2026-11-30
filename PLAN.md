@@ -47,6 +47,11 @@ links: [playback, configuration]
 
 files: [core/src/main/java/app/iptvplayer/core/epg/**, core/src/main/java/app/iptvplayer/core/home/**, core/src/main/java/app/iptvplayer/core/search/**, core/src/main/java/app/iptvplayer/core/logos/**, app-tv/src/main/java/app/iptvplayer/MainActivity.kt, app-tv/src/main/java/app/iptvplayer/Input.kt, app-tv/src/main/java/app/iptvplayer/ui/HomeScreen.kt, app-tv/src/main/java/app/iptvplayer/ui/Live*.kt, app-tv/src/main/java/app/iptvplayer/ui/ReorderMode.kt, app-tv/src/main/java/app/iptvplayer/ui/GuideGrid.kt, app-tv/src/main/java/app/iptvplayer/ui/EpgBinding.kt, app-tv/src/main/java/app/iptvplayer/ui/LibraryScreen.kt, app-tv/src/main/java/app/iptvplayer/ui/SearchScreen.kt, app-tv/src/main/java/app/iptvplayer/ui/MoreScreen.kt, app-tv/src/main/java/app/iptvplayer/ui/VodPages.kt, app-tv/src/main/java/app/iptvplayer/ui/VodParts.kt, app-tv/src/main/java/app/iptvplayer/ui/Sections.kt, app-tv/src/main/java/app/iptvplayer/ui/ChannelLogo.kt, app-tv/src/main/res/**, app-tv/src/debug/**, app-tv/src/uiTest/**, app-tv/src/sharedUiTest/**, app-tv/src/testDebug/**, app-tv/src/androidTest/**]
 
+- [!] Установить точку отказа меню и отмены черновика {#experience-f18-stage-rework}
+  by: codex
+  from: agent
+  tech: новое REWORK; test-only фокус+Menu и dispatcher ComponentDialog; compile PASS; timeout240s, exit124/241.017s, cleanup чистый (run-1qr46pqz); один видимый FAIL, второй без verdict/JUnit; буферизованные stage-логи не дали локализацию и удалены; HUMAN открыт, повторов нет
+
 - [!] Проверить восстановление скрытого фильма и отмену порядка {#experience-f18-two-rework}
   by: codex
   from: agent
@@ -621,3 +626,5 @@ files: [PLAN.md, AGENTS.md, CLAUDE.md, README.md, docs/**, .task/HUMAN.md, .task
 - 2026-11-30: F18: назначена первая доработка четырёх FAIL run-7u2r77ec. Сначала исправляются подтверждённые разрывы синхронизации/видимости тестов; product менять только при доказанной необходимости. Один scoped проход четырёх методов, без narrow remote. Baseline dirty отчётов/LESSONS сохраняется отдельно от нового коммита.
 
 - 2026-11-30: F18 P2/A2: исправить только драйвер двух оставшихся UI-сценариев; ленивое меню прокручивать контейнером, Back доставлять Dialog. Product/shared API не менять, ранее PASS не повторять.
+
+- 2026-11-30: F18 новый REWORK: один новый ограниченный диагностический проход двух остающихся сценариев с отметками этапов. Открытие Shelf проверяется пультовым Menu, Back адресуется dispatcher ComponentDialog; причина прежнего OOM пока не установлена, heap/лимиты не повышать.

@@ -20,3 +20,12 @@ Evidence: `/mnt/FILES/Programming/Video-and-Downloaders/IPTV_PLAYER-TASKS/FERVOT
 - Арбитру назначить отдельную ограниченную диагностику OOM сценария порядка: ShadowTrace.endSection/ArrayDeque.grow в Compose Recomposer/TestMonotonicFrameClock. Новая доставка KEYCODE_BACK в открытый Dialog не дала подтверждённой отмены; строка возникновения OOM в тесте неизвестна. После OOM новых запусков нет, heap не повышался.
 
 Evidence: `/mnt/FILES/Programming/Video-and-Downloaders/IPTV_PLAYER-TASKS/FERVOTV-18/.gradle/scoped-check/run-jjvmq3j1/TEST-app.iptvplayer.LibraryManagementUiTest.xml`; точная команда/остатки в REPORT.md. Это заменяет прежние точки отказа после первой доработки; восстановление и отмена всё ещё не приняты.
+
+## Актуальный остаток: новое ревью, run-1qr46pqz
+
+Оба замечания остаются открыты. На HEAD9519741 + test-only изменения меню Shelf переведено на подтверждённый фокус+Menu, Back — на dispatcher ComponentDialog; product не менялся. Compile PASS, runner exit124/241.017s по дедлайну240, cleanup чистый. HiddenMovie снова FAIL ожидания Rename collection; второй метод не завершён, текущего JUnit нет, итоговые counts/skips неизвестны. Прежний OOM здесь не повторился до дедлайна, это не PASS и не исправление OOM.
+
+- Арбитру назначить дальнейшую диагностику открытия Shelf: отсутствие Rename collection сохраняется при обоих драйверах (touch и Menu); причина не доказана. Нужен снимок semantics сразу после открытия, с немедленной записью в файл.
+- Арбитру назначить ограниченную диагностику точки остановки порядка с файловыми checkpoints до/после Back, закрытия Dialog, восстановления фокуса и последнего Save. System.err в Gradle буферизовался и был потерян при timeout; эти временные логи удалены. Без нового назначения повтор нагрузки после timeout не выполняется, heap повышать не требуется.
+
+Evidence: `/mnt/FILES/Programming/Video-and-Downloaders/IPTV_PLAYER-TASKS/FERVOTV-18/.gradle/scoped-check/run-1qr46pqz/result.json`; подробности и точная команда в REPORT.md. Более ранние пункты истории не закрывают эти два остатка.

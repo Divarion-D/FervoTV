@@ -181,8 +181,7 @@ class LibraryManagementUiTest {
         compose.runOnUiThread {
             val dialog = checkNotNull(org.robolectric.shadows.ShadowDialog.getLatestDialog())
             assertTrue(dialog.isShowing)
-            dialog.dispatchKeyEvent(android.view.KeyEvent(android.view.KeyEvent.ACTION_DOWN, android.view.KeyEvent.KEYCODE_BACK))
-            dialog.dispatchKeyEvent(android.view.KeyEvent(android.view.KeyEvent.ACTION_UP, android.view.KeyEvent.KEYCODE_BACK))
+            (dialog as androidx.activity.ComponentDialog).onBackPressedDispatcher.onBackPressed()
         }
         compose.waitUntil(5000) { compose.onAllNodes(isDialog()).fetchSemanticsNodes().isEmpty() }
         val f = VodFilter(source.cacheKey(), VodKind.MOVIE, VodGroup.Collection(first))
@@ -225,7 +224,9 @@ class LibraryManagementUiTest {
         compose.waitUntil(5000) { compose.onAllNodesWithText("Alpha").fetchSemanticsNodes().isEmpty() }
         assertTrue(runBlocking { repo.search(source, "Alpha").movies.isEmpty() })
         assertTrue(runBlocking { repo.firstVod(VodFilter(source.cacheKey(), VodKind.MOVIE, VodGroup.Collection(shelf)), 10).isEmpty() })
-        menu("Shelf")
+        group("Shelf").performScrollTo()
+            .performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.RequestFocus) { it() }
+        group("Shelf").assertIsFocused().performKeyInput { pressKey(Key.Menu) }
         waitFor(text(R.string.collection_rename))
         compose.onNode(hasScrollToIndexAction() and hasAnyDescendant(hasText(text(R.string.collection_rename))))
             .performScrollToNode(hasText(text(R.string.show_hidden)))
