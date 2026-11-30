@@ -49,11 +49,12 @@ files: [core/src/main/java/app/iptvplayer/core/db/**, core/src/main/java/app/ipt
 - [x] Показывать счётчик импорта и возобновлять обновление после offline {#experience-background-status}
   by: codex
   from: agent
-- [!] Проверить фоновые состояния ограниченными host-тестами {#experience-background-checks}
+- [x] Проверить фоновые состояния ограниченными host-тестами {#experience-background-checks}
   by: codex
   from: agent
   tech: FERVOTV-31: compile core/app-tv и 5/5 targeted host tests PASS; run-mq0ofwvy, exit0, 291.417s, cleanup чистый; без APK/ADB/TV
   tech: Rework: run-bx6wmb49 exit124/30.071s на общем host-lock до Gradle; 0 тестов, compile не запускалась, cleanup чистый; нужен назначенный арбитром повтор из HUMAN.md
+  tech: Назначенный арбитром run-ofoh27ee: compile core/app-tv и 7/7 targeted host PASS, exit0/276.717s, cleanup чистый; host-поручения HUMAN закрыты, PAT остаётся владельцу
 
 
 tech: the adaptive Compose shell in `app-tv` consumes home, search, guide and logo projections from `core`.
@@ -459,6 +460,8 @@ files: [PLAN.md, AGENTS.md, CLAUDE.md, README.md, docs/**, .task/HUMAN.md, .task
   tech: merge8951731 (F16@6759bc2), merge990149b (F15@f450813), оба --no-ff; объединены PLAN и отчёты, кодовых конфликтов нет; ancestry/содержимое тестов/сохранность записей/маркеры/diff PASS; новые тесты не запускались
 
 ## decisions
+
+- 2026-11-30: Explicit arbitration authorizes one bounded host run for FERVOTV-31 after the prior lock timeout. Close only the host-run handoff on success; keep PAT revocation pending owner confirmation.
 
 - 2026-11-30: Latest FERVOTV-31 review reports no new product defects; PAT revocation remains with the GitHub owner, and the blocked host run requires arbitration. Historical F10 dismissals do not close these actions.
 

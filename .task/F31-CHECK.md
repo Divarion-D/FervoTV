@@ -1,5 +1,7 @@
 # FERVOTV-31
 
+Актуальный итог после явного поручения арбитра: compile core/app-tv PASS, targeted host 7/7 PASS, exit0, run-ofoh27ee. Пункты о назначении/выполнении host-прогона закрыты; отзыв PAT остаётся открытым до подтверждения владельца.
+
 Добавлен общий индикатор импорта в MainActivity: indeterminate и фактический счётчик LibraryState.Running, включая 0. Потоковые M3U/Xtream не сообщают total, поэтому процент не вычисляется. Итоги и ошибки используют существующий BgTask. Offline сообщает об ожидании сети без busy. Существующие экраны settings/library не менялись.
 
 Ручной и плановый refresh защищены от одновременного запуска. После ожидания сети расписание проверяется повторно: выполненный вручную refresh не повторяется. Repository дожидается отмены старого библиотечного импорта под importLock до публикации состояния следующего источника; отмена ожидания libraryLock очищает Running. Транзакционные импорты и прежний каталог при ошибке сохранены.
@@ -52,3 +54,27 @@ P2/A2 исправлено: в HUMAN.md восстановлено поруче�
 Уточнён ответственный за host-прогон: арбитр. Существующий `.human-done.json` содержит dismiss исторических F10/F11–F16 передач, не подтверждение текущих двух действий. Поручения сохранены в HUMAN.md до явного подтверждения. Ключ не читался; отзыв/замена не выполнялись.
 
 Код и тесты не менялись; новых запусков 0, своих запущенных процессов нет. Автоматический повтор после run-bx6wmb49 не выполнялся по TASK.md и прямому указанию ревью о назначении через арбитра. Compile/test rework остаются BLOCKED; прежний PASS исходной реализации не распространяется на rework. Изменены только документы передачи и PLAN.md.
+
+## Назначенный арбитром ограниченный host-прогон
+
+Проверен production HEAD `f7c41fa5cff64beb904c9ff62bb07e3b865005e6` (включает HTTP/queue rework 7318af9); код/тесты в этом ходе не менялись. Повтор разрешён прямым поручением арбитра в диалоге, а не автоматическим retry. docs/TESTING.md прочитан из основного checkout.
+
+Точная команда:
+
+```bash
+JAVA_HOME=/home/divarion_d/.local/share/jdk-17 ANDROID_HOME=/home/divarion_d/Android/Sdk ANDROID_USER_HOME="$PWD/.gradle/android-user-home" GRADLE_USER_HOME="$PWD/.gradle/user-home" JAVA_TOOL_OPTIONS="-Duser.home=$PWD/.gradle/java-home" tools/run-scoped-check.sh --kind host --deadline 720 --filter 'BackgroundStatusUiTest + PlaylistRefreshTest.offlineWaitDoesNotConsumeAttemptAndReconnectHonorsManualRefresh' -- ./gradlew --no-daemon --max-workers=1 -Pkotlin.compiler.execution.strategy=in-process --console=plain :core:compileDebugKotlin :app-tv:compileDebugKotlin :core:testDebugUnitTest --tests app.iptvplayer.core.model.PlaylistRefreshTest.offlineWaitDoesNotConsumeAttemptAndReconnectHonorsManualRefresh :app-tv:testDebugUnitTest --tests app.iptvplayer.BackgroundStatusUiTest
+```
+
+Результат: PASS, exit0, 276.717s при deadline720s (ожидание общего lock ограничено runner до30s). Общий lock получен, Gradle запущен; таймаута/занятого lock в этом прогоне не было. Снимок доступных kernel lock records до запуска — `lock-before.json`, пустой список. Чужие процессы не останавливались. Один worker/fork, no-daemon, Kotlin in-process, исходные heap1g/core256m сохранены.
+
+- Kotlin core/app-tv: PASS.
+- PlaylistRefreshTest.offlineWaitDoesNotConsumeAttemptAndReconnectHonorsManualRefresh: 1/1 PASS.
+- BackgroundStatusUiTest: 6/6 PASS, включая очередь смены источника и прерывание зависших HTTP-заголовков/тела библиотечного импорта.
+- Итого JUnit: 7 выполнено, failures0/errors0/skipped0.
+- Runner cleanup: live_descendants=[], cleanup_errors=[]; своих работающих процессов нет.
+
+Evidence: `.gradle/scoped-check/run-ofoh27ee/output.log`, `result.json`, `lock-before.json` и копии обоих JUnit XML (`TEST-app.iptvplayer.core.model.PlaylistRefreshTest.xml`, `TEST-app.iptvplayer.BackgroundStatusUiTest.xml`) в том же каталоге.
+
+Прежний BLOCKED run-bx6wmb49 остаётся историей; текущая host-проверка rework подтверждена новым успешным запуском. В HUMAN.md закрыты только поручения арбитру о назначении/выполнении host-прогона. Поручение владельцу по PAT, включая добавленную до начала этого хода строку, оставлено открытым без изменения; секреты не читались и не выводились.
+
+Полный набор, APK, ADB, эмуляторы и живой прогон на устройстве не выполнялись.
