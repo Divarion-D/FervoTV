@@ -1,7 +1,6 @@
 package app.iptvplayer.core.player
 
 import android.content.Context
-import android.content.SharedPreferences
 import android.os.Handler
 import android.os.Looper
 import android.view.View
@@ -17,12 +16,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
-import kotlinx.coroutines.flow.callbackFlow
-import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -457,23 +452,13 @@ class PlayerSession(private val memory: PlayerMemory? = null, newEngine: () -> P
         }
     }
 
-    /** The session reopens the EPG source on shift changes even while its screen is absent. */
-    fun observeProgramme(key: String, epgSettings: SharedPreferences, programmes: () -> Flow<Programme?>) {
+    /** The shared session keeps collecting EPG after the screen that supplied the flow leaves. */
+    fun observeProgramme(key: String, programmes: Flow<Programme?>) {
         if (item?.live != true || item?.key != key) return
         programmeJob?.cancel()
         _programme.value = null
         programmeJob = scope.launch {
-            callbackFlow {
-                val listener = SharedPreferences.OnSharedPreferenceChangeListener { prefs, changed ->
-                    if (changed == null || changed == "epgShift") trySend(prefs.getInt("epgShift", Defaults.EPG_SHIFT))
-                }
-                epgSettings.registerOnSharedPreferenceChangeListener(listener)
-                trySend(epgSettings.getInt("epgShift", Defaults.EPG_SHIFT))
-                awaitClose { epgSettings.unregisterOnSharedPreferenceChangeListener(listener) }
-            }.distinctUntilChanged().collectLatest {
-                updateProgramme(key, null)
-                programmes().catch { emit(null) }.collect { updateProgramme(key, it) }
-            }
+            programmes.catch { emit(null) }.collect { updateProgramme(key, it) }
         }
     }
 

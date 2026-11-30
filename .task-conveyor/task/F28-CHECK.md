@@ -1,3 +1,47 @@
+# FERVOTV-28 — применение Repository patch по решению арбитра
+
+**Patch включён в production diff**, не только сохранён как кандидат. Новый TASK от 30.11.2026 разрешил последовательную правку Repository.airing/imports после завершения FERVOTV-27 a14a124. Реализация A1 передаётся на новое ревью; до clean/clean W4 не принимается. P3/TV acceptance не повышается.
+
+## Состояние и scope
+Перечитаны LESSONS.md, обновлённый TASK, git log и diff от epic/FERVOTV-22. HEAD до применения: a3e0fb609e9aa2f4d6f72f453b3c71356fea8120; основа FERVOTV-28 — 3901370ff3d9d94381b604830a45de185f2a0f7b (merge-base). FERVOTV-27 feature head a14a1249927d63e064c2ad4677ced59a48a182e1 проверен только read-only.
+
+Перед применением zero-context patch проверены старые blob-хеши всех четырёх файлов и git apply --check --unidiff-zero. После применения проверены все новые blob-хеши и точное побайтовое равенство git diff --binary --unified=0 aaaf024 -- <4 files> сохранённому F28-REPOSITORY-EPG.patch.
+
+Repository меняется только в imports и airing. Settings getter/setter, corner/radio, Model, DB, M3uParser, scope F38/F39 не менялись. Delta Repository F27 (corner size/position в getter/setter) проходит git apply --check поверх текущей EPG-правки; совместимость этих hunks подтверждена без применения или мержа F27. Radio-файлы не затронуты. Это проверка совместимости диффов, не runtime-приёмка объединённой W4.
+
+## Поведение и callers
+- Repository.airing сам выдаёт реактивный EPG: settingsPrefs listener остаётся внутри Repository, distinctUntilChanged/flatMapLatest переподписывают store.airing при epgShift, unknown выдаётся до новых данных; awaitClose снимает listener при отмене.
+- PlayerSession.observeProgramme принимает только Flow<Programme?>. Он не знает ни SharedPreferences, ни имени файла settings, ни epgShift. Поток продолжает жить в scope сессии после ухода экрана; channel change/close/release отменяют сбор. Error даёт unknown.
+- LiveScreen передаёт repo.airing(...).map { it.now }; ни storage, ни ключей там нет. Проверены все callers observeProgramme (LiveScreen и три целевых теста), imports и git diff --check.
+- Regression programmeObservationReopensSourceOnShiftChangeAfterScreenExit присутствует в production-ветке: настоящие Repository + in-memory Room + short EPG, один поток создаётся заранее, после screenScope.cancel меняется repo.settings. Проверены новая передача/stop, сохранение включённого deadline и повторное включение по новому stop. Настройки восстановлены, БД закрыта.
+- Внешний плеер и остальные таймерные методы не менялись.
+
+## Evidence без повторного Gradle — явно разрешённое исключение TASK
+Новый TASK допускает переиспользование run-m7meuvf7, если итоговый diff в четырёх файлах точно совпадает с кандидатом и после него менялись только отчёты. Оба условия доказаны в **F28-APPLIED-EVIDENCE.json**:
+- application_head: a3e0fb609e9aa2f4d6f72f453b3c71356fea8120;
+- tested_head: aaaf024bc905964ab90ce725e8693e3e43aa7690 + кандидат, теперь применённый целиком;
+- intervening_changes: только F28-CHECK.md, F28-REPOSITORY-EPG.patch, HUMAN.md;
+- patch_sha256 и applied_diff_sha256 одинаковы: 031d6c6cae2013dbc8193b9c314c4a8e547b6458d28336e58d2149e1f2002379;
+- полные before/after blob-хеши каждого файла, прежний result.json, JUnit attributes/testcases и SHA256 исходного JUnit приложены в JSON.
+
+Прежняя проверенная команда (в этом ходе НЕ запускалась):
+```sh
+bash tools/run-scoped-check.sh --kind host --deadline 720 --filter 'app.iptvplayer.core.player.PlayerSessionTest.programmeObservation*' -- bash /tmp/fervotv28-check.sh :core:compileDebugKotlin :app-tv:compileDebugKotlin :core:testDebugUnitTest --tests 'app.iptvplayer.core.player.PlayerSessionTest.programmeObservation*'
+```
+
+Прежние env/init: GRADLE_USER_HOME=$PWD/.gradle/user-home, JAVA_TOOL_OPTIONS=-Duser.home=$PWD/.gradle/java-home, JAVA_HOME=/home/divarion_d/.local/share/jdk-17, ANDROID_HOME=/home/divarion_d/Android/Sdk. Gradle --offline --no-daemon --max-workers=1 -Pkotlin.compiler.execution.strategy=in-process --console=plain -I /tmp/fervo-robolectric-offline.init.gradle. Heap Gradle1g/core256m и один fork не менялись; общий /tmp/fervotv-p0p3-host.lock, deadline720.
+
+Переиспользованный результат: exit **0**, elapsed **161.96s**; compile core/app-tv Kotlin PASS; JUnit **3 PASS/0 skip**, failures0, errors0, 5.884s. Оригиналы: .gradle/scoped-check/run-m7meuvf7/result.json и output.log; core/build/test-results/testDebugUnitTest/TEST-app.iptvplayer.core.player.PlayerSessionTest.xml. Cleanup того прогона: live_descendants=[], cleanup_errors=[]. В текущем ходе новых Gradle/JUnit не запускалось (0 новых тестов); новых фоновых процессов нет.
+
+## HUMAN и остатки
+Scope-запрос решён явной передачей владения в новом TASK. HUMAN.md уже был удалён в рабочем дереве арбитром до начала хода. Это baseline-удаление сохранено. В коммит включается только снятие собственного решённого A1 scope-пункта из версии файла в Git; остальная строка контекста сохраняется, W3/P3 не объявляются принятыми. Независимые старые запросы не чистились. Общий roadmap оставлен финализатору.
+
+Пропущены по TASK: ExternalPlayerTest, неизменённые таймерные методы, UI W3/API25, полный suite, release gate, ADB/TV, FFmpeg и повторная сверка GitHub Projects. PLR-028 имеет host-evidence для заявленного поведения, phone/physical TV не проверялись; до нового clean/clean ревью A1 и W4 не считаются принятыми.
+
+---
+
+История предыдущего раунда сохранена без изменений:
+
 # FERVOTV-28 — архитектурный A1: граница владения Repository
 
 **BLOCKED по контракту волны, A1 не снят. Production-код текущей ветки не менялся в этом ходе.** Подготовлен и проверен конкретный patch для владельца Repository/арбитра; он сохранён в F28-REPOSITORY-EPG.patch и НЕ применён в итоговом HEAD. Существующее рабочее поведение таймера и shift updates предыдущего раунда сохранено, но PlayerSession пока знает формат настроек.

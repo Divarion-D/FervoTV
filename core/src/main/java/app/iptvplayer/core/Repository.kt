@@ -1,6 +1,7 @@
 package app.iptvplayer.core
 
 import android.content.Context
+import android.content.SharedPreferences
 import android.net.Uri
 import app.iptvplayer.core.backup.Backup
 import app.iptvplayer.core.backup.readBackup
@@ -79,6 +80,10 @@ import app.iptvplayer.core.search.ranked
 import app.iptvplayer.core.player.PlayerMemory
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
@@ -492,7 +497,18 @@ class Repository(private val ctx: Context, private val db: AppDb = AppDb.get(ctx
     suspend fun findProgrammes(f: ChannelFilter, text: String, from: Long): List<ProgrammeHit> =
         store.findProgrammes(f, settings.epgShift, text, from, Defaults.GUIDE_SEARCH_LIMIT)
 
-    fun airing(s: Source, key: String): Flow<Airing> = store.airing(s.cacheKey(), key, settings.epgShift)
+    /** Includes settings changes while the player outlives its screen. */
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    fun airing(s: Source, key: String): Flow<Airing> = callbackFlow {
+        val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, changed ->
+            if (changed == null || changed == "epgShift") trySend(settings.epgShift)
+        }
+        settingsPrefs.registerOnSharedPreferenceChangeListener(listener)
+        trySend(settings.epgShift)
+        awaitClose { settingsPrefs.unregisterOnSharedPreferenceChangeListener(listener) }
+    }.distinctUntilChanged().flatMapLatest { shift ->
+        store.airing(s.cacheKey(), key, shift).onStart { emit(Airing(null, null, null)) }
+    }
 
     suspend fun schedule(s: Source, key: String, from: Long, to: Long): List<Programme> =
         store.schedule(s.cacheKey(), key, settings.epgShift, from, to)

@@ -332,9 +332,7 @@ fun LiveScreen(
     val currentPlayback by player.currentItem.collectAsState()
     LaunchedEffect(source, currentPlayback?.key, currentPlayback?.live) {
         val playing = currentPlayback?.takeIf { it.live } ?: return@LaunchedEffect
-        player.observeProgramme(playing.key, ctx.applicationContext.getSharedPreferences("settings", android.content.Context.MODE_PRIVATE)) {
-            repo.airing(source, playing.key).map { it.now }
-        }
+        player.observeProgramme(playing.key, repo.airing(source, playing.key).map { it.now })
     }
 
     LaunchedEffect(toast) {
