@@ -1,3 +1,27 @@
+# FERVOTV-25: доработка AI-ревью
+
+База ветки: epic/FERVOTV-22, 7442026f1e0ea1579552b4ec912743668a2e2174. До доработки HEAD 69dff5c5c2b683337fc06cdd7a4ff52675d6861d, рабочее дерево чистое. TASK/REWORK, git log и diff ветки от базы прочитаны.
+
+A0 исправлен в коде: SettingsFile.kt записывает и читает playerDisplayMode/playerDisplayPauseMs/playerStereo, отсутствующие поля используют defaults, пауза при импорте ограничена 0–2000 мс. Формат архива совместим: поля необязательные, FORMAT_VERSION не менялся. Явный запрос пользователя устранить A0 распространяет доработку на SettingsFile.kt; остальные production-файлы в этом ходе не менялись.
+
+В разрешённый SettingsPersistenceTest добавлен метод displayAndAudioOutputBackupRestoresSettingsAndReadsLegacyDefaults: реальные writeBackup/readBackup, восстановление в Repository и его повторное создание, старый архив без новых полей, отрицательная/слишком большая пауза. Существующие readSettings/settingsJson и callers writeBackup/readBackup просмотрены, исправление в общей точке сериализации.
+
+P2 обычного ревью уже снят архитектурным ревью и не требует изменения: PlayerSession.setVideoEnabled(true) повторно вызывает engine.setVideoView(view), который вызывает attachDisplay; это проверено чтением текущего пути, НЕ runtime PASS.
+
+Проверки BLOCKED на HEAD 69dff5c5c2b683337fc06cdd7a4ff52675d6861d + diff A0:
+- Readiness flock -n и flock -w55: exit1, Gradle не запускался. Затем preflight flock -w300 /tmp/fervotv-p0p3-host.lock true: exit0,157.926с; evidence .gradle/scoped-check/f25-rework/preflight.json. Это не резервирование слота.
+- Единственный новый bounded runner: deadline720, filter SettingsPersistenceTest.displayAndAudioOutput*,PlayerSessionTest.reconfigureKeeps*. Команда:
+```
+tools/run-scoped-check.sh --kind host --deadline 720 --filter 'SettingsPersistenceTest.displayAndAudioOutput*,PlayerSessionTest.reconfigureKeeps*' -- /tmp/fervotv25-check.sh :core:testDebugUnitTest --tests app.iptvplayer.core.SettingsPersistenceTest.displayAndAudioOutputDefaultsAndPersistence --tests app.iptvplayer.core.SettingsPersistenceTest.displayAndAudioOutputBackupRestoresSettingsAndReadsLegacyDefaults --tests app.iptvplayer.core.player.PlayerSessionTest.reconfigureKeepsVodPositionPauseAndSessionControls --tests app.iptvplayer.core.player.PlayerSessionTest.reconfigureKeepsPlayingAndBothOffsetsForOutputPolicy :app-tv:compileDebugKotlin
+```
+- Exit124/30.101с: другой процесс захватил host-lock после preflight, Gradle не запущен. Фактическое количество тестов0, JUnit/skip отсутствуют; компиляция НЕ ПОДТВЕРЖДЕНА. Evidence .gradle/scoped-check/run-8a693o7e/{output.log,result.json}, output.log пуст.
+- Cleanup live_descendants=[],cleanup_errors=[]. Preflight и runner завершены, фоновой нагрузки/серверов/ffmpeg/instrumentation нет. После timeout никаких повторов/следующих тестов не было; выделение слота и непроверенные фильтры перечислены в HUMAN.md.
+- DisplayPolicyTest и UI-метод не запускались после timeout. Полный suite, ADB/device/physical TV не запускались по scope. Tunneling остаётся явно выключенным и не объявлен реализованным.
+
+Передача: commit/push в feature/FERVOTV-25 → In Review, не тестирование. История предыдущих задач и первой реализации сохранена ниже.
+
+---
+
 # FERVOTV-25
 
 База: 7442026f1e0ea1579552b4ec912743668a2e2174, feature/FERVOTV-25.
