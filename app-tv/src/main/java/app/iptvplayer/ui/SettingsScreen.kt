@@ -174,6 +174,7 @@ fun SettingsScreen(
     var startDialog by remember { mutableStateOf(false) }
     var homeMoving by remember { mutableStateOf<HomeRow?>(null) }
     var groupName by rememberSaveable { mutableStateOf<String?>(null) }
+    var lastGroupName by rememberSaveable { mutableStateOf(SettingsGroup.PLAYLIST.name) }
     val group = groupName?.let(SettingsGroup::valueOf)
     var helpDialog by remember { mutableStateOf(false) }
     var epgSaving by remember { mutableStateOf(false) }
@@ -197,7 +198,7 @@ fun SettingsScreen(
     }
 
     if (group == null) {
-        SettingsGroupList(onOpen = { lastRow = "help"; groupName = it.name }, onClose = onClose)
+        SettingsGroupList(SettingsGroup.valueOf(lastGroupName), onOpen = { lastRow = "help"; lastGroupName = it.name; groupName = it.name }, onClose = onClose)
         return
     }
 
@@ -651,7 +652,7 @@ fun SettingsScreen(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun SettingsGroupList(onOpen: (SettingsGroup) -> Unit, onClose: () -> Unit) {
+private fun SettingsGroupList(focused: SettingsGroup, onOpen: (SettingsGroup) -> Unit, onClose: () -> Unit) {
     Column(Modifier.fillMaxSize().safeDrawingPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
         TopAppBar(
             title = { Text(stringResource(R.string.section_settings)) },
@@ -667,6 +668,7 @@ private fun SettingsGroupList(onOpen: (SettingsGroup) -> Unit, onClose: () -> Un
                     group.icon,
                     stringResource(group.title),
                     null,
+                    modifier = if (group == focused) Modifier.initialFocus() else Modifier,
                     onClick = { onOpen(group) },
                 )
             }

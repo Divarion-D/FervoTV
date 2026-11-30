@@ -1,8 +1,200 @@
 # P0–P3: реализация, evidence и открытый остаток
 
+**Актуально на 30.11.2026:** все шесть функциональных остатков P0 приняты на телефоне/forced-TV.
+Кадровый критерий SRC-006 принят для non-debuggable профиля; ранние debug-FAIL сохранены.
+Функциональный P0 scope закрыт; полная CI/release-проверка и физический TV этим прогоном не заявляются.
+[Итог, исправления и новые проверки](#закрытие-функциональных-остатков-p0-на-телефоне).
+
 Сверка FERVOTV-7, 29.11.2026. База: main и исходный HEAD задачи
 `cc03288b08f6ebfb874885d97583e6187bd2f824`. Только чтение кода/старых worktree и правка документации.
 Roadmap содержит 128 уникальных функций: P0 — 28, P1 — 39, P2 — 33, P3 — 28.
+
+Уточнение P0 от 30.11.2026 после проверки `main` на `bb37d06`: шесть открытых на начало проверки
+пунктов и границы фаз перечислены в [roadmap](spec/90-roadmap.md).
+Панель PLR-007 реализована; архивная часть LIVE-004 принимается в P4.
+UI-003 согласован с компактной горизонтальной раскладкой. Исправление META-003
+разделяет срок блокировки URL и сервера; результат его проверки указан в карточке.
+Это дополнение к историческому срезу, а не повторная приёмка всех 128 функций.
+
+## Первичная проверка жёлтых пунктов P0 — 30.11.2026
+
+Проверено рабочее дерево с HEAD `bb37d067182f64e7a102d0f68b0b0ec05e672852`,
+включая незакоммиченное исправление META-003. Новых изменений production/test-кода
+в этом прогоне нет. Состав и SHA-256 232 исходных/сборочных файлов сохранены в
+`.gradle/p0-yellow-check/sources.json`; до и после сборки/прогонов проверена неизменность.
+Итог, SHA-256 двух тестовых APK и результаты уборки — в `summary.json` того же каталога.
+
+**Результат:** 6 core + 13 host UI + 3 phone touch + 3 phone forced-TV = **25 PASS**,
+без FAIL и пропусков. TECNO CH6i, Android API 33; физический TV не использовался.
+Проверены только выбранные сценарии, а не полная приёмка шести требований.
+
+| ID | Подтверждено этим прогоном | Открытый остаток; статус сохраняется 🟡 |
+| --- | --- | --- |
+| SRC-005 | 5 тестов расписания; host-восстановление фокуса после обновления/перестановки/дубликатов/дальней страницы и ввод во время обновления; на телефоне в двух режимах — обновление из настроек, сохранение позиции/фокуса и прежнего списка при HTTP 503 | Отдельно проверить сохранение выбранной категории вместе с непустым поисковым запросом при обновлении. Текущие refresh-сценарии не подтверждают эту комбинацию |
+| SRC-006 | Настоящий потоковый импорт в Room: 100 000 записей, тестовая JVM 256 МБ, 9534 мс с 10 принудительными GC; измеренный рост heap между пробами 0 КБ | Это не измерение пикового RSS или UI-кадров. Предел 100 мс и плавность 50 000 каналов на целевом TV остаются непроверенными; прежний F17 small FAIL новым PASS не заменяется |
+| LIVE-002 | Host: вход в поиск только по явному действию, Back, сохранение запроса после плеера. Phone и forced-TV: ввод поиска, отфильтрованный результат, Back очищает фильтр и возвращает список/фокус | Категориальный поиск при большом числе категорий и полный маршрут на физическом TV/пульте в этом прогоне не проверялись |
+| LIVE-004 | Host: MediaPrevious между двумя открытыми каналами. Phone forced-TV: экранный маршрут первого канала, кнопки следующего/предыдущего в панели плеера | Полная матрица аппаратных CH±/PageUp/PageDown/медиаклавиш, кольцевые границы, переключение во время запуска потока и при открытой панели этим набором не приняты. Архив остаётся P4 |
+| UI-005 | Host: первый канал, возврат из плеера/расписания, фокус при обновлении. Phone forced-TV: начальный фокус без прямого RequestFocus, переход на соседний канал, возврат из поиска | Все подстраницы настроек, диалоги, возврат из бокового меню и физический TV этим набором не покрыты |
+| UI-006 | Host: длинное нажатие открывает меню; phone: реальные касания разделов, поиска и обновления | Не проверялись все жесты плеера/свайпы от края, весь landscape-маршрут и геометрия зон касания не менее 48 dp |
+
+### Evidence и воспроизведение
+
+Все команды и вывод сохранены в `.gradle/scoped-check/<run>/`; во всех девяти
+прогонах exit 0, `live_descendants=[]`, `cleanup_errors=[]`.
+
+| Прогон | Run | Результат |
+| --- | --- | --- |
+| `PlaylistRefreshTest` + `PlaylistStoreTest.hundredThousandChannelsWithoutMemoryGrowth` | `run-e4ava6y2` | 6 PASS, 81.167 с |
+| 13 выбранных методов `LiveNavigationTest` — поиск/фокус/refresh/long press/MediaPrevious/расписание | `run-8q9kr_zi` | 13 PASS, 59.930 с |
+| `assembleUiTest` + `assembleUiTestAndroidTest` | `run-7xezqvfx` | оба APK собраны, 183.671 с |
+| `LiveRefreshUiTest#screenRefreshKeepsScrollFocusAndCachedListOnFailure`, phone / forced-TV | `run-d8svose_` / `run-btexm__z` | 1 PASS в каждом режиме, 24.115 / 26.154 с |
+| `NavigationUiTest#searchBackRestoresTheLiveList`, phone / forced-TV | `run-3_4r3xgz` / `run-rp81ovol` | 1 PASS в каждом режиме, 12.761 / 13.417 с |
+| `NavigationUiTest#navigatesWithTheDeviceInputMode`, phone / forced-TV | `run-5rxnz_j6` / `run-f76cqi3x` | 1 PASS в каждом режиме, 11.011 / 12.915 с |
+
+JUnit host-прогонов скопирован в `.gradle/p0-yellow-check/core/` и `app-tv/`.
+Полные фильтры и лимиты находятся в `result.json`. Host/сборка выполнялись через
+scoped runner, один worker/in-process, без повышения heap; device — один метод,
+deadline 300 с, явный serial и отдельный lock. Установлены только `.uitest` и
+`.uitest.test`; пользовательские release/debug не изменялись. Fixture использует
+синтетические данные, восстанавливает настройки и режим приложения; глобальный
+TV-режим/DPI/сеть не менялись. Перед первым прогоном разбужен незаблокированный
+дисплей. После последнего прогона под serial-lock подтверждено отсутствие обоих
+тестовых процессов. Внешний медиасервер и ADB reverse не использовались.
+
+Полный suite, release gate, повтор старого кадрового FAIL, эмулятор и аппаратная
+TV-приёмка не запускались. **Все шесть статусов остаются 🟡**, P0 не закрыта.
+
+## Закрытие функциональных остатков P0 на телефоне
+
+Владелец 30.11.2026 разрешил приёмку логики P0 на телефоне, включая программные клавиши
+в forced-TV; проблемы конкретного TV проверяются и исправляются отдельно. Это разрешение
+не отменяет кадровый предел 100 мс и не означает аппаратную приёмку телевизора.
+База — `bb37d067182f64e7a102d0f68b0b0ec05e672852` плюс локальные исправления, без коммита.
+
+**Текущий итог:** 6 из 6 прежних 🟡 приняты: SRC-005, SRC-006, LIVE-002, LIVE-004, UI-005, UI-006.
+SRC-006 принят в non-debuggable benchmark-профиле с неизменным порогом 100 мс.
+**Функциональная приёмка P0 на телефоне закрыта:** 28 требований ✅.
+Итоговый набор — **16 PASS** (15 device: 8 phone, 7 phone forced-TV; 1 host), 0 skip.
+Это не полный CI/release gate. Обычная debug-сборка в ранних замерах нарушала 100 мс;
+исправление её просадок этим PASS не заявляется. Первичный прогон выше — отдельный исторический этап;
+его 25 PASS не заменяют приведённые ниже новые результаты и FAIL.
+
+Исправлены четыре обнаруженных дефекта:
+
+- экранный Previous использовал Recall: после 3→2 повторно возвращал 3; теперь идёт 3→2→1;
+- список групп настроек не получал начального/восстановленного фокуса;
+- в компактном горизонтальном picker категорий отсутствовал поиск; используется существующий SearchField;
+- горизонтальный свайп одновременно срабатывал как tap: после открытия панели Back закрывал управление;
+  распознанный drag теперь поглощается, один Back закрывает именно панель.
+
+Исходный RED Previous — `run-xawoiisc`, GREEN — `run-cynkhxke`.
+Начальный фокус Settings RED — `run-0ebehvfo`, GREEN — `run-s9yfke4c`.
+Жесты до исправления — `run-p6n5av7f` / `run-selhmjl3`, после — в таблице ниже.
+Ошибки ожидания debounce/редактора и выбора merged semantics были ошибками тестовых маршрутов;
+они исправлены без удаления проверяемых условий. Native MediaPrevious сохраняет Recall по LIVE-018.
+Архивная часть LIVE-004 остаётся в CU-001/P4.
+
+### Итоговые device-проверки
+
+Реальный телефон TECNO CH6i / API 33. В каждом запуске ровно один тест, skip нет;
+`exit_code=0`, `live_descendants=[]`, `cleanup_errors=[]`. Пакеты только `.uitest` / `.uitest.test`;
+пользовательские debug/release и данные провайдера не изменялись. Pending-media сервер удерживает
+локальные запросы без ответа: проверка клавиш действительно выполняется во время загрузки.
+
+| Сценарий | Режим | PASS evidence |
+| --- | --- | --- |
+| категории / Back | phone | `run-mfe81lhh`, 11.614 с |
+| категории / Back | phone forced-TV | `run-b2_mrlsz`, 13.481 с |
+| refresh: категория + непустой запрос | phone | `run-q121raai`, 15.792 с |
+| refresh: категория + непустой запрос | phone forced-TV | `run-t7hw0gov`, 17.763 с |
+| настройки / возврат | phone | `run-30lgyojr`, 10.602 с |
+| настройки / редактор / возврат фокуса | phone forced-TV | `run-s9yfke4c`, 14.332 с |
+| CH± / Page / arrows / media / кольцо / загрузка | phone forced-TV | `run-sf1dgpci`, 12.274 с |
+| экранный Previous: 3→2→1 | phone forced-TV | `run-cynkhxke`, 11.258 с |
+| возврат rail→категория→тот же канал | phone forced-TV | `run-oesnuds7`, 11.323 с |
+| жесты / панели / один Back / ≥48 dp | phone portrait | `run-wxxl6n4d`, 13.603 с |
+| жесты / панели / один Back / ≥48 dp | phone landscape | `run-djmouweg`, 13.107 с |
+| picker: поиск / Back / выбор категории | phone landscape | `run-0mxvriv0`, 13.438 с |
+| refresh / scroll / cached list при HTTP 503 | phone | `run-tkptn8bj`, 18.801 с |
+| refresh / scroll / focus / HTTP 503 | phone forced-TV | `run-s3q0s_mq`, 24.67 с |
+
+Измерены границы кнопок предыдущего/следующего канала ≥48 dp в двух ориентациях.
+Полный аудит геометрии всех экранов, визуальная сверка и сценарии P1–P3 остаются в QA-UI-001;
+эти device-тесты закрывают функциональный P0 scope. Физический TV и его IR/Bluetooth-пульт не использовались.
+
+Дополнительный host regression: `SettingHelpUiTest.englishRemoteHelpClosesWithBackAndRestoresFocus`
+— **1 PASS**, 0 skip/fail/error; Player и EPG help открываются, Back закрывает диалог,
+фокус возвращается на строку справки, настройки не меняются. Evidence `run-hdttl4bw`,
+224.565 с со сборкой; JUnit `.gradle/p0-close/settings-dialog.junit.xml`. Cleanup чистый.
+
+### Кадровая приёмка SRC-006
+
+[P0ImportFrameUiTest](../app-tv/src/androidTest/java/app/iptvplayer/P0ImportFrameUiTest.kt) использует настоящий MainActivity, Window.FrameMetrics и Choreographer,
+без ComposeTestRule/test clock. Локальный сервер потоково отдаёт M3U на 100 000 каналов.
+Измеряются обновление из настроек и шесть настоящих свайпов большого списка; потеря callbacks
+и любой кадр >100 мс приводят к FAIL. Счётчики импорта и просмотра сохраняются раздельно.
+
+| Профиль / evidence | Импорт | Кадры импорта | Прокрутка | Итог |
+| --- | --- | --- | --- | --- |
+| debug, `run-en9fup4j` | 100 000, 29 881 мс | 1740, max 243.35 мс, 3 >100 мс, lost=0 | не запускалась после FAIL импорта | FAIL |
+| debug, `run-e58hmdlc` | 100 000, 30 432 мс | 1789, max 185.51 мс, 2 >100 мс, lost=0 | не запускалась после FAIL импорта | FAIL |
+| debug, `run-nfa_6m8j` | 100 000, 31 822 мс | 1868, max 158.96 мс, 1 >100 мс, lost=0 | 85 кадров после ввода свайпов, max 150.16 мс, 2 >100 мс, lost=0; перемещение списка не подтверждено | FAIL |
+| non-debuggable, `run-fkesw_p1` | 100 000, 16 642 мс | 970, max 81.046 мс, 0 >100 мс, lost=0 | 135 кадров, max 75.489 мс, 0 >100 мс, lost=0; видимые 0–5 → 16–23 | **PASS** |
+
+Первый non-debuggable прогон `run-a2izv2c1`: импорт 100 000 за 12 231 мс,
+706 кадров, max 70.998 мс, 0 >100 мс, lost=0. После ввода свайпов — 143 кадра,
+max 61.747 мс, 0 >100 мс, lost=0, но проверка перемещения списка упала: **общий FAIL**.
+Результат не принят как успешная прокрутка. Повтор с native bounds списка (`run-1t4soejr`):
+импорт 11 779 мс / max 69.326 мс; после ввода 101 кадр / max 70.607 мс, lost=0,
+но видимые наборы 0…5 не изменились — общий FAIL. Диагностический `run-fz2b11g9`
+завершился до замера (0 кадров): clearCache отсутствует на API 33; этот вызов удалён,
+используются refresh() и явно типизированные FINGER-события. Порог FPS не изменялся. Тест уточнён: native bounds scrollable-предка
+строки канала, видимые наборы строк до/после; центр всего окна и исчезновение одного
+элемента не используются как доказательство движения.
+
+Отдельная диагностика с method tracing (`run-dezb7rdt`) достигла дедлайна 300 с, exit 124;
+лимитатор остановил собственные процессы, cleanup чистый. Это не PASS и не результат обычного импорта.
+Прогоны с внешним sampling profiler также не принимаются как кадровый benchmark.
+Попытка ART `compile -m speed` (`run-pv6k3d5d`) остановилась до замера на ожидании Settings,
+0 измеренных кадров; кадровый PASS ей не присваивается. Перед навигацией теперь ожидается начальный список.
+Benchmark-сборка `run-7kid__6n` остановлена deadline 426 с на DEX (exit 124, cleanup чистый);
+компиляция и lintVital завершены. Отдельная цель packageUiTest `run-rmk7qgq1` — PASS,
+111.879 с. Manifest проверен: `.uitest`, без debug-флага; на устройстве DEBUGGABLE отсутствует,
+ART status=verify, reason=install; принудительная AOT-компиляция для этого профиля не выполнялась.
+
+Финальный прогон `run-fkesw_p1` — **PASS**, exit 0, 53.478 с со setup/cleanup:
+100 000 каналов, обе кадровые границы <100 мс, callbacks не потеряны, реальные FINGER-свайпы
+изменили видимые каналы с 0–5 на 16–23. Native bounds списка `[48,324,1032,2100]`;
+видимость читается через refresh() узлов accessibility. Основной APK между non-debuggable
+попытками не менялся: исправлены ввод и наблюдение тестового стенда. Это телефонная
+раскладка плиток по умолчанию UiFixtures, источник вдвое больше 50 000 из roadmap.
+Финальный JSON — `.gradle/p0-close/frames-nondebug-finger.json`, source/APK hashes —
+`nondebug-input-hashes.json`; runtime flags и ART verify/install перепроверены после теста.
+Готовый тестовый APK — `run-v62wpscf` (86.769 с); предшествующие сборки и FAIL остаются в логах.
+
+Кадровый критерий принят именно для non-debuggable профиля. Используется тот же app/core код,
+изолированный `.uitest`, отключена автоматическая проверка обновлений, сохранён тестовый override режима.
+BuildConfig.DEBUG=false, флаг DEBUGGABLE отсутствует в manifest и на устройстве; принудительного
+ART compile для принятого результата нет. Профиль подготовлен локальным init-script без изменения Gradle
+проекта. Причина debug-просадок отдельно не доказана; комментарий об ART verifier в LiveScreen — гипотеза,
+а не результат профилирования. Прежние debug-FAIL не переименованы в PASS.
+
+Полный release gate, Android 5.0, слабый TV/приставка с 2 ГБ, аппаратные декодеры/выходы
+и физический пульт не проверены. TV-специфические дефекты исправляются отдельно по решению владельца.
+
+Локальные артефакты: `.gradle/scoped-check/run-*/{result.json,output.log}`,
+`.gradle/p0-close/accepted-device-results.json`, `gesture-build-hashes.json`,
+`frames-original-failure.json`, `frames-diagnostic.json`, `frames-cold-full.json`.
+Сборка окончательных debug APK — `run-r8izcm_4`, PASS, 250.128 с; перед параллельной
+сборкой benchmark-профиля они сохранены в `.gradle/p0-close/debug-apks/`.
+После всех проверок исходники main и SHA APK повторно сверены с манифестами сборок;
+собственных test/Gradle/server-процессов не осталось. В build output и на телефоне восстановлен
+обычный debug-профиль только `.uitest`, без запуска Activity; пользовательский `.debug`/release
+не заменялся. Benchmark APK и последний test APK сохранены отдельно в `nondebug-apks/`.
+Доказательство cleanup — `.gradle/p0-close/final-device-cleanup.json`.
+Runner для device неизменён по ограничениям/cleanup; его локальная копия заменяет только пути к этим APK.
+Команды: `tools/run-scoped-check.sh --kind device --deadline 300 --filter app.iptvplayer.Class#method --mode phone|phone-forced-tv`
+с явным ANDROID_SERIAL; сборка — отдельная ограниченная операция по `docs/TESTING.md`.
 
 ## Как читать evidence
 
@@ -32,26 +224,26 @@ ID в колонке «Задача остатка» — существующа�
 | SRC-002 ✅ | [M3U из локального файла](spec/10-sources.md): SAF-файл, сохранение URI, обработка потери доступа | [Repository.kt](../core/src/main/java/app/iptvplayer/core/Repository.kt); [PlaylistStoreTest.kt](../core/src/test/java/app/iptvplayer/core/db/PlaylistStoreTest.kt) | Нет открытого остатка по текущей карточке; историческая phone-проверка в спецификации | — (согласованный объём закрыт) |
 | SRC-003 ✅ | [Xtream Codes: прямой эфир](spec/10-sources.md): Xtream live, категории, auth errors | [Xtream.kt](../core/src/main/java/app/iptvplayer/core/source/xtream/Xtream.kt); [XtreamTest.kt](../core/src/test/java/app/iptvplayer/core/source/xtream/XtreamTest.kt) | Нет открытого остатка по текущей карточке | — (согласованный объём закрыт) |
 | SRC-004 ✅ | [Сохранённый список и работа без сети](spec/10-sources.md): Кэш/БД и перенос TSV без затирания при ошибке | [PlaylistCache.kt](../core/src/main/java/app/iptvplayer/core/source/PlaylistCache.kt); [PlaylistCacheTest.kt](../core/src/test/java/app/iptvplayer/core/source/PlaylistCacheTest.kt) | Нет открытого остатка по текущей карточке | — (согласованный объём закрыт) |
-| SRC-005 🟡 | [Автообновление источника](spec/10-sources.md): Расписание, ручное обновление, сохранение фокуса | [Repository.kt](../core/src/main/java/app/iptvplayer/core/Repository.kt); [LiveNavigationTest.kt](../app-tv/src/testDebug/java/app/iptvplayer/LiveNavigationTest.kt) | Device refresh/focus; расписание каждого источника — SET-010/P4 | SRC-005 — только указанный остаток |
-| SRC-006 🟡 | [Потоковый импорт больших источников](spec/10-sources.md): Потоковый parser и batch import в Room | [PlaylistStore.kt](../core/src/main/java/app/iptvplayer/core/db/PlaylistStore.kt); [M3uStreamTest.kt](../core/src/test/java/app/iptvplayer/core/source/m3u/M3uStreamTest.kt) | Release frame-time/плавность physical TV; phone-импорт не закрывает 100 мс | SRC-006 — только указанный остаток |
+| SRC-005 ✅ | [Автообновление источника](spec/10-sources.md): Расписание, ручное обновление, сохранение фокуса | [Repository.kt](../core/src/main/java/app/iptvplayer/core/Repository.kt); [LiveNavigationTest.kt](../app-tv/src/testDebug/java/app/iptvplayer/LiveNavigationTest.kt) | Функциональная P0-приёмка на телефоне/forced-TV — PASS; физический TV отдельно | — (согласованный P0 scope закрыт) |
+| SRC-006 ✅ | [Потоковый импорт больших источников](spec/10-sources.md): Потоковый parser и batch import в Room | [PlaylistStore.kt](../core/src/main/java/app/iptvplayer/core/db/PlaylistStore.kt); [M3uStreamTest.kt](../core/src/test/java/app/iptvplayer/core/source/m3u/M3uStreamTest.kt) | JVM 256 МБ + phone non-debuggable 100 000 и кадровый критерий — PASS; debug-FAIL сохранены, physical TV отдельно | — (принятый P0 scope закрыт) |
 | SRC-007 ✅ | [Первый запуск и ошибки загрузки](spec/10-sources.md): Setup и понятные ошибки | [SetupScreen.kt](../app-tv/src/main/java/app/iptvplayer/ui/SetupScreen.kt); [XtreamTest.kt](../core/src/test/java/app/iptvplayer/core/source/xtream/XtreamTest.kt) | Нет открытого остатка по текущей карточке | — (согласованный объём закрыт) |
 | LIVE-001 ✅ | [Категории со счётчиками](spec/11-live-tv.md): Категории и счётчики из БД | [PlaylistStore.kt](../core/src/main/java/app/iptvplayer/core/db/PlaylistStore.kt); [UserStoreTest.kt](../core/src/test/java/app/iptvplayer/core/db/UserStoreTest.kt) | Нет открытого остатка по текущей карточке | — (согласованный объём закрыт) |
-| LIVE-002 🟡 | [Поиск по каналам раздела](spec/11-live-tv.md): Поиск каналов/категорий и возврат в поле | [LiveScreen.kt](../app-tv/src/main/java/app/iptvplayer/ui/LiveScreen.kt); [LiveNavigationTest.kt](../app-tv/src/testDebug/java/app/iptvplayer/LiveNavigationTest.kt) | Physical TV и полный пультовый маршрут | LIVE-002 — только указанный остаток |
+| LIVE-002 ✅ | [Поиск по каналам раздела](spec/11-live-tv.md): Поиск каналов/категорий и возврат в поле | [LiveScreen.kt](../app-tv/src/main/java/app/iptvplayer/ui/LiveScreen.kt); [LiveNavigationTest.kt](../app-tv/src/testDebug/java/app/iptvplayer/LiveNavigationTest.kt) | Функциональная P0-приёмка на телефоне/forced-TV — PASS; физический TV отдельно | — (согласованный P0 scope закрыт) |
 | LIVE-003 ✅ | [Каналы плитками](spec/11-live-tv.md): Сетка каналов и логотипы | [LiveParts.kt](../app-tv/src/main/java/app/iptvplayer/ui/LiveParts.kt); [LiveNavigationTest.kt](../app-tv/src/testDebug/java/app/iptvplayer/LiveNavigationTest.kt) | Нет открытого остатка по текущей карточке | — (согласованный объём закрыт) |
-| LIVE-004 🟡 | [Переключение каналов](spec/11-live-tv.md): Кольцевой zap, swipe, transport-панель | [PlayerScreen.kt](../app-tv/src/main/java/app/iptvplayer/ui/PlayerScreen.kt); [KeyActionTest.kt](../core/src/test/java/app/iptvplayer/core/input/KeyActionTest.kt) | Аппаратные медиаклавиши; архив CU-001/P4 | LIVE-004 — только указанный остаток |
+| LIVE-004 ✅ | [Переключение каналов](spec/11-live-tv.md): Кольцевой zap, swipe, transport-панель | [PlayerScreen.kt](../app-tv/src/main/java/app/iptvplayer/ui/PlayerScreen.kt); [KeyActionTest.kt](../core/src/test/java/app/iptvplayer/core/input/KeyActionTest.kt) | Функциональная P0-приёмка на телефоне/forced-TV — PASS; физический TV отдельно | — (согласованный P0 scope закрыт) |
 | PLR-001 ✅ | [Базовое воспроизведение](spec/15-player.md): Media3 HLS/TS/MP4/MKV/DASH и stall timeout | [ExoEngine.kt](../core/src/main/java/app/iptvplayer/core/player/ExoEngine.kt); [PlayerSessionTest.kt](../core/src/test/java/app/iptvplayer/core/player/PlayerSessionTest.kt) | Нет открытого остатка базового видео; DTS-звук отдельно PLR-012 | — (согласованный объём закрыт) |
 | PLR-002 ✅ | [Жизненный цикл](spec/15-player.md): Lifecycle, PiP/rotation/background policy | [MainActivity.kt](../app-tv/src/main/java/app/iptvplayer/MainActivity.kt); [PlayerSessionTest.kt](../core/src/test/java/app/iptvplayer/core/player/PlayerSessionTest.kt) | Нет открытого остатка принятого phone-сценария; TV не переносится из phone | — (согласованный объём закрыт) |
 | PLR-003 ✅ | [Инфо-плашка](spec/15-player.md): Инфо-плашка канала/потока | [PlayerScreen.kt](../app-tv/src/main/java/app/iptvplayer/ui/PlayerScreen.kt); [PlayerSessionTest.kt](../core/src/test/java/app/iptvplayer/core/player/PlayerSessionTest.kt) | Нет открытого остатка текущей карточки; полнота EPG — EPG-006 | — (согласованный объём закрыт) |
 | PLR-004 ✅ | [Интерфейс движка воспроизведения](spec/15-player.md): PlaybackEngine/PlayerSession и ленивый engine | [Playback.kt](../core/src/main/java/app/iptvplayer/core/player/Playback.kt); [PlayerSessionTest.kt](../core/src/test/java/app/iptvplayer/core/player/PlayerSessionTest.kt) | Нет открытого остатка контракта | — (согласованный объём закрыт) |
 | META-001 ✅ | [Автоподбор логотипов](spec/20-metadata.md): Индекс, нормализация и подбор логотипов | [LogoIndex.kt](../core/src/main/java/app/iptvplayer/core/logos/LogoIndex.kt); [LogoIndexTest.kt](../core/src/test/java/app/iptvplayer/core/logos/LogoIndexTest.kt) | Нет открытого остатка по текущей карточке | — (согласованный объём закрыт) |
 | META-002 ✅ | [Подложка логотипа](spec/20-metadata.md): Подложка логотипа | [Backdrop.kt](../core/src/main/java/app/iptvplayer/core/logos/Backdrop.kt); [BackdropTest.kt](../core/src/test/java/app/iptvplayer/core/logos/BackdropTest.kt) | Нет открытого остатка по текущей карточке | — (согласованный объём закрыт) |
-| META-003 ✅ | [Битые логотипы](spec/20-metadata.md): Fallback битого/пустого логотипа | [ChannelLogo.kt](../app-tv/src/main/java/app/iptvplayer/ui/ChannelLogo.kt); [LogoIndexTest.kt](../core/src/test/java/app/iptvplayer/core/logos/LogoIndexTest.kt) | Нет открытого остатка по текущей карточке | — (согласованный объём закрыт) |
+| META-003 ✅ | [Битые логотипы](spec/20-metadata.md): URL блокируется на 7 дней, сервер — только до конца запуска; старые host-блокировки удаляются | [ChannelLogo.kt](../app-tv/src/main/java/app/iptvplayer/ui/ChannelLogo.kt); [BrokenLogoCacheTest.kt](../app-tv/src/testDebug/java/app/iptvplayer/BrokenLogoCacheTest.kt) | Результат точечной проверки исправления — в карточке META-003 | — (новая device-приёмка не заявляется) |
 | UI-001 ✅ | [Единый слой команд ввода](spec/30-ui-navigation.md): Общий Action/remote/touch input | [Action.kt](../core/src/main/java/app/iptvplayer/core/input/Action.kt); [KeyActionTest.kt](../core/src/test/java/app/iptvplayer/core/input/KeyActionTest.kt) | Нет открытого остатка контракта | — (согласованный объём закрыт) |
 | UI-002 ✅ | [Видимый фокус](spec/30-ui-navigation.md): State fill и видимый focus | [Components.kt](../app-tv/src/main/java/app/iptvplayer/ui/Components.kt); [LiveNavigationTest.kt](../app-tv/src/testDebug/java/app/iptvplayer/LiveNavigationTest.kt) | Нет открытого остатка текущей карточки; полный дизайн — QA-UI-001 | — (согласованный объём закрыт) |
 | UI-003 ✅ | [Раскладка по ширине экрана](spec/30-ui-navigation.md): Раскладка по ширине | [Sections.kt](../app-tv/src/main/java/app/iptvplayer/ui/Sections.kt); [VodControlsTest.kt](../app-tv/src/testDebug/java/app/iptvplayer/VodControlsTest.kt) | Нет открытого остатка принятого phone-сценария | — (согласованный объём закрыт) |
 | UI-004 ✅ | [Текстовые поля без случайной клавиатуры](spec/30-ui-navigation.md): Редактирование поля только по явному действию | [Components.kt](../app-tv/src/main/java/app/iptvplayer/ui/Components.kt); [LiveNavigationTest.kt](../app-tv/src/testDebug/java/app/iptvplayer/LiveNavigationTest.kt) | Нет открытого остатка текущей карточки | — (согласованный объём закрыт) |
-| UI-005 🟡 | [Начальный фокус и возврат фокуса](spec/30-ui-navigation.md): Начальный/возвращаемый focus и refresh restore | [LiveScreen.kt](../app-tv/src/main/java/app/iptvplayer/ui/LiveScreen.kt); [LiveNavigationTest.kt](../app-tv/src/testDebug/java/app/iptvplayer/LiveNavigationTest.kt) | Physical TV, все маршруты и диалоги | UI-005 — только указанный остаток |
-| UI-006 🟡 | [Сенсорное управление](spec/30-ui-navigation.md): Tap/swipe/long press и touch targets | [LiveParts.kt](../app-tv/src/main/java/app/iptvplayer/ui/LiveParts.kt); [LiveNavigationTest.kt](../app-tv/src/testDebug/java/app/iptvplayer/LiveNavigationTest.kt) | Полная device gesture-матрица QA-UI-001; меню уже реализовано | UI-006 — только указанный остаток |
+| UI-005 ✅ | [Начальный фокус и возврат фокуса](spec/30-ui-navigation.md): Начальный/возвращаемый focus и refresh restore | [LiveScreen.kt](../app-tv/src/main/java/app/iptvplayer/ui/LiveScreen.kt); [LiveNavigationTest.kt](../app-tv/src/testDebug/java/app/iptvplayer/LiveNavigationTest.kt) | Функциональная P0-приёмка на телефоне/forced-TV — PASS; физический TV отдельно | — (согласованный P0 scope закрыт) |
+| UI-006 ✅ | [Сенсорное управление](spec/30-ui-navigation.md): Tap/swipe/long press и touch targets | [LiveParts.kt](../app-tv/src/main/java/app/iptvplayer/ui/LiveParts.kt); [LiveNavigationTest.kt](../app-tv/src/testDebug/java/app/iptvplayer/LiveNavigationTest.kt) | Функциональная P0-приёмка на телефоне/forced-TV — PASS; физический TV отдельно | — (согласованный P0 scope закрыт) |
 | SET-001 ✅ | [Экран «Настройки»](spec/31-settings.md): Settings persistence и source/refresh/logo UI | [SettingsScreen.kt](../app-tv/src/main/java/app/iptvplayer/ui/SettingsScreen.kt); [SettingsPersistenceTest.kt](../core/src/test/java/app/iptvplayer/core/SettingsPersistenceTest.kt) | Нет открытого остатка текущей карточки | — (согласованный объём закрыт) |
 | SET-002 ✅ | [Значения по умолчанию в одном месте](spec/31-settings.md): Единый Defaults ядра | [Defaults.kt](../core/src/main/java/app/iptvplayer/core/Defaults.kt); [MiscTest.kt](../core/src/test/java/app/iptvplayer/core/MiscTest.kt) | Нет открытого остатка текущей карточки | — (согласованный объём закрыт) |
 | SET-003 ✅ | [О приложении](spec/31-settings.md): Версия пакета/ссылка/лицензии без QR | [SettingsScreen.kt](../app-tv/src/main/java/app/iptvplayer/ui/SettingsScreen.kt); [PlayerSettingsUiTest.kt](../app-tv/src/testDebug/java/app/iptvplayer/PlayerSettingsUiTest.kt) | Нет открытого остатка согласованных критериев | — (согласованный объём закрыт) |

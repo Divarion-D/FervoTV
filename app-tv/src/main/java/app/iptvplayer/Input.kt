@@ -94,16 +94,22 @@ fun Modifier.touchActions(onAction: (Action) -> Unit): Modifier = this
     }
     .pointerInput(Unit) {
         // From where the finger went down (a drag detector reports where it passed the slop, too late for a fast swipe);
-        // nothing is consumed, so taps and vertical swipes work as before.
+        // Consume a recognised horizontal drag so it cannot also toggle the controls as a tap.
         awaitEachGesture {
             val down = awaitFirstDown(requireUnconsumed = false)
             val edge = size.width / 5
             val x0 = down.position.x
             if (x0 >= edge && x0 <= size.width - edge) return@awaitEachGesture
             var end = down.position
+            var horizontal = false
+            val threshold = Defaults.SWIPE_THRESHOLD_DP.dp.toPx()
             while (true) {
                 val change = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
                 end = change.position
+                val dx = end.x - x0
+                if (abs(dx) > threshold && abs(dx) > abs(end.y - down.position.y) &&
+                    (dx > 0 && x0 < edge || dx < 0 && x0 > size.width - edge)) horizontal = true
+                if (horizontal) change.consume()
                 if (!change.pressed) break
             }
             val dx = end.x - x0

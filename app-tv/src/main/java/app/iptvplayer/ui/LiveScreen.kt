@@ -136,7 +136,7 @@ import kotlin.coroutines.cancellation.CancellationException
 private enum class Area { Rail, Top, Categories, List, Schedule, Grid }
 
 /** An open sheet: title, the channel it is about (logo in the header), its groups of lines. */
-private class SheetSpec(val title: String, val channel: ChannelItem?, val groups: List<SheetGroup>)
+private class SheetSpec(val title: String, val channel: ChannelItem?, val groups: List<SheetGroup>, val categories: Boolean = false)
 
 private class ReorderSpec(
     val title: String,
@@ -962,6 +962,7 @@ fun LiveScreen(
                     managementCategory = null
                     management = true
                 })) else emptyList(),
+            categories = true,
         )
     }
 
@@ -1530,7 +1531,19 @@ fun LiveScreen(
             }
         }
         sheet?.let { s ->
-            ActionSheet(s.title, s.channel?.channel, s.groups, wide) {
+            val searchable = s.categories && searchGroups
+            val sheetGroups = if (searchable) s.groups.mapIndexed { i, (title, lines) ->
+                title to if (i == 0) lines.filter { matchesWords(it.label, groupQuery) } else lines
+            } else s.groups
+            ActionSheet(s.title, s.channel?.channel, sheetGroups, wide, header = if (searchable) {
+                {
+                    BackHandler(groupQuery.isNotEmpty()) {
+                        groupQuery = ""
+                        runCatching { groupSearchFocus.requestFocus() }
+                    }
+                    SearchField(groupQuery, { groupQuery = it }, stringResource(R.string.search_categories), groupSearchFocus, Modifier.fillMaxWidth(), height = 48.dp)
+                }
+            } else null) {
                 sheet = null
                 restoreFocus()
             }

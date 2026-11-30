@@ -43,6 +43,11 @@
 
 ## TV-интерфейс на телефоне
 
+Для функциональных остатков P0 владелец 30.11.2026 разрешил приёмку на телефоне
+с сенсорным вводом и программными клавишами в forced-TV. Результат может закрывать
+проверенный контракт приложения; проверки конкретного TV фиксируются отдельно.
+Это не заменяет измерение заявленных кадров/памяти и не означает аппаратную TV-приёмку.
+
 Планируется override только в debug/uiTest через общую `Context.isTv()`. По умолчанию — auto;
 для переключения допустим контролируемый перезапуск Activity/процесса, учитывающий `remember`.
 Release игнорирует override. Это меняет режим приложения, а не тип Android-устройства.
@@ -51,3 +56,34 @@ Release игнорирует override. Это меняет режим прило
 physical TV. Телефон с TV UI позволяет проверить D-pad/focus/Back и раскладки. Он не
 подтверждает HDMI/ARC/passthrough, TV-декодеры/HDR, смену display mode, OEM PiP,
 ресурсные критерии приставки и аппаратный IR/Bluetooth-пульт.
+
+## Кадровый критерий импорта P0
+
+`P0ImportFrameUiTest#import100kKeepsRealActivityFramesBelow100ms` запускается отдельно на API ≥24
+через device runner (300 с): настоящий MainActivity, FrameMetrics, потоковый синтетический M3U,
+100 000 записей и шесть свайпов списка. Compose test clock не используется. JSON сохраняется
+в files/p0-import-frames.json тестового пакета и выводится как instrumentation status `p0_frames`.
+Debug, ART-precompiled и non-debuggable результаты разделяются; profiling-прогон не является
+приёмочным замером. Нулевое число кадров, потеря callbacks или кадр >100 мс дают FAIL.
+Изменение профиля сборки не отменяет прежние FAIL и требует подтверждения manifest/debuggable
+и хеша APK. Пользовательский release/debug не заменяется, используется только `.uitest`.
+
+Для воспроизведения принятого non-debuggable профиля записать локальный init-script:
+
+```groovy
+gradle.beforeProject { p ->
+    if (p.path == ':app-tv') {
+        p.afterEvaluate {
+            p.extensions.getByName('android').buildTypes.getByName('uiTest').debuggable = false
+        }
+    }
+}
+```
+
+Собрать `.uitest` и AndroidTest отдельно через ограниченный build runner с
+`gradle --init-script <файл> --no-daemon --max-workers=1 -Pkotlin.compiler.execution.strategy=in-process
+:app-tv:assembleUiTest :app-tv:assembleUiTestAndroidTest`; затем один device-метод в режиме phone.
+Проверить package `.uitest`, отсутствие application-debuggable через aapt и DEBUGGABLE через
+`dumpsys package` именно тестового пакета. В обычной сборке init-script не применяется.
+В кадрах используются native FINGER-события в bounds scrollable-списка; после них набор видимых
+строк должен измениться. Cache API новых Android не требуется: узлы обновляются refresh().
