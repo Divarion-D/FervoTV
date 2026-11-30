@@ -291,15 +291,15 @@ files: [core/src/main/java/app/iptvplayer/core/Defaults.kt, core/src/main/java/a
 - [x] Дочитывать длинную справку плеера пультом до конца {#configuration-setting-help-scroll}
   by: codex
   from: agent
-  tech: REWORK P2/A2; добавлены D-pad handler и RU/EN регрессии вниз до maxValue, вверх, Back и неизменность; финальная host-проверка BLOCKED, а не PASS
+  tech: REWORK P2/A2; добавлены D-pad handler и RU/EN регрессии вниз до maxValue, вверх, Back и неизменность; финальная host-проверка на epic5728f076: run-ffofluj5 PASS5/5
 - [x] Объяснять смысл, варианты и рекомендуемые значения существующих групп {#configuration-setting-help}
   by: codex
   from: roadmap
   tech: FERVOTV-19; RU/EN, touch/D-pad, Back и возврат фокуса без изменения настроек
-- [!] Проверить справку настроек на host и скомпилировать app-tv {#configuration-setting-help-checks}
+- [x] Проверить справку настроек на host и скомпилировать app-tv {#configuration-setting-help-checks}
   from: roadmap
   by: codex
-  tech: rework compile app PASS до финального D-pad handler; 3/5 PASS + 2 fixture FAIL, исправлены OptIn и UiModeManager; run-g_so7d9m: lock-timeout 30.053 с, exit124, 0 тестов, cleanup чистый. Финальный код/регрессии переданы арбитру; повторов после таймаута и ADB нет
+  tech: Назначенный арбитром один run-ffofluj5 на epic5728f076: compileDebugKotlin PASS, SettingHelpUiTest5/5 PASS, fail/error/skip0, exit0/574.152s, cleanup чистый. .task/F19-CHECK.md. Прежний lock-timeout сохранён как история; product/tests/ADB не менялись, повторов нет
 
 - [x] Persist settings and move them between devices in a validated backup file {#configuration-backup}
   tech: `core/src/main/java/app/iptvplayer/core/backup/SettingsFile.kt`; `Repository.kt` (`backup`, `saveSettingsFile`, `restore`); `core/src/test/java/app/iptvplayer/core/backup/SettingsFileTest.kt`
@@ -376,6 +376,11 @@ needs: [playback, configuration]
 links: [media-lab, knowledge]
 files: [settings.gradle.kts, build.gradle.kts, core/build.gradle.kts, app-tv/build.gradle.kts, gradle.properties, gradle/**, gradlew, gradlew.bat, Makefile, tools/run-scoped-check.sh, tools/tests/test_scoped_check.py, .github/workflows/**, app-tv/src/main/AndroidManifest.xml]
 
+- [~] Объединить только задачи W2 и опубликовать epic/FERVOTV-17 {#delivery-f17-w2-merge}
+  by: codex
+  from: agent
+  tech: ancestry F20/F21; последовательные --no-ff, сохранить evidence F19/HUMAN; push только epic, приёмку повторит владелец
+
 - [x] Объединить задачи W1 и опубликовать epic/FERVOTV-17 {#delivery-f17-w1-merge}
   by: codex
   from: agent
@@ -429,8 +434,13 @@ files: [tools/media-fixtures.py, tools/media-fixtures.sh, tools/media-test-serve
 kind: knowledge
 tech: component boundaries and status rules are defined in `AGENTS.md` and `CLAUDE.md`; supporting specifications and acceptance records live under `docs`.
 links: [delivery, experience, playback]
-files: [PLAN.md, AGENTS.md, CLAUDE.md, README.md, docs/**, .task/HUMAN.md, .task/REPORT.md]
+files: [PLAN.md, AGENTS.md, CLAUDE.md, README.md, docs/**, .task/HUMAN.md, .task/REPORT.md, .task/F17-HUMAN-HISTORY.md, .task/F19-CHECK.md, .task/F31-CHECK.md]
 
+
+- [x] Отделить текущие остатки F17 от истории передач F10 {#knowledge-f17-human-triage}
+  by: codex
+  from: agent
+  tech: исходный HUMAN5728f076 побайтно сохранён в .task/F17-HUMAN-HISTORY.md; текущий F19 host закрыт5/5, PAT открыт только в F31-CHECK.md. Финализация ждёт завершения и чистых ревью F20/F21; W2/accept/final-review/master не запускались
 
 - [x] Сохранить открытые передачи эпики при доработке справки {#knowledge-f19-human-handoff}
   by: codex
@@ -533,6 +543,10 @@ files: [PLAN.md, AGENTS.md, CLAUDE.md, README.md, docs/**, .task/HUMAN.md, .task
   tech: merge8951731 (F16@6759bc2), merge990149b (F15@f450813), оба --no-ff; объединены PLAN и отчёты, кодовых конфликтов нет; ancestry/содержимое тестов/сохранность записей/маркеры/diff PASS; новые тесты не запускались
 
 ## decisions
+
+- 2026-11-30: Новое назначение разрешает merge/push W2 F17 строго feature/FERVOTV-20 и feature/FERVOTV-21 после ancestry. Перед merge сохранить существующие изменения разбора HUMAN/F19, включая удалённый текущий HUMAN и полный архив. Прежний запрет merge W2 относится к прошлому ходу; новая работа не разрешает финализацию/приёмку/master и другие feature-ветки.
+
+- 2026-11-30: Арбитр разрешил только разбор HUMAN F17 и один scoped host-прогон F19 на epic5728f076 (compileDebugKotlin + SettingHelpUiTest, deadline720, ожидание общего lock до30с, без повторов timeout/OOM). Product/tests не менять. Историю F10/F11–F16 хранить отдельно; PAT открыт централизованно в F31. Финализация ждёт завершения и чистых ревью F20/F21; W2/accept/final-review/master не запускать.
 
 - 2026-11-30: W1 FERVOTV-17 принимает строго feature/FERVOTV-19, feature/FERVOTV-31, feature/FERVOTV-18 после merge-base --is-ancestor. F19 уже влита; F31 и F18 вливаются последовательно с --no-ff. F20/F21 и остальные ветки исключены; публикация только epic/FERVOTV-17.
 
