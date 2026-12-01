@@ -1,1 +1,0 @@
-- FERVOTV-39: общий /tmp/fervotv-p0p3-host.lock был занят; runner завершился exit 124 через 30.047s до запуска Gradle. После освобождения ресурса нужен один разрешённый targeted-прогон из F39-CHECK.md и добавление сгенерированного core/schemas/app.iptvplayer.core.db.AppDb/9.json. Компиляция и тесты не подтверждены; автоматический повтор после timeout запрещён TASK.md.
