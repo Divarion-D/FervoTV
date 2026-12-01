@@ -610,7 +610,7 @@ fun VideoWindow(item: ChannelItem?, playing: Boolean, player: PlayerSession, off
     val state: PlaybackState by player.state.collectAsState()
     val bg = c.surface
     Box(modifier.fillMaxWidth().aspectRatio(16f / 9f).clipToBounds().background(c.surfaceContainerLowest, shape)) {
-        if (playing) {
+        if (playing && state.videoEnabled) {
             AndroidView(
                 factory = {
                     TextureView(it).apply {
@@ -619,7 +619,7 @@ fun VideoWindow(item: ChannelItem?, playing: Boolean, player: PlayerSession, off
                         player.setVideoView(this)
                     }
                 },
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier.fillMaxSize().testTag("live-video-surface"),
                 update = { it.keepScreenOn = !state.paused && state.error == null },
                 onRelease = { player.releaseVideoView(it) },
             )

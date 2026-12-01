@@ -1,1 +1,1 @@
-- Локальный Gradle cache связан с временным worktree → используй самостоятельные каталоги эпики; копируй штатные artifacts и metadata до offline-прогона.
+- Radio в PlayerSession → применяй audio-only после engine.play: ExoEngine сбрасывает videoEnabled при открытии нового потока.

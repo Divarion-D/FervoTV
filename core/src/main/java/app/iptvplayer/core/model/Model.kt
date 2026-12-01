@@ -30,6 +30,8 @@ data class Channel(
     /** Explicit M3U tvg-quality / tvg-country values; no inference from names or URLs. */
     val quality: String? = null,
     val country: String? = null,
+    /** Explicit provider radio metadata; never inferred from the stream. */
+    val radio: Boolean = false,
 )
 
 /** One programme of the guide; times are epoch ms with the guide's time shift already applied. */

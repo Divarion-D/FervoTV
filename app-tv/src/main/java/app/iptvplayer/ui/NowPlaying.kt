@@ -95,7 +95,7 @@ fun NowPlaying(player: PlayerSession, visible: Boolean, settings: Settings = Set
 private fun PlayerSurface(player: PlayerSession, modifier: Modifier) = Box(modifier) {
     AndroidView(
         factory = { SurfaceView(it).apply { isFocusable = false; player.setVideoView(this) } },
-        modifier = Modifier.fillMaxSize(),
+        modifier = Modifier.fillMaxSize().testTag("corner-video-surface"),
         onRelease = { player.releaseVideoView(it) },
     )
     SubtitleOverlay(player, Modifier.fillMaxSize())
