@@ -18,6 +18,13 @@ import androidx.media3.exoplayer.analytics.PlayerId
 import androidx.media3.exoplayer.source.MediaSource
 import androidx.media3.exoplayer.source.SinglePeriodTimeline
 import androidx.media3.exoplayer.source.SampleStream
+import androidx.media3.exoplayer.source.MergingMediaSource
+import androidx.media3.exoplayer.source.SilenceMediaSource
+import androidx.media3.exoplayer.source.SingleSampleMediaSource
+import androidx.media3.exoplayer.source.MediaPeriod
+import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
+import androidx.media3.datasource.ByteArrayDataSource
+import androidx.media3.datasource.DataSource
 import androidx.media3.exoplayer.text.TextOutput
 import org.junit.Assert.*
 import org.junit.Test
@@ -33,6 +40,52 @@ import java.lang.reflect.Proxy
 @Config(sdk = [34])
 @androidx.annotation.OptIn(UnstableApi::class)
 class SubtitleOffsetTest {
+    @Test fun mergedSidecarAttachSelectsExternalRenderer() {
+        val engine = ExoEngine(RuntimeEnvironment.getApplication())
+        val exo = ExoEngine::class.java.getDeclaredField("exo").apply { isAccessible = true }.get(engine) as ExoPlayer
+        val selector = ExoEngine::class.java.getDeclaredField("trackSelector").apply { isAccessible = true }.get(engine) as DefaultTrackSelector
+        val externalIndex = (0 until exo.rendererCount).single { exo.getRenderer(it).name == "ExternalSubtitleRenderer" }
+        try {
+            for (mime in listOf(MimeTypes.APPLICATION_SUBRIP, MimeTypes.TEXT_VTT)) {
+                val sidecar = MediaItem.SubtitleConfiguration.Builder(android.net.Uri.parse("memory://sidecar"))
+                    .setId(ExternalSubtitleRenderer.TRACK_ID).setMimeType(mime)
+                    .setSelectionFlags(C.SELECTION_FLAG_DEFAULT).build()
+                val source = MergingMediaSource(
+                    SilenceMediaSource.Factory().setDurationUs(10_000_000).createMediaSource(),
+                    SingleSampleMediaSource.Factory(DataSource.Factory { ByteArrayDataSource(byteArrayOf(1)) })
+                        .createMediaSource(sidecar, C.TIME_UNSET),
+                )
+                var timeline: androidx.media3.common.Timeline? = null
+                val caller = MediaSource.MediaSourceCaller { _, value -> timeline = value }
+                var period: MediaPeriod? = null
+                try {
+                    source.prepareSource(caller, null, PlayerId.UNSET)
+                    shadowOf(Looper.getMainLooper()).idle()
+                    val actualTimeline = checkNotNull(timeline)
+                    val id = MediaSource.MediaPeriodId(actualTimeline.getUidOfPeriod(0))
+                    val actualPeriod = source.createPeriod(id, androidx.media3.exoplayer.upstream.DefaultAllocator(true, 1024), 0)
+                    period = actualPeriod
+                    var prepared = false
+                    actualPeriod.prepare(object : MediaPeriod.Callback {
+                        override fun onPrepared(mediaPeriod: MediaPeriod) { prepared = true }
+                        override fun onContinueLoadingRequested(source: MediaPeriod) = Unit
+                    }, 0)
+                    shadowOf(Looper.getMainLooper()).idle()
+                    assertTrue(prepared)
+                    val groups = actualPeriod.trackGroups
+                    val mergedFormat = (0 until groups.length).map { groups[it].getFormat(0) }.single { it.sampleMimeType == mime }
+                    assertEquals("1:${ExternalSubtitleRenderer.TRACK_ID}", mergedFormat.id)
+                    val selected = selector.selectTracks(Array(exo.rendererCount) { exo.getRenderer(it).capabilities }, groups, id, actualTimeline)
+                    assertNotNull("Merged $mime must use ExternalSubtitleRenderer, not legacy TextRenderer", selected.selections[externalIndex])
+                    assertEquals(mergedFormat, selected.selections[externalIndex]!!.selectedFormat)
+                } finally {
+                    period?.let(source::releasePeriod)
+                    source.releaseSource(caller)
+                }
+            }
+        } finally { engine.release() }
+    }
+
     @Test fun srtPositiveNegativeAndResetChangeRealRendererCues() = checkCues(MimeTypes.APPLICATION_SUBRIP,
         "1\n00:00:01,000 --> 00:00:02,000\nFirst\n\n2\n00:00:03,000 --> 00:00:04,000\nSecond\n")
 

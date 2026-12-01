@@ -894,7 +894,8 @@ internal class ExternalSubtitleRenderer(private val output: TextOutput, private 
 
     override fun getName() = "ExternalSubtitleRenderer"
     override fun supportsFormat(format: Format): Int = RendererCapabilities.create(
-        if (format.id == TRACK_ID && (format.sampleMimeType == MimeTypes.APPLICATION_SUBRIP || format.sampleMimeType == MimeTypes.TEXT_VTT))
+        // MergingMediaSource prefixes each child format ID with its period index.
+        if (format.id?.substringAfterLast(':') == TRACK_ID && (format.sampleMimeType == MimeTypes.APPLICATION_SUBRIP || format.sampleMimeType == MimeTypes.TEXT_VTT))
             C.FORMAT_HANDLED else C.FORMAT_UNSUPPORTED_TYPE,
     )
     override fun isReady() = true

@@ -1,2 +1,1 @@
-- PlaybackLog.read повторно скрывает хвост строки с User-Agent → проверяй URL и header redaction отдельными записями.
-- ComposeTimeoutException даёт runner exit1, не124 → останавливай пакет также по внутреннему timeout; code124 одного недостаточно.
+- Media3 MergingMediaSource добавляет префикс к Format.id → учитывай его в supportsFormat внешних субтитров; регрессия должна использовать реальный merge.

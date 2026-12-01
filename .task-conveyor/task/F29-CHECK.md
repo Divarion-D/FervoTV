@@ -1,86 +1,105 @@
-# FERVOTV-29 — доработка после двух AI-ревью
+# FERVOTV-29 — итог третьей доработки
 
-Дата: 2026-12-01. База эпики: `43151e3f7bb9a556853fb2f30fdb69558b8b1422`.
-Ветка: `feature/FERVOTV-29`; HEAD на момент сборки/запусков: `cd3ec82a17039bc3716ac63200ec829e243bb812` + незакоммиченные правки двух owned тестовых файлов.
+Дата: 2026-12-01. Ветка `feature/FERVOTV-29`, база эпики `43151e3f7bb9a556853fb2f30fdb69558b8b1422`.
+HEAD при проверках: `60f9ae65fded5d3d856e458faae0de48f3c05fe5` + diff этой доработки. Исходные файлы после сборки и device-проверок не менялись.
 
-## Итог
+## Результат
 
-**Частично проверено, общая приёмка BLOCKED.** Сборка обоих APK прошла. Восемь отдельных device-вызовов: 6 PASS / 2 FAIL / 0 skip. Ещё восемь назначенных вызовов NOT RUN. Слышимый звук и Android15 не подтверждены.
+Причина отказа внешних SRT/VTT исправлена и подтверждена реальными cue на телефоне. Замечание обоих ревьюеров о SAF-ожидании исправлено: ожидания дорожек и cue завершаются при state.error с явным assertNull/фактическим PlaybackState, ошибка не подавляется.
 
-| Группа | Выполнено | PASS | FAIL | skip | NOT RUN |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| 7 исходных методов, phone | 7 | 5 | 2 | 0 | 0 |
-| 7 исходных методов, phone-forced-tv | 1 | 1 | 0 | 0 | 6 |
-| 2 новых системных метода, phone | 0 | 0 | 0 | 0 | 2 |
+**Общая приёмка остаётся BLOCKED:** системный SAF не завершил выбор созданного файла; OS PiP вошёл и играл, но полный возврат не подтверждён. Акустическая проверка остаётся человеку.
 
-Телефон: TECNO CH6i, Android 13 / API33. ADB `device` и Awake сверялись под serial-lock перед каждым вызовом. Serial только в приватном `.gradle/f29/device-private.json` и локальных runner-логах, не в этом отчёте. Телефон не является physical TV; forced-TV меняет только UI приложения.
+| Проверки | PASS | FAIL | skip | NOT RUN |
+| --- | ---: | ---: | ---: | ---: |
+| Новый targeted host-метод | 1 | 0 | 0 | 0 |
+| Device этого назначения: 10 отдельных вызовов | 8 | 2 | 0 | 0 |
+| 7 исходных методов × phone/phone-forced-tv, последние применимые результаты | 14 | 0 | 0 | 0 |
+| Два системных phone-метода (входят в 10 выше) | 0 | 2 | 0 | 0 |
 
-## Что исправлено по ревью
+14 исходных PASS = восемь новых PASS + шесть ранее полученных и не повторявшихся. Это не 14 новых запусков и не полный suite. Системные FAIL не считаются PASS по частично достигнутым шагам.
 
-- P2/A2 (короткое окно cue): удалены наблюдения cue после resume. Знак offset `+2000/-2000` и сброс проверяются при paused позиции 5000ms; затем отдельно проверяется продвижение воспроизведения. Изменение скомпилировано, но cue-часть не достигнута из-за runtime-ошибки attach subtitle.
-- A1 SAF: добавлен один метод `systemSafCreatesOpensAndReopensSyntheticSubtitles`. Настоящий DocumentsUI CreateDocument/OpenDocument, синтетические SRT/VTT, возвращённые write/read grants, checkUriPermission, два повторных открытия/чтения и фактический cue через ExoEngine. Созданные документы удаляются в finally. Использует platform intents через ActivityResultRegistry, без mock picker; это не автоматизация всего меню PlayerTools. Метод скомпилирован, NOT RUN.
-- A1 PiP: добавлен один метод `systemPipReturnsToSameActivityAndPlayingSession`. Настоящая MainActivity, HOME через UiAutomation, наблюдение OS isInPictureInPictureMode, рост позиции в PiP и возврат в ту же Activity/PlayerSession без ошибки/паузы. Нет поддержки PiP — явное assumption/BLOCKED, не PASS. Метод скомпилирован, NOT RUN. Старый pipLayout остаётся только проверкой layout.
-- A2 звук: по назначению арбитра акустическая приёмка остаётся человеку. Выбранный audio track, streamInfo и продвижение позиции не заменяют прослушивание. Issue #1 об Android15 не закрывался.
+Устройство перед каждым запуском сверено под serial-lock: TECNO CH6i, Android13/API33, ADB device, Awake. Serial хранится только в приватном `.gradle/f29/device-private.json` и локальных runner-логах. Никаких release/debug install/clear или реальных credentials.
 
-Production-код, соседние файлы волны, зависимости, heap, настройки Android/release/debug не изменены. Все новые/исправленные методы находятся в двух owned файлах `app-tv/src/androidTest/java/app/iptvplayer/PlayerInteractionUiTest.kt` и `PlayerFilesUiTest.kt`.
+## Причина и минимальный production fix
 
-## Сборка (единственное новое назначение арбитра)
+Проверены callers addSubtitle в PlayerSession/PlayerTools и тестах, сборка sidecar media source, renderer factory/order и supportsFormat. Production ownership расширен арбитром только на ExoEngine/sidecar. UI/MainActivity/decoder/DRM/radio и зависимости не менялись.
 
-Непосредственный preflight `/tmp/fervotv-p0p3-host.lock`: FREE, lock отпущен и затем получен bounded runner.
+MergingMediaPeriod Media3 1.5.1 превращает ID дочернего Format из `fervotv-external-text` в `1:fervotv-external-text`. Старое точное равенство в ExternalSubtitleRenderer.supportsFormat возвращало unsupported для реально merged дорожки. Track selector мог выбрать стандартный TextRenderer; у него raw SRT/VTT требуют legacy decoding и срабатывает runtime check. Минимальный fix: сравнивать маркер после последнего `:`; проверка двух разрешённых MIME сохранена. Обычные embedded tracks остаются стандартному renderer.
+
+Первичная цепочка подтверждается кодом установленной версии Media3: [MergingMediaPeriod.onPrepared](https://github.com/androidx/media/blob/1.5.1/libraries/exoplayer/src/main/java/androidx/media3/exoplayer/source/MergingMediaPeriod.java#L277), [MappingTrackSelector](https://github.com/androidx/media/blob/1.5.1/libraries/exoplayer/src/main/java/androidx/media3/exoplayer/trackselection/MappingTrackSelector.java#L437), [TextRenderer runtime check](https://github.com/androidx/media/blob/1.5.1/libraries/exoplayer/src/main/java/androidx/media3/exoplayer/text/TextRenderer.java#L572).
+
+Старое device evidence run-8e0h9_4p содержит ERROR_CODE_FAILED_RUNTIME_CHECK при attach content SRT. Его полный Throwable stack в сохранённых логах отсутствует; повторное чтение логов старого PID не дало ExoPlayer stack, и он не выдаётся за восстановленный. Причина установлена по точному несовпадению ID/контракту библиотеки и новой регрессии реальных merged groups/production track selector, затем подтверждена PASS исходного failing device-метода на обеих MIME в phone и forced-TV. Дополнительного диагностического цикла APK/повтора до fix не было.
+
+В SubtitleOffsetTest добавлен только `mergedSidecarAttachSelectsExternalRenderer`: настоящий MergingMediaSource (SilenceMediaSource + SingleSampleMediaSource), реальные prepared track groups, проверка фактического ID `1:<marker>` и выбора ExternalSubtitleRenderer настоящим инициализированным track selector из ExoEngine, отдельно SRT/VTT. Это host-проверка negotiation, не native decode/звук. Основная playback/cue регрессия — device-метод ниже.
+
+В owned PlayerFilesUiTest внешняя дорожка теперь выбирается по MIME вместо lastIndex: реальные группы внешнего и embedded текста могут менять порядок. Для системного создания SRT/VTT задан соответствующий MIME. SAF и offset-ожидания учитывают ошибки до выбора дорожки/ожидания cue. Ранее исправленное короткое окно cue не возвращалось: offset проверяется на фиксированной paused позиции, resume отдельно.
+
+## Команды и host/build evidence
+
+После занятого preflight дождались свободного общего host-lock, не удаляя lock и не завершая чужие процессы. Ни одна нагрузка во время ожидания не запускалась.
 
 ```sh
+tools/run-scoped-check.sh --kind host --deadline 720 --filter app.iptvplayer.core.player.SubtitleOffsetTest.mergedSidecarAttachSelectsExternalRenderer -- bash /tmp/fervotv29-check.sh -I /tmp/fervo-robolectric-offline.init.gradle :core:testDebugUnitTest --tests app.iptvplayer.core.player.SubtitleOffsetTest.mergedSidecarAttachSelectsExternalRenderer
+
 tools/run-scoped-check.sh --kind build --deadline 720 --filter PlayerInteractionUiTest,PlayerFilesUiTest -- bash /tmp/fervotv29-check.sh :app-tv:assembleUiTest :app-tv:assembleUiTestAndroidTest
 ```
 
-Сохранены прежние env/init: JDK17, SDK `~/Android/Sdk`, GRADLE_USER_HOME и writable Java home эпики FERVOTV-22, локальная копия debug keystore в `.gradle/f29/`, временный signing init-script. Gradle `--no-daemon --max-workers=1 -Pkotlin.compiler.execution.strategy=in-process --console=plain`, heap 1g/core256m без увеличения.
+Сохранены прежние env/init: JDK17, SDK ~/Android/Sdk, GRADLE_USER_HOME/writable Java home эпики FERVOTV-22, signing init с локальной копией прежнего debug keystore. `--no-daemon --max-workers=1 -Pkotlin.compiler.execution.strategy=in-process --console=plain`, Gradle1g/core256m без увеличения. Временные wrapper/init/ключ в /tmp и .gradle, в коммит не включены.
 
-**BUILD SUCCESSFUL**, runner exit0 / 449.225s. Evidence `.gradle/scoped-check/run-5d9h4kq5/{output.log,result.json}`. Оба APK в `app-tv/build/outputs/apk/`. Cleanup: live_descendants=[], cleanup_errors=[]. Host-тесты не назначались и не выполнялись.
+- Host: exit0, 203.285s; `.gradle/scoped-check/run-r3e5j1h9/{output.log,result.json}`. JUnit `core/build/test-results/testDebugUnitTest/TEST-app.iptvplayer.core.player.SubtitleOffsetTest.xml`: ровно1 test, 0 failures/errors/skipped (test8.014s).
+- Единственный новый build: exit0, 320.572s; `.gradle/scoped-check/run-6_kfunf2/{output.log,result.json}`. Оба .uitest APK собраны. Полный suite не выполнялся.
+- В обоих runner result: live_descendants=[], cleanup_errors=[]. Предупреждения о deprecated SingleSampleMediaSource и reflective cue type не означают ошибку сборки; зависимости не обновлялись.
 
-## Device-команды и evidence
+## Device этого назначения
 
-Каждый метод запускался отдельно из готовых APK, со своим сервером:
+Каждый вызов — отдельно, готовые APK, явный ANDROID_SERIAL из приватного лога, режим/deadline и filter объявлены до старта. Own server запускался заново для каждого метода и завершался до следующего:
 
 ```sh
 python3 tools/media-test-server.py --bind 127.0.0.1 --port 8765 --directory /mnt/FILES/Programming/Video-and-Downloaders/IPTV_PLAYER/build/media-fixtures
-ANDROID_SERIAL=<serial-from-private-log> ADB=/home/divarion_d/Android/Sdk/platform-tools/adb tools/run-scoped-check.sh --kind device --deadline 300 --filter 'app.iptvplayer.<Class>#<method>' --mode <mode> --reverse 8765
+ANDROID_SERIAL=<explicit-serial> ADB=/home/divarion_d/Android/Sdk/platform-tools/adb tools/run-scoped-check.sh --kind device --deadline 300 --filter 'app.iptvplayer.<Class>#<method>' --mode <mode> --reverse 8765
 ```
 
-Точная подстановка фильтров/режимов:
+Локальная оболочка `.gradle/f29/run-r3-device.py <Class> <method> <mode>` запускает ровно один переданный метод; автоматического пакета следующих тестов нет. Filter/mode и фактические показатели:
 
-| Class#method | mode | exit | elapsed runner, s | runner evidence |
+| Class#method | mode | exit | runner elapsed, s | runner evidence |
 | --- | --- | ---: | ---: | --- |
-| `PlayerInteractionUiTest#formatsAdvanceWithRealEngine` | phone | 0 | 14.881 | `.gradle/scoped-check/run-i0w0va1z/` |
-| `PlayerInteractionUiTest#headersAreRequiredAndSourceAndStreamHeadersReachEndpoint` | phone | 0 | 13.142 | `.gradle/scoped-check/run-7wtdpswb/` |
-| `PlayerInteractionUiTest#controlsTracksAndSoftwareTogglePreservePausedState` | phone | 0 | 10.364 | `.gradle/scoped-check/run-dm8ya0_3/` |
-| `PlayerInteractionUiTest#reconnectRecoversBeforeDeadlineAndStopsAfterDeadline` | phone | 0 | 22.595 | `.gradle/scoped-check/run-qk05_5b5/` |
-| `PlayerInteractionUiTest#radioCornerAndProgrammeTimerKeepRealSession` | phone | 0 | 13.099 | `.gradle/scoped-check/run-wmna34qe/` |
-| `PlayerFilesUiTest#contentSrtAndVttOffsetsChangeVisibleCuesWithoutRestart` | phone | 1 | 28.904 | `.gradle/scoped-check/run-8e0h9_4p/` |
-| `PlayerFilesUiTest#logExportsToContentUriAndRedactsSyntheticCredentials` | phone | 1 | 8.991 | `.gradle/scoped-check/run-poaxca9m/` |
-| `PlayerInteractionUiTest#formatsAdvanceWithRealEngine` | phone-forced-tv | 0 | 12.658 | `.gradle/scoped-check/run-xo007a04/` |
+| `PlayerFilesUiTest#contentSrtAndVttOffsetsChangeVisibleCuesWithoutRestart` | phone | 0 | 12.574 | `.gradle/scoped-check/run-a5sjnsp5/` |
+| `PlayerFilesUiTest#logExportsToContentUriAndRedactsSyntheticCredentials` | phone | 0 | 8.768 | `.gradle/scoped-check/run-9n526hpa/` |
+| `PlayerInteractionUiTest#headersAreRequiredAndSourceAndStreamHeadersReachEndpoint` | phone-forced-tv | 0 | 13.029 | `.gradle/scoped-check/run-cfc8qc_r/` |
+| `PlayerInteractionUiTest#controlsTracksAndSoftwareTogglePreservePausedState` | phone-forced-tv | 0 | 11.424 | `.gradle/scoped-check/run-5xf42mvl/` |
+| `PlayerInteractionUiTest#reconnectRecoversBeforeDeadlineAndStopsAfterDeadline` | phone-forced-tv | 0 | 23.206 | `.gradle/scoped-check/run-a03a7zrt/` |
+| `PlayerInteractionUiTest#radioCornerAndProgrammeTimerKeepRealSession` | phone-forced-tv | 0 | 12.825 | `.gradle/scoped-check/run-t0zez7lo/` |
+| `PlayerFilesUiTest#contentSrtAndVttOffsetsChangeVisibleCuesWithoutRestart` | phone-forced-tv | 0 | 11.631 | `.gradle/scoped-check/run-jhjavk_6/` |
+| `PlayerFilesUiTest#logExportsToContentUriAndRedactsSyntheticCredentials` | phone-forced-tv | 0 | 8.91 | `.gradle/scoped-check/run-5j0wdshh/` |
+| `PlayerFilesUiTest#systemSafCreatesOpensAndReopensSyntheticSubtitles` | phone | 1 | 20.596 | `.gradle/scoped-check/run-or7hyopw/` |
+| `PlayerInteractionUiTest#systemPipReturnsToSameActivityAndPlayingSession` | phone | 1 | 20.494 | `.gradle/scoped-check/run-cukqfemu/` |
 
-Каждый вызов сообщил один выполненный JUnit test, пропусков нет. Локальные `.gradle/f29/<mode>-<method>-{runner,server,F29}.log` содержат точные логи, HTTP status и только tag F29 для наблюдений. Метаданные/cleanup дополнительно в `.gradle/f29/rework-results.json`. Эти локальные файлы могут содержать serial и в коммит не включены.
+Каждый вызов выполнил ровно один test; skip0. Все новые private logs: `.gradle/f29/r3-<mode>-<method>-{runner,server,F29}.log`, метаданные `.gradle/f29/r3-results.json`. Raw runner/ADB logs содержат serial и не коммитятся.
 
-PASS подтверждает реальные short fixtures, headers/403, паузу/seek/tracks/reconfigure FFmpeg policy, reconnect и programme timer/radio/corner в phone. Forced-TV подтверждён только методом formatsAdvanceWithRealEngine. Это не decoder certification и не акустическая/HDMI приёмка.
+Прежние шесть PASS не повторялись: phone formats/run-i0w0va1z, headers/run-7wtdpswb, controls/run-dm8ya0_3, reconnect/run-qk05_5b5, radio/run-wmna34qe; phone-forced-tv formats/run-xo007a04. Их код/контракт не менялся; fix ограничен маркированной sidecar дорожкой. Отчёт предыдущего назначения доступен в commit60f9ae6.
 
-## Два падения и исправления после прогона
+## Наблюдаемые cue и остатки
 
-1. `contentSrtAndVttOffsetsChangeVisibleCuesWithoutRestart`: после реального `player.addSubtitle(contentUri, application/x-subrip)` сработал ComposeTimeoutException ожидания subtitleTracks/!buffering (строка152 собранной версии). Локальный PlaybackLog содержит `2026-12-01 17:45:27 error:ERROR_CODE_FAILED_RUNTIME_CHECK` для этого синтетического media endpoint. Сервер получил повторное чтение multi.mp4. Точная причина runtime check не установлена; это отдельный воспроизводимый остаток вне production ownership, не PASS. Ни paused cue timing, ни offset, ни SRT/VTT в этом запуске не доказаны. После прогона ожидание в owned тесте дополнено ранним выходом по state.error и assertNull с фактическим state вместо ожидания 20s; production не менялся.
-2. `logExportsToContentUriAndRedactsSyntheticCredentials`: export(uri) и чтение прошли; assertion строки198 ожидал URL в строке с User-Agent. `PlaybackLog.read()` повторно redacts строку, а header-regex скрывает весь хвост строки вместе с соседним URL. Это ошибка ожидания теста, не доказанный дефект экспорта. После прогона URL и header записываются отдельно, уникальный marker выбирает именно свою строку. Скрытие синтетических secrets по-прежнему проверяется.
+В обоих новых SRT/VTT offset-вызовах PASS: main media position5000ms, paused=true. Для каждого формата: offset0→пусто, +2000→F29-EARLY, -2000→F29-LATE, reset0→пусто. Проверены отсутствие state.error/buffering и неизменная идентичность media timeline. После resume paused=false и position>5200ms. Это данные SubtitleView, не значение меню. Playback state для выбранного внешнего трека содержит соответствующий raw SRT/VTT MIME; в обоих режимах настоящий ExoEngine.
 
-Последние изменения (ранняя диагностика subtitle error, разделение log-записей, non-null assertion отражённого ExoPlayer) сделаны ПОСЛЕ единственной успешной сборки; **не пересобирались и не перепроверялись**. Весь текущий PlayerFilesUiTest нельзя объявлять компиляционно/device принятым. PlayerInteractionUiTest после сборки не менялся.
+1. SAF `run-or7hyopw`: CreateDocument действительно вернул RESULT_OK и URI с write grant; запись собственного синтетического файла прошла. Первый OpenDocument запущен, но helper не нашёл собственный filename в DocumentsUI, строка88 собранной версии: IllegalStateException `BLOCKED: system DocumentsUI picker/control unavailable`. До addSubtitle/cue и read grant/reopen этот метод не дошёл. Точная причина недоступности элемента не установлена; не объявляется дефектом production SAF. Файл перед finally был собственным; deleteDocument вызван в finally. Следует отдельно уточнить отображаемое имя/расположение и доступность собственного элемента picker. Дополнительного запуска/пересборки нет.
+2. OS PiP `run-cukqfemu`: настоящий HOME перевёл MainActivity в OS PiP, текущая сессия осталась той же, позиция росла до828ms, paused=false/error=null. После startActivity с REORDER_TO_FRONT/SINGLE_TOP условие `!isInPictureInPictureMode && lifecycle RESUMED` не достигнуто за10s (ComposeTimeoutException, строка148). Возврат в ту же полноэкранную Activity/session не подтверждён. Причина (метод возврата/OEM/production lifecycle) не установлена; MainActivity вне расширенного production ownership не менялась. Это FAIL/неполная системная приёмка, не PASS по одному входу в PiP.
 
-Остановка: временный orchestration первоначально останавливался только по runner124/137/OOM и пропустил внутренний ComposeTimeoutException (runnerexit1). До обнаружения успели завершиться ещё два отдельных вызова: phone log export и forced-TV formats; их результаты честно включены в таблицу. Следующие старты остановлены на границе owned-server cleanup. Условие остановки временного скрипта исправлено и на TimeoutException; повторов тестов и сборки не было. Это нарушение требуемой немедленной остановки задокументировано, дальнейшей нагрузки нет.
+PiP — последний из назначенных вызовов. После его TimeoutException новых тестов/сборок/повторов не запускалось. Ошибка SAF была явным BLOCKED IllegalStateException, не TimeoutException/runner124/OOM; после её cleanup выполнен только заранее назначенный независимый PiP-метод.
 
-Отдельно первый переход между методами прервался до теста из-за TIME_WAIT на проверке bind порта8765. Временная проверка порта исправлена SO_REUSEADDR; уже пройденный метод не повторялся. Ни чужой сервер, ни чужие locks/процессы не трогались.
+## Cleanup и границы
 
-## Cleanup и оставшиеся границы
+Все10 device result.json: live_descendants=[], cleanup_errors=[]. После каждого сервер и tag-filtered logcat завершены и reaped, reverse8765 удалён runner, force-stop только .uitest/.uitest.test. Временный сервер использовал готовые short fixtures, ffmpeg/массовая генерация не запускались. Native ActivityScenario и own PlayerSession закрыты finally/@After, UiFixtures/режим восстановлены штатной rule. Финальная проверка под serial-lock: оба тестовых пакета без PID, reverse8765 отсутствует; `.gradle/f29/r3-cleanup.json`.
 
-Все восемь runner result.json: live_descendants=[], cleanup_errors=[]. После каждого завершены/ожидались собственные сервер и tag-filtered logcat, удалён собственный reverse8765, остановлены только .uitest/.uitest.test. Финально под serial-lock: `pidof` обоих тестовых пакетов пуст, reverse8765 отсутствует. Own servers/logcat завершены и reaped. Fixtures не генерировались; использованы существующие короткие clips (multi.mp4 фактически12000ms). Синтетические MediaStore URI удалены test finally.
+Проверено: реализация fix, один targeted host PASS, phone/forced-TV исходные сценарии. Не подтверждено: весь системный SAF/reopen и полный PiP возврат; только перечисленные частичные этапы наблюдались.
 
-NOT RUN: ещё шесть forced-TV методов, оба системных метода. После нового разрешённого build потребуются также два исправленных phone-file метода. Уже полученные PASS повторять не нужно. Нужен разбор subtitle runtime check в соответствующем production scope. Слышимый MKV-DTS/остальные форматы — ручной результат человека; Android15, USB audio и physical TV/HDMI/ARC/HDR — отдельные equipment/manual gates.
+Слышимый звук остаётся ручным gate: audio track/AudioTrack/позиция и codec name не заменяют прослушивание MKV-DTS и остальных fixtures. API33 не закрывает repo issue#1 Android15. Android15, USB audio, physical TV/HDMI/ARC/HDR и второй backend — отдельные equipment/manual gates. A0/P3 не объявлены закрытыми.
 
-Полный suite, release gate, FFmpeg rebuild, эмуляторы, deploy/merge не выполнялись. Новых технических PASS по непройденным сценариям нет.
+Полный suite, старые PASS, release/FFmpeg build, эмуляторы, deploy/merge, повторные Projects сверки и sprint-report не выполнялись.
 
-## История первой попытки
+Проверенные исходные SHA256 (после сборки код не менялся):
 
-Предыдущий `run-n3fpszo7` на базе43151e3: build runnerexit124 /30.088s до Gradle из-за host-lock, tests0, cleanup чисто. Его блокер ресурса снят новым назначением арбитра; приведённая выше сборка прошла. Этот исторический timeout не является текущим результатом компиляции.
+- `core/src/main/java/app/iptvplayer/core/player/ExoEngine.kt`: `e865cd1401dcef25162dd76919989e6fbc37b4fae9899dac8def2c1ab5dd60f7`
+- `core/src/test/java/app/iptvplayer/core/player/SubtitleOffsetTest.kt`: `823b94a7afbf21026e512a1e50cdd9715a2e642360b43f490c621238d844fde2`
+- `app-tv/src/androidTest/java/app/iptvplayer/PlayerFilesUiTest.kt`: `b7ea5d8291abaaf96c4cb19ceb39beeec54c2242d73619626296f35e18d555cd`
+- `app-tv/src/androidTest/java/app/iptvplayer/PlayerInteractionUiTest.kt`: `4d28e5e2be6c5bbfb02ea8f1b9bf5ad3a5916cffd65ff3e4476ae6dbc8bd7969`

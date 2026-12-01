@@ -67,8 +67,9 @@ class PlayerFilesUiTest : PlayerDeviceScenario() {
             open("/multi.mp4")
             for (extension in listOf("srt", "vtt")) {
                 val name = "f29-${System.nanoTime()}.$extension"
+                val mime = if (extension == "srt") "application/x-subrip" else "text/vtt"
                 val create = Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
-                    .setType("text/plain").putExtra(Intent.EXTRA_TITLE, name)
+                    .setType(mime).putExtra(Intent.EXTRA_TITLE, name)
                     .putExtra(DocumentsContract.EXTRA_INITIAL_URI,
                         DocumentsContract.buildRootUri("com.android.providers.downloads.documents", "downloads"))
                 compose.runOnUiThread { launcher.launch(create) }
@@ -92,14 +93,18 @@ class PlayerFilesUiTest : PlayerDeviceScenario() {
                         context.checkUriPermission(selected, Process.myPid(), Process.myUid(), Intent.FLAG_GRANT_READ_URI_PERMISSION))
                     assertEquals(body, resolver.openInputStream(selected)!!.bufferedReader().use { it.readText() })
                     compose.runOnUiThread {
-                        player.addSubtitle(selected.toString(), if (extension == "srt") "application/x-subrip" else "text/vtt")
+                        player.addSubtitle(selected.toString(), mime)
                     }
-                    await { player.state.value.subtitleTracks.isNotEmpty() && !player.state.value.buffering }
+                    await { player.state.value.error != null || (player.state.value.subtitleTracks.any { it.codec == mime } && !player.state.value.buffering) }
                     compose.runOnUiThread {
-                        player.selectSubtitleTrack(player.state.value.subtitleTracks.lastIndex)
+                        assertNull("SAF subtitle attachment failed: ${player.state.value}", player.state.value.error)
+                        player.selectSubtitleTrack(player.state.value.subtitleTracks.indexOfFirst { it.codec == mime })
                         player.seekTo(1_000)
                     }
-                    await { cues().contains("F29-SAF") }
+                    await { player.state.value.error != null || cues().contains("F29-SAF") }
+                    compose.runOnUiThread {
+                        assertNull("SAF subtitle cue failed: ${player.state.value}", player.state.value.error)
+                    }
                     evidence("SAF $extension open=${it + 1} read grant and actual cue verified")
                 }
                 assertTrue(DocumentsContract.deleteDocument(resolver, uri))
@@ -149,24 +154,27 @@ class PlayerFilesUiTest : PlayerDeviceScenario() {
                 resolver.openOutputStream(uri, "wt")!!.bufferedWriter().use { it.write(body) }
                 open("/multi.mp4")
                 compose.runOnUiThread { player.addSubtitle(uri.toString(), mime) }
-                await { player.state.value.error != null || (player.state.value.subtitleTracks.isNotEmpty() && !player.state.value.buffering) }
+                await { player.state.value.error != null || (player.state.value.subtitleTracks.any { it.codec == mime } && !player.state.value.buffering) }
                 compose.runOnUiThread {
                     assertNull("External subtitle attachment failed: ${player.state.value}", player.state.value.error)
-                    player.selectSubtitleTrack(player.state.value.subtitleTracks.lastIndex)
+                    player.selectSubtitleTrack(player.state.value.subtitleTracks.indexOfFirst { it.codec == mime })
                     player.setPaused(true)
                     player.seekTo(5_000)
                 }
-                await { player.position == 5_000L && player.state.value.paused && !player.state.value.buffering }
+                await { player.state.value.error != null || (player.position == 5_000L && player.state.value.paused && !player.state.value.buffering) }
                 var originalTimeline: Any? = null
-                compose.runOnUiThread { originalTimeline = timeline() }
+                compose.runOnUiThread {
+                    assertNull("Subtitle seek failed: ${player.state.value}", player.state.value.error)
+                    originalTimeline = timeline()
+                }
                 for ((offset, expected) in listOf(0L to "", 2_000L to "F29-EARLY", -2_000L to "F29-LATE", 0L to "")) {
                     compose.runOnUiThread { player.setSubtitleOffset(offset) }
-                    await(5_000) { cues() == expected }
+                    await(5_000) { player.state.value.error != null || cues() == expected }
                     compose.runOnUiThread {
                         assertEquals(5_000L, player.position)
                         assertTrue(player.state.value.paused)
                         assertFalse(player.state.value.buffering)
-                        assertNull(player.state.value.error)
+                        assertNull("Subtitle offset failed: ${player.state.value}", player.state.value.error)
                         assertSame("Offset must not prepare a new media timeline", originalTimeline, timeline())
                         evidence("$extension offset=$offset position=${player.position} paused=true cue='${cues()}'")
                     }
