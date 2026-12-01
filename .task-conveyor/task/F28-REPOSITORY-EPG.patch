@@ -1,0 +1,186 @@
+diff --git a/app-tv/src/main/java/app/iptvplayer/ui/LiveScreen.kt b/app-tv/src/main/java/app/iptvplayer/ui/LiveScreen.kt
+index 13354be..8bd2530 100644
+--- a/app-tv/src/main/java/app/iptvplayer/ui/LiveScreen.kt
++++ b/app-tv/src/main/java/app/iptvplayer/ui/LiveScreen.kt
+@@ -335,3 +335 @@ fun LiveScreen(
+-        player.observeProgramme(playing.key, ctx.applicationContext.getSharedPreferences("settings", android.content.Context.MODE_PRIVATE)) {
+-            repo.airing(source, playing.key).map { it.now }
+-        }
++        player.observeProgramme(playing.key, repo.airing(source, playing.key).map { it.now })
+diff --git a/core/src/main/java/app/iptvplayer/core/Repository.kt b/core/src/main/java/app/iptvplayer/core/Repository.kt
+index d32b9c9..511f8b2 100644
+--- a/core/src/main/java/app/iptvplayer/core/Repository.kt
++++ b/core/src/main/java/app/iptvplayer/core/Repository.kt
+@@ -3,0 +4 @@ import android.content.Context
++import android.content.SharedPreferences
+@@ -81,0 +83,4 @@ import kotlinx.coroutines.coroutineScope
++import kotlinx.coroutines.channels.awaitClose
++import kotlinx.coroutines.flow.callbackFlow
++import kotlinx.coroutines.flow.flatMapLatest
++import kotlinx.coroutines.flow.onStart
+@@ -495 +500,12 @@ class Repository(private val ctx: Context, private val db: AppDb = AppDb.get(ctx
+-    fun airing(s: Source, key: String): Flow<Airing> = store.airing(s.cacheKey(), key, settings.epgShift)
++    /** Includes settings changes while the player outlives its screen. */
++    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
++    fun airing(s: Source, key: String): Flow<Airing> = callbackFlow {
++        val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, changed ->
++            if (changed == null || changed == "epgShift") trySend(settings.epgShift)
++        }
++        settingsPrefs.registerOnSharedPreferenceChangeListener(listener)
++        trySend(settings.epgShift)
++        awaitClose { settingsPrefs.unregisterOnSharedPreferenceChangeListener(listener) }
++    }.distinctUntilChanged().flatMapLatest { shift ->
++        store.airing(s.cacheKey(), key, shift).onStart { emit(Airing(null, null, null)) }
++    }
+diff --git a/core/src/main/java/app/iptvplayer/core/player/Playback.kt b/core/src/main/java/app/iptvplayer/core/player/Playback.kt
+index 40fff16..9051388 100644
+--- a/core/src/main/java/app/iptvplayer/core/player/Playback.kt
++++ b/core/src/main/java/app/iptvplayer/core/player/Playback.kt
+@@ -4 +3,0 @@ import android.content.Context
+-import android.content.SharedPreferences
+@@ -20 +18,0 @@ import kotlinx.coroutines.cancel
+-import kotlinx.coroutines.channels.awaitClose
+@@ -23,3 +20,0 @@ import kotlinx.coroutines.flow.catch
+-import kotlinx.coroutines.flow.callbackFlow
+-import kotlinx.coroutines.flow.collectLatest
+-import kotlinx.coroutines.flow.distinctUntilChanged
+@@ -460,2 +455,2 @@ class PlayerSession(private val memory: PlayerMemory? = null, newEngine: () -> P
+-    /** The session reopens the EPG source on shift changes even while its screen is absent. */
+-    fun observeProgramme(key: String, epgSettings: SharedPreferences, programmes: () -> Flow<Programme?>) {
++    /** The shared session keeps collecting EPG after the screen that supplied the flow leaves. */
++    fun observeProgramme(key: String, programmes: Flow<Programme?>) {
+@@ -466,11 +461 @@ class PlayerSession(private val memory: PlayerMemory? = null, newEngine: () -> P
+-            callbackFlow {
+-                val listener = SharedPreferences.OnSharedPreferenceChangeListener { prefs, changed ->
+-                    if (changed == null || changed == "epgShift") trySend(prefs.getInt("epgShift", Defaults.EPG_SHIFT))
+-                }
+-                epgSettings.registerOnSharedPreferenceChangeListener(listener)
+-                trySend(epgSettings.getInt("epgShift", Defaults.EPG_SHIFT))
+-                awaitClose { epgSettings.unregisterOnSharedPreferenceChangeListener(listener) }
+-            }.distinctUntilChanged().collectLatest {
+-                updateProgramme(key, null)
+-                programmes().catch { emit(null) }.collect { updateProgramme(key, it) }
+-            }
++            programmes.catch { emit(null) }.collect { updateProgramme(key, it) }
+diff --git a/core/src/test/java/app/iptvplayer/core/player/PlayerSessionTest.kt b/core/src/test/java/app/iptvplayer/core/player/PlayerSessionTest.kt
+index 90b56ef..1053d69 100644
+--- a/core/src/test/java/app/iptvplayer/core/player/PlayerSessionTest.kt
++++ b/core/src/test/java/app/iptvplayer/core/player/PlayerSessionTest.kt
+@@ -3,2 +3,8 @@ package app.iptvplayer.core.player
+-import android.content.Context
+-import android.content.SharedPreferences
++import androidx.room.Room
++import app.iptvplayer.core.Repository
++import app.iptvplayer.core.db.AppDb
++import app.iptvplayer.core.db.PlaylistStore
++import app.iptvplayer.core.db.EpgStore
++import app.iptvplayer.core.model.Channel
++import app.iptvplayer.core.source.cacheKey
++import kotlinx.coroutines.flow.map
+@@ -65 +70,0 @@ class PlayerSessionTest {
+-    private val epgSettings by lazy { RuntimeEnvironment.getApplication().getSharedPreferences("player-session-epg", Context.MODE_PRIVATE) }
+@@ -276 +281 @@ class PlayerSessionTest {
+-        screenScope.launch { session.observeProgramme("http://a/1.ts", epgSettings) { programmes } }
++        screenScope.launch { session.observeProgramme("http://a/1.ts", programmes) }
+@@ -294,16 +299,4 @@ class PlayerSessionTest {
+-        epgSettings.edit().putInt("epgShift", 0).commit()
+-        var listeners = 0
+-        val prefs = object : SharedPreferences by epgSettings {
+-            override fun registerOnSharedPreferenceChangeListener(listener: SharedPreferences.OnSharedPreferenceChangeListener) {
+-                listeners++
+-                epgSettings.registerOnSharedPreferenceChangeListener(listener)
+-            }
+-            override fun unregisterOnSharedPreferenceChangeListener(listener: SharedPreferences.OnSharedPreferenceChangeListener) {
+-                listeners--
+-                epgSettings.unregisterOnSharedPreferenceChangeListener(listener)
+-            }
+-        }
+-        val first = MutableStateFlow<Programme?>(Programme(0, 5_000, "Unshifted"))
+-        val shifted = MutableStateFlow<Programme?>(Programme(0, 9_000, "Shifted"))
+-        val shifts = mutableListOf<Int>()
+-        session.open(PlayItem("http://a/1.ts"))
++        val context = RuntimeEnvironment.getApplication()
++        val db = Room.inMemoryDatabaseBuilder(context, AppDb::class.java).allowMainThreadQueries().build()
++        val repo = Repository(context, db)
++        val originalSettings = repo.settings
+@@ -311,5 +304,20 @@ class PlayerSessionTest {
+-        screenScope.launch {
+-            session.observeProgramme("http://a/1.ts", prefs) {
+-                val shift = prefs.getInt("epgShift", 0)
+-                shifts += shift
+-                if (shift == 0) first else shifted
++        try {
++            repo.settings = originalSettings.copy(epgShift = 0)
++            val source = Source.M3u("http://epg-test/list.m3u")
++            val channel = Channel("Test", "http://a/1.ts", "Test")
++            val now = System.currentTimeMillis()
++            val previous = Programme(now - 7_200_000, now - 30_000, "Previous")
++            val current = Programme(now - 30_000, now + 3_600_000, "Current")
++            PlaylistStore(db).import(source.cacheKey()) { it.channel(channel) }
++            EpgStore(db).storeShortEpg(channel.key, listOf(previous, current), now)
++            session.open(PlayItem(channel.url, key = channel.key))
++            // Construct once: the same Repository flow must react without a screen recreating it.
++            val programmes = repo.airing(source, channel.key).map { it.now }
++            screenScope.launch { session.observeProgramme(channel.key, programmes) }
++            fun awaitProgramme(title: String) {
++                val deadline = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(5)
++                while (session.programme.value?.title != title && System.nanoTime() < deadline) {
++                    shadowOf(Looper.getMainLooper()).idle()
++                    Thread.sleep(10) // Room reads run on IO; virtual main time stays unchanged.
++                }
++                assertEquals(title, session.programme.value?.title)
+@@ -316,0 +325,17 @@ class PlayerSessionTest {
++            awaitProgramme("Current")
++            session.setSleepAtProgrammeEnd(now)
++            val armed = session.sleepRemainingMs.value
++            screenScope.cancel()
++            repo.settings = repo.settings.copy(epgShift = 60)
++            awaitProgramme("Previous")
++            assertEquals(previous.stop + 3_600_000, session.programme.value?.stop)
++            assertEquals(armed, session.sleepRemainingMs.value)
++            session.setSleepTimer(null)
++            assertEquals(true, session.setSleepAtProgrammeEnd(now))
++            assertEquals(previous.stop + 3_600_000 - now, session.sleepRemainingMs.value)
++        } finally {
++            screenScope.cancel()
++            session.release()
++            shadowOf(Looper.getMainLooper()).idle()
++            repo.settings = originalSettings
++            db.close()
+@@ -318,24 +342,0 @@ class PlayerSessionTest {
+-        shadowOf(Looper.getMainLooper()).idle()
+-        assertEquals(first.value, session.programme.value)
+-        assertEquals(1, listeners)
+-        session.setSleepAtProgrammeEnd(1_000)
+-        screenScope.cancel()
+-        prefs.edit().putInt("epgShift", 60).commit()
+-        shadowOf(Looper.getMainLooper()).idle()
+-        assertEquals(listOf(0, 60), shifts)
+-        assertEquals(0, first.subscriptionCount.value)
+-        assertEquals(1, shifted.subscriptionCount.value)
+-        assertEquals(shifted.value, session.programme.value)
+-        assertEquals(4_000L, session.sleepRemainingMs.value) // the already armed deadline stays fixed
+-        prefs.edit().putBoolean("preview", false).commit()
+-        shadowOf(Looper.getMainLooper()).idle()
+-        assertEquals(listOf(0, 60), shifts)
+-        session.setSleepTimer(null)
+-        assertEquals(true, session.setSleepAtProgrammeEnd(1_000))
+-        assertEquals(8_000L, session.sleepRemainingMs.value)
+-        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(8))
+-        assertEquals(null, session.current)
+-        assertEquals(0, shifted.subscriptionCount.value)
+-        assertEquals(0, listeners)
+-        session.release()
+-        epgSettings.edit().clear().commit()
+@@ -349 +350 @@ class PlayerSessionTest {
+-        session.observeProgramme("http://a/1.ts", epgSettings) { programmes }
++        session.observeProgramme("http://a/1.ts", programmes)
+@@ -356 +357 @@ class PlayerSessionTest {
+-        session.observeProgramme("http://a/1.ts", epgSettings) { programmes }
++        session.observeProgramme("http://a/1.ts", programmes)
+@@ -359 +360 @@ class PlayerSessionTest {
+-        session.observeProgramme("http://a/2.ts", epgSettings) { programmes }
++        session.observeProgramme("http://a/2.ts", programmes)
+@@ -366 +367 @@ class PlayerSessionTest {
+-        session.observeProgramme("http://a/2.ts", epgSettings) { programmes }
++        session.observeProgramme("http://a/2.ts", programmes)

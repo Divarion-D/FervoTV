@@ -1,3 +1,46 @@
+# FERVOTV-28
+
+Реализация завершена в scope задачи; host-приёмка BLOCKED.
+
+## Поведение
+- Конец текущей EPG-передачи поступает из существующего Repository.airing для играющего канала.
+- Неизвестная, будущая или уже закончившаяся передача не позволяет включить таймер. Проверка повторяется при выборе.
+- Дедлайн фиксируется по EPG в момент включения и отсчитывается монотонными часами; последующие изменения EPG его не переносят.
+- Новая передача не перевключает таймер. Смена канала отменяет таймер передачи; обычный таймер минут продолжает действовать между каналами.
+- Выбор минут, конца VOD или выключения заменяет текущий режим. Пересоздание движка сохраняет таймер. close/release снимают callbacks.
+- Конец VOD/эпизода по-прежнему одноразово подавляет auto-next. При смене элемента этот режим сбрасывается.
+- В меню канала и каталога добавлен ручной внешний плеер. Для сериала выбирается continueEpisode; позиция берётся только у выбранного эпизода.
+- Ручной пункт не меняет раздельные настройки LIVE/фильмов/сериалов и не закрывает внутреннюю сессию: отмена системного выбора не теряет её.
+- ACTION_VIEW остаётся общим путём. DRM с license URL или scheme блокируется также в helper, включая вызовы из настроек. Ошибки handler/security возвращают false и показывают существующий Toast.
+- Для content URI выдаётся только read grant через flags и ClipData основного видео; внешние субтитры не передаются. LIVE не получает позицию; для VOD поддержка позиции честно обозначена как зависимая от внешнего плеера.
+- Новые ресурсы — values/player_actions.xml и values-en/player_actions.xml; существующие strings.xml не менялись.
+
+## Проверки
+Обязательная команда (дедлайн 720s, один worker, общий host lock):
+
+```sh
+bash tools/run-scoped-check.sh --kind host --deadline 720 --filter 'PlayerSessionTest.programmeTimer*|sleep*|closingTheSession*|reconfigureKeepsVod*;ExternalPlayerTest' -- bash /tmp/fervotv28-check.sh :core:compileDebugKotlin :app-tv:compileDebugKotlin :core:testDebugUnitTest --tests 'app.iptvplayer.core.player.PlayerSessionTest.programmeTimer*' --tests 'app.iptvplayer.core.player.PlayerSessionTest.sleep*' --tests 'app.iptvplayer.core.player.PlayerSessionTest.closingTheSession*' --tests 'app.iptvplayer.core.player.PlayerSessionTest.reconfigureKeepsVod*' :app-tv:testDebugUnitTest --tests 'app.iptvplayer.ExternalPlayerTest'
+```
+
+/tmp/fervotv28-check.sh: Gradle --offline --no-daemon --max-workers=1 -Pkotlin.compiler.execution.strategy=in-process --console=plain; JAVA_HOME=/home/divarion_d/.local/share/jdk-17, ANDROID_HOME=/home/divarion_d/Android/Sdk. Gradle cache скопирован в .gradle/user-home; JAVA_TOOL_OPTIONS направляет user.home в .gradle/java-home. Init /tmp/fervo-robolectric-offline.init.gradle использует готовые SDK в основном checkout build/robolectric-sdk. Лимиты heap не менялись.
+
+- HEAD перед проверкой: `3901370ff3d9d94381b604830a45de185f2a0f7b`.
+- Exit code: 124; elapsed: 30.063s.
+- Занят общий host-lock: команда Gradle НЕ стартовала (output.log пуст). Это не таймаут компиляции и не падение тестов.
+- JUnit фактически выполнено: 0; JUnit skip: 0. Все запланированные проверки (9 core, 5 app) BLOCKED до запуска.
+- Evidence: `.gradle/scoped-check/run-pxaf5iup/result.json`, `output.log`.
+- Cleanup: live_descendants=[], cleanup_errors=[]; exit получен, собственных Gradle/test процессов нет.
+- Повтора после lock timeout не было, согласно ограничениям задачи. Финальные правки после попытки также не компилировались.
+- git diff --check: PASS.
+- Phone touch, phone forced-TV, physical TV: НЕ ПРОВЕРЯЛИСЬ. ADB, ожидание реальных таймеров, полный suite, release gate, FFmpeg и эмуляторы пропущены по TASK.md.
+
+## Остаток
+Арбитру: после освобождения общего lock выполнить указанную ограниченную компиляцию и фильтры. Пункт записан в HUMAN.md. Реальные внешние приложения могут игнорировать position extra; standby TV не реализован и не обещается.
+
+---
+
+Унаследованный контекст эпики (сохранён без изменений):
+
 # FERVOTV-22: W3 — оба назначенных остатка F25 подтверждены
 
 Новое назначение на HEAD `3901370ff3d9d94381b604830a45de185f2a0f7b`: после read-only копирования штатного cache в самостоятельный локальный cache эпики ровно PlayerSettingsUiTest.displayAndAudioOutputControlsKeepSafeDefaults — 1 PASS/0 skip, новый JUnit. Runner run-1gujnsmd exit0/175.129s, live_descendants=[],cleanup_errors=[]. Предыдущий точный DisplayPolicyTest engine-case `[25]` на HEAD18c9bdc — 1 PASS/0 skip — не повторялся. Ранее UI не стартовал из-за отсутствовавшего concurrent-futures-1.1.0.jar; эта причина и UI-остаток закрыты новым результатом. HUMAN закрыт по evidence. Фаза, весь класс, hardware и tunneling не объявляются принятыми; W4 не трогалась. Команды, cache repair, JUnit, evidence и PLR-023/014: [F22-W3-CHECK.md](F22-W3-CHECK.md). Исторические результаты ниже сохранены.

@@ -1,8 +1,22 @@
 package app.iptvplayer.core.player
 
+import androidx.room.Room
+import app.iptvplayer.core.Repository
+import app.iptvplayer.core.db.AppDb
+import app.iptvplayer.core.db.PlaylistStore
+import app.iptvplayer.core.db.EpgStore
+import app.iptvplayer.core.model.Channel
+import app.iptvplayer.core.source.cacheKey
+import kotlinx.coroutines.flow.map
 import android.view.SurfaceView
 import android.view.View
 import app.iptvplayer.core.model.Source
+import app.iptvplayer.core.model.Programme
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -254,6 +268,184 @@ class PlayerSessionTest {
         assertEquals(false, session.consumeSleepAtEnd())
         assertEquals(false, session.sleepAtEnd.value)
         assertEquals(listOf("play http://a/episode.mp4"), engine.calls)
+    }
+
+    @Test
+    @LooperMode(LooperMode.Mode.PAUSED)
+    fun programmeObservationSurvivesScreenExitAndEnablesNextProgrammeTimer() {
+        val first = Programme(0, 1_000, "First")
+        val next = Programme(1_000, 2_000, "Next")
+        val programmes = MutableStateFlow<Programme?>(first)
+        session.open(PlayItem("http://a/1.ts"))
+        val screenScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+        screenScope.launch { session.observeProgramme("http://a/1.ts", programmes) }
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals(first, session.programme.value)
+        screenScope.cancel()
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(1))
+        programmes.value = next
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals(next, session.programme.value)
+        assertEquals(true, session.setSleepAtProgrammeEnd(1_000))
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(1))
+        assertEquals(null, session.current)
+        assertEquals(0, programmes.subscriptionCount.value)
+        session.release()
+    }
+
+    @Test
+    @LooperMode(LooperMode.Mode.PAUSED)
+    fun programmeObservationReopensSourceOnShiftChangeAfterScreenExit() {
+        val context = RuntimeEnvironment.getApplication()
+        val db = Room.inMemoryDatabaseBuilder(context, AppDb::class.java).allowMainThreadQueries().build()
+        val repo = Repository(context, db)
+        val originalSettings = repo.settings
+        val screenScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+        try {
+            repo.settings = originalSettings.copy(epgShift = 0)
+            val source = Source.M3u("http://epg-test/list.m3u")
+            val channel = Channel("Test", "http://a/1.ts", "Test")
+            val now = System.currentTimeMillis()
+            val previous = Programme(now - 7_200_000, now - 30_000, "Previous")
+            val current = Programme(now - 30_000, now + 3_600_000, "Current")
+            PlaylistStore(db).import(source.cacheKey()) { it.channel(channel) }
+            EpgStore(db).storeShortEpg(channel.key, listOf(previous, current), now)
+            session.open(PlayItem(channel.url, key = channel.key))
+            // Construct once: the same Repository flow must react without a screen recreating it.
+            val programmes = repo.airing(source, channel.key).map { it.now }
+            screenScope.launch { session.observeProgramme(channel.key, programmes) }
+            fun awaitProgramme(title: String) {
+                val deadline = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(5)
+                while (session.programme.value?.title != title && System.nanoTime() < deadline) {
+                    shadowOf(Looper.getMainLooper()).idle()
+                    Thread.sleep(10) // Room reads run on IO; virtual main time stays unchanged.
+                }
+                assertEquals(title, session.programme.value?.title)
+            }
+            awaitProgramme("Current")
+            session.setSleepAtProgrammeEnd(now)
+            val armed = session.sleepRemainingMs.value
+            screenScope.cancel()
+            repo.settings = repo.settings.copy(epgShift = 60)
+            awaitProgramme("Previous")
+            assertEquals(previous.stop + 3_600_000, session.programme.value?.stop)
+            assertEquals(armed, session.sleepRemainingMs.value)
+            session.setSleepTimer(null)
+            assertEquals(true, session.setSleepAtProgrammeEnd(now))
+            assertEquals(previous.stop + 3_600_000 - now, session.sleepRemainingMs.value)
+        } finally {
+            screenScope.cancel()
+            session.release()
+            shadowOf(Looper.getMainLooper()).idle()
+            repo.settings = originalSettings
+            db.close()
+        }
+    }
+
+    @Test
+    @LooperMode(LooperMode.Mode.PAUSED)
+    fun programmeObservationCancelsOnChannelChangeCloseAndRelease() {
+        val programmes = MutableStateFlow<Programme?>(Programme(0, 2_000, "Now"))
+        session.open(PlayItem("http://a/1.ts"))
+        session.observeProgramme("http://a/1.ts", programmes)
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals(1, programmes.subscriptionCount.value)
+        session.open(PlayItem("http://a/2.ts"))
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals(0, programmes.subscriptionCount.value)
+        assertEquals(null, session.programme.value)
+        session.observeProgramme("http://a/1.ts", programmes)
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals(0, programmes.subscriptionCount.value)
+        session.observeProgramme("http://a/2.ts", programmes)
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals(1, programmes.subscriptionCount.value)
+        session.close()
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals(0, programmes.subscriptionCount.value)
+        session.open(PlayItem("http://a/2.ts"))
+        session.observeProgramme("http://a/2.ts", programmes)
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals(1, programmes.subscriptionCount.value)
+        session.release()
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals(0, programmes.subscriptionCount.value)
+        assertEquals(null, session.programme.value)
+    }
+
+    @Test
+    @LooperMode(LooperMode.Mode.PAUSED)
+    fun programmeTimerStopsAtCapturedEndAndIgnoresLaterEpgChanges() {
+        session.open(PlayItem("http://a/1.ts"))
+        session.updateProgramme("http://a/1.ts", app.iptvplayer.core.model.Programme(0, 2_500, "Now"))
+        assertEquals(true, session.setSleepAtProgrammeEnd(1_000))
+        assertEquals(true, session.sleepAtProgrammeEnd.value)
+        session.updateProgramme("http://a/1.ts", app.iptvplayer.core.model.Programme(0, 9_000, "Updated"))
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(1_499))
+        assertEquals("http://a/1.ts", session.current?.url)
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(1))
+        assertEquals(null, session.current)
+        assertEquals(false, session.consumeSleepAtEnd())
+        session.release()
+    }
+
+    @Test
+    @LooperMode(LooperMode.Mode.PAUSED)
+    fun programmeTimerCancelsOnChannelChangeButMinutesTimerSurvives() {
+        session.open(PlayItem("http://a/1.ts"))
+        session.updateProgramme("http://a/1.ts", app.iptvplayer.core.model.Programme(0, 2_000, "Now"))
+        session.setSleepAtProgrammeEnd(1_000)
+        session.open(PlayItem("http://a/2.ts"))
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(2))
+        assertEquals("http://a/2.ts", session.current?.url)
+        assertEquals(null, session.programme.value)
+        assertEquals(false, session.sleepAtProgrammeEnd.value)
+        assertEquals(null, session.sleepRemainingMs.value)
+        session.setSleepTimer(1_000)
+        session.open(PlayItem("http://a/3.ts"))
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(1))
+        assertEquals(null, session.current)
+        session.release()
+    }
+
+    @Test
+    @LooperMode(LooperMode.Mode.PAUSED)
+    fun programmeTimerRejectsUnknownStaleFutureAndWrongChannelEpg() {
+        session.open(PlayItem("http://a/1.ts"))
+        assertEquals(false, session.setSleepAtProgrammeEnd(1_000))
+        session.updateProgramme("other", app.iptvplayer.core.model.Programme(0, 2_000, "Other"))
+        assertEquals(false, session.setSleepAtProgrammeEnd(1_000))
+        session.updateProgramme("http://a/1.ts", app.iptvplayer.core.model.Programme(0, 1_000, "Stale"))
+        assertEquals(false, session.setSleepAtProgrammeEnd(1_000))
+        session.updateProgramme("http://a/1.ts", app.iptvplayer.core.model.Programme(1_001, 2_000, "Future"))
+        assertEquals(false, session.setSleepAtProgrammeEnd(1_000))
+        session.setSleepAtEnd(true)
+        assertEquals(false, session.sleepAtEnd.value)
+        session.release()
+    }
+
+    @Test
+    @LooperMode(LooperMode.Mode.PAUSED)
+    fun programmeTimerCanBeReplacedCancelledAndPreservedOnEngineReconfigure() {
+        session.open(PlayItem("http://a/1.ts"))
+        session.updateProgramme("http://a/1.ts", app.iptvplayer.core.model.Programme(0, 2_000, "Now"))
+        session.setSleepTimer(500)
+        session.setSleepAtProgrammeEnd(1_000)
+        val replacement = FakeEngine()
+        session.reconfigure { replacement }
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(500))
+        assertEquals("http://a/1.ts", session.current?.url)
+        session.setSleepTimer(null)
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(1))
+        assertEquals("http://a/1.ts", session.current?.url)
+        session.setSleepAtProgrammeEnd(1_000)
+        session.setSleepTimer(2_000)
+        session.open(PlayItem("http://a/movie", live = false))
+        session.setSleepAtEnd(true)
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(3))
+        assertEquals("http://a/movie", session.current?.url)
+        assertEquals(true, session.consumeSleepAtEnd())
+        session.release()
     }
 
     @Test
