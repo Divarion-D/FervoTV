@@ -38,3 +38,11 @@ Evidence: .gradle/scoped-check/run-51_d9zq5/{result.json,output.log}. result.jso
 Новые проверки: PlaylistStoreTest.radioRoundtripUsesBothQueriesAndRefreshKeepsUserData; PlaylistStoreTest.radioMigrationPreservesVersion8RowsAndDefaultsToVideo; RadioImportTest.explicitRadioSurvivesRepositoryRefreshAndStableIdentity; RadioPlaybackUiTest.importedRadioHidesSourceAndCornerVideoWithOneSessionAndStop. Покрывают настоящий Repository/content:// → Room → перечитывание → PlayItem → VideoWindow/NowPlaying и Stop на fake engine без сети/оборудования.
 
 Пропущены полный suite, release gate, FFmpeg, эмуляторы, ADB/device/TV, массовые fixtures, чужие тесты. Аппаратное воспроизведение и P3 не подтверждены.
+
+## История F27/W4 (не запрос владельцу и не блокер старта F39)
+
+По разбору арбитра три унаследованных пункта перенесены из HUMAN.md без изменения текста. F39 выполняет radio, F38 — backup; оба A0 открыты до evidence. Новый блокер целевого прогона F39 сохранён в HUMAN.md. Повторный старт агента и human-done не выполнялись.
+
+- Открытый A0 / PLR-026: backup размера и угла corner назначен FERVOTV-38, wave5. Здесь не исправлен; PLR-026 остаётся частичным, аппаратная PiP/OEM-приёмка также не подтверждена.
+- Открытый A0 / PLR-027: сквозной radio через Channel/БД/PlayItem до UI назначен FERVOTV-39, wave5 после слияния W4/FERVOTV-28. Здесь не исправлен; PLR-027 и P3 не объявляются закрытыми. Финализатор FERVOTV-22 сверяет оба A0 и evidence FERVOTV-38/39 перед приёмкой фазы.
+- 30.11, 22:29 Арбитр не справился (пункты «нужен человек» у арбитра FERVOTV-27; одно и то же действие 2 раза подряд), пробовал: сообщение агенту ×2. FERVOTV-27: пункты «нужен человек» (от агента) — твои, разбери сам: «Открытый A0 / PLR-026: backup размера и угла corner назначен FERVOTV-38, wave5. Здесь не исправлен; PLR-026 остаётся час»; «Открыты. Разберись и нажми «сделано» — арбитр снова возьмётся за ключ
