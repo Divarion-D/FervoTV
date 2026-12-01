@@ -1,0 +1,169 @@
+Printing with useUnmergedTree = 'true'
+Node #1 at (l=0.0, t=0.0, r=2460.0, b=1080.0)px
+ |-Node #2 at (l=0.0, t=0.0, r=2460.0, b=1080.0)px
+   IsTraversalGroup = 'true'
+    |-Node #500 at (l=288.0, t=101.0, r=1105.0, b=164.0)px
+    | Text = '[Ещё]'
+    | Actions = [SetTextSubstitution, ShowTextSubstitution, ClearTextSubstitution, GetTextLayoutResult]
+    |-Node #501 at (l=1141.0, t=72.0, r=1921.0, b=192.0)px
+    | Focused = 'false'
+    | Actions = [OnClick, RequestFocus]
+    | MergeDescendants = 'true'
+    |  |-Node #504 at (l=1261.0, t=108.0, r=1873.0, b=157.0)px
+    |    Text = '[Продолжить: Test Series · S1 · E1]'
+    |    Actions = [SetTextSubstitution, ShowTextSubstitution, ClearTextSubstitution, GetTextLayoutResult]
+    |-Node #506 at (l=1957.0, t=94.0, r=2126.0, b=171.0)px
+    | Text = '[20:59]'
+    | Actions = [SetTextSubstitution, ShowTextSubstitution, ClearTextSubstitution, GetTextLayoutResult]
+    |-Node #508 at (l=2150.0, t=116.0, r=2316.0, b=165.0)px
+    | Text = '[вт, 1 дек]'
+    | Actions = [SetTextSubstitution, ShowTextSubstitution, ClearTextSubstitution, GetTextLayoutResult]
+    |-Node #512 at (l=288.0, t=228.0, r=1188.0, b=420.0)px
+    | Focused = 'false'
+    | Actions = [OnClick, RequestFocus]
+    | MergeDescendants = 'true'
+    |  |-Node #516 at (l=456.0, t=268.0, r=733.0, b=331.0)px
+    |  | Text = '[Избранное]'
+    |  | Actions = [SetTextSubstitution, ShowTextSubstitution, ClearTextSubstitution, GetTextLayoutResult]
+    |  |-Node #517 at (l=456.0, t=331.0, r=571.0, b=380.0)px
+    |    Text = '[Пусто]'
+    |    Actions = [SetTextSubstitution, ShowTextSubstitution, ClearTextSubstitution, GetTextLayoutResult]
+    |-Node #518 at (l=288.0, t=432.0, r=1188.0, b=624.0)px
+    | Focused = 'false'
+    | Actions = [OnClick, RequestFocus]
+    | MergeDescendants = 'true'
+    |  |-Node #522 at (l=456.0, t=472.0, r=671.0, b=535.0)px
+    |  | Text = '[История]'
+    |  | Actions = [SetTextSubstitution, ShowTextSubstitution, ClearTextSubstitution, GetTextLayoutResult]
+    |  |-Node #523 at (l=456.0, t=535.0, r=679.0, b=584.0)px
+    |    Text = '[2 элемента]'
+    |    Actions = [SetTextSubstitution, ShowTextSubstitution, ClearTextSubstitution, GetTextLayoutResult]
+    |-Node #524 at (l=288.0, t=636.0, r=1188.0, b=828.0)px
+    | Focused = 'false'
+    | Actions = [OnClick, RequestFocus]
+    | MergeDescendants = 'true'
+    |  |-Node #528 at (l=456.0, t=676.0, r=731.0, b=739.0)px
+    |  | Text = '[Настройки]'
+    |  | Actions = [SetTextSubstitution, ShowTextSubstitution, ClearTextSubstitution, GetTextLayoutResult]
+    |  |-Node #529 at (l=456.0, t=739.0, r=1140.0, b=788.0)px
+    |    Text = '[http://127.0.0.1:8765/playlist-http.m3u]'
+    |    Actions = [SetTextSubstitution, ShowTextSubstitution, ClearTextSubstitution, GetTextLayoutResult]
+    |-Node #580 at (l=1260.0, t=228.0, r=1778.0, b=372.0)px
+    | IsTraversalGroup = 'true'
+    | HorizontalScrollAxisRange = 'ScrollAxisRange(value=0.0, maxValue=100.0, reverseScrolling=false)'
+    | CollectionInfo = 'androidx.compose.ui.semantics.CollectionInfo@20fdace'
+    | Actions = [ScrollBy, ScrollByOffset, IndexForKey, ScrollToIndex, GetScrollViewportLength]
+    |  |-Node #587 at (l=1260.0, t=228.0, r=1478.0, b=372.0)px
+    |  | Focused = 'true'
+    |  | Actions = [OnClick, RequestFocus]
+    |  | MergeDescendants = 'true'
+    |  |  |-Node #591 at (l=1368.0, t=270.0, r=1442.0, b=330.0)px
+    |  |    Text = '[Всё]'
+    |  |    Actions = [SetTextSubstitution, ShowTextSubstitution, ClearTextSubstitution, GetTextLayoutResult]
+    |  |-Node #594 at (l=1502.0, t=228.0, r=1732.0, b=372.0)px
+    |  | Focused = 'false'
+    |  | Actions = [OnClick, RequestFocus]
+    |  | MergeDescendants = 'true'
+    |  |  |-Node #596 at (l=1538.0, t=270.0, r=1696.0, b=330.0)px
+    |  |    Text = '[Каналы]'
+    |  |    Actions = [SetTextSubstitution, ShowTextSubstitution, ClearTextSubstitution, GetTextLayoutResult]
+    |  |-Node #599 at (l=1756.0, t=228.0, r=2001.0, b=372.0)px
+    |    Focused = 'false'
+    |    Actions = [OnClick, RequestFocus]
+    |    MergeDescendants = 'true'
+    |     |-Node #601 at (l=1792.0, t=270.0, r=1965.0, b=330.0)px
+    |       Text = '[Фильмы]'
+    |       Actions = [SetTextSubstitution, ShowTextSubstitution, ClearTextSubstitution, GetTextLayoutResult]
+    |-Node #581 at (l=1778.0, t=240.0, r=2316.0, b=360.0)px
+    | Focused = 'false'
+    | Actions = [OnClick, RequestFocus]
+    | MergeDescendants = 'true'
+    |  |-Node #583 at (l=1904.0, t=276.0, r=2274.0, b=325.0)px
+    |    Text = '[Очистить историю]'
+    |    Actions = [SetTextSubstitution, ShowTextSubstitution, ClearTextSubstitution, GetTextLayoutResult]
+    |-Node #584 at (l=1260.0, t=372.0, r=2316.0, b=1008.0)px
+    | IsTraversalGroup = 'true'
+    | VerticalScrollAxisRange = 'ScrollAxisRange(value=0.0, maxValue=0.0, reverseScrolling=false)'
+    | CollectionInfo = 'androidx.compose.ui.semantics.CollectionInfo@ebf1def'
+    | Actions = [ScrollBy, ScrollByOffset, IndexForKey, ScrollToIndex, GetScrollViewportLength]
+    |  |-Node #603 at (l=1284.0, t=432.0, r=1502.0, b=481.0)px
+    |  | Text = '[ср, 15 нояб]'
+    |  | Actions = [SetTextSubstitution, ShowTextSubstitution, ClearTextSubstitution, GetTextLayoutResult]
+    |  |-Node #605 at (l=1260.0, t=505.0, r=2316.0, b=709.0)px
+    |  | Focused = 'false'
+    |  | Actions = [OnClick, RequestFocus, OnLongClick]
+    |  | MergeDescendants = 'true'
+    |  |  |-Node #607 at (l=1335.0, t=583.0, r=1533.0, b=631.0)px
+    |  |  | Text = '[Test Series]'
+    |  |  | Actions = [SetTextSubstitution, ShowTextSubstitution, ClearTextSubstitution, GetTextLayoutResult]
+    |  |  |-Node #610 at (l=1619.0, t=551.0, r=1890.0, b=614.0)px
+    |  |  | Text = '[Test Series]'
+    |  |  | Actions = [SetTextSubstitution, ShowTextSubstitution, ClearTextSubstitution, GetTextLayoutResult]
+    |  |  |-Node #611 at (l=1619.0, t=614.0, r=2000.0, b=663.0)px
+    |  |    Text = '[S1 · E1 · Pilot · 01:13]'
+    |  |    Actions = [SetTextSubstitution, ShowTextSubstitution, ClearTextSubstitution, GetTextLayoutResult]
+    |  |-Node #613 at (l=1260.0, t=721.0, r=2316.0, b=925.0)px
+    |    Focused = 'false'
+    |    Actions = [OnClick, RequestFocus, OnLongClick]
+    |    MergeDescendants = 'true'
+    |     |-Node #615 at (l=1308.0, t=775.0, r=1559.0, b=871.0)px
+    |     | Text = '[Test multi audio subtitles]'
+    |     | Actions = [SetTextSubstitution, ShowTextSubstitution, ClearTextSubstitution, GetTextLayoutResult]
+    |     |-Node #618 at (l=1619.0, t=767.0, r=2230.0, b=830.0)px
+    |     | Text = '[Test multi audio subtitles]'
+    |     | Actions = [SetTextSubstitution, ShowTextSubstitution, ClearTextSubstitution, GetTextLayoutResult]
+    |     |-Node #619 at (l=1619.0, t=830.0, r=1725.0, b=879.0)px
+    |       Text = '[01:13]'
+    |       Actions = [SetTextSubstitution, ShowTextSubstitution, ClearTextSubstitution, GetTextLayoutResult]
+    |-Node #542 at (l=36.0, t=72.0, r=204.0, b=846.0)px
+    | IsTraversalGroup = 'true'
+    | VerticalScrollAxisRange = 'ScrollAxisRange(value=0.0, maxValue=18.0, reverseScrolling=false)'
+    | Actions = [ScrollBy, ScrollByOffset]
+    |  |-Node #543 at (l=36.0, t=72.0, r=204.0, b=216.0)px
+    |  | Focused = 'false'
+    |  | Selected = 'false'
+    |  | Actions = [OnClick, RequestFocus]
+    |  | MergeDescendants = 'true'
+    |  |  |-Node #544 at (l=84.0, t=108.0, r=156.0, b=180.0)px
+    |  |    ContentDescription = '[Поиск]'
+    |  |    Role = 'Image'
+    |  |-Node #545 at (l=36.0, t=234.0, r=204.0, b=378.0)px
+    |  | Focused = 'false'
+    |  | Selected = 'false'
+    |  | Actions = [OnClick, RequestFocus]
+    |  | MergeDescendants = 'true'
+    |  |  |-Node #546 at (l=84.0, t=270.0, r=156.0, b=342.0)px
+    |  |    ContentDescription = '[Эфир]'
+    |  |    Role = 'Image'
+    |  |-Node #547 at (l=36.0, t=396.0, r=204.0, b=540.0)px
+    |  | Focused = 'false'
+    |  | Selected = 'false'
+    |  | Actions = [OnClick, RequestFocus]
+    |  | MergeDescendants = 'true'
+    |  |  |-Node #548 at (l=84.0, t=432.0, r=156.0, b=504.0)px
+    |  |    ContentDescription = '[Телегид]'
+    |  |    Role = 'Image'
+    |  |-Node #549 at (l=36.0, t=558.0, r=204.0, b=702.0)px
+    |  | Focused = 'false'
+    |  | Selected = 'false'
+    |  | Actions = [OnClick, RequestFocus]
+    |  | MergeDescendants = 'true'
+    |  |  |-Node #550 at (l=84.0, t=594.0, r=156.0, b=666.0)px
+    |  |    ContentDescription = '[Фильмы]'
+    |  |    Role = 'Image'
+    |  |-Node #551 at (l=36.0, t=720.0, r=204.0, b=864.0)px
+    |    Focused = 'false'
+    |    Selected = 'false'
+    |    Actions = [OnClick, RequestFocus]
+    |    MergeDescendants = 'true'
+    |     |-Node #552 at (l=84.0, t=756.0, r=156.0, b=828.0)px
+    |       ContentDescription = '[Сериалы]'
+    |       Role = 'Image'
+    |-Node #553 at (l=36.0, t=864.0, r=204.0, b=1008.0)px
+      Focused = 'false'
+      Selected = 'true'
+      Actions = [OnClick, RequestFocus]
+      MergeDescendants = 'true'
+       |-Node #554 at (l=84.0, t=900.0, r=156.0, b=972.0)px
+         ContentDescription = '[Ещё]'
+         Role = 'Image'

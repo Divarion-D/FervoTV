@@ -1,0 +1,15 @@
+{
+  "head": "1f6706ecd83ccfb93d8b25c36c760b2e5ba34932",
+  "command": [
+    "/tmp/fervotv25-check.sh",
+    ":app-tv:assembleUiTest",
+    ":app-tv:assembleUiTestAndroidTest"
+  ],
+  "filter": "Remote Home Series and VOD natural focus traversal",
+  "kind": "build",
+  "deadline": 720,
+  "exit_code": 0,
+  "elapsed_seconds": 55.41,
+  "live_descendants": [],
+  "cleanup_errors": []
+}

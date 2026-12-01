@@ -1,0 +1,13 @@
+{
+  "method": "app.iptvplayer.RemoteAcceptanceUiTest#radioCornerAndReturnUseRemote",
+  "outcome": "FAIL",
+  "executed": true,
+  "skipped": false,
+  "runner_seconds": 31.638,
+  "native_test_seconds": 25.68,
+  "detail": "androidx.compose.ui.test.ComposeTimeoutException: Condition still not satisfied after 10000 ms",
+  "evidence": "RemoteAcceptanceUiTest-radioCornerAndReturnUseRemote-1796147292",
+  "runner": "/mnt/FILES/Programming/Video-and-Downloaders/IPTV_PLAYER-TASKS/FERVOTV-22/.gradle/scoped-check/run-ncnnjnzp",
+  "live_descendants": [],
+  "cleanup_errors": []
+}

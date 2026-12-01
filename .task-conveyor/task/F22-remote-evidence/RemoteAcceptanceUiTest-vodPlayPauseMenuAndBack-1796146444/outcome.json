@@ -1,0 +1,13 @@
+{
+  "method": "app.iptvplayer.RemoteAcceptanceUiTest#vodPlayPauseMenuAndBack",
+  "outcome": "FAIL",
+  "executed": true,
+  "skipped": false,
+  "runner_seconds": 20.051,
+  "native_test_seconds": 14.349,
+  "detail": "androidx.compose.ui.test.ComposeTimeoutException: Condition still not satisfied after 10000 ms",
+  "evidence": "RemoteAcceptanceUiTest-vodPlayPauseMenuAndBack-1796146444",
+  "runner": "/mnt/FILES/Programming/Video-and-Downloaders/IPTV_PLAYER-TASKS/FERVOTV-22/.gradle/scoped-check/run-0_cn7yxg",
+  "live_descendants": [],
+  "cleanup_errors": []
+}

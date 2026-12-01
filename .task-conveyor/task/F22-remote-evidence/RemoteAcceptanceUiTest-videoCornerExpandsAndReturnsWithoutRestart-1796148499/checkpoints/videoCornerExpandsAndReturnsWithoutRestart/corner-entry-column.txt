@@ -1,0 +1,165 @@
+Printing with useUnmergedTree = 'true'
+Node #1 at (l=0.0, t=0.0, r=2460.0, b=1080.0)px
+ |-Node #2 at (l=0.0, t=0.0, r=2460.0, b=1080.0)px
+   IsTraversalGroup = 'true'
+    |-Node #214 at (l=288.0, t=101.0, r=1105.0, b=164.0)px
+    | Text = '[Ещё]'
+    | Actions = [SetTextSubstitution, ShowTextSubstitution, ClearTextSubstitution, GetTextLayoutResult]
+    |-Node #215 at (l=1141.0, t=72.0, r=1921.0, b=192.0)px
+    | Focused = 'false'
+    | Actions = [OnClick, RequestFocus]
+    | MergeDescendants = 'true'
+    |  |-Node #218 at (l=1261.0, t=108.0, r=1873.0, b=157.0)px
+    |    Text = '[Продолжить: Test Series · S1 · E1]'
+    |    Actions = [SetTextSubstitution, ShowTextSubstitution, ClearTextSubstitution, GetTextLayoutResult]
+    |-Node #220 at (l=1957.0, t=94.0, r=2126.0, b=171.0)px
+    | Text = '[21:03]'
+    | Actions = [SetTextSubstitution, ShowTextSubstitution, ClearTextSubstitution, GetTextLayoutResult]
+    |-Node #222 at (l=2150.0, t=116.0, r=2316.0, b=165.0)px
+    | Text = '[вт, 1 дек]'
+    | Actions = [SetTextSubstitution, ShowTextSubstitution, ClearTextSubstitution, GetTextLayoutResult]
+    |-Node #226 at (l=288.0, t=228.0, r=1188.0, b=420.0)px
+    | Focused = 'false'
+    | Actions = [OnClick, RequestFocus]
+    | MergeDescendants = 'true'
+    |  |-Node #230 at (l=456.0, t=268.0, r=733.0, b=331.0)px
+    |  | Text = '[Избранное]'
+    |  | Actions = [SetTextSubstitution, ShowTextSubstitution, ClearTextSubstitution, GetTextLayoutResult]
+    |  |-Node #231 at (l=456.0, t=331.0, r=571.0, b=380.0)px
+    |    Text = '[Пусто]'
+    |    Actions = [SetTextSubstitution, ShowTextSubstitution, ClearTextSubstitution, GetTextLayoutResult]
+    |-Node #232 at (l=288.0, t=432.0, r=1188.0, b=624.0)px
+    | Focused = 'false'
+    | Actions = [OnClick, RequestFocus]
+    | MergeDescendants = 'true'
+    |  |-Node #236 at (l=456.0, t=472.0, r=671.0, b=535.0)px
+    |  | Text = '[История]'
+    |  | Actions = [SetTextSubstitution, ShowTextSubstitution, ClearTextSubstitution, GetTextLayoutResult]
+    |  |-Node #237 at (l=456.0, t=535.0, r=679.0, b=584.0)px
+    |    Text = '[2 элемента]'
+    |    Actions = [SetTextSubstitution, ShowTextSubstitution, ClearTextSubstitution, GetTextLayoutResult]
+    |-Node #238 at (l=288.0, t=636.0, r=1188.0, b=828.0)px
+    | Focused = 'false'
+    | Actions = [OnClick, RequestFocus]
+    | MergeDescendants = 'true'
+    |  |-Node #242 at (l=456.0, t=676.0, r=731.0, b=739.0)px
+    |  | Text = '[Настройки]'
+    |  | Actions = [SetTextSubstitution, ShowTextSubstitution, ClearTextSubstitution, GetTextLayoutResult]
+    |  |-Node #243 at (l=456.0, t=739.0, r=1140.0, b=788.0)px
+    |    Text = '[http://127.0.0.1:8765/playlist-http.m3u]'
+    |    Actions = [SetTextSubstitution, ShowTextSubstitution, ClearTextSubstitution, GetTextLayoutResult]
+    |-Node #248 at (l=1260.0, t=228.0, r=2316.0, b=372.0)px
+    | IsTraversalGroup = 'true'
+    | HorizontalScrollAxisRange = 'ScrollAxisRange(value=0.0, maxValue=100.0, reverseScrolling=false)'
+    | CollectionInfo = 'androidx.compose.ui.semantics.CollectionInfo@c91b274'
+    | Actions = [ScrollBy, ScrollByOffset, IndexForKey, ScrollToIndex, GetScrollViewportLength]
+    |  |-Node #272 at (l=1260.0, t=228.0, r=1536.0, b=372.0)px
+    |  | Focused = 'false'
+    |  | Actions = [OnClick, RequestFocus]
+    |  | MergeDescendants = 'true'
+    |  |  |-Node #276 at (l=1368.0, t=270.0, r=1500.0, b=330.0)px
+    |  |    Text = '[Всё · 0]'
+    |  |    Actions = [SetTextSubstitution, ShowTextSubstitution, ClearTextSubstitution, GetTextLayoutResult]
+    |  |-Node #279 at (l=1560.0, t=228.0, r=1848.0, b=372.0)px
+    |  | Focused = 'false'
+    |  | Actions = [OnClick, RequestFocus]
+    |  | MergeDescendants = 'true'
+    |  |  |-Node #281 at (l=1596.0, t=270.0, r=1812.0, b=330.0)px
+    |  |    Text = '[Каналы · 0]'
+    |  |    Actions = [SetTextSubstitution, ShowTextSubstitution, ClearTextSubstitution, GetTextLayoutResult]
+    |  |-Node #284 at (l=1872.0, t=228.0, r=2175.0, b=372.0)px
+    |  | Focused = 'true'
+    |  | Actions = [OnClick, RequestFocus]
+    |  | MergeDescendants = 'true'
+    |  |  |-Node #286 at (l=1908.0, t=270.0, r=2139.0, b=330.0)px
+    |  |    Text = '[Фильмы · 0]'
+    |  |    Actions = [SetTextSubstitution, ShowTextSubstitution, ClearTextSubstitution, GetTextLayoutResult]
+    |  |-Node #289 at (l=2199.0, t=228.0, r=2511.0, b=372.0)px
+    |    Focused = 'false'
+    |    Actions = [OnClick, RequestFocus]
+    |    MergeDescendants = 'true'
+    |     |-Node #291 at (l=2235.0, t=270.0, r=2475.0, b=330.0)px
+    |       Text = '[Сериалы · 0]'
+    |       Actions = [SetTextSubstitution, ShowTextSubstitution, ClearTextSubstitution, GetTextLayoutResult]
+    |-Node #252 at (l=1572.0, t=792.0, r=2004.0, b=855.0)px
+    | Text = '[Избранное пусто]'
+    | Actions = [SetTextSubstitution, ShowTextSubstitution, ClearTextSubstitution, GetTextLayoutResult]
+    |-Node #253 at (l=1260.0, t=867.0, r=2316.0, b=988.0)px
+    | Text = '[Долгий OK на канале, фильме или сериале → «В избранное»]'
+    | Actions = [SetTextSubstitution, ShowTextSubstitution, ClearTextSubstitution, GetTextLayoutResult]
+    |-Node #256 at (l=36.0, t=72.0, r=204.0, b=846.0)px
+    | IsTraversalGroup = 'true'
+    | VerticalScrollAxisRange = 'ScrollAxisRange(value=0.0, maxValue=18.0, reverseScrolling=false)'
+    | Actions = [ScrollBy, ScrollByOffset]
+    |  |-Node #257 at (l=36.0, t=72.0, r=204.0, b=216.0)px
+    |  | Focused = 'false'
+    |  | Selected = 'false'
+    |  | Actions = [OnClick, RequestFocus]
+    |  | MergeDescendants = 'true'
+    |  |  |-Node #258 at (l=84.0, t=108.0, r=156.0, b=180.0)px
+    |  |    ContentDescription = '[Поиск]'
+    |  |    Role = 'Image'
+    |  |-Node #259 at (l=36.0, t=234.0, r=204.0, b=378.0)px
+    |  | Focused = 'false'
+    |  | Selected = 'false'
+    |  | Actions = [OnClick, RequestFocus]
+    |  | MergeDescendants = 'true'
+    |  |  |-Node #260 at (l=84.0, t=270.0, r=156.0, b=342.0)px
+    |  |    ContentDescription = '[Эфир]'
+    |  |    Role = 'Image'
+    |  |-Node #261 at (l=36.0, t=396.0, r=204.0, b=540.0)px
+    |  | Focused = 'false'
+    |  | Selected = 'false'
+    |  | Actions = [OnClick, RequestFocus]
+    |  | MergeDescendants = 'true'
+    |  |  |-Node #262 at (l=84.0, t=432.0, r=156.0, b=504.0)px
+    |  |    ContentDescription = '[Телегид]'
+    |  |    Role = 'Image'
+    |  |-Node #263 at (l=36.0, t=558.0, r=204.0, b=702.0)px
+    |  | Focused = 'false'
+    |  | Selected = 'false'
+    |  | Actions = [OnClick, RequestFocus]
+    |  | MergeDescendants = 'true'
+    |  |  |-Node #264 at (l=84.0, t=594.0, r=156.0, b=666.0)px
+    |  |    ContentDescription = '[Фильмы]'
+    |  |    Role = 'Image'
+    |  |-Node #265 at (l=36.0, t=720.0, r=204.0, b=864.0)px
+    |    Focused = 'false'
+    |    Selected = 'false'
+    |    Actions = [OnClick, RequestFocus]
+    |    MergeDescendants = 'true'
+    |     |-Node #266 at (l=84.0, t=756.0, r=156.0, b=828.0)px
+    |       ContentDescription = '[Сериалы]'
+    |       Role = 'Image'
+    |-Node #267 at (l=36.0, t=864.0, r=204.0, b=1008.0)px
+    | Focused = 'false'
+    | Selected = 'true'
+    | Actions = [OnClick, RequestFocus]
+    | MergeDescendants = 'true'
+    |  |-Node #268 at (l=84.0, t=900.0, r=156.0, b=972.0)px
+    |    ContentDescription = '[Ещё]'
+    |    Role = 'Image'
+    |-Node #293 at (l=1452.0, t=337.0, r=2412.0, b=1032.0)px, Tag: 'cornerPlayer'
+       |-Node #295 at (l=1464.0, t=349.0, r=2400.0, b=876.0)px, Tag: 'corner-video-surface'
+       | MergeDescendants = 'true'
+       |-Node #296 at (l=1464.0, t=349.0, r=2400.0, b=876.0)px
+       | MergeDescendants = 'true'
+       |-Node #298 at (l=1464.0, t=912.0, r=1822.0, b=984.0)px
+       | Text = '[Test MP4]'
+       | Actions = [SetTextSubstitution, ShowTextSubstitution, ClearTextSubstitution, GetTextLayoutResult]
+       |-Node #299 at (l=1846.0, t=888.0, r=2202.0, b=1008.0)px
+       | Focused = 'false'
+       | Role = 'Button'
+       | Actions = [OnClick, RequestFocus]
+       | MergeDescendants = 'true'
+       |  |-Node #301 at (l=1882.0, t=918.0, r=2166.0, b=978.0)px
+       |    Text = '[Во весь экран]'
+       |    Actions = [SetTextSubstitution, ShowTextSubstitution, ClearTextSubstitution, GetTextLayoutResult]
+       |-Node #302 at (l=2226.0, t=888.0, r=2400.0, b=1008.0)px
+         Focused = 'false'
+         Role = 'Button'
+         Actions = [OnClick, RequestFocus]
+         MergeDescendants = 'true'
+          |-Node #304 at (l=2264.0, t=918.0, r=2362.0, b=978.0)px
+            Text = '[Стоп]'
+            Actions = [SetTextSubstitution, ShowTextSubstitution, ClearTextSubstitution, GetTextLayoutResult]

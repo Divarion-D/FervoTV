@@ -153,3 +153,17 @@ tools/run-scoped-check.sh --kind host --deadline 720 \
 Обязательные проверки этого назначения: статическая сверка обоих требований с перечисленными call sites, tests и существующим evidence выполнена; `git diff --check` выполнен без ошибок. Новых runtime PASS не заявляется. Production/tests не менялись. HUMAN.md уже имел незакоммиченные изменения при старте; его полный текст/evidence сохранён без правок и исключён из docs-коммита.
 
 Пропущены любые сборки, тесты, device/full suite и GitHub Projects. Разрешены только обычный непустой docs-коммит этих двух файлов и push в epic/FERVOTV-22 с проверкой HEAD/upstream; accept-wave/finalize/final-review/merge/deploy/human-done не запускались и этим назначением не разрешены.
+
+## Новое решение владельца: реальная phone forced-TV приёмка — 01.12.2026
+
+Прежний запрет новых device-прогонов и лимит F30 отменены владельцем в части необходимой проверки управления. Выполнена матрица F29/F30 → реальные instrumentation методы → assertions/остатки; [полный отчёт и evidence](F22-REMOTE-CHECK.md). TECNO CH6i, Android13/API33, phone forced-TV, программные D-pad Up/Down/Left/Right, Center/Enter и Back; без touch/RequestFocus/подмены playback/state/paused. Это не физический TV/аппаратный пульт.
+
+Последние14 методов: **13 PASS / 1 FAIL / 0 skip**. Полная история30 выполненных вызовов:13 PASS/17 FAIL/0 skip, плюс1 installation setup error с0 тестов; все исходные результаты сохранены. PASS покрывают основные экраны/категории/поиск/Guide/Home/Series/Movies, Settings/More и фокус/видимость после прокрутки, реальный VOD Play/Pause/menu/Back, субтитры ±500/reset, EPG→меню→90s остановка, radio/video corner→fullscreen→Back→Stop. Исправлены два воспроизводимых shared NowPlaying focus-дефекта с native red→green. Сборки isolated APK ограничены и последовательны с device; данные установленного пользовательского приложения не удалялись, `.uitest` обновлён install-r с совместимым сертификатом. Setup, таймауты, cleanup, screenshots/semantics, logs и нормализованный native JUnit приведены по вызовам; исходный raw сохранён локально.
+
+PLR-011/028 сверены с реальными call sites и новым device evidence; сохранены ID/частичный статус. PLR-026/027 и UI-005 дополнены по затронутым общим callers и реальным маршрутам. Остатки явно перечислены: реальный провайдер EPG/standby, USB/SAF grant/reopen, OS PiP return, неподтверждённые corner геометрии, hardware/акустика/кадры. Отсутствие телевизора не блокирует подтверждённое управление на телефоне.
+
+**A1 / CI BLOCK остаётся:** прежние PlayerFocusUiTest3 FAIL и DesignInteractionUiTest2 TV focus FAIL не стираются и не закрыты phone PASS; требуется отдельное решение/разбор host CI. OS PiP return — новый отдельный FAIL без повторения того же timeout, FERVOTV-41 открыт; системный SAF не повторялся без новой причины, FERVOTV-40 открыт. HUMAN.md с полным прежним evidence не изменён и не включён в коммиты. Остаток передан арбитру этим отчётом; clean/GO нет. Финальное ревью/accept-wave/finalize/merge/deploy/human-done/Projects не запускались.
+
+`git diff --check` выполнен. Полный suite, физический TV, аппаратный пульт, акустическая и кадровая приёмка не проводились; P3 остаётся частично.
+
+Вердикт текущего назначения: **НУЖНЫ ДОРАБОТКИ** — A1/CI BLOCK и системные остатки сохранены.

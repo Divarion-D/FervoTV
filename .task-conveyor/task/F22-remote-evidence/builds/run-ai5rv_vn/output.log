@@ -1,0 +1,115 @@
++ /tmp/fervotv25-check.sh :app-tv:assembleUiTest :app-tv:assembleUiTestAndroidTest
+Picked up JAVA_TOOL_OPTIONS: -Duser.home=/mnt/FILES/Programming/Video-and-Downloaders/IPTV_PLAYER-TASKS/FERVOTV-22/.gradle/java-home
+To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/8.11.1/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
+Daemon will be stopped at the end of the build
+> Task :app-tv:preBuild UP-TO-DATE
+> Task :app-tv:preUiTestBuild UP-TO-DATE
+> Task :app-tv:mergeUiTestNativeDebugMetadata NO-SOURCE
+> Task :app-tv:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :app-tv:generateUiTestBuildConfig UP-TO-DATE
+> Task :core:preBuild UP-TO-DATE
+> Task :core:preDebugBuild UP-TO-DATE
+> Task :core:writeDebugAarMetadata UP-TO-DATE
+> Task :app-tv:checkUiTestAarMetadata UP-TO-DATE
+> Task :app-tv:generateUiTestResValues UP-TO-DATE
+> Task :core:generateDebugResValues UP-TO-DATE
+> Task :core:generateDebugResources UP-TO-DATE
+> Task :core:packageDebugResources UP-TO-DATE
+> Task :app-tv:mapUiTestSourceSetPaths UP-TO-DATE
+> Task :app-tv:generateUiTestResources UP-TO-DATE
+> Task :app-tv:mergeUiTestResources UP-TO-DATE
+> Task :app-tv:packageUiTestResources UP-TO-DATE
+> Task :app-tv:parseUiTestLocalResources UP-TO-DATE
+> Task :app-tv:createUiTestCompatibleScreenManifests UP-TO-DATE
+> Task :app-tv:extractDeepLinksUiTest UP-TO-DATE
+> Task :core:extractDeepLinksDebug UP-TO-DATE
+> Task :core:processDebugManifest UP-TO-DATE
+> Task :app-tv:processUiTestMainManifest UP-TO-DATE
+> Task :app-tv:processUiTestManifest UP-TO-DATE
+> Task :app-tv:processUiTestManifestForPackage UP-TO-DATE
+> Task :core:compileDebugLibraryResources UP-TO-DATE
+> Task :core:parseDebugLocalResources UP-TO-DATE
+> Task :core:generateDebugRFile UP-TO-DATE
+> Task :app-tv:processUiTestResources UP-TO-DATE
+> Task :core:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :core:kspDebugKotlin UP-TO-DATE
+> Task :core:compileDebugKotlin UP-TO-DATE
+> Task :core:javaPreCompileDebug UP-TO-DATE
+> Task :core:compileDebugJavaWithJavac UP-TO-DATE
+> Task :core:bundleLibCompileToJarDebug UP-TO-DATE
+> Task :app-tv:compileUiTestKotlin UP-TO-DATE
+> Task :app-tv:javaPreCompileUiTest UP-TO-DATE
+> Task :app-tv:compileUiTestJavaWithJavac UP-TO-DATE
+> Task :app-tv:mergeUiTestShaders UP-TO-DATE
+> Task :app-tv:compileUiTestShaders NO-SOURCE
+> Task :app-tv:generateUiTestAssets UP-TO-DATE
+> Task :core:mergeDebugShaders UP-TO-DATE
+> Task :core:compileDebugShaders NO-SOURCE
+> Task :core:generateDebugAssets UP-TO-DATE
+> Task :core:packageDebugAssets UP-TO-DATE
+> Task :app-tv:mergeUiTestAssets UP-TO-DATE
+> Task :app-tv:compressUiTestAssets UP-TO-DATE
+> Task :app-tv:checkUiTestDuplicateClasses UP-TO-DATE
+> Task :app-tv:desugarUiTestFileDependencies UP-TO-DATE
+> Task :app-tv:mergeExtDexUiTest UP-TO-DATE
+> Task :core:bundleLibRuntimeToJarDebug UP-TO-DATE
+> Task :app-tv:mergeLibDexUiTest UP-TO-DATE
+> Task :app-tv:dexBuilderUiTest UP-TO-DATE
+> Task :app-tv:mergeProjectDexUiTest UP-TO-DATE
+> Task :app-tv:mergeUiTestGlobalSynthetics UP-TO-DATE
+> Task :app-tv:processUiTestJavaRes UP-TO-DATE
+> Task :core:processDebugJavaRes UP-TO-DATE
+> Task :app-tv:mergeUiTestJavaResource UP-TO-DATE
+> Task :app-tv:mergeUiTestJniLibFolders UP-TO-DATE
+> Task :core:mergeDebugJniLibFolders UP-TO-DATE
+> Task :core:mergeDebugNativeLibs NO-SOURCE
+> Task :core:copyDebugJniLibsProjectOnly UP-TO-DATE
+> Task :app-tv:mergeUiTestNativeLibs UP-TO-DATE
+> Task :app-tv:stripUiTestDebugSymbols UP-TO-DATE
+> Task :app-tv:validateSigningUiTest UP-TO-DATE
+> Task :app-tv:writeUiTestAppMetadata UP-TO-DATE
+> Task :app-tv:writeUiTestSigningConfigVersions UP-TO-DATE
+> Task :app-tv:packageUiTest
+> Task :app-tv:createUiTestApkListingFileRedirect UP-TO-DATE
+> Task :app-tv:assembleUiTest
+> Task :app-tv:bundleUiTestClassesToCompileJar UP-TO-DATE
+> Task :app-tv:preUiTestAndroidTestBuild SKIPPED
+> Task :app-tv:processUiTestAndroidTestManifest UP-TO-DATE
+> Task :app-tv:generateUiTestAndroidTestBuildConfig UP-TO-DATE
+> Task :app-tv:checkUiTestAndroidTestAarMetadata UP-TO-DATE
+> Task :app-tv:generateUiTestAndroidTestResValues UP-TO-DATE
+> Task :app-tv:mapUiTestAndroidTestSourceSetPaths UP-TO-DATE
+> Task :app-tv:generateUiTestAndroidTestResources UP-TO-DATE
+> Task :app-tv:mergeUiTestAndroidTestResources UP-TO-DATE
+> Task :app-tv:processUiTestAndroidTestResources UP-TO-DATE
+
+> Task :app-tv:compileUiTestAndroidTestKotlin
+w: file:///mnt/FILES/Programming/Video-and-Downloaders/IPTV_PLAYER-TASKS/FERVOTV-22/app-tv/src/androidTest/java/app/iptvplayer/PlayerFilesUiTest.kt:137:43 Only safe (?.) or non-null asserted (!!.) calls are allowed on a nullable receiver of type 'kotlin.Any?'.
+
+> Task :app-tv:javaPreCompileUiTestAndroidTest UP-TO-DATE
+> Task :app-tv:compileUiTestAndroidTestJavaWithJavac UP-TO-DATE
+> Task :app-tv:mergeUiTestAndroidTestShaders UP-TO-DATE
+> Task :app-tv:compileUiTestAndroidTestShaders NO-SOURCE
+> Task :app-tv:generateUiTestAndroidTestAssets UP-TO-DATE
+> Task :app-tv:mergeUiTestAndroidTestAssets UP-TO-DATE
+> Task :app-tv:compressUiTestAndroidTestAssets UP-TO-DATE
+> Task :app-tv:checkUiTestAndroidTestDuplicateClasses UP-TO-DATE
+> Task :app-tv:desugarUiTestAndroidTestFileDependencies UP-TO-DATE
+> Task :app-tv:mergeExtDexUiTestAndroidTest UP-TO-DATE
+> Task :app-tv:mergeLibDexUiTestAndroidTest UP-TO-DATE
+> Task :app-tv:dexBuilderUiTestAndroidTest
+> Task :app-tv:mergeProjectDexUiTestAndroidTest
+> Task :app-tv:mergeUiTestAndroidTestGlobalSynthetics UP-TO-DATE
+> Task :app-tv:processUiTestAndroidTestJavaRes UP-TO-DATE
+> Task :app-tv:mergeUiTestAndroidTestJavaResource UP-TO-DATE
+> Task :app-tv:mergeUiTestAndroidTestJniLibFolders UP-TO-DATE
+> Task :app-tv:mergeUiTestAndroidTestNativeLibs NO-SOURCE
+> Task :app-tv:stripUiTestAndroidTestDebugSymbols NO-SOURCE
+> Task :app-tv:validateSigningUiTestAndroidTest UP-TO-DATE
+> Task :app-tv:writeUiTestAndroidTestSigningConfigVersions UP-TO-DATE
+> Task :app-tv:packageUiTestAndroidTest
+> Task :app-tv:createUiTestAndroidTestApkListingFileRedirect UP-TO-DATE
+> Task :app-tv:assembleUiTestAndroidTest
+
+BUILD SUCCESSFUL in 52s
+86 actionable tasks: 5 executed, 81 up-to-date

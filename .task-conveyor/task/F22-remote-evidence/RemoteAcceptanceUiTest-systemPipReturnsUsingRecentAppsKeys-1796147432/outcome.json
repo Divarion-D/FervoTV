@@ -1,0 +1,13 @@
+{
+  "method": "app.iptvplayer.RemoteAcceptanceUiTest#systemPipReturnsUsingRecentAppsKeys",
+  "outcome": "FAIL",
+  "executed": true,
+  "skipped": false,
+  "runner_seconds": 34.95,
+  "native_test_seconds": 28.579,
+  "detail": "androidx.compose.ui.test.ComposeTimeoutException: Condition still not satisfied after 10000 ms",
+  "evidence": "RemoteAcceptanceUiTest-systemPipReturnsUsingRecentAppsKeys-1796147432",
+  "runner": "/mnt/FILES/Programming/Video-and-Downloaders/IPTV_PLAYER-TASKS/FERVOTV-22/.gradle/scoped-check/run-r_9ok5s1",
+  "live_descendants": [],
+  "cleanup_errors": []
+}

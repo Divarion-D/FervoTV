@@ -48,6 +48,7 @@
 - **Фаза:** P0
 - **Статус:** ✅ принято в P0: начальный канал, возврат из плеера и через боковое меню; начальный фокус группы настроек и возврат из редактора источника/группы/настроек проверены программными клавишами в phone forced-TV. Физический TV проверяется отдельно.
 - **Свежая проверка 30.11.2026:** Device: начальный фокус, список→категория→rail→категория→тот же канал; настройки→редактор→та же строка→та же группа→Ещё — PASS. Дополнительно host Settings help (Player/EPG, Back и фокус) — 1 PASS, `run-hdttl4bw`. [Evidence](../P0_P3_BACKLOG.md#закрытие-функциональных-остатков-p0-на-телефоне).
+- **Дополнительная phone-проверка 01.12.2026:** TECNO CH6i/Android13/API33, `phone-forced-tv`, программные Up/Down/Left/Right/Center/Enter/Back. Device PASS: `NavigationUiTest.sideRailReturnsToTheSameChannel`, `SettingsUiTest.opensSettingsAndReturnsWithTheDeviceInputMode` и новый `RemoteAcceptanceUiTest.settingsScrollAndMoreReturnFocus` (History/Back, прокрутка к Player, два входа/возврата на видимую строку). Touch, принудительное назначение фокуса и подмена состояния не использованы. Это телефонная проверка конкретных маршрутов, не физический TV/аппаратный пульт и не полная QA-UI-001. Старые host PlayerFocusUiTest 3 FAIL и DesignInteractionUiTest 2 TV focus FAIL сохраняются отдельными CI-блокерами, новый clean/GO не объявляется. [Матрица и evidence](../../.task-conveyor/task/F22-REMOTE-CHECK.md).
 
 ### UI-006 Сенсорное управление
 - **Суть:** на телефоне всё доступно пальцем; жесты дают те же команды, что пульт.

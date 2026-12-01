@@ -1,0 +1,41 @@
++ /home/divarion_d/Android/Sdk/platform-tools/adb -s <serial> get-state
+device
++ /home/divarion_d/Android/Sdk/platform-tools/adb -s <serial> shell ps -A
+[Unrelated process inventory omitted; private raw runner output retained locally.]
++ /home/divarion_d/Android/Sdk/platform-tools/adb -s <serial> install -r -t app-tv/build/outputs/apk/uiTest/app-tv-uiTest.apk
+Performing Streamed Install
+Success
++ /home/divarion_d/Android/Sdk/platform-tools/adb -s <serial> install -r -t app-tv/build/outputs/apk/androidTest/uiTest/app-tv-uiTest-androidTest.apk
+Performing Streamed Install
+Success
++ /home/divarion_d/Android/Sdk/platform-tools/adb -s <serial> reverse --no-rebind tcp:8765 tcp:8765
+8765
++ /home/divarion_d/Android/Sdk/platform-tools/adb -s <serial> shell am instrument -w -r -e class app.iptvplayer.RemoteAcceptanceUiTest#subtitleOffsetMenuUsesRemoteAndPreservesPlayback -e expectedMode phone-forced-tv io.github.divarion_d.fervotv.uitest.test/androidx.test.runner.AndroidJUnitRunner
+INSTRUMENTATION_STATUS: class=app.iptvplayer.RemoteAcceptanceUiTest
+INSTRUMENTATION_STATUS: current=1
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=1
+INSTRUMENTATION_STATUS: stream=
+app.iptvplayer.RemoteAcceptanceUiTest:
+INSTRUMENTATION_STATUS: test=subtitleOffsetMenuUsesRemoteAndPreservesPlayback
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=app.iptvplayer.RemoteAcceptanceUiTest
+INSTRUMENTATION_STATUS: current=1
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=1
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=subtitleOffsetMenuUsesRemoteAndPreservesPlayback
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_RESULT: stream=
+
+Time: 16,491
+
+OK (1 test)
+
+
+INSTRUMENTATION_CODE: -1
++ /home/divarion_d/Android/Sdk/platform-tools/adb -s <serial> shell am force-stop io.github.divarion_d.fervotv.uitest.test
++ /home/divarion_d/Android/Sdk/platform-tools/adb -s <serial> shell am force-stop io.github.divarion_d.fervotv.uitest
++ /home/divarion_d/Android/Sdk/platform-tools/adb -s <serial> reverse --remove tcp:8765
+{"head": "1f6706ecd83ccfb93d8b25c36c760b2e5ba34932", "command": [], "filter": "app.iptvplayer.RemoteAcceptanceUiTest#subtitleOffsetMenuUsesRemoteAndPreservesPlayback", "kind": "device", "deadline": 280, "exit_code": 0, "elapsed_seconds": 21.238, "live_descendants": [], "cleanup_errors": []}
+evidence=/mnt/FILES/Programming/Video-and-Downloaders/IPTV_PLAYER-TASKS/FERVOTV-22/.gradle/scoped-check/run-2em6b1ed
