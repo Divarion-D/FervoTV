@@ -1,6 +1,8 @@
 # FERVOTV-22 — ограниченная доработка финального ревью
 
-База: `9afc21dff4de93e2b795252507b8987c5c863483`. Актуальный main подтверждён fetch: `2877df1fecfed4900bc6f60c1e8fa62885f91455`; ветка и корневой worktree не переключались, merge не запускался.
+> Текущий результат: main интегрирован обычным merge-коммитом `3829cde8e2527e637f7ffe0f43e6a41002ceea76`. Все13 служебных файлов сохранены побайтно и сняты с Git-учёта. Host5/5 PASS и device11 PASS/5 FAIL сохранены отдельно; P3 остаётся частично. Ниже сохранена история предыдущих остановок.
+
+База: `9afc21dff4de93e2b795252507b8987c5c863483`. Актуальный main подтверждён fetch: `2877df1fecfed4900bc6f60c1e8fa62885f91455`; ветка и корневой worktree не переключались. Сначала сохранён коммит доработки; последующая разрешённая интеграция main остановлена на новых конфликтах, результат ниже.
 
 ## Подготовленные изменения
 
@@ -21,3 +23,85 @@
 - Host-прогон и транзитивная компиляция: NOT RUN до интеграции main; retry не выполнялся.
 - Полный suite, SAF/OS PiP phone, F30 Design/Player, замеры, стенд, hardware и повторная сверка Projects пропущены.
 - Подготовленные изменения сохраняются отдельным непустым коммитом перед разрешённой интеграцией main в эпическую ветку. После интеграции — один scoped host-прогон и отчётный коммит/push только epic/FERVOTV-22. Финализация, final-review, merge эпики в master/main, deploy, общий GO и human-done не назначены.
+
+## Фактический результат интеграции — BLOCKED
+
+Подготовленные изменения сохранены непустым коммитом `88fbc2d704c82a4e51b78f1c147892ba71561869` (`fix(player): restore live source surface after PiP`). Он включает общий video attach/detach, постоянную регрессию, совмещение initialFocus/lastGroupName/groupScroll, спецификацию, полный HUMAN и исходный отчёт. `git show --format= --check HEAD` PASS.
+
+После чистого pre-merge status выполнен ровно один `git merge --no-ff --no-commit main` в worktree epic/FERVOTV-22, main `2877df1fecfed4900bc6f60c1e8fa62885f91455`. Git выявил 13 новых rename/delete или modify/delete конфликтов отчётных файлов: main удаляет старые служебные пути, а эпика переносит/дополняет их. Это за пределами трёх согласованных SettingsScreen участков. По явному условию арбитра интеграция остановлена без разрешения любых конфликтов, abort/reset/stash и без пробного повторного merge.
+
+Неразрешённые пути:
+
+- `.task-conveyor/deploy-merged-tickets`
+- `.task-conveyor/task/F12-ATOMIC-CREATE.md`
+- `.task-conveyor/task/F17-FRAME-ANALYSIS.md`
+- `.task-conveyor/task/F17-HUMAN-HISTORY.md`
+- `.task-conveyor/task/F19-CHECK.md`
+- `.task-conveyor/task/F20-CHECK.md`
+- `.task-conveyor/task/F20-PHONE-CHECK.md`
+- `.task-conveyor/task/F20-PHONE-RESULTS.jsonl`
+- `.task-conveyor/task/F21-CHECK.md`
+- `.task-conveyor/task/F21-INHERITED-HUMAN.md`
+- `.task-conveyor/task/F31-CHECK.md`
+- `.task-conveyor/task/HUMAN-ARCHIVE.md`
+- `.task-conveyor/task/REPORT.md`
+- `app-tv/src/main/java/app/iptvplayer/ui/SettingsScreen.kt`
+
+Требуется решение арбитра о сохранении перенесённых файлов в Git против удаления их из main; исходные файлы и отчёты оставлены на месте. SettingsScreen имеет два оставшихся текстовых конфликта (вызов списка и сигнатура); подготовленный в 88fbc2d вариант с initialFocus/lastGroupName/groupScroll сохранён в истории и не заменён выбором одной стороны.
+
+Проверки: единственный назначенный CornerPlayerUiTest НЕ ЗАПУСКАЛСЯ (NOT RUN), как и его транзитивная компиляция; тестовая попытка не израсходована. Рабочий `git diff --check` exit2: оставлены шесть ожидаемых конфликт-маркеров в SettingsScreen.kt, отсутствие конфликт-маркеров не подтверждено. Это остановленный merge, не FAIL регрессии и не PASS. Код не публикуется как проверенный.
+
+FERVOTV-40/41 after-FERVOTV-22, F30 FAIL/BLOCKED/лимит и все ручные gates сохранены. Эпика В main/master не вливалась, финализация/повторная приёмка волн/final-review/deploy/human-done не запускались. После остановленного merge обновления этого отчёта и результата в PLR-026 остаются в рабочем дереве: частичный commit во время unresolved merge не выполняется.
+
+Публикация: обычный `git push origin HEAD:refs/heads/epic/FERVOTV-22` PASS (9afc21d → 88fbc2d), без force. Последующая read-only `git ls-remote --heads origin refs/heads/epic/FERVOTV-22` подтвердила `88fbc2d704c82a4e51b78f1c147892ba71561869`. Отправлен только сохранённый pre-merge коммит; unresolved merge и локальное дополнение отчёта/спецификации не отправлены. Рабочее дерево не чистое: merge остановлен, 14 unmerged paths.
+
+## Назначенный host-прогон по прямому разрешению пользователя — PASS
+
+После явного «Проганяй тест как нужно я разрешаю» выполнен ровно один оставшийся bounded scoped host-прогон. Для компиляции разрешены только два оставшихся известных текстовых конфликта SettingsScreen.kt: выбран ранее согласованный и закоммиченный вариант с initialFocus, lastGroupName и поднятым groupScroll. Побайтовое равенство SettingsScreen сохранённому 88fbc2d проверено, executable bit восстановлен к исходному 100644, файл отмечен resolved. Остальные 13 служебных конфликтов не разрешались; каждый файл существует и побайтно совпадает с версией 88fbc2d (см. preserved-artifacts.json). Слияние не завершалось, индекс содержит обычные автоматически объединённые изменения main и 13 unmerged entries.
+
+Команда:
+
+```bash
+tools/run-scoped-check.sh --kind host --deadline 720 \
+  --filter app.iptvplayer.CornerPlayerUiTest -- \
+  /tmp/fervotv25-check.sh :app-tv:testDebugUnitTest \
+  --tests app.iptvplayer.CornerPlayerUiTest --rerun
+```
+
+Launcher сохраняет локальные .gradle/user-home и .gradle/java-home, JDK17, offline Robolectric SDK, --no-daemon, worker1 и Kotlin in-process. Штатные лимиты: Gradle heap1g, app test heap512m/fork1; wrapper, init и runner не менялись. Host-lock получен штатным runner, чужие процессы/lock не изменялись. Повторов и дополнительных test tasks не было.
+
+Результат `run-m4vm9scl`: **exit0 / 324.617s / deadline720s**, JUnit **5 tests / 5 PASS / 0 failure / 0 error / 0 skipped**, JUnit time28.292s. `core:kspDebugKotlin`, `core:compileDebugKotlin`, `app-tv:compileDebugKotlin` и `app-tv:compileDebugUnitTestKotlin` прошли транзитивно в том же вызове. Ранее падающая временная диагностика на 9afc21d остаётся историческим FAIL, не переписана.
+
+Пройденные методы:
+
+- pipReturnRestoresExistingTextureViewWithoutRestartOrStaleOwner: два входа/выхода через реальные VideoWindow/NowPlaying, возврат того же TextureView, сохранение одного play и отсутствие stop; удалённый исходный View не возвращается после последующего снятия PiP.
+- cornerMovesResizesAndKeepsOneSessionUntilStop.
+- audioOnlyDetachesSurfaceAndPipKeepsSession.
+- cornerSettingsPersistAndInvalidValuesUseDefaults.
+- settingsControlsCycleSizesAndCorners.
+
+Evidence: [JUnit](F22-rework-evidence/corner-junit.xml), [runner result](F22-rework-evidence/corner-result.json), [summary](F22-rework-evidence/corner-summary.json), [контекст проверенного worktree](F22-rework-evidence/corner-context.json), [сохранность 13 файлов](F22-rework-evidence/preserved-artifacts.json). Исходный runner log и копия JUnit: `.gradle/scoped-check/run-m4vm9scl/`. SHA256 всех пяти записанных source/test файлов не изменились во время прогона. Это проверка фактического рабочего дерева с автоматически объединёнными production-изменениями main и разрешённым SettingsScreen, а не утверждение о завершённом merge-коммите.
+
+Cleanup **live_descendants=[] / cleanup_errors=[]**, runner/Gradle завершены. `git diff --check` и `git diff --cached --check` PASS; в изменённых Kotlin нет конфликт-маркеров. Однако Git merge всё ещё BLOCKED: 13 unmerged служебных путей, рабочее дерево НЕ чистое. Следующий шаг — решение о судьбе этих артефактов и завершение разрешённой интеграции, а не повтор CornerPlayerUiTest.
+
+Host-приёмка передачи видеоповерхности закрыта данным узким результатом; OS PiP/reopen/SAF, F30 FAIL/BLOCKED/лимит, прослушивание и hardware/manual gates остаются открытыми. Полный suite, F30 Design/Player, phone/device, стенд, замеры, Projects и эмуляторы не запускались. PLR-026 и P3 остаются частичными. Merge эпики в master/main, accept-wave, final-review, finalize, deploy и human-done не запускались.
+
+Нового коммита/push нет: незавершённый merge содержит 13 конфликтов, частичный коммит не выполняется. Опубликованная ветка по-прежнему указывает на `88fbc2d704c82a4e51b78f1c147892ba71561869`; новые отчёт/spec/evidence остаются локально до разрешения конфликтов. Пустых коммитов и правок ради коммита нет.
+
+## Дополнительное разрешение: устройство
+
+По запросу пользователя собраны актуальные isolated APK и выполнены16 реальных device-методов:11 PASS/5 FAIL/skip0. Phone4/7, phone-forced-TV7/7, системные SAF/PiP0/2. Установка сначала была BLOCKED до instrumentation из-за debug-подписи; устранена переподписанием тем же существующим ключом без удаления данных. Подробные результаты, ошибки, отдельный учёт setup attempts и cleanup — [F22-DEVICE-CHECK](F22-DEVICE-CHECK.md). Последний OS PiP timeout не повторялся. Host5/5, OS/device FAIL и незавершённый merge — отдельные статусы; общего GO нет.
+
+## Решение арбитра по служебным конфликтам — интеграция завершена
+
+Арбитр подтвердил намеренное снятие operational/task state с учёта в main (34c221d, bb37d06). Принято удаление из индекса **ровно13 ранее unmerged путей**, без удаления локальных файлов: `git rm --cached -- <точный список13>`. Дополнительные .task-conveyor файлы с учёта не снимались, ignored evidence не добавлялись принудительно. Operational `.task-conveyor/deploy-merged-tickets` теперь не отслеживается Git.
+
+SHA256 каждого из13 файлов вычислен до операции и после, значения полностью совпали; повторная проверка после merge также сохранена. `git ls-files -u` пуст. [Список и SHA256 до/после](F22-rework-evidence/merge-artifact-preservation.json). Прежние ignored F22 host/device evidence и отчёты сохранены локально; HUMAN, полный текст открытых пунктов, результаты FAIL/BLOCKED и FERVOTV-40/41 after-FERVOTV-22 не удалялись и не закрывались.
+
+Обычный merge-коммит `3829cde8e2527e637f7ffe0f43e6a41002ceea76` имеет родителей `88fbc2d704c82a4e51b78f1c147892ba71561869` и `2877df1fecfed4900bc6f60c1e8fa62885f91455`. `git merge-base --is-ancestor main HEAD` PASS, MERGE_HEAD после commit отсутствует. Объединённые production и SettingsScreen сохранены: SHA256 всех264 source/test/schema файлов совпали со снимком перед разрешением служебных конфликтов. Существующий main в корневом worktree не переключался и не изменялся.
+
+Проверки `git diff --check` и `git diff --cached --check` PASS; конфликт-маркеров в production нет. Оба коммита — merge и последующий отчётный — допускаются только с непустым staged diff. Никаких reset/abort/force/stash и новых production-правок.
+
+CornerPlayerUiTest не повторялся: прежний run-m4vm9scl остаётся5/5 PASS, неизменность source проверена SHA256. Device run остаётся11 PASS/5 FAIL; OS PiP/SAF, три phone-остатка, F30 лимит/FAIL и все ручные gates открыты. Полный suite, hardware, Projects и прочие проверки повторно не назначались.
+
+После этой записи сохраняется отдельный непустой отчётный коммит с накопленными HUMAN/spec результатами и выполняется обычный push только epic/FERVOTV-22. Фактические commit/upstream/tracked-status после push записываются локально в [merge-completion.json](F22-rework-evidence/merge-completion.json); ignored operational artifacts не возвращаются в Git. Отчёт не является final-review или общим GO: следующий финальный review назначает арбитр. Accept-wave/finalize/final-review/merge В master/deploy/human-done не запускались.
