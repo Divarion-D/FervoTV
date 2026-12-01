@@ -165,7 +165,6 @@ fun SettingsScreen(
 ) {
     // Row to put the focus back on after a subpage, a dialog or the source editor (UI-005); saved across the editor.
     var lastRow by rememberSaveable { mutableStateOf("refresh") }
-    var lastGroup by rememberSaveable { mutableStateOf(SettingsGroup.PLAYLIST) }
     val groupScroll = rememberScrollState()
     var subpage by remember { mutableStateOf<Pair<Int, String>?>(null) } // title to asset
     subpage?.let { (title, asset) ->
@@ -182,6 +181,7 @@ fun SettingsScreen(
     var startDialog by remember { mutableStateOf(false) }
     var homeMoving by remember { mutableStateOf<HomeRow?>(null) }
     var groupName by rememberSaveable { mutableStateOf<String?>(null) }
+    var lastGroupName by rememberSaveable { mutableStateOf(SettingsGroup.PLAYLIST.name) }
     val group = groupName?.let(SettingsGroup::valueOf)
     var helpDialog by remember { mutableStateOf(false) }
     var epgSaving by remember { mutableStateOf(false) }
@@ -205,11 +205,7 @@ fun SettingsScreen(
     }
 
     if (group == null) {
-        SettingsGroupList(groupScroll, lastGroup, onOpen = {
-            lastGroup = it
-            lastRow = "help"
-            groupName = it.name
-        }, onClose = onClose)
+        SettingsGroupList(groupScroll, SettingsGroup.valueOf(lastGroupName), onOpen = { lastRow = "help"; lastGroupName = it.name; groupName = it.name }, onClose = onClose)
         return
     }
 
@@ -718,15 +714,7 @@ fun SettingsScreen(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun SettingsGroupList(scroll: ScrollState, lastGroup: SettingsGroup, onOpen: (SettingsGroup) -> Unit, onClose: () -> Unit) {
-    val focus = remember { FocusRequester() }
-    val tv = LocalContext.current.isTv()
-    LaunchedEffect(Unit) {
-        if (tv) {
-            withFrameNanos {}
-            focus.requestFocus()
-        }
-    }
+private fun SettingsGroupList(scroll: ScrollState, focused: SettingsGroup, onOpen: (SettingsGroup) -> Unit, onClose: () -> Unit) {
     Column(Modifier.fillMaxSize().safeDrawingPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
         TopAppBar(
             title = { Text(stringResource(R.string.section_settings)) },
@@ -742,7 +730,7 @@ private fun SettingsGroupList(scroll: ScrollState, lastGroup: SettingsGroup, onO
                     group.icon,
                     stringResource(group.title),
                     null,
-                    if (group == lastGroup) Modifier.focusRequester(focus) else Modifier,
+                    modifier = if (group == focused) Modifier.initialFocus() else Modifier,
                     onClick = { onOpen(group) },
                 )
             }

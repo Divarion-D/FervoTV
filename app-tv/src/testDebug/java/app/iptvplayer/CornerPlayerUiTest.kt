@@ -1,6 +1,7 @@
 package app.iptvplayer
 
 import android.view.View
+import android.view.TextureView
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -25,9 +26,13 @@ import app.iptvplayer.core.player.PlayerSession
 import app.iptvplayer.ui.AppTheme
 import app.iptvplayer.ui.NowPlaying
 import app.iptvplayer.ui.SettingsScreen
+import app.iptvplayer.ui.VideoWindow
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Assert.assertNotSame
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.After
 import org.junit.Rule
 import org.junit.Test
@@ -52,6 +57,40 @@ class CornerPlayerUiTest {
         compose.setContent {
             AppTheme { Box(Modifier.fillMaxSize()) { NowPlaying(player, visible, settings, pip) } }
         }
+    }
+
+    @Test fun pipReturnRestoresExistingTextureViewWithoutRestartOrStaleOwner() {
+        var sourceVisible by mutableStateOf(true)
+        compose.runOnIdle { player.open(PlayItem("http://fixture/video", title = "Station")) }
+        compose.setContent {
+            AppTheme { Box(Modifier.fillMaxSize()) {
+                if (sourceVisible) VideoWindow(null, true, player, false, null, Modifier) {}
+                NowPlaying(player, pip, settings, pictureInPicture = pip)
+            } }
+        }
+        compose.waitForIdle()
+        val sourceSurface = engine.surface
+        assertTrue(sourceSurface is TextureView)
+        repeat(2) {
+            compose.runOnIdle { pip = true }
+            compose.waitForIdle()
+            assertNotSame(sourceSurface, engine.surface)
+            assertTrue(engine.surface is android.view.SurfaceView)
+            compose.runOnIdle { pip = false }
+            compose.waitForIdle()
+            assertSame("PiP must return video to the existing TextureView", sourceSurface, engine.surface)
+        }
+        compose.runOnIdle { pip = true }
+        compose.waitForIdle()
+        val pipSurface = engine.surface
+        compose.runOnIdle { sourceVisible = false }
+        compose.waitForIdle()
+        assertSame("Disposing the old screen must keep the PiP surface", pipSurface, engine.surface)
+        compose.runOnIdle { pip = false }
+        compose.waitForIdle()
+        assertNull("A disposed source surface must never be restored", engine.surface)
+        assertEquals(1, engine.plays)
+        assertEquals(0, engine.stops)
     }
 
     @Test fun cornerMovesResizesAndKeepsOneSessionUntilStop() {

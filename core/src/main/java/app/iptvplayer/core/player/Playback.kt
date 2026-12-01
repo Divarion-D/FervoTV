@@ -252,6 +252,7 @@ class PlayerSession(private val memory: PlayerMemory? = null, newEngine: () -> P
     private var backgrounded = false
     private var resumeOnForeground = false
     private var view: View? = null
+    private val videoViews = mutableListOf<View>()
     private var subtitleView: View? = null
     private var videoEnabled = true
     private var muted = false
@@ -505,19 +506,24 @@ class PlayerSession(private val memory: PlayerMemory? = null, newEngine: () -> P
         if (item != null) engine.seekTo(ms.coerceAtLeast(0))
     }
 
-    /** Where the picture goes now; the previous view is let go. */
+    /** The newest live surface owns the picture until its caller releases it. */
     fun setVideoView(view: View?) {
+        if (view == null) videoViews.clear()
+        else {
+            videoViews.remove(view)
+            videoViews.add(view)
+        }
         this.view = view
         view?.visibility = if (videoEnabled && item?.radio != true) View.VISIBLE else View.INVISIBLE
         engine.setVideoView(view.takeIf { videoEnabled && item?.radio != true })
     }
 
     /**
-     * A screen's video view is going away: detached only if it is still the current one, so the order in which
-     * two screens swap views (preview ↔ full screen) doesn't matter.
+     * Remove even a background surface, so leaving PiP restores only a screen that still owns a live view.
      */
     fun releaseVideoView(view: View) {
-        if (this.view === view) setVideoView(null)
+        videoViews.remove(view)
+        if (this.view === view) setVideoView(videoViews.lastOrNull())
     }
 
     fun createSubtitleView(context: Context): View? = engine.createSubtitleView(context)
