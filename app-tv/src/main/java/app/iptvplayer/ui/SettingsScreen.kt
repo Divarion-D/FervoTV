@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -164,6 +165,8 @@ fun SettingsScreen(
 ) {
     // Row to put the focus back on after a subpage, a dialog or the source editor (UI-005); saved across the editor.
     var lastRow by rememberSaveable { mutableStateOf("refresh") }
+    var lastGroup by rememberSaveable { mutableStateOf(SettingsGroup.PLAYLIST) }
+    val groupScroll = rememberScrollState()
     var subpage by remember { mutableStateOf<Pair<Int, String>?>(null) } // title to asset
     subpage?.let { (title, asset) ->
         DocScreen(stringResource(title), asset, onClose = { subpage = null })
@@ -202,7 +205,11 @@ fun SettingsScreen(
     }
 
     if (group == null) {
-        SettingsGroupList(onOpen = { lastRow = "help"; groupName = it.name }, onClose = onClose)
+        SettingsGroupList(groupScroll, lastGroup, onOpen = {
+            lastGroup = it
+            lastRow = "help"
+            groupName = it.name
+        }, onClose = onClose)
         return
     }
 
@@ -711,7 +718,15 @@ fun SettingsScreen(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun SettingsGroupList(onOpen: (SettingsGroup) -> Unit, onClose: () -> Unit) {
+private fun SettingsGroupList(scroll: ScrollState, lastGroup: SettingsGroup, onOpen: (SettingsGroup) -> Unit, onClose: () -> Unit) {
+    val focus = remember { FocusRequester() }
+    val tv = LocalContext.current.isTv()
+    LaunchedEffect(Unit) {
+        if (tv) {
+            withFrameNanos {}
+            focus.requestFocus()
+        }
+    }
     Column(Modifier.fillMaxSize().safeDrawingPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
         TopAppBar(
             title = { Text(stringResource(R.string.section_settings)) },
@@ -719,7 +734,7 @@ private fun SettingsGroupList(onOpen: (SettingsGroup) -> Unit, onClose: () -> Un
             colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
         )
         Column(
-            Modifier.widthIn(max = 720.dp).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
+            Modifier.widthIn(max = 720.dp).fillMaxWidth().verticalScroll(scroll).padding(horizontal = 16.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             for (group in SettingsGroup.entries) {
@@ -727,6 +742,7 @@ private fun SettingsGroupList(onOpen: (SettingsGroup) -> Unit, onClose: () -> Un
                     group.icon,
                     stringResource(group.title),
                     null,
+                    if (group == lastGroup) Modifier.focusRequester(focus) else Modifier,
                     onClick = { onOpen(group) },
                 )
             }

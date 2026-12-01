@@ -1,0 +1,15 @@
+layout=portrait tv=false
+key=23 action=0 handled=true windowFocus=true view=null
+key=23 action=1 handled=false windowFocus=true view=null
+key=20 action=0 handled=true windowFocus=true view=null
+key=20 action=1 handled=false windowFocus=true view=null
+layout=television tv=true
+key=23 action=0 handled=true windowFocus=true view=null
+key=23 action=1 handled=false windowFocus=true view=null
+key=20 action=0 handled=true windowFocus=true view=null
+key=20 action=1 handled=false windowFocus=true view=null
+layout=landscape tv=false
+key=23 action=0 handled=true windowFocus=true view=null
+key=23 action=1 handled=false windowFocus=true view=null
+key=20 action=0 handled=true windowFocus=true view=null
+key=20 action=1 handled=false windowFocus=true view=null

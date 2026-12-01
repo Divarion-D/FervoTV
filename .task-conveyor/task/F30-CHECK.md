@@ -1,5 +1,9 @@
 # FERVOTV-30 — host geometry and focus
 
+Текущая доработка по REWORK и решению арбитра описана в конце, в разделе «Rework 01.12.2026». Ниже сохранена история первоначальной сдачи; её FAIL не переименованы в PASS.
+
+## Initial delivery (historical)
+
 Base/tested HEAD: `43151e3f7bb9a556853fb2f30fdb69558b8b1422`, branch `feature/FERVOTV-30`.
 The two new test files are working-tree additions on that head. Production files, dependencies and shared fixtures are unchanged.
 
@@ -81,3 +85,66 @@ Committed screenshots/semantics: six named checkpoints in `F30-evidence/checkpoi
 
 - `DesignInteractionUiTest.kt` SHA256 `d5b399b1b255c0873672b75b42481e9b9f598bfb90a4dfa1d1ee582735732986`
 - `PlayerFocusUiTest.kt` SHA256 `5c4f16d96c151ee9ccf338969e42bb1cbe24a5b27db7187a7d432dd4da01b8cd`
+
+## Rework 01.12.2026 — current handoff
+
+Review: P1/A0 require green DesignInteractionUiTest and PlayerFocusUiTest without bypassing geometry/focus. Base remains `43151e3f7bb9a556853fb2f30fdb69558b8b1422` (`epic/FERVOTV-22` merge-base); inspected branch log/diff. Rework tested HEAD: `575c21caf0a888d38e07fae97286382ac32ee9c1` with the source diff described below. Initial delivery/results above are historical.
+
+Changes: SettingsScreen hoists group scroll state above the conditional group list; remembers the opened group; SettingsGroupList requests initial/return focus on that group on TV, after a frame. All group contents, callbacks and public signatures stay unchanged. One internal caller of SettingsGroupList was updated; SettingsScreen callers (MainActivity and existing owned test surfaces) inspected. No RequestFocus action was added in a test.
+
+Player diagnostic changes only PlayerFocusUiTest: ordinary keys use Activity.dispatchKeyEvent with down/up; focus/geometry assertions, fake engine, real VodPlayer/PlayerTools and all three existing methods are retained. The bounded log records handling, window focus and current Android View. It does not call pause/resume directly to manufacture a state or assign focus. No core/player production change.
+
+Scope mismatch, still BLOCKED: SectionRail in Sections.kt delegates to Rail/RailItem in **app-tv/src/main/java/app/iptvplayer/ui/LiveParts.kt**. Actual 40dp height is `.height(if (tv) 40.dp else 48.dp)` in RailItem. Current arbiter decision names only SettingsScreen.kt/Sections.kt for production fixes; it does not name LiveParts.kt. No duplicate Rail/semantics shim/density workaround was introduced in Sections.kt. Minimal next fix: authorize LiveParts.kt RailItem height 48dp (one line), keeping all other geometry and callbacks. TV More remains FAIL until that fix and its assigned scoped check. Sections.kt itself is unchanged.
+
+### Assigned Design check (single attempt)
+
+```sh
+bash tools/run-scoped-check.sh --kind host --deadline 720 \
+  --filter 'DesignInteractionUiTest.landscapeSettingsAfterTouchAndBack;televisionSettingsAfterOkAndBack;televisionMoreAfterRailOkAndBack' -- \
+  bash /tmp/fervotv39-check.sh :app-tv:testDebugUnitTest \
+  --tests app.iptvplayer.DesignInteractionUiTest.landscapeSettingsAfterTouchAndBack \
+  --tests app.iptvplayer.DesignInteractionUiTest.televisionSettingsAfterOkAndBack \
+  --tests app.iptvplayer.DesignInteractionUiTest.televisionMoreAfterRailOkAndBack --rerun
+```
+
+Run `.gradle/scoped-check/run-pf85d2d2`: exit 1, elapsed 158.947s. 0 tests executed, no new JUnit/skip count; stopped in compileDebugUnitTestKotlin because diagnostic helper incorrectly used vararg Key (Kotlin value class). Production compileDebugKotlin passed. Corrected helper to one Key argument and separate ordinary calls; no test assertions removed. No repeat of this assigned one Design runner. The subsequent assigned Player runner compiles the final test Kotlin transitively; its outcome is below. Settings runtime checks remain unverified in this assignment. Evidence: F30-evidence/rework/design-{result.json,output.log}. Cleanup live_descendants=[], cleanup_errors=[]; runner exited and was awaited.
+
+### Assigned Player diagnostic
+
+```sh
+bash tools/run-scoped-check.sh --kind host --deadline 720 \
+  --filter app.iptvplayer.PlayerFocusUiTest -- \
+  bash /tmp/fervotv39-check.sh :app-tv:testDebugUnitTest \
+  --tests app.iptvplayer.PlayerFocusUiTest --rerun
+```
+
+Same wrapper/env/init, /tmp/fervotv-p0p3-host.lock, worker/fork/heap and TERM/KILL policy as initial runs above. Only the two assigned runner attempts are made; no full classes for Design, no previous PASS Design cases, no outside tests or device work.
+
+Run `.gradle/scoped-check/run-pluft52o`: exit 1, elapsed 120.673s; 3 tests, 0 pass, 3 failures, 0 errors, 0 skipped. Final production/test Kotlin compilation PASS transitively. Every method still fails at expected Play focus: Play is absent after OK/Down, Pause remains visible. Raw delivery log for each layout: key23 (OK) and key20 (Down) action0 handled=true, action1 handled=false, windowFocus=true, Activity.currentFocus=null. This establishes that Activity receives/processes the ordinary down events; its return value does not establish that VodPlayer's specific handler or PlayerSession.togglePause ran. Production input defect is NOT proven. No direct engine pause/resume, RequestFocus or application focus repair was used to bypass it.
+
+Menu/Back/restored launcher/geometry/seek assertions in PlayerFocusUiTest remain NOT REACHED in all three configurations. No change was made to VodPlayer.kt/PlayerTools.kt/core/player because evidence does not justify a production fix yet. Next bounded diagnostic plan (requires new assignment): count/observe the fake engine's play/pause/resume calls, record PlayerSession current/state and focused semantics before/after the first dispatched key, and distinguish initialization/collection timing from the focused-handler route. Do not assign focus or call pause to make the test pass. Only after a proven handler defect consider the smallest fix to the authorized VodPlayer/PlayerTools path.
+
+Evidence: F30-evidence/rework/player-{result.json,output.log,junit.xml,key-delivery.txt}. Cleanup for both assigned runners: live_descendants=[], cleanup_errors=[]; exit codes collected, no owned Gradle/test descendants, fixture server, ffmpeg or instrumentation remain. No automatic follow-up load was started.
+
+### Current review/acceptance ledger
+
+- P1/A0 Design: **OPEN**. Settings fix implemented/compiled, its runtime checks not executed after the compile failure. Rail 40dp remains unchanged pending the actual file's ownership. New assignment must authorize LiveParts.kt and one targeted Design runner for the same three methods; previous three PASS methods remain skipped.
+- P1/A0 Player: **OPEN**. Native Activity input delivered but expected Play absent; specific handler cause unresolved. One assigned diagnostic completed, no trial loop. Needs the next diagnostic assignment above.
+- UI-005/006/007/010/011/012 and QA-UI-001: **not accepted**. Historical initial FAIL, the current 0-test Design attempt and current 3 Player failures are kept separately; no green aggregate is claimed.
+- Phone touch, phone forced-TV, TV emulator and physical TV/pульт: NOT RUN. Human visual review: PENDING. Host or image inspection does not replace these.
+- Screenshots: only the reached television Player after-OK checkpoint/semantics were refreshed from the new diagnostic; the other five committed images remain historical (Design never reached them in this assignment). No new menu/Back image was invented. The six-file PNG set remains bounded.
+- Human reviewer: open [six checkpoints](F30-evidence/checkpoints/) alongside their semantics and the ledger above. Review focus visibility/contrast, clipping and layout visually. Physical TV separately must exercise the actual remote/focus/Back/menu and TV layout. No human/TV PASS recorded.
+- Skipped: three already PASS Design methods, full Design class/full suite, other tests, ADB/device/TV, release/FFmpeg and massive screenshots/fixtures, repeat Projects verification. No agent/review/merge/deployment started.
+
+### Rework source fingerprints
+
+- `app-tv/src/main/java/app/iptvplayer/ui/SettingsScreen.kt` SHA256 `f835051d876eeb20c26e0adc8c5829d90430e0f85fd6022e4092f016544add8d`
+- `app-tv/src/testDebug/java/app/iptvplayer/PlayerFocusUiTest.kt` SHA256 `777c75f9f90c708ecd5d08ae1ebec414e9ab7db5717f2b18979b6a0c79553fec`
+- `app-tv/src/testDebug/java/app/iptvplayer/DesignInteractionUiTest.kt` SHA256 `d5b399b1b255c0873672b75b42481e9b9f598bfb90a4dfa1d1ee582735732986`
+
+### Previous HUMAN requests (history; arbiter assignment above supersedes run/scope requests)
+
+
+- FERVOTV-30: назначить исправление production UI вне ownership задачи: TV More имеет цель 56×40dp; landscape Settings после Back теряет видимость Player; TV Settings не даёт фокус группам после D-pad Down. Воспроизведения и JUnit: .task-conveyor/task/F30-CHECK.md. После исправления нужен точечный прогон этих сценариев, недостигнутые проверки не приняты.
+- FERVOTV-30: выполнить человеческий визуальный просмотр сохранённых checkpoints и отдельную физическую TV-приёмку; host assertions не подтверждают контраст фокуса, аппаратный пульт и весь QA-UI-001. ADB/device в этой задаче запрещены разделом «Пропустить».
+- FERVOTV-30: разрешить новый scoped-прогон для диагностики ввода плеера: Play отсутствует после OK/Down в 3 host-конфигурациях; попытка Activity.dispatchKeyEvent не стартовала из-за host-lock (exit124, 30.069s). Проверенный вариант тестов восстановлен; причина и menu/Back остаются не проверены. См. F30-CHECK.md.

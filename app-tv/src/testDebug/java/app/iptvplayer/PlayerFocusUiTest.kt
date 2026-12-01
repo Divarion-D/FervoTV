@@ -5,6 +5,7 @@ import android.content.res.Configuration
 import android.view.View
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.nativeKeyCode
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import app.iptvplayer.core.model.VodItem
@@ -48,6 +49,10 @@ class PlayerFocusUiTest {
         val manager = compose.activity.getSystemService(UiModeManager::class.java)
         val previous = manager.currentModeType
         shadowOf(manager).setCurrentModeType(if (tv) Configuration.UI_MODE_TYPE_TELEVISION else Configuration.UI_MODE_TYPE_NORMAL)
+        java.io.File("build/f30-checkpoints/player-key-delivery.txt").apply {
+            parentFile.mkdirs()
+            appendText("layout=$layout tv=$tv\n")
+        }
         val engine = TestEngine()
         val player = PlayerSession { engine }
         var closed = 0
@@ -63,10 +68,10 @@ class PlayerFocusUiTest {
             }
             compose.mainClock.advanceTimeBy(100)
             // Pause through the surface's OK handler, then enter controls through D-pad.
-            compose.onRoot().performKeyInput { pressKey(Key.DirectionCenter) }
+            remote(Key.DirectionCenter)
             compose.mainClock.advanceTimeBy(100)
             compose.mainClock.autoAdvance = true
-            compose.onRoot().performKeyInput { pressKey(Key.DirectionDown) }
+            remote(Key.DirectionDown)
             val play = compose.onNodeWithContentDescription(compose.activity.getString(R.string.player_play))
             val more = compose.onNodeWithContentDescription(compose.activity.getString(R.string.section_more))
             compose.saveCheckpoint("player-$layout-after-ok")
@@ -74,8 +79,9 @@ class PlayerFocusUiTest {
             compose.assertTargets(play, more)
             val steps = if (layout == "portrait") listOf(Key.DirectionDown, Key.DirectionRight)
                 else List(6) { Key.DirectionRight }
-            steps.forEach { key -> compose.onRoot().performKeyInput { pressKey(key) } }
-            more.assertIsFocused().performKeyInput { pressKey(Key.DirectionCenter) }
+            steps.forEach { key -> remote(key) }
+            more.assertIsFocused()
+            remote(Key.DirectionCenter)
             // The menu owns a separate dialog window on both layouts.
             val sheet = compose.onNodeWithText(compose.activity.getString(R.string.player_controls))
             sheet.assertIsDisplayed()
@@ -91,7 +97,8 @@ class PlayerFocusUiTest {
             assertEquals(0, closed)
             compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
             play.assertDoesNotExist()
-            compose.onRoot().performKeyInput { pressKey(Key.Menu); pressKey(Key.DirectionDown) }
+            remote(Key.Menu)
+            remote(Key.DirectionDown)
             play.assertIsFocused()
             compose.assertTargets(play, more)
             compose.saveCheckpoint("player-$layout-after-menu-key")
@@ -99,6 +106,17 @@ class PlayerFocusUiTest {
             compose.runOnIdle { player.release() }
             shadowOf(manager).setCurrentModeType(previous)
         }
+    }
+
+    private fun remote(key: Key) {
+        val log = java.io.File("build/f30-checkpoints/player-key-delivery.txt").apply { parentFile.mkdirs() }
+        compose.runOnUiThread {
+            for (action in listOf(android.view.KeyEvent.ACTION_DOWN, android.view.KeyEvent.ACTION_UP)) {
+                val handled = compose.activity.dispatchKeyEvent(android.view.KeyEvent(action, key.nativeKeyCode))
+                log.appendText("key=${key.nativeKeyCode} action=$action handled=$handled windowFocus=${compose.activity.hasWindowFocus()} view=${compose.activity.currentFocus?.javaClass?.simpleName}\n")
+            }
+        }
+        compose.waitForIdle()
     }
 
     private class TestEngine : PlaybackEngine {
