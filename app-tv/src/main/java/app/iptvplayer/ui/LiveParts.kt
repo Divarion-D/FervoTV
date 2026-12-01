@@ -186,7 +186,7 @@ private fun RailItem(e: RailEntry, expanded: Boolean, up: FocusRequester?, down:
     }
     Row(
         Modifier
-            .height(if (tv) 40.dp else 48.dp)
+            .height(48.dp)
             .then(if (expanded) Modifier.fillMaxWidth() else Modifier.width(56.dp))
             .focusProperties {
                 if (up != null) this.up = up

@@ -1,0 +1,22 @@
+{
+  "head": "575c21caf0a888d38e07fae97286382ac32ee9c1",
+  "command": [
+    "bash",
+    "/tmp/fervotv39-check.sh",
+    ":app-tv:testDebugUnitTest",
+    "--tests",
+    "app.iptvplayer.DesignInteractionUiTest.landscapeSettingsAfterTouchAndBack",
+    "--tests",
+    "app.iptvplayer.DesignInteractionUiTest.televisionSettingsAfterOkAndBack",
+    "--tests",
+    "app.iptvplayer.DesignInteractionUiTest.televisionMoreAfterRailOkAndBack",
+    "--rerun"
+  ],
+  "filter": "DesignInteractionUiTest.landscapeSettingsAfterTouchAndBack;televisionSettingsAfterOkAndBack;televisionMoreAfterRailOkAndBack",
+  "kind": "host",
+  "deadline": 720,
+  "exit_code": 1,
+  "elapsed_seconds": 158.947,
+  "live_descendants": [],
+  "cleanup_errors": []
+}

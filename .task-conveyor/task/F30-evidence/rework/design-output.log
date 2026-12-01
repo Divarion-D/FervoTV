@@ -1,0 +1,62 @@
++ bash /tmp/fervotv39-check.sh :app-tv:testDebugUnitTest --tests app.iptvplayer.DesignInteractionUiTest.landscapeSettingsAfterTouchAndBack --tests app.iptvplayer.DesignInteractionUiTest.televisionSettingsAfterOkAndBack --tests app.iptvplayer.DesignInteractionUiTest.televisionMoreAfterRailOkAndBack --rerun
+Picked up JAVA_TOOL_OPTIONS: -Duser.home=/mnt/FILES/Programming/Video-and-Downloaders/IPTV_PLAYER-TASKS/FERVOTV-22/.gradle/java-home
+To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/8.11.1/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
+Daemon will be stopped at the end of the build
+> Task :app-tv:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :app-tv:preBuild UP-TO-DATE
+> Task :app-tv:preDebugBuild UP-TO-DATE
+> Task :app-tv:generateDebugBuildConfig UP-TO-DATE
+> Task :core:preBuild UP-TO-DATE
+> Task :core:preDebugBuild UP-TO-DATE
+> Task :core:writeDebugAarMetadata UP-TO-DATE
+> Task :app-tv:checkDebugAarMetadata UP-TO-DATE
+> Task :app-tv:generateDebugResValues UP-TO-DATE
+> Task :core:generateDebugResValues UP-TO-DATE
+> Task :core:generateDebugResources UP-TO-DATE
+> Task :core:packageDebugResources UP-TO-DATE
+> Task :app-tv:mapDebugSourceSetPaths UP-TO-DATE
+> Task :app-tv:generateDebugResources UP-TO-DATE
+> Task :app-tv:mergeDebugResources UP-TO-DATE
+> Task :app-tv:packageDebugResources UP-TO-DATE
+> Task :app-tv:parseDebugLocalResources UP-TO-DATE
+> Task :app-tv:createDebugCompatibleScreenManifests UP-TO-DATE
+> Task :app-tv:extractDeepLinksDebug UP-TO-DATE
+> Task :core:extractDeepLinksDebug UP-TO-DATE
+> Task :core:processDebugManifest UP-TO-DATE
+> Task :app-tv:processDebugMainManifest UP-TO-DATE
+> Task :app-tv:processDebugManifest UP-TO-DATE
+> Task :app-tv:processDebugManifestForPackage UP-TO-DATE
+> Task :core:compileDebugLibraryResources UP-TO-DATE
+> Task :core:parseDebugLocalResources UP-TO-DATE
+> Task :core:generateDebugRFile UP-TO-DATE
+> Task :app-tv:processDebugResources UP-TO-DATE
+> Task :core:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :core:kspDebugKotlin UP-TO-DATE
+> Task :core:compileDebugKotlin UP-TO-DATE
+> Task :core:javaPreCompileDebug UP-TO-DATE
+> Task :core:compileDebugJavaWithJavac UP-TO-DATE
+> Task :core:bundleLibCompileToJarDebug UP-TO-DATE
+> Task :app-tv:compileDebugKotlin
+> Task :app-tv:javaPreCompileDebug UP-TO-DATE
+> Task :app-tv:compileDebugJavaWithJavac UP-TO-DATE
+> Task :app-tv:bundleDebugClassesToRuntimeJar
+> Task :app-tv:bundleDebugClassesToCompileJar
+
+> Task :app-tv:compileDebugUnitTestKotlin FAILED
+e: file:///mnt/FILES/Programming/Video-and-Downloaders/IPTV_PLAYER-TASKS/FERVOTV-30/app-tv/src/testDebug/java/app/iptvplayer/PlayerFocusUiTest.kt:106:24 Prohibited vararg parameter type 'androidx.compose.ui.input.key.Key'.
+
+FAILURE: Build failed with an exception.
+
+* What went wrong:
+Execution failed for task ':app-tv:compileDebugUnitTestKotlin'.
+> A failure occurred while executing org.jetbrains.kotlin.compilerRunner.GradleCompilerRunnerWithWorkers$GradleKotlinCompilerWorkAction
+   > Compilation error. See log for more details
+
+* Try:
+> Run with --stacktrace option to get the stack trace.
+> Run with --info or --debug option to get more log output.
+> Run with --scan to get full insights.
+> Get more help at https://help.gradle.org.
+
+BUILD FAILED in 2m 37s
+34 actionable tasks: 4 executed, 30 up-to-date
