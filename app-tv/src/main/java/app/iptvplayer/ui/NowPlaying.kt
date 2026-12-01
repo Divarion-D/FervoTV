@@ -18,16 +18,21 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.platform.LocalContext
 import app.iptvplayer.core.model.CornerPosition
 import app.iptvplayer.core.model.Settings
 import androidx.compose.ui.viewinterop.AndroidView
@@ -35,6 +40,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import app.iptvplayer.R
 import app.iptvplayer.core.player.PlayerSession
+import app.iptvplayer.isTv
 import androidx.compose.ui.res.stringResource
 
 /** The shared session's surface while its source screen is not visible; attaching it never restarts playback. */
@@ -43,7 +49,16 @@ fun NowPlaying(player: PlayerSession, visible: Boolean, settings: Settings = Set
     val item by player.currentItem.collectAsState()
     val state by player.state.collectAsState()
     var expanded by remember { mutableStateOf(false) }
+    var restoreFocus by remember { mutableStateOf(false) }
+    val fullFocus = remember { FocusRequester() }
+    val tv = LocalContext.current.isTv()
     if (!visible || item == null) return
+    LaunchedEffect(expanded, restoreFocus, pictureInPicture) {
+        if (!expanded && restoreFocus && !pictureInPicture) {
+            if (tv) { withFrameNanos {}; runCatching { fullFocus.requestFocus() } }
+            restoreFocus = false
+        }
+    }
     if (pictureInPicture) {
         Box(Modifier.fillMaxSize().background(Color.Black)) {
             if (state.videoEnabled) PlayerSurface(player, Modifier.fillMaxSize())
@@ -52,8 +67,9 @@ fun NowPlaying(player: PlayerSession, visible: Boolean, settings: Settings = Set
         return
     }
 
-    fun stop() { expanded = false; player.close() }
-    if (expanded) Dialog(onDismissRequest = { expanded = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+    fun collapse() { expanded = false; restoreFocus = true }
+    fun stop() { expanded = false; restoreFocus = false; player.close() }
+    if (expanded) Dialog(onDismissRequest = ::collapse, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Box(Modifier.fillMaxSize().background(Color.Black)) {
             if (state.videoEnabled) PlayerSurface(player, Modifier.fillMaxSize())
             else Text(item?.title ?: stringResource(R.string.now_playing), color = Color.White, modifier = Modifier.align(Alignment.Center))
@@ -61,7 +77,7 @@ fun NowPlaying(player: PlayerSession, visible: Boolean, settings: Settings = Set
                 PlayerTools(player)
             }
             Row(Modifier.align(Alignment.TopEnd).padding(16.dp)) {
-                TextButton(onClick = { expanded = false }) { Text(stringResource(R.string.close)) }
+                TextButton(onClick = ::collapse) { Text(stringResource(R.string.close)) }
                 TextButton(onClick = ::stop) { Text(stringResource(R.string.stop)) }
             }
         }
@@ -76,10 +92,11 @@ fun NowPlaying(player: PlayerSession, visible: Boolean, settings: Settings = Set
             Column(
                 Modifier.align(alignment).width(minOf(settings.playerCornerSize.widthDp.dp, maxWidth))
                     .background(Color.Black, RoundedCornerShape(12.dp)).testTag("cornerPlayer")
-                    .clickable { expanded = true }.padding(4.dp),
+                    // A focusable ancestor traps D-pad navigation before its action buttons.
+                    .then(if (tv) Modifier else Modifier.clickable { expanded = true }).padding(4.dp),
             ) {
                 PlayerSurface(player, Modifier.fillMaxWidth().aspectRatio(16f / 9f))
-                NowPlayingActions(item?.title, { expanded = true }, ::stop)
+                NowPlayingActions(item?.title, { expanded = true }, ::stop, fullModifier = Modifier.focusRequester(fullFocus))
             }
         }
     } else {
@@ -87,6 +104,7 @@ fun NowPlaying(player: PlayerSession, visible: Boolean, settings: Settings = Set
             "${item?.title ?: stringResource(R.string.now_playing)} · ${stringResource(R.string.corner_audio_only)}",
             { expanded = true }, ::stop,
             Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainerHighest).padding(horizontal = 16.dp, vertical = 8.dp),
+            fullModifier = Modifier.focusRequester(fullFocus),
         )
     }
 }
@@ -102,10 +120,10 @@ private fun PlayerSurface(player: PlayerSession, modifier: Modifier) = Box(modif
 }
 
 @Composable
-private fun NowPlayingActions(title: String?, onFull: () -> Unit, onStop: () -> Unit, modifier: Modifier = Modifier) {
+private fun NowPlayingActions(title: String?, onFull: () -> Unit, onStop: () -> Unit, modifier: Modifier = Modifier, fullModifier: Modifier = Modifier) {
     Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(title ?: stringResource(R.string.now_playing), Modifier.weight(1f), maxLines = 1)
-        TextButton(onClick = onFull) { Text(stringResource(R.string.full_screen)) }
+        TextButton(onClick = onFull, modifier = fullModifier) { Text(stringResource(R.string.full_screen)) }
         TextButton(onClick = onStop) { Text(stringResource(R.string.stop)) }
     }
 }
