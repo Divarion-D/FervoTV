@@ -1,0 +1,92 @@
+<?xml version='1.0' encoding='utf-8'?>
+<testsuite name="app.iptvplayer.RemoteAcceptanceUiTest" tests="1" failures="1" errors="0" skipped="0"><testcase classname="app.iptvplayer.RemoteAcceptanceUiTest" name="settingsScrollAndMoreReturnFocus" time="12.685"><failure message="java.lang.IllegalStateException: No compose hierarchies found in the app. Possible reasons include: (1) the Activity that calls setContent did not launch; (2) setContent was not called; (3) setContent was called before the ComposeTestRule ran. If setContent is called by the Activity, make sure the Activity is launched after the ComposeTestRule runs">+ /home/divarion_d/Android/Sdk/platform-tools/adb -s &lt;serial&gt; get-state
+device
++ /home/divarion_d/Android/Sdk/platform-tools/adb -s &lt;serial&gt; shell ps -A
+[Unrelated process inventory omitted; private raw runner output retained locally.]
++ /home/divarion_d/Android/Sdk/platform-tools/adb -s &lt;serial&gt; install -r -t app-tv/build/outputs/apk/uiTest/app-tv-uiTest.apk
+Performing Streamed Install
+Success
++ /home/divarion_d/Android/Sdk/platform-tools/adb -s &lt;serial&gt; install -r -t app-tv/build/outputs/apk/androidTest/uiTest/app-tv-uiTest-androidTest.apk
+Performing Streamed Install
+Success
++ /home/divarion_d/Android/Sdk/platform-tools/adb -s &lt;serial&gt; reverse --no-rebind tcp:8765 tcp:8765
+8765
++ /home/divarion_d/Android/Sdk/platform-tools/adb -s &lt;serial&gt; shell am instrument -w -r -e class app.iptvplayer.RemoteAcceptanceUiTest#settingsScrollAndMoreReturnFocus -e expectedMode phone-forced-tv io.github.divarion_d.fervotv.uitest.test/androidx.test.runner.AndroidJUnitRunner
+INSTRUMENTATION_STATUS: class=app.iptvplayer.RemoteAcceptanceUiTest
+INSTRUMENTATION_STATUS: current=1
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=1
+INSTRUMENTATION_STATUS: stream=
+app.iptvplayer.RemoteAcceptanceUiTest:
+INSTRUMENTATION_STATUS: test=settingsScrollAndMoreReturnFocus
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=app.iptvplayer.RemoteAcceptanceUiTest
+INSTRUMENTATION_STATUS: current=1
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=1
+INSTRUMENTATION_STATUS: stack=java.lang.IllegalStateException: No compose hierarchies found in the app. Possible reasons include: (1) the Activity that calls setContent did not launch; (2) setContent was not called; (3) setContent was called before the ComposeTestRule ran. If setContent is called by the Activity, make sure the Activity is launched after the ComposeTestRule runs
+	at androidx.compose.ui.test.TestContext.getAllSemanticsNodes$ui_test_release(TestOwner.kt:87)
+	at androidx.compose.ui.test.TestContext.getAllSemanticsNodes$ui_test_release$default(TestOwner.kt:81)
+	at androidx.compose.ui.test.SemanticsNodeInteractionCollection.fetchSemanticsNodes(SemanticsNodeInteraction.kt:256)
+	at androidx.compose.ui.test.SemanticsNodeInteractionCollection.fetchSemanticsNodes$default(SemanticsNodeInteraction.kt:249)
+	at app.iptvplayer.RemoteAcceptanceUiTest.focused(RemoteAcceptanceUiTest.kt:79)
+	at app.iptvplayer.RemoteAcceptanceUiTest.awaitFocus$lambda$6(RemoteAcceptanceUiTest.kt:81)
+	at app.iptvplayer.RemoteAcceptanceUiTest.$r8$lambda$DZcnPZsZ7c7m9Crqp_2WPQIrfhQ(RemoteAcceptanceUiTest.kt:0)
+	at app.iptvplayer.RemoteAcceptanceUiTest$$ExternalSyntheticLambda1.invoke(D8$$SyntheticClass:0)
+	at androidx.compose.ui.test.AndroidComposeUiTestEnvironment$AndroidComposeUiTestImpl.waitUntil(ComposeUiTest.android.kt:434)
+	at androidx.compose.ui.test.junit4.AndroidComposeTestRule.waitUntil(AndroidComposeTestRule.android.kt:306)
+	at app.iptvplayer.RemoteAcceptanceUiTest.awaitFocus(RemoteAcceptanceUiTest.kt:81)
+	at app.iptvplayer.RemoteAcceptanceUiTest.initialRail(RemoteAcceptanceUiTest.kt:94)
+	at app.iptvplayer.RemoteAcceptanceUiTest.settingsScrollAndMoreReturnFocus(RemoteAcceptanceUiTest.kt:139)
+
+INSTRUMENTATION_STATUS: stream=
+Error in settingsScrollAndMoreReturnFocus(app.iptvplayer.RemoteAcceptanceUiTest):
+java.lang.IllegalStateException: No compose hierarchies found in the app. Possible reasons include: (1) the Activity that calls setContent did not launch; (2) setContent was not called; (3) setContent was called before the ComposeTestRule ran. If setContent is called by the Activity, make sure the Activity is launched after the ComposeTestRule runs
+	at androidx.compose.ui.test.TestContext.getAllSemanticsNodes$ui_test_release(TestOwner.kt:87)
+	at androidx.compose.ui.test.TestContext.getAllSemanticsNodes$ui_test_release$default(TestOwner.kt:81)
+	at androidx.compose.ui.test.SemanticsNodeInteractionCollection.fetchSemanticsNodes(SemanticsNodeInteraction.kt:256)
+	at androidx.compose.ui.test.SemanticsNodeInteractionCollection.fetchSemanticsNodes$default(SemanticsNodeInteraction.kt:249)
+	at app.iptvplayer.RemoteAcceptanceUiTest.focused(RemoteAcceptanceUiTest.kt:79)
+	at app.iptvplayer.RemoteAcceptanceUiTest.awaitFocus$lambda$6(RemoteAcceptanceUiTest.kt:81)
+	at app.iptvplayer.RemoteAcceptanceUiTest.$r8$lambda$DZcnPZsZ7c7m9Crqp_2WPQIrfhQ(RemoteAcceptanceUiTest.kt:0)
+	at app.iptvplayer.RemoteAcceptanceUiTest$$ExternalSyntheticLambda1.invoke(D8$$SyntheticClass:0)
+	at androidx.compose.ui.test.AndroidComposeUiTestEnvironment$AndroidComposeUiTestImpl.waitUntil(ComposeUiTest.android.kt:434)
+	at androidx.compose.ui.test.junit4.AndroidComposeTestRule.waitUntil(AndroidComposeTestRule.android.kt:306)
+	at app.iptvplayer.RemoteAcceptanceUiTest.awaitFocus(RemoteAcceptanceUiTest.kt:81)
+	at app.iptvplayer.RemoteAcceptanceUiTest.initialRail(RemoteAcceptanceUiTest.kt:94)
+	at app.iptvplayer.RemoteAcceptanceUiTest.settingsScrollAndMoreReturnFocus(RemoteAcceptanceUiTest.kt:139)
+
+INSTRUMENTATION_STATUS: test=settingsScrollAndMoreReturnFocus
+INSTRUMENTATION_STATUS_CODE: -2
+INSTRUMENTATION_RESULT: stream=
+
+Time: 12,685
+There was 1 failure:
+1) settingsScrollAndMoreReturnFocus(app.iptvplayer.RemoteAcceptanceUiTest)
+java.lang.IllegalStateException: No compose hierarchies found in the app. Possible reasons include: (1) the Activity that calls setContent did not launch; (2) setContent was not called; (3) setContent was called before the ComposeTestRule ran. If setContent is called by the Activity, make sure the Activity is launched after the ComposeTestRule runs
+	at androidx.compose.ui.test.TestContext.getAllSemanticsNodes$ui_test_release(TestOwner.kt:87)
+	at androidx.compose.ui.test.TestContext.getAllSemanticsNodes$ui_test_release$default(TestOwner.kt:81)
+	at androidx.compose.ui.test.SemanticsNodeInteractionCollection.fetchSemanticsNodes(SemanticsNodeInteraction.kt:256)
+	at androidx.compose.ui.test.SemanticsNodeInteractionCollection.fetchSemanticsNodes$default(SemanticsNodeInteraction.kt:249)
+	at app.iptvplayer.RemoteAcceptanceUiTest.focused(RemoteAcceptanceUiTest.kt:79)
+	at app.iptvplayer.RemoteAcceptanceUiTest.awaitFocus$lambda$6(RemoteAcceptanceUiTest.kt:81)
+	at app.iptvplayer.RemoteAcceptanceUiTest.$r8$lambda$DZcnPZsZ7c7m9Crqp_2WPQIrfhQ(RemoteAcceptanceUiTest.kt:0)
+	at app.iptvplayer.RemoteAcceptanceUiTest$$ExternalSyntheticLambda1.invoke(D8$$SyntheticClass:0)
+	at androidx.compose.ui.test.AndroidComposeUiTestEnvironment$AndroidComposeUiTestImpl.waitUntil(ComposeUiTest.android.kt:434)
+	at androidx.compose.ui.test.junit4.AndroidComposeTestRule.waitUntil(AndroidComposeTestRule.android.kt:306)
+	at app.iptvplayer.RemoteAcceptanceUiTest.awaitFocus(RemoteAcceptanceUiTest.kt:81)
+	at app.iptvplayer.RemoteAcceptanceUiTest.initialRail(RemoteAcceptanceUiTest.kt:94)
+	at app.iptvplayer.RemoteAcceptanceUiTest.settingsScrollAndMoreReturnFocus(RemoteAcceptanceUiTest.kt:139)
+
+FAILURES!!!
+Tests run: 1,  Failures: 1
+
+
+INSTRUMENTATION_CODE: -1
+instrumentation did not report exactly one passing test
++ /home/divarion_d/Android/Sdk/platform-tools/adb -s &lt;serial&gt; shell am force-stop io.github.divarion_d.fervotv.uitest.test
++ /home/divarion_d/Android/Sdk/platform-tools/adb -s &lt;serial&gt; shell am force-stop io.github.divarion_d.fervotv.uitest
++ /home/divarion_d/Android/Sdk/platform-tools/adb -s &lt;serial&gt; reverse --remove tcp:8765
+{"head": "1f6706ecd83ccfb93d8b25c36c760b2e5ba34932", "command": [], "filter": "app.iptvplayer.RemoteAcceptanceUiTest#settingsScrollAndMoreReturnFocus", "kind": "device", "deadline": 280, "exit_code": 1, "elapsed_seconds": 19.356, "live_descendants": [], "cleanup_errors": []}
+evidence=/mnt/FILES/Programming/Video-and-Downloaders/IPTV_PLAYER-TASKS/FERVOTV-22/.gradle/scoped-check/run-ncgy3qee
+</failure></testcase></testsuite>

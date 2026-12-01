@@ -1,0 +1,72 @@
+Printing with useUnmergedTree = 'true'
+Node #1 at (l=0.0, t=0.0, r=2460.0, b=1080.0)px
+ |-Node #2 at (l=0.0, t=0.0, r=2460.0, b=1080.0)px
+   IsTraversalGroup = 'true'
+    |-Node #309 at (l=0.0, t=0.0, r=2460.0, b=1080.0)px
+      Focused = 'false'
+      Actions = [RequestFocus]
+       |-Node #310 at (l=270.0, t=0.0, r=2190.0, b=1080.0)px
+       | MergeDescendants = 'true'
+       |-Node #311 at (l=0.0, t=0.0, r=2460.0, b=1080.0)px
+       | MergeDescendants = 'true'
+       |-Node #313 at (l=0.0, t=327.0, r=2460.0, b=1080.0)px
+         IsTraversalGroup = 'true'
+         VerticalScrollAxisRange = 'ScrollAxisRange(value=0.0, maxValue=0.0, reverseScrolling=false)'
+         Actions = [ScrollBy, ScrollByOffset]
+          |-Node #314 at (l=144.0, t=519.0, r=1092.0, b=618.0)px
+          | Text = '[Test multi audio subtitles]'
+          | Actions = [SetTextSubstitution, ShowTextSubstitution, ClearTextSubstitution, GetTextLayoutResult]
+          |-Node #318 at (l=144.0, t=702.0, r=227.0, b=751.0)px
+          | Text = '[0:30]'
+          | Actions = [SetTextSubstitution, ShowTextSubstitution, ClearTextSubstitution, GetTextLayoutResult]
+          |-Node #346 at (l=1194.0, t=690.0, r=1266.0, b=762.0)px
+          | ContentDescription = '[Пауза]'
+          | Role = 'Image'
+          |-Node #322 at (l=2233.0, t=702.0, r=2316.0, b=751.0)px
+          | Text = '[2:00]'
+          | Actions = [SetTextSubstitution, ShowTextSubstitution, ClearTextSubstitution, GetTextLayoutResult]
+          |-Node #326 at (l=606.0, t=813.0, r=750.0, b=957.0)px
+          | Focused = 'false'
+          | Actions = [OnClick, RequestFocus]
+          | MergeDescendants = 'true'
+          |  |-Node #327 at (l=642.0, t=849.0, r=714.0, b=921.0)px
+          |    ContentDescription = '[Назад на 10 секунд]'
+          |    Role = 'Image'
+          |-Node #329 at (l=810.0, t=762.0, r=1002.0, b=954.0)px
+          | Focused = 'true'
+          | Actions = [OnClick, RequestFocus]
+          | MergeDescendants = 'true'
+          |  |-Node #330 at (l=858.0, t=810.0, r=954.0, b=906.0)px
+          |    ContentDescription = '[Продолжить]'
+          |    Role = 'Image'
+          |-Node #345 at (l=798.0, t=966.0, r=1014.0, b=1008.0)px
+          | Text = '[Продолжить]'
+          | Actions = [SetTextSubstitution, ShowTextSubstitution, ClearTextSubstitution, GetTextLayoutResult]
+          |-Node #332 at (l=1062.0, t=813.0, r=1206.0, b=957.0)px
+          | Focused = 'false'
+          | Actions = [OnClick, RequestFocus]
+          | MergeDescendants = 'true'
+          |  |-Node #333 at (l=1098.0, t=849.0, r=1170.0, b=921.0)px
+          |    ContentDescription = '[Вперёд на 10 секунд]'
+          |    Role = 'Image'
+          |-Node #336 at (l=1326.0, t=813.0, r=1470.0, b=957.0)px
+          | Focused = 'false'
+          | Actions = [OnClick, RequestFocus]
+          | MergeDescendants = 'true'
+          |  |-Node #337 at (l=1362.0, t=849.0, r=1434.0, b=921.0)px
+          |    ContentDescription = '[Звук]'
+          |    Role = 'Image'
+          |-Node #339 at (l=1518.0, t=813.0, r=1662.0, b=957.0)px
+          | Focused = 'false'
+          | Actions = [OnClick, RequestFocus]
+          | MergeDescendants = 'true'
+          |  |-Node #340 at (l=1554.0, t=849.0, r=1626.0, b=921.0)px
+          |    ContentDescription = '[Субтитры]'
+          |    Role = 'Image'
+          |-Node #342 at (l=1710.0, t=813.0, r=1854.0, b=957.0)px
+            Focused = 'false'
+            Actions = [OnClick, RequestFocus]
+            MergeDescendants = 'true'
+             |-Node #343 at (l=1746.0, t=849.0, r=1818.0, b=921.0)px
+               ContentDescription = '[Ещё]'
+               Role = 'Image'

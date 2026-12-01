@@ -110,6 +110,53 @@ class PlaylistStoreTest {
         assertTrue("The real Repository range path must read inside its transaction", rangeQueries > queriesBefore)
     }
 
+    @Test fun radioRoundtripUsesBothQueriesAndRefreshKeepsUserData() {
+        val original = sample.first().copy(radio = true)
+        importSample(channels = listOf(original))
+        val filter = ChannelFilter("k")
+        assertTrue(page(filter).data.single().radio)
+        assertTrue(store.allChannels("k").single().radio)
+        UserStore(db).setFavorite("k", original.key, true)
+        importSample(channels = listOf(original.copy(name = "Updated")))
+        val refreshed = page(filter.copy(group = ChannelGroup.Favorites)).data.single()
+        assertEquals(original.key, refreshed.key)
+        assertTrue(refreshed.radio)
+        importSample(channels = listOf(original.copy(radio = false)))
+        assertFalse(page(filter).data.single().radio)
+    }
+
+    @Test fun radioMigrationPreservesVersion8RowsAndDefaultsToVideo() {
+        val file = File(tmp.root, "v8.db")
+        val schema = org.json.JSONObject(File("schemas/app.iptvplayer.core.db.AppDb/8.json").readText()).getJSONObject("database")
+        android.database.sqlite.SQLiteDatabase.openOrCreateDatabase(file, null).use { old ->
+            val entities = schema.getJSONArray("entities")
+            for (i in 0 until entities.length()) {
+                val entity = entities.getJSONObject(i)
+                val table = entity.getString("tableName")
+                old.execSQL(entity.getString("createSql").replace("\${TABLE_NAME}", table))
+                val indices = entity.optJSONArray("indices") ?: continue
+                for (j in 0 until indices.length()) old.execSQL(indices.getJSONObject(j).getString("createSql").replace("\${TABLE_NAME}", table))
+            }
+            val setup = schema.getJSONArray("setupQueries")
+            for (i in 0 until setup.length()) old.execSQL(setup.getString(i))
+            old.execSQL("INSERT INTO source(id, sourceKey, savedAt, epgUrls) VALUES (1, 'k', 42, '')")
+            old.execSQL("INSERT INTO category(id, sourceId, name, position, ckey) VALUES (1, 1, 'News', 0, 'k|News')")
+            old.execSQL("INSERT INTO channel(id, sourceId, categoryId, position, name, url, ckey) VALUES (1, 1, 1, 0, 'News', 'http://a', 'http://a')")
+            old.execSQL("INSERT INTO channel_state(ckey, name, favorite) VALUES ('http://a', 'My news', 0)")
+            old.execSQL("INSERT INTO recent(ckey, watchedAt) VALUES ('http://a', 1000)")
+            old.version = 8
+        }
+        val migrated = Room.databaseBuilder(RuntimeEnvironment.getApplication(), AppDb::class.java, file.path)
+            .addMigrations(MIGRATION_8_9).allowMainThreadQueries().build()
+        try {
+            val row = runBlocking { loadPage { PlaylistStore(migrated).itemSource(ChannelFilter("k", ChannelGroup.Favorites), 0) } }.data.single()
+            assertFalse(row.channel.radio)
+            assertEquals("My news", row.channel.name)
+            assertEquals("http://a", row.channel.key)
+            assertEquals(listOf("http://a"), runBlocking { UserStore(migrated).recentKeys("k") })
+        } finally { migrated.close() }
+    }
+
     @Test fun hiddenRangeChunksLargeUpdatesAndRollsBackTogether() {
         importSample(channels = (0..1000).map { Channel("Channel $it", "key$it", "News") })
         val f = ChannelFilter("k", ChannelGroup.Category("News"), visibility = Visibility.ALL)

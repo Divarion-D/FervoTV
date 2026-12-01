@@ -1,0 +1,93 @@
+{
+  "application_head": "a3e0fb609e9aa2f4d6f72f453b3c71356fea8120",
+  "tested_head": "aaaf024bc905964ab90ce725e8693e3e43aa7690",
+  "intervening_changes": [
+    ".task-conveyor/task/F28-CHECK.md",
+    ".task-conveyor/task/F28-REPOSITORY-EPG.patch",
+    ".task-conveyor/task/HUMAN.md"
+  ],
+  "patch_sha256": "031d6c6cae2013dbc8193b9c314c4a8e547b6458d28336e58d2149e1f2002379",
+  "applied_diff_sha256": "031d6c6cae2013dbc8193b9c314c4a8e547b6458d28336e58d2149e1f2002379",
+  "candidate_diff_identical": true,
+  "files": [
+    {
+      "path": "app-tv/src/main/java/app/iptvplayer/ui/LiveScreen.kt",
+      "before_blob": "13354be3e08b408062929f21e1c4149b46489298",
+      "expected_after_prefix": "8bd2530",
+      "after_blob": "8bd25307e3813f12164b26b2006c2921b4a00d11"
+    },
+    {
+      "path": "core/src/main/java/app/iptvplayer/core/Repository.kt",
+      "before_blob": "d32b9c97abbbee82aed5cb735d1baf9af660186e",
+      "expected_after_prefix": "511f8b2",
+      "after_blob": "511f8b2896652f6c32d921b5e5457a56d2f5767f"
+    },
+    {
+      "path": "core/src/main/java/app/iptvplayer/core/player/Playback.kt",
+      "before_blob": "40fff16b97ff3df1d5cd1249be6fd08a36d8e90b",
+      "expected_after_prefix": "9051388",
+      "after_blob": "9051388a2c351c4c1c8aed634f581b81b28e61a2"
+    },
+    {
+      "path": "core/src/test/java/app/iptvplayer/core/player/PlayerSessionTest.kt",
+      "before_blob": "90b56ef4a8bc9e2ca64e7bb48e363cbdd953b3b9",
+      "expected_after_prefix": "1053d69",
+      "after_blob": "1053d695423ca1586f814f242dcde845dd86e8fc"
+    }
+  ],
+  "f27_head": "a14a1249927d63e064c2ad4677ced59a48a182e1",
+  "f27_repository_delta_applies_cleanly": true,
+  "previous_result": {
+    "head": "aaaf024bc905964ab90ce725e8693e3e43aa7690",
+    "command": [
+      "bash",
+      "/tmp/fervotv28-check.sh",
+      ":core:compileDebugKotlin",
+      ":app-tv:compileDebugKotlin",
+      ":core:testDebugUnitTest",
+      "--tests",
+      "app.iptvplayer.core.player.PlayerSessionTest.programmeObservation*"
+    ],
+    "filter": "app.iptvplayer.core.player.PlayerSessionTest.programmeObservation*",
+    "kind": "host",
+    "deadline": 720,
+    "exit_code": 0,
+    "elapsed_seconds": 161.96,
+    "live_descendants": [],
+    "cleanup_errors": []
+  },
+  "junit_path": "core/build/test-results/testDebugUnitTest/TEST-app.iptvplayer.core.player.PlayerSessionTest.xml",
+  "junit_sha256": "5df669995120bb9331db75cd9b2b7530ace2f22e2b39e175f4c907bc91643986",
+  "junit": {
+    "name": "app.iptvplayer.core.player.PlayerSessionTest",
+    "tests": "3",
+    "skipped": "0",
+    "failures": "0",
+    "errors": "0",
+    "timestamp": "2026-11-30T19:40:38",
+    "hostname": "Divarion-D",
+    "time": "5.884"
+  },
+  "test_cases": [
+    "programmeObservationSurvivesScreenExitAndEnablesNextProgrammeTimer",
+    "programmeObservationCancelsOnChannelChangeCloseAndRelease",
+    "programmeObservationReopensSourceOnShiftChangeAfterScreenExit"
+  ],
+  "junit_testcases": [
+    {
+      "name": "programmeObservationSurvivesScreenExitAndEnablesNextProgrammeTimer",
+      "classname": "app.iptvplayer.core.player.PlayerSessionTest",
+      "time": "3.455"
+    },
+    {
+      "name": "programmeObservationCancelsOnChannelChangeCloseAndRelease",
+      "classname": "app.iptvplayer.core.player.PlayerSessionTest",
+      "time": "0.036"
+    },
+    {
+      "name": "programmeObservationReopensSourceOnShiftChangeAfterScreenExit",
+      "classname": "app.iptvplayer.core.player.PlayerSessionTest",
+      "time": "2.393"
+    }
+  ]
+}

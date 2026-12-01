@@ -1,6 +1,7 @@
 package app.iptvplayer.core
 
 import android.content.Context
+import android.content.SharedPreferences
 import android.net.Uri
 import app.iptvplayer.core.backup.Backup
 import app.iptvplayer.core.backup.readBackup
@@ -79,6 +80,10 @@ import app.iptvplayer.core.search.ranked
 import app.iptvplayer.core.player.PlayerMemory
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
@@ -249,8 +254,13 @@ class Repository(private val ctx: Context, private val db: AppDb = AppDb.get(ctx
             playerAudioLanguages = settingsPrefs.getString("playerAudioLanguages", "").orEmpty(),
             playerSoftwareAudio = settingsPrefs.getBoolean("playerSoftwareAudio", false),
             playerSubtitleLanguages = settingsPrefs.getString("playerSubtitleLanguages", "").orEmpty(),
+            playerDisplayMode = settingsPrefs.getString("playerDisplayMode", "") ?: "",
+            playerDisplayPauseMs = settingsPrefs.getInt("playerDisplayPauseMs", 0).coerceIn(0, 2000),
+            playerStereo = settingsPrefs.getBoolean("playerStereo", false),
             playerMatchFrameRate = settingsPrefs.getBoolean("playerMatchFrameRate", false),
             playerAudioOnly = settingsPrefs.getBoolean("playerAudioOnly", false),
+            playerCornerSize = enumPref("playerCornerSize", app.iptvplayer.core.model.CornerSize.MEDIUM),
+            playerCornerPosition = enumPref("playerCornerPosition", app.iptvplayer.core.model.CornerPosition.BOTTOM_END),
             playerVolume = settingsPrefs.getInt("playerVolume", Defaults.PLAYER_VOLUME).coerceIn(0, 150),
             playerMinBufferSeconds = settingsPrefs.getInt("playerMinBufferSeconds", Defaults.PLAYER_MIN_BUFFER_MS / 1_000).coerceIn(1, 60),
             playerMaxBufferSeconds = settingsPrefs.getInt("playerMaxBufferSeconds", Defaults.PLAYER_MAX_BUFFER_MS / 1_000).coerceIn(2, 120),
@@ -304,8 +314,13 @@ class Repository(private val ctx: Context, private val db: AppDb = AppDb.get(ctx
                 .putString("playerAudioLanguages", v.playerAudioLanguages)
                 .putBoolean("playerSoftwareAudio", v.playerSoftwareAudio)
                 .putString("playerSubtitleLanguages", v.playerSubtitleLanguages)
+                .putString("playerDisplayMode", v.playerDisplayMode)
+                .putInt("playerDisplayPauseMs", v.playerDisplayPauseMs.coerceIn(0, 2000))
+                .putBoolean("playerStereo", v.playerStereo)
                 .putBoolean("playerMatchFrameRate", v.playerMatchFrameRate)
                 .putBoolean("playerAudioOnly", v.playerAudioOnly)
+                .putString("playerCornerSize", v.playerCornerSize.name)
+                .putString("playerCornerPosition", v.playerCornerPosition.name)
                 .putInt("playerVolume", v.playerVolume)
                 .putInt("playerMinBufferSeconds", v.playerMinBufferSeconds)
                 .putInt("playerMaxBufferSeconds", v.playerMaxBufferSeconds)
@@ -385,8 +400,8 @@ class Repository(private val ctx: Context, private val db: AppDb = AppDb.get(ctx
                             readM3u(s) { reader ->
                                 parseM3uEntries(reader, s.url, import::epgUrls) { e ->
                                     job.ensureActive()
-                                    val channel = e.channel.withSourceHeaders(s)
-                                    when (val kind = m3uSection(e.type, channel.url, channel.name)) {
+                                    val channel = e.channel.copy(radio = e.radio).withSourceHeaders(s)
+                                    when (val kind = if (e.radio) null else m3uSection(e.type, channel.url, channel.name)) {
                                         null -> import.channel(channel)
                                         else -> lib.m3u(channel, kind)
                                     }
@@ -486,7 +501,18 @@ class Repository(private val ctx: Context, private val db: AppDb = AppDb.get(ctx
     suspend fun findProgrammes(f: ChannelFilter, text: String, from: Long): List<ProgrammeHit> =
         store.findProgrammes(f, settings.epgShift, text, from, Defaults.GUIDE_SEARCH_LIMIT)
 
-    fun airing(s: Source, key: String): Flow<Airing> = store.airing(s.cacheKey(), key, settings.epgShift)
+    /** Includes settings changes while the player outlives its screen. */
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    fun airing(s: Source, key: String): Flow<Airing> = callbackFlow {
+        val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, changed ->
+            if (changed == null || changed == "epgShift") trySend(settings.epgShift)
+        }
+        settingsPrefs.registerOnSharedPreferenceChangeListener(listener)
+        trySend(settings.epgShift)
+        awaitClose { settingsPrefs.unregisterOnSharedPreferenceChangeListener(listener) }
+    }.distinctUntilChanged().flatMapLatest { shift ->
+        store.airing(s.cacheKey(), key, shift).onStart { emit(Airing(null, null, null)) }
+    }
 
     suspend fun schedule(s: Source, key: String, from: Long, to: Long): List<Programme> =
         store.schedule(s.cacheKey(), key, settings.epgShift, from, to)

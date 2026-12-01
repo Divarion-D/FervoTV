@@ -4,6 +4,7 @@ import android.content.Context
 import android.os.Handler
 import android.os.Looper
 import android.view.View
+import app.iptvplayer.core.model.Programme
 import app.iptvplayer.core.Defaults
 import app.iptvplayer.core.model.Source
 import app.iptvplayer.core.model.SubtitleBackground
@@ -15,6 +16,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -43,6 +46,7 @@ data class PlayItem(
     /** Successful live fallback MIME; empty means progressive. Never restored for VOD. */
     val rememberedFormat: String? = null,
     val title: String? = null,
+    val radio: Boolean = false,
     val content: PlaybackContent = if (live) PlaybackContent.LIVE else PlaybackContent.MOVIE,
 )
 
@@ -66,7 +70,7 @@ fun app.iptvplayer.core.model.Channel.playItem(live: Boolean = true, start: Long
     headers = buildMap {
         userAgent?.takeIf { it.isNotBlank() }?.let { put("User-Agent", it) }
         referer?.takeIf { it.isNotBlank() }?.let { put("Referer", it) }
-    }, title = name,
+    }, title = name, radio = radio,
 )
 
 data class AudioTrack(val language: String?, val codec: String?, val channels: Int, val selected: Boolean)
@@ -105,6 +109,9 @@ data class PlaybackConfig(
     val maxBufferMs: Int = Defaults.PLAYER_MAX_BUFFER_MS,
     val bufferForPlaybackMs: Int = Defaults.PLAYER_BUFFER_FOR_PLAYBACK_MS,
     val matchFrameRate: Boolean = false,
+    val displayMode: String = "",
+    val displayPauseMs: Int = 0,
+    val stereo: Boolean = false,
     /** 0 = automatic device/display limit. */
     val maxVideoHeight: Int = 0,
     val defaultAudioDelayMs: Int = 0,
@@ -206,7 +213,10 @@ interface PlaybackEngine {
     fun setAudioOffset(ms: Long) = Unit
     fun setVideoEnabled(enabled: Boolean) = Unit
     fun setScale(scale: VideoScale) = Unit
+    /** Attaching a new file may prepare again; changing its offset must use [setSubtitleOffset]. */
     fun addSubtitle(url: String, mimeType: String? = null, offsetMs: Long = 0) = Unit
+    /** External SRT/WebVTT only, milliseconds: positive delays cues, negative advances them; 0 resets. */
+    fun setSubtitleOffset(ms: Long) = Unit
     fun streamInfo(): StreamInfo? = null
     fun setMediaNavigationHandlers(previous: (() -> Unit)?, next: (() -> Unit)?) = Unit
     fun setWorkingFormatListener(listener: ((String) -> Unit)?) = Unit
@@ -227,7 +237,7 @@ class PlayerSession(private val memory: PlayerMemory? = null, newEngine: () -> P
     private fun lazyEngine(newEngine: () -> PlaybackEngine) = lazy {
         newEngine().also { engine ->
             stateJob?.cancel()
-            stateJob = scope.launch { engine.state.collect { _state.value = it } }
+            stateJob = scope.launch { engine.state.collect { _state.value = it.copy(videoEnabled = it.videoEnabled && item?.radio != true) } }
             engine.setWorkingFormatListener { format ->
                 item?.takeIf { it.live }?.let { memory?.put(it.key, live = true, PlayerMemory.Kind.FORMAT, format) }
             }
@@ -242,7 +252,9 @@ class PlayerSession(private val memory: PlayerMemory? = null, newEngine: () -> P
     private var backgrounded = false
     private var resumeOnForeground = false
     private var view: View? = null
+    private val videoViews = mutableListOf<View>()
     private var subtitleView: View? = null
+    private val subtitleViews = mutableListOf<View>()
     private var videoEnabled = true
     private var muted = false
     private var speed = 1f
@@ -254,6 +266,11 @@ class PlayerSession(private val memory: PlayerMemory? = null, newEngine: () -> P
     val sleepAtEnd: StateFlow<Boolean> = _sleepAtEnd.asStateFlow()
     private val sleepHandler = Handler(Looper.getMainLooper())
     private var sleepDeadline = 0L
+    private val _sleepAtProgrammeEnd = MutableStateFlow(false)
+    val sleepAtProgrammeEnd: StateFlow<Boolean> = _sleepAtProgrammeEnd.asStateFlow()
+    private val _programme = MutableStateFlow<Programme?>(null)
+    val programme: StateFlow<Programme?> = _programme.asStateFlow()
+    private var programmeJob: Job? = null
     private val sleepTick = object : Runnable {
         override fun run() {
             val left = sleepDeadline - android.os.SystemClock.elapsedRealtime()
@@ -280,6 +297,7 @@ class PlayerSession(private val memory: PlayerMemory? = null, newEngine: () -> P
         val playing = item
         val position = old.position
         val paused = old.state.value.paused
+        val audioOffset = old.state.value.audioOffsetMs
         stateJob?.cancel()
         old.release()
         lazyEngine = lazyEngine(newEngine)
@@ -289,11 +307,11 @@ class PlayerSession(private val memory: PlayerMemory? = null, newEngine: () -> P
         }
         item = null
         open(if (playing.live) playing else playing.copy(start = position))
-        engine.setVideoEnabled(videoEnabled)
-        if (videoEnabled) view?.let(engine::setVideoView)
+        applyVideoEnabled()
         subtitleView?.let(engine::setSubtitleView)
         engine.setMediaNavigationHandlers(previousHandler, nextHandler)
         engine.setMuted(muted)
+        engine.setAudioOffset(audioOffset)
         engine.setSpeed(speed)
         if (paused) engine.pause()
     }
@@ -305,11 +323,22 @@ class PlayerSession(private val memory: PlayerMemory? = null, newEngine: () -> P
             rememberedSubtitleTrack = memory?.get(item.key, item.live, PlayerMemory.Kind.SUBTITLE_TRACK)?.toIntOrNull(),
             rememberedFormat = if (item.live) memory?.get(item.key, live = true, PlayerMemory.Kind.FORMAT) else null,
         )
-        if (effective == this.item && !dropped && engine.state.value.error == null) return
-        this.item = effective
-        _current.value = effective
+        val selected = this.item?.takeIf {
+            effective.subtitleUrl == null && effective == it.copy(subtitleUrl = null, subtitleMimeType = null, subtitleOffsetMs = 0)
+        } ?: effective
+        if (selected == this.item && !dropped && engine.state.value.error == null) return
+        if (this.item != null && (this.item?.key != selected.key || this.item?.live != selected.live)) {
+            if (_sleepAtProgrammeEnd.value || _sleepAtEnd.value) setSleepTimer(null)
+            programmeJob?.cancel()
+            _programme.value = null
+        }
+        this.item = selected
+        _current.value = selected
         dropped = false
-        engine.play(effective)
+        applyVideoEnabled()
+        engine.play(selected)
+        if (selected.radio || !videoEnabled) applyVideoEnabled()
+        else _state.value = engine.state.value
         memory?.get(item.key, item.live, PlayerMemory.Kind.SCALE)
             ?.let { runCatching { VideoScale.valueOf(it) }.getOrNull() }
             ?.let(engine::setScale)
@@ -388,7 +417,19 @@ class PlayerSession(private val memory: PlayerMemory? = null, newEngine: () -> P
         engine.setScale(scale)
         item?.let { memory?.put(it.key, it.live, PlayerMemory.Kind.SCALE, scale.name) }
     }
-    fun addSubtitle(url: String, mimeType: String? = null, offsetMs: Long = 0) = engine.addSubtitle(url, mimeType, offsetMs)
+    /** Selected external file and offset are observable through [currentItem], and cleared by opening another item. */
+    fun addSubtitle(url: String, mimeType: String? = null, offsetMs: Long = 0) {
+        val playing = item ?: return
+        engine.addSubtitle(url, mimeType, offsetMs)
+        item = playing.copy(subtitleUrl = url, subtitleMimeType = mimeType, subtitleOffsetMs = offsetMs)
+        _current.value = item
+    }
+    fun setSubtitleOffset(ms: Long) {
+        val playing = item?.takeIf { it.subtitleUrl != null } ?: return
+        engine.setSubtitleOffset(ms)
+        item = playing.copy(subtitleOffsetMs = ms)
+        _current.value = item
+    }
     fun streamInfo(): StreamInfo? = engine.streamInfo()
     fun setMediaNavigationHandlers(previous: (() -> Unit)?, next: (() -> Unit)?) {
         previousHandler = previous
@@ -398,14 +439,22 @@ class PlayerSession(private val memory: PlayerMemory? = null, newEngine: () -> P
 
     fun setVideoEnabled(enabled: Boolean) {
         videoEnabled = enabled
+        applyVideoEnabled()
+    }
+
+    private fun applyVideoEnabled() {
+        val enabled = videoEnabled && item?.radio != true
         engine.setVideoEnabled(enabled)
-        if (enabled) engine.setVideoView(view)
+        view?.visibility = if (enabled) View.VISIBLE else View.INVISIBLE
+        engine.setVideoView(view.takeIf { enabled })
+        _state.value = engine.state.value.copy(videoEnabled = enabled)
     }
 
     /** Starts a one-shot sleep timer. A value of null cancels it. */
     fun setSleepTimer(remainingMs: Long?) {
         sleepHandler.removeCallbacks(sleepTick)
         _sleepAtEnd.value = false
+        _sleepAtProgrammeEnd.value = false
         if (remainingMs == null) {
             sleepDeadline = 0L
             _sleepRemainingMs.value = null
@@ -415,11 +464,36 @@ class PlayerSession(private val memory: PlayerMemory? = null, newEngine: () -> P
         }
     }
 
+    /** The shared session keeps collecting EPG after the screen that supplied the flow leaves. */
+    fun observeProgramme(key: String, programmes: Flow<Programme?>) {
+        if (item?.live != true || item?.key != key) return
+        programmeJob?.cancel()
+        _programme.value = null
+        programmeJob = scope.launch {
+            programmes.catch { emit(null) }.collect { updateProgramme(key, it) }
+        }
+    }
+
+    /** EPG updates only describe the playing channel; an armed deadline stays fixed until replaced. */
+    fun updateProgramme(key: String, programme: Programme?) {
+        if (item?.live == true && item?.key == key) _programme.value = programme
+    }
+
+    /** Unknown, future or stale programmes cannot arm a timer. Switching channels cancels it. */
+    fun setSleepAtProgrammeEnd(nowMs: Long = System.currentTimeMillis()): Boolean {
+        val p = _programme.value ?: return false
+        if (item?.live != true || p.start > nowMs || p.stop <= nowMs) return false
+        setSleepTimer(p.stop - nowMs)
+        _sleepAtProgrammeEnd.value = true
+        return true
+    }
+
     fun setSleepAtEnd(enabled: Boolean) {
         sleepHandler.removeCallbacks(sleepTick)
         sleepDeadline = 0L
         _sleepRemainingMs.value = null
-        _sleepAtEnd.value = enabled
+        _sleepAtProgrammeEnd.value = false
+        _sleepAtEnd.value = enabled && item?.live == false
     }
 
     /** True once at item end; the screen closes instead of starting the next episode. */
@@ -433,35 +507,50 @@ class PlayerSession(private val memory: PlayerMemory? = null, newEngine: () -> P
         if (item != null) engine.seekTo(ms.coerceAtLeast(0))
     }
 
-    /** Where the picture goes now; the previous view is let go. */
+    /** The newest live surface owns the picture until its caller releases it. */
     fun setVideoView(view: View?) {
+        if (view == null) videoViews.clear()
+        else {
+            videoViews.remove(view)
+            videoViews.add(view)
+        }
         this.view = view
-        engine.setVideoView(view)
+        view?.visibility = if (videoEnabled && item?.radio != true) View.VISIBLE else View.INVISIBLE
+        engine.setVideoView(view.takeIf { videoEnabled && item?.radio != true })
     }
 
     /**
-     * A screen's video view is going away: detached only if it is still the current one, so the order in which
-     * two screens swap views (preview ↔ full screen) doesn't matter.
+     * Remove even a background surface, so leaving PiP restores only a screen that still owns a live view.
      */
     fun releaseVideoView(view: View) {
-        if (this.view === view) setVideoView(null)
+        videoViews.remove(view)
+        if (this.view === view) setVideoView(videoViews.lastOrNull())
     }
 
     fun createSubtitleView(context: Context): View? = engine.createSubtitleView(context)
 
     fun setSubtitleView(view: View?) {
+        if (view == null) subtitleViews.clear()
+        else {
+            subtitleViews.remove(view)
+            subtitleViews.add(view)
+        }
         subtitleView = view
         engine.setSubtitleView(view)
     }
 
     fun releaseSubtitleView(view: View) {
-        if (subtitleView === view) setSubtitleView(null)
+        subtitleViews.remove(view)
+        if (subtitleView === view) setSubtitleView(subtitleViews.lastOrNull())
     }
 
     /** The player screen closed: the stream stops, the engine stays for the next channel. */
     fun close() {
         item = null
         _current.value = null
+        programmeJob?.cancel()
+        _programme.value = null
+        _sleepAtProgrammeEnd.value = false
         dropped = false
         backgrounded = false
         resumeOnForeground = false
@@ -474,6 +563,9 @@ class PlayerSession(private val memory: PlayerMemory? = null, newEngine: () -> P
     fun release() {
         item = null
         _current.value = null
+        programmeJob?.cancel()
+        _programme.value = null
+        _sleepAtProgrammeEnd.value = false
         backgrounded = false
         resumeOnForeground = false
         if (lazyEngine.isInitialized()) engine.release()

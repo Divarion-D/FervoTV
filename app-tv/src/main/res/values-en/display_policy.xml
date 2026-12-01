@@ -1,0 +1,11 @@
+<resources>
+    <string name="display_mode">Display mode</string>
+    <string name="display_auto">Auto (system mode)</string>
+    <string name="display_unavailable">Alternative modes unavailable. A saved selection can be reset to Auto.</string>
+    <string name="display_pause">Pause on mode change</string>
+    <string name="display_pause_summary">%1$d ms (0–2000). Only when requesting a different display mode.</string>
+    <string name="audio_output">Audio output</string>
+    <string name="audio_output_auto">Auto — safe output selection</string>
+    <string name="audio_output_stereo">Stereo — prefer a track up to 2 channels; no downmix guarantee</string>
+    <string name="tunneling_unavailable">Tunneling unavailable: the current PCM and runtime subtitle pipeline has not been verified compatible. Audio and subtitle settings are preserved.</string>
+</resources>

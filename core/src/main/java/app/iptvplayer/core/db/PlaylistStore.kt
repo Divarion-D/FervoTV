@@ -157,7 +157,7 @@ class PlaylistStore(private val db: AppDb, private val clock: () -> Long = Syste
                 name = ch.name, url = ch.url, logo = ch.logo, tvgId = ch.tvgId,
                 ckey = ch.key, number = ch.number, archiveDays = ch.archiveDays, userAgent = ch.userAgent, referer = ch.referer,
                 drmLicenseUrl = ch.drmLicenseUrl, drmScheme = ch.drmScheme,
-                quality = ch.quality, country = ch.country,
+                quality = ch.quality, country = ch.country, radio = ch.radio,
                 epgId = epgIndex.find(ch),
                 matchName = matchName(ch.name),
             )
@@ -524,7 +524,7 @@ private val GUIDE_TABLES = arrayOf("source", "channel", "channel_state", "epg_ch
 private const val ITEM_COLUMNS =
     "ch.id AS id, COALESCE(st.name, ch.name) AS name, ch.url AS url, cat.name AS `group`, COALESCE(st.logo, ch.logo) AS logo, " +
         "ch.tvgId AS tvgId, ch.autoLogo AS autoLogo, ch.ckey AS `key`, ch.number AS number, ch.archiveDays AS archiveDays, " +
-        "ch.userAgent AS userAgent, ch.referer AS referer, ch.drmLicenseUrl AS drmLicenseUrl, ch.drmScheme AS drmScheme, ch.quality AS quality, ch.country AS country, " +
+        "ch.userAgent AS userAgent, ch.referer AS referer, ch.drmLicenseUrl AS drmLicenseUrl, ch.drmScheme AS drmScheme, ch.quality AS quality, ch.country AS country, ch.radio AS radio, " +
         "COALESCE(ch.number, ch.position + 1) AS displayNumber, FAVORITE AS favorite, " +
         "(SELECT COUNT(*) FROM channel d WHERE d.sourceId = ch.sourceId AND d.ckey = ch.ckey AND d.position < ch.position) AS occurrence, " +
         "HIDDEN AS hidden, ch.epgId AS epgId, COALESCE(st.epgShift, es.shift) AS shift"

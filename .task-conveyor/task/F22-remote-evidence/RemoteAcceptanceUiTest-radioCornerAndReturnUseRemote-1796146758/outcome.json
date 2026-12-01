@@ -1,0 +1,13 @@
+{
+  "method": "app.iptvplayer.RemoteAcceptanceUiTest#radioCornerAndReturnUseRemote",
+  "outcome": "FAIL",
+  "executed": true,
+  "skipped": false,
+  "runner_seconds": 18.693,
+  "native_test_seconds": 13.613,
+  "detail": "java.lang.AssertionError: Assert failed: The component is not displayed!",
+  "evidence": "RemoteAcceptanceUiTest-radioCornerAndReturnUseRemote-1796146758",
+  "runner": "/mnt/FILES/Programming/Video-and-Downloaders/IPTV_PLAYER-TASKS/FERVOTV-22/.gradle/scoped-check/run-oxw1thlt",
+  "live_descendants": [],
+  "cleanup_errors": []
+}

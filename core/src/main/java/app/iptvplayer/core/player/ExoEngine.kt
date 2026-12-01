@@ -17,9 +17,20 @@ import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.Format
+import androidx.media3.common.Timeline
 import androidx.media3.common.TrackSelectionOverride
 import androidx.media3.common.VideoSize
 import androidx.media3.common.text.Cue
+import androidx.media3.common.text.CueGroup
+import androidx.media3.decoder.DecoderInputBuffer
+import androidx.media3.exoplayer.BaseRenderer
+import androidx.media3.exoplayer.source.MediaSource
+import androidx.media3.exoplayer.source.MergingMediaSource
+import androidx.media3.exoplayer.source.SingleSampleMediaSource
+import androidx.media3.exoplayer.text.TextOutput
+import androidx.media3.extractor.text.CuesWithTiming
+import androidx.media3.extractor.text.DefaultSubtitleParserFactory
+import androidx.media3.extractor.text.SubtitleParser
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.DefaultHttpDataSource
@@ -30,6 +41,11 @@ import androidx.media3.common.ForwardingPlayer
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.audio.AudioSink
+import androidx.media3.exoplayer.audio.ForwardingAudioSink
+import androidx.media3.exoplayer.Renderer
+import androidx.media3.exoplayer.RendererCapabilities
+import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
+import androidx.media3.exoplayer.video.VideoRendererEventListener
 import androidx.media3.exoplayer.audio.DefaultAudioSink
 import androidx.media3.exoplayer.audio.MediaCodecAudioRenderer
 import androidx.media3.exoplayer.drm.DefaultDrmSessionManager
@@ -62,7 +78,7 @@ import java.util.UUID
  * TS, MP4, …); see [recovery] for what is retried before an error is reported.
  */
 @OptIn(UnstableApi::class)
-class ExoEngine(ctx: Context, private val config: PlaybackConfig = PlaybackConfig()) : PlaybackEngine {
+class ExoEngine(ctx: Context, private val config: PlaybackConfig = PlaybackConfig(), window: android.view.Window? = null) : PlaybackEngine {
     private val _state = MutableStateFlow(PlaybackState())
     override val state: StateFlow<PlaybackState> = _state.asStateFlow()
 
@@ -80,12 +96,44 @@ class ExoEngine(ctx: Context, private val config: PlaybackConfig = PlaybackConfi
     }
     private val audioDelay = AudioDelayProcessor()
     private val audioEffects = AudioEffectsProcessor()
+    @Volatile private var pcmRequired = requiresPcm(config.defaultVolume, config.nightMode, config.normalizeVolume, config.defaultAudioDelayMs.toLong())
+    private var stereoRetry = false
+    private lateinit var externalTextRenderer: ExternalSubtitleRenderer
     private val renderers = object : DefaultRenderersFactory(ctx) {
         override fun buildAudioSink(context: Context, enableFloatOutput: Boolean, enableAudioOutputPlaybackParams: Boolean): AudioSink =
-            DefaultAudioSink.Builder(context).setAudioProcessors(arrayOf(audioDelay, audioEffects)).build()
+            object : ForwardingAudioSink(DefaultAudioSink.Builder(context).setAudioProcessors(arrayOf(audioDelay, audioEffects)).build()) {
+                override fun getFormatSupport(format: Format): Int =
+                    if (pcmRequired && format.sampleMimeType != MimeTypes.AUDIO_RAW) AudioSink.SINK_FORMAT_UNSUPPORTED
+                    else super.getFormatSupport(format)
+
+                override fun supportsFormat(format: Format): Boolean = getFormatSupport(format) != AudioSink.SINK_FORMAT_UNSUPPORTED
+            }
+
+        override fun buildTextRenderers(
+            context: Context, output: TextOutput, outputLooper: Looper,
+            extensionRendererMode: Int, out: ArrayList<Renderer>,
+        ) {
+            externalTextRenderer = ExternalSubtitleRenderer(output, Handler(outputLooper))
+            out.add(externalTextRenderer)
+            super.buildTextRenderers(context, output, outputLooper, extensionRendererMode, out)
+        }
+
+        override fun buildVideoRenderers(
+            context: Context, extensionRendererMode: Int, mediaCodecSelector: MediaCodecSelector,
+            enableDecoderFallback: Boolean, eventHandler: Handler, eventListener: VideoRendererEventListener,
+            allowedVideoJoiningTimeMs: Long, out: ArrayList<Renderer>,
+        ) {
+            out.add(PolicyVideoRenderer(
+                context, getCodecAdapterFactory(), mediaCodecSelector, allowedVideoJoiningTimeMs,
+                enableDecoderFallback, eventHandler, eventListener,
+            ))
+        }
     }.setExtensionRendererMode(extensionRendererMode(config.preferSoftwareAudio))
         .setEnableDecoderFallback(true)
-    private val trackSelector = DefaultTrackSelector(ctx)
+    private val trackSelector = DefaultTrackSelector(ctx).apply {
+        // Runtime PCM delay and the sidecar renderer have no verified tunneling contract.
+        setParameters(parameters.buildUpon().setTunnelingEnabled(false).setAllowInvalidateSelectionsOnRendererCapabilitiesChange(true))
+    }
 
     private val exo: ExoPlayer = run {
         ExoPlayer.Builder(ctx)
@@ -97,13 +145,30 @@ class ExoEngine(ctx: Context, private val config: PlaybackConfig = PlaybackConfi
                     .setBufferDurationsMs(config.minBufferMs, config.maxBufferMs, config.bufferForPlaybackMs, config.bufferForPlaybackMs)
                     .build(),
             )
-            .setMediaSourceFactory(DefaultMediaSourceFactory(dataSource).setDrmSessionManagerProvider(drm))
+            .setMediaSourceFactory(run {
+                val factory = DefaultMediaSourceFactory(dataSource).setDrmSessionManagerProvider(drm)
+                object : MediaSource.Factory by factory {
+                    override fun createMediaSource(mediaItem: MediaItem): MediaSource {
+                        val subtitle = mediaItem.localConfiguration?.subtitleConfigurations?.singleOrNull()
+                        if (subtitle?.id != ExternalSubtitleRenderer.TRACK_ID) return factory.createMediaSource(mediaItem)
+                        // Keep the whole sidecar sample: extraction-time seeking would discard earlier cues.
+                        val main = factory.createMediaSource(mediaItem.buildUpon().setSubtitleConfigurations(emptyList()).build())
+                        val text = SingleSampleMediaSource.Factory(dataSource).createMediaSource(subtitle, C.TIME_UNSET)
+                        return MergingMediaSource(main, text)
+                    }
+                }
+            })
             .build()
     }
     private var previousHandler: (() -> Unit)? = null
     private var nextHandler: (() -> Unit)? = null
     private var workingFormatListener: ((String) -> Unit)? = null
     private val sessionPlayer = object : ForwardingPlayer(exo) {
+        override fun pause() = this@ExoEngine.pause()
+        override fun play() = this@ExoEngine.resume()
+        override fun setPlayWhenReady(playWhenReady: Boolean) {
+            if (playWhenReady) this@ExoEngine.resume() else this@ExoEngine.pause()
+        }
         override fun getAvailableCommands(): Player.Commands = Player.Commands.Builder()
             .addAll(super.getAvailableCommands())
             .add(Player.COMMAND_SEEK_TO_PREVIOUS)
@@ -118,6 +183,27 @@ class ExoEngine(ctx: Context, private val config: PlaybackConfig = PlaybackConfi
     private val metrics = StreamMetrics()
 
     private val main = Handler(Looper.getMainLooper())
+    private val displayMode = DisplayModeRequest(window)
+    private var displayAttached = false
+    private var displayHolding = false
+    private val finishDisplayPause = Runnable { displayHolding = false; exo.play() }
+
+    private fun cancelDisplayPause(resume: Boolean = false) {
+        val wasHolding = displayHolding
+        main.removeCallbacks(finishDisplayPause)
+        displayHolding = false
+        if (resume && wasHolding) exo.play()
+    }
+
+    private fun attachDisplay() {
+        // A session can attach its surface before play; defer the mode change until playback starts.
+        if (exo.playbackState == Player.STATE_IDLE) return
+        if (displayMode.apply(config.displayMode) && config.displayPauseMs > 0 && exo.playWhenReady) {
+            displayHolding = true
+            exo.pause()
+            main.postDelayed(finishDisplayPause, config.displayPauseMs.coerceIn(0, 2000).toLong())
+        }
+    }
     private val stall = StallWatch(Defaults.BUFFER_STALL_TIMEOUT_MS)
     private var formatRetries = 0
     private var softwareAudioRetry = false
@@ -156,7 +242,7 @@ class ExoEngine(ctx: Context, private val config: PlaybackConfig = PlaybackConfi
             }
         }
         exo.setVideoChangeFrameRateStrategy(
-            if (config.matchFrameRate) C.VIDEO_CHANGE_FRAME_RATE_STRATEGY_ONLY_IF_SEAMLESS
+            if (config.matchFrameRate && config.displayMode.isEmpty()) C.VIDEO_CHANGE_FRAME_RATE_STRATEGY_ONLY_IF_SEAMLESS
             else C.VIDEO_CHANGE_FRAME_RATE_STRATEGY_OFF,
         )
         if (config.maxVideoHeight > 0) {
@@ -244,7 +330,7 @@ class ExoEngine(ctx: Context, private val config: PlaybackConfig = PlaybackConfi
             }
 
             override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) =
-                _state.update { it.copy(paused = !playWhenReady) }
+                _state.update { it.copy(paused = !playWhenReady && !displayHolding) }
 
             override fun onVideoSizeChanged(size: VideoSize) {
                 if (size.width > 0 && size.height > 0) {
@@ -284,7 +370,14 @@ class ExoEngine(ctx: Context, private val config: PlaybackConfig = PlaybackConfi
             override fun onPlayerError(e: PlaybackException) {
                 val item = exo.currentMediaItem
                 val playItem = current
-                if (shouldRetryWithSoftwareAudio(e.errorCode, softwareAudioRetry, config.preferSoftwareAudio)) {
+                val failedFormat = (e as? ExoPlaybackException)?.rendererFormat ?: exo.audioFormat
+                val hasSoftwareAudio = (0 until exo.rendererCount).any {
+                    val renderer = exo.getRenderer(it)
+                    renderer.javaClass.name == "androidx.media3.decoder.ffmpeg.FfmpegAudioRenderer" &&
+                        failedFormat != null && RendererCapabilities.getFormatSupport(renderer.capabilities.supportsFormat(failedFormat)) == C.FORMAT_HANDLED
+                }
+                val protectedAudio = playItem?.drmScheme != null || failedFormat?.drmInitData != null
+                if (shouldRetryWithSoftwareAudio(e.errorCode, softwareAudioRetry, config.preferSoftwareAudio, hasSoftwareAudio, protectedAudio)) {
                     val hardwareAudio = (e as? ExoPlaybackException)?.rendererIndex
                         ?.takeIf { it in 0 until exo.rendererCount && exo.getRenderer(it) is MediaCodecAudioRenderer }
                     if (hardwareAudio != null) {
@@ -293,9 +386,17 @@ class ExoEngine(ctx: Context, private val config: PlaybackConfig = PlaybackConfi
                         trackSelector.setParameters(trackSelector.parameters.buildUpon().setRendererDisabled(hardwareAudio, true))
                         log.record(playItem?.url, "decoder-init:ffmpeg-retry")
                         exo.prepare()
-                        exo.play()
                         return
                     }
+                }
+                val stereo = _state.value.audioTracks.indexOfFirst { it.channels in 1..2 }
+                if (shouldRetryStereo(e.errorCode, stereoRetry, stereo >= 0, protectedAudio)) {
+                    stereoRetry = true
+                    pcmRequired = true
+                    selectAudioTrack(stereo)
+                    log.record(playItem?.url, "audio-output:stereo-retry")
+                    exo.prepare()
+                    return
                 }
                 if (playItem?.live == true && errorKind(e.errorCode) == PlaybackError.Kind.Network) {
                     val now = SystemClock.elapsedRealtime()
@@ -343,12 +444,16 @@ class ExoEngine(ctx: Context, private val config: PlaybackConfig = PlaybackConfi
     }
 
     override fun play(item: PlayItem) {
+        cancelDisplayPause()
         disabledHardwareAudioRenderer?.let { renderer ->
             trackSelector.setParameters(trackSelector.parameters.buildUpon().setRendererDisabled(renderer, false))
         }
         disabledHardwareAudioRenderer = null
         softwareAudioRetry = false
+        stereoRetry = false
+        pcmRequired = requiresPcm(config.defaultVolume, config.nightMode, config.normalizeVolume, audioOffsetMs)
         current = item
+        sendSubtitleOffset(item.subtitleOffsetMs)
         metrics.reset()
         if (config.verboseLogging) log.record(item.url, "play")
         pendingAudioTrack = item.rememberedAudioTrack
@@ -370,11 +475,13 @@ class ExoEngine(ctx: Context, private val config: PlaybackConfig = PlaybackConfi
         // Without a start position a live stream begins at its live edge; with one, a film resumes (VOD-010).
         if (item.start > 0) exo.setMediaItem(mediaItem(item), item.start) else exo.setMediaItem(mediaItem(item))
         exo.trackSelectionParameters = exo.trackSelectionParameters.buildUpon()
+            .setMaxAudioChannelCount(if (config.stereo) 2 else Int.MAX_VALUE)
             .setPreferredAudioLanguages(*config.preferredAudioLanguages.toTypedArray())
             .setPreferredTextLanguages(*config.preferredSubtitleLanguages.toTypedArray())
             .build()
         exo.prepare()
         exo.play()
+        if (displayAttached && videoEnabled) attachDisplay()
     }
 
     override fun retry() {
@@ -390,9 +497,13 @@ class ExoEngine(ctx: Context, private val config: PlaybackConfig = PlaybackConfi
         exo.play()
     }
 
-    override fun pause() = exo.pause()
+    override fun pause() {
+        cancelDisplayPause()
+        exo.pause()
+        _state.update { it.copy(paused = true) }
+    }
 
-    override fun resume() = exo.play()
+    override fun resume() { cancelDisplayPause(); exo.play() }
 
     override fun setMuted(muted: Boolean) {
         this.muted = muted
@@ -402,6 +513,7 @@ class ExoEngine(ctx: Context, private val config: PlaybackConfig = PlaybackConfi
     override fun setVolume(percent: Int) {
         volumePercent = percent.coerceIn(0, 150)
         audioEffects.setEffects(volumePercent, config.nightMode, config.normalizeVolume)
+        requirePcmIfNeeded()
         exo.volume = if (muted) 0f else minOf(volumePercent, 100) / 100f
         _state.update { it.copy(volume = volumePercent) }
     }
@@ -414,7 +526,19 @@ class ExoEngine(ctx: Context, private val config: PlaybackConfig = PlaybackConfi
     override fun setAudioOffset(ms: Long) {
         audioOffsetMs = ms.coerceIn(-500L, 500L)
         audioDelay.setDelayMs(audioOffsetMs)
+        requirePcmIfNeeded()
         _state.update { it.copy(audioOffsetMs = audioOffsetMs) }
+    }
+
+    private fun requirePcmIfNeeded() {
+        if (!pcmRequired && requiresPcm(volumePercent, config.nightMode, config.normalizeVolume, audioOffsetMs)) {
+            pcmRequired = true
+            // Recreate the encoded codec/sink at the same position; prepare retains playWhenReady.
+            if (current != null) {
+                exo.stop()
+                exo.prepare()
+            }
+        }
     }
 
     override fun selectAudioTrack(index: Int) = selectTrack(C.TRACK_TYPE_AUDIO, index)
@@ -435,6 +559,7 @@ class ExoEngine(ctx: Context, private val config: PlaybackConfig = PlaybackConfi
 
     override fun setVideoEnabled(enabled: Boolean) {
         videoEnabled = enabled
+        if (!enabled) { cancelDisplayPause(resume = true); displayMode.restore() }
         exo.videoComponent?.setVideoSurface(null)
         _state.update { it.copy(videoEnabled = enabled) }
     }
@@ -447,10 +572,22 @@ class ExoEngine(ctx: Context, private val config: PlaybackConfig = PlaybackConfi
     override fun addSubtitle(url: String, mimeType: String?, offsetMs: Long) {
         current?.let { item ->
             current = item.copy(subtitleUrl = url, subtitleMimeType = mimeType, subtitleOffsetMs = offsetMs)
+            val playWhenReady = exo.playWhenReady
+            sendSubtitleOffset(offsetMs)
             exo.setMediaItem(mediaItem(current!!), exo.currentPosition)
             exo.prepare()
-            exo.play()
+            exo.playWhenReady = playWhenReady
         }
+    }
+
+    override fun setSubtitleOffset(ms: Long) {
+        val item = current?.takeIf { it.subtitleUrl != null } ?: return
+        current = item.copy(subtitleOffsetMs = ms)
+        sendSubtitleOffset(ms)
+    }
+
+    private fun sendSubtitleOffset(ms: Long) {
+        exo.createMessage(externalTextRenderer).setType(ExternalSubtitleRenderer.MSG_OFFSET).setPayload(ms).send()
     }
 
     override fun streamInfo(): StreamInfo? = streamInfoInternal()
@@ -473,6 +610,8 @@ class ExoEngine(ctx: Context, private val config: PlaybackConfig = PlaybackConfi
     }
 
     override fun stop() {
+        cancelDisplayPause()
+        displayMode.restore()
         main.removeCallbacks(reconnect)
         main.removeCallbacks(reconnectCountdown)
         reconnectStartedAt = 0L
@@ -482,11 +621,15 @@ class ExoEngine(ctx: Context, private val config: PlaybackConfig = PlaybackConfi
         _state.update { it.copy(error = null, buffering = false, reconnecting = false, reconnectAttempt = 0, reconnectInSeconds = 0) }
     }
 
-    override fun setVideoView(view: View?) = when (view) {
-        is SurfaceView -> if (videoEnabled) exo.setVideoSurfaceView(view) else exo.clearVideoSurface()
-        is TextureView -> if (videoEnabled) exo.setVideoTextureView(view) else exo.clearVideoSurface()
-        null -> exo.clearVideoSurface()
-        else -> error("Unsupported video view: ${view::class.java.name}")
+    override fun setVideoView(view: View?) {
+        displayAttached = view != null
+        if (view == null || !videoEnabled) { cancelDisplayPause(resume = true); displayMode.restore() } else attachDisplay()
+        when (view) {
+            is SurfaceView -> if (videoEnabled) exo.setVideoSurfaceView(view) else exo.clearVideoSurface()
+            is TextureView -> if (videoEnabled) exo.setVideoTextureView(view) else exo.clearVideoSurface()
+            null -> exo.clearVideoSurface()
+            else -> error("Unsupported video view: ${view::class.java.name}")
+        }
     }
 
     override fun createSubtitleView(context: Context): View = SubtitleView(context)
@@ -537,6 +680,8 @@ class ExoEngine(ctx: Context, private val config: PlaybackConfig = PlaybackConfi
     }
 
     override fun release() {
+        cancelDisplayPause()
+        displayMode.restore()
         main.removeCallbacks(checkStall)
         main.removeCallbacks(reconnect)
         main.removeCallbacks(reconnectCountdown)
@@ -552,6 +697,7 @@ class ExoEngine(ctx: Context, private val config: PlaybackConfig = PlaybackConfi
                 listOf(
                     MediaItem.SubtitleConfiguration.Builder(Uri.parse(subtitle))
                         .setMimeType(item.subtitleMimeType)
+                        .setId(if (item.subtitleMimeType == MimeTypes.APPLICATION_SUBRIP || item.subtitleMimeType == MimeTypes.TEXT_VTT) ExternalSubtitleRenderer.TRACK_ID else null)
                         .setLanguage("und")
                         .setSelectionFlags(C.SELECTION_FLAG_DEFAULT)
                         .build(),
@@ -692,8 +838,11 @@ internal fun extensionRendererMode(preferSoftwareAudio: Boolean): Int =
     if (preferSoftwareAudio) DefaultRenderersFactory.EXTENSION_RENDERER_MODE_PREFER
     else DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON
 
-internal fun shouldRetryWithSoftwareAudio(errorCode: Int, alreadyTried: Boolean, preferSoftwareAudio: Boolean): Boolean =
-    errorCode == PlaybackException.ERROR_CODE_DECODER_INIT_FAILED && !alreadyTried && !preferSoftwareAudio
+internal fun shouldRetryWithSoftwareAudio(
+    errorCode: Int, alreadyTried: Boolean, preferSoftwareAudio: Boolean,
+    softwareAvailable: Boolean = true, protectedContent: Boolean = false,
+): Boolean = errorCode == PlaybackException.ERROR_CODE_DECODER_INIT_FAILED &&
+    !alreadyTried && !preferSoftwareAudio && softwareAvailable && !protectedContent
 
 /**
  * What to do before showing a format error: try each explicit format once and keep the chain finite.
@@ -718,4 +867,132 @@ internal fun errorKind(errorCode: Int): PlaybackError.Kind = when (errorCode / 1
     4 -> PlaybackError.Kind.Decoder
     6 -> PlaybackError.Kind.Drm
     else -> PlaybackError.Kind.Other
+}
+
+
+/**
+ * Whole-file SRT/WebVTT only. Retain the timeline so either sign of runtime offset can revisit cues,
+ * even while paused or after the original last cue. Embedded/streaming subtitles use TextRenderer.
+ * Memory is proportional to the sidecar file; migrate the single-sample source when Media3 removes it.
+ */
+@OptIn(UnstableApi::class)
+internal class ExternalSubtitleRenderer(private val output: TextOutput, private val outputHandler: Handler) : BaseRenderer(C.TRACK_TYPE_TEXT) {
+    companion object {
+        const val TRACK_ID = "fervotv-external-text"
+        const val MSG_OFFSET = 10_001
+    }
+
+    private val input = DecoderInputBuffer(DecoderInputBuffer.BUFFER_REPLACEMENT_MODE_NORMAL)
+    private val timeline = mutableListOf<CuesWithTiming>()
+    private var format: Format? = null
+    private var streamOffsetUs = 0L
+    private var offsetMs = 0L
+    private var positionUs = 0L
+    private var lastCues: List<Cue>? = null
+    private var sampleRead = false
+    private var inputEnded = false
+    private var periodUid: Any? = null
+    private val period = Timeline.Period()
+
+    override fun getName() = "ExternalSubtitleRenderer"
+    override fun supportsFormat(format: Format): Int = RendererCapabilities.create(
+        // MergingMediaSource prefixes each child format ID with its period index.
+        if (format.id?.substringAfterLast(':') == TRACK_ID && (format.sampleMimeType == MimeTypes.APPLICATION_SUBRIP || format.sampleMimeType == MimeTypes.TEXT_VTT))
+            C.FORMAT_HANDLED else C.FORMAT_UNSUPPORTED_TYPE,
+    )
+    override fun isReady() = true
+    override fun isEnded() = atPeriodEnd() || (inputEnded && timeline.all { shiftedTimeMs() >= it.endTimeUs / 1000 })
+
+    private fun atPeriodEnd(): Boolean {
+        if (!isCurrentStreamFinal) return false
+        val uid = periodUid ?: return false
+        val index = getTimeline().getIndexOfPeriod(uid)
+        if (index == C.INDEX_UNSET) return false
+        val durationUs = getTimeline().getPeriod(index, period).durationUs
+        // Sidecar cues must never hold A/V playback past the current media period.
+        return durationUs != C.TIME_UNSET && positionUs - streamOffsetUs >= durationUs
+    }
+
+    override fun onStreamChanged(formats: Array<Format>, startPositionUs: Long, offsetUs: Long, mediaPeriodId: MediaSource.MediaPeriodId) {
+        format = formats.single()
+        periodUid = mediaPeriodId.periodUid
+        streamOffsetUs = offsetUs
+        timeline.clear()
+        sampleRead = false
+        inputEnded = false
+        publish(emptyList())
+    }
+
+    override fun onPositionReset(positionUs: Long, joining: Boolean) {
+        this.positionUs = positionUs
+        inputEnded = false
+        publish(emptyList())
+    }
+
+    override fun onDisabled() {
+        timeline.clear()
+        format = null
+        periodUid = null
+        sampleRead = false
+        inputEnded = false
+        publish(emptyList())
+    }
+
+    override fun handleMessage(messageType: Int, message: Any?) {
+        if (messageType == MSG_OFFSET) {
+            offsetMs = message as Long
+            if (state != STATE_DISABLED) updateCues()
+        } else super.handleMessage(messageType, message)
+    }
+
+    override fun render(positionUs: Long, elapsedRealtimeUs: Long) {
+        this.positionUs = positionUs
+        if (!inputEnded) {
+            input.clear()
+            val holder = formatHolder
+            when (readSource(holder, input, 0)) {
+                C.RESULT_FORMAT_READ -> format = holder.format
+                C.RESULT_BUFFER_READ -> {
+                    if (input.isEndOfStream) inputEnded = true
+                    else if (!sampleRead) {
+                        sampleRead = true
+                        input.flip()
+                        val data = checkNotNull(input.data)
+                        val bytes = ByteArray(data.remaining())
+                        data.get(bytes)
+                        try {
+                            DefaultSubtitleParserFactory().create(checkNotNull(format))
+                                .parse(bytes, SubtitleParser.OutputOptions.allCues()) { timeline.add(it) }
+                        } catch (e: RuntimeException) {
+                            throw createRendererException(e, format, PlaybackException.ERROR_CODE_PARSING_CONTAINER_MALFORMED)
+                        }
+                    }
+                }
+            }
+        }
+        updateCues()
+    }
+
+    private fun shiftedTimeMs(): Long {
+        // Split into ms before subtraction so any Long offset is safe from microsecond overflow.
+        val timeMs = (positionUs - streamOffsetUs) / 1000
+        return if (offsetMs > 0 && timeMs < Long.MIN_VALUE + offsetMs) Long.MIN_VALUE
+            else if (offsetMs < 0 && timeMs > Long.MAX_VALUE + offsetMs) Long.MAX_VALUE else timeMs - offsetMs
+    }
+
+    private fun updateCues() {
+        if (atPeriodEnd()) {
+            publish(emptyList())
+            return
+        }
+        val shiftedMs = shiftedTimeMs()
+        publish(timeline.filter { shiftedMs >= it.startTimeUs / 1000 && shiftedMs < it.endTimeUs / 1000 }.flatMap { it.cues })
+    }
+
+    private fun publish(cues: List<Cue>) {
+        if (cues == lastCues) return
+        lastCues = cues
+        val group = CueGroup(cues, (positionUs - streamOffsetUs).coerceAtLeast(0))
+        outputHandler.post { output.onCues(group) }
+    }
 }

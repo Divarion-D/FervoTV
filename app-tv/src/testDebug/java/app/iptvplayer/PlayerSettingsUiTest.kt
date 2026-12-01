@@ -103,6 +103,24 @@ class PlayerSettingsUiTest {
         assertEquals(true, settings.playerNormalizeVolume)
     }
 
+    @Test fun displayAndAudioOutputControlsKeepSafeDefaults() {
+        openGroup(R.string.settings_player)
+        assertEquals("", settings.playerDisplayMode)
+        click(R.string.display_mode)
+        assertEquals("", settings.playerDisplayMode)
+        compose.onAllNodes(androidx.compose.ui.test.hasText(compose.activity.getString(R.string.display_unavailable))).assertCountEquals(2)
+        click(R.string.display_pause)
+        assertEquals(500, settings.playerDisplayPauseMs)
+        repeat(4) { click(R.string.display_pause) }
+        assertEquals(0, settings.playerDisplayPauseMs)
+        compose.runOnIdle { settings = settings.copy(playerDisplayMode = "3840x2160@120.0") }
+        click(R.string.display_mode)
+        assertEquals("", settings.playerDisplayMode)
+        click(R.string.audio_output)
+        assertEquals(true, settings.playerStereo)
+        compose.onNodeWithText(compose.activity.getString(R.string.tunneling_unavailable)).performScrollTo().assertIsDisplayed()
+    }
+
     @Test fun diagnosticCollectionIsOffByDefaultAndCanBeEnabled() {
         openGroup(R.string.settings_player)
         assertEquals(false, settings.playerVerboseLogging)

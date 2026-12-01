@@ -1,0 +1,82 @@
+Printing with useUnmergedTree = 'false'
+Node #943 at (l=0.0, t=0.0, r=360.0, b=800.0)px
+[IsDialog]
+ |-Node #944 at (l=0.0, t=0.0, r=360.0, b=800.0)px
+   IsTraversalGroup = 'true'
+    |-Node #945 at (l=0.0, t=0.0, r=360.0, b=800.0)px
+    | TraversalIndex = '1.0'
+    | ContentDescription = '[‎‏‎‎‎‎‎‏‎‏‏‏‎‎‎‎‎‎‏‎‎‏‎‎‎‎‏‏‏‏‏‏‏‏‏‎‏‎‎‏‎‎‎‏‏‎‎‏‎‎‏‏‏‏‎‏‏‎‏‏‎‏‎‎‏‎‎‏‎‏‏‏‏‏‎‏‎‎‎‏‎‎‎‎‏‎‏‎‎‏‎‎‎‏‏‏‎Close sheet‎‏‎‎‏‎]'
+    | Actions = [OnClick]
+    | MergeDescendants = 'true'
+    |-Node #946 at (l=0.0, t=155.0, r=360.0, b=800.0)px
+      IsTraversalGroup = 'true'
+      PaneTitle = '‎‏‎‎‎‎‎‏‎‏‏‏‎‎‎‎‎‎‏‎‎‏‎‎‎‎‏‏‏‏‏‏‎‏‎‏‎‎‏‏‏‎‎‎‏‏‏‏‏‏‎‏‏‎‏‎‏‎‏‏‎‏‎‏‏‎‎‎‏‎‏‎‏‏‏‎‎‎‏‏‎‎‏‏‏‏‎‎‏‎‏‎‏‏‏‎Bottom Sheet‎‏‎‎‏‎'
+      TraversalIndex = '0.0'
+       |-Node #948 at (l=164.0, t=155.0, r=196.0, b=203.0)px
+       | IsTraversalGroup = 'true'
+       | ContentDescription = '[‎‏‎‎‎‎‎‏‎‏‏‏‎‎‎‎‎‎‏‎‎‏‎‎‎‎‏‏‏‏‏‏‏‏‏‏‎‏‎‎‏‎‎‏‏‏‏‎‏‎‏‏‎‏‏‎‏‎‏‎‎‎‏‎‏‏‏‎‎‎‎‏‎‏‏‏‏‏‏‎‎‏‎‎‎‎‏‏‎‏‎‏‏‏‏‏‎Drag handle‎‏‎‎‏‎]'
+       | Actions = [Dismiss]
+       | MergeDescendants = 'true'
+       |-Node #952 at (l=0.0, t=203.0, r=360.0, b=800.0)px
+         IsTraversalGroup = 'true'
+         VerticalScrollAxisRange = 'ScrollAxisRange(value=0.0, maxValue=0.0, reverseScrolling=false)'
+         CollectionInfo = 'androidx.compose.ui.semantics.CollectionInfo@609b6112'
+         Actions = [ScrollBy, ScrollByOffset, IndexForKey, ScrollToIndex, GetScrollViewportLength]
+          |-Node #955 at (l=24.0, t=219.0, r=174.0, b=244.0)px
+          | Text = '[Player controls]'
+          | Actions = [SetTextSubstitution, ShowTextSubstitution, ClearTextSubstitution, GetTextLayoutResult]
+          |-Node #957 at (l=16.0, t=256.0, r=344.0, b=304.0)px
+          | Focused = 'true'
+          | Text = '[Speed 1.0x]'
+          | Actions = [OnClick, RequestFocus, SetTextSubstitution, ShowTextSubstitution, ClearTextSubstitution, GetTextLayoutResult]
+          | MergeDescendants = 'true'
+          |-Node #960 at (l=16.0, t=304.0, r=344.0, b=352.0)px
+          | Focused = 'false'
+          | Text = '[Volume 100%]'
+          | Actions = [OnClick, RequestFocus, SetTextSubstitution, ShowTextSubstitution, ClearTextSubstitution, GetTextLayoutResult]
+          | MergeDescendants = 'true'
+          |-Node #963 at (l=16.0, t=352.0, r=344.0, b=400.0)px
+          | Focused = 'false'
+          | Text = '[Audio delay: 0 ms]'
+          | Actions = [OnClick, RequestFocus, SetTextSubstitution, ShowTextSubstitution, ClearTextSubstitution, GetTextLayoutResult]
+          | MergeDescendants = 'true'
+          |-Node #966 at (l=16.0, t=400.0, r=344.0, b=448.0)px
+          | Focused = 'false'
+          | Text = '[Picture: FIT]'
+          | Actions = [OnClick, RequestFocus, SetTextSubstitution, ShowTextSubstitution, ClearTextSubstitution, GetTextLayoutResult]
+          | MergeDescendants = 'true'
+          |-Node #969 at (l=16.0, t=448.0, r=344.0, b=496.0)px
+          | Focused = 'false'
+          | Text = '[Audio only]'
+          | Actions = [OnClick, RequestFocus, SetTextSubstitution, ShowTextSubstitution, ClearTextSubstitution, GetTextLayoutResult]
+          | MergeDescendants = 'true'
+          |-Node #974 at (l=16.0, t=496.0, r=344.0, b=544.0)px
+          | Focused = 'false'
+          | Text = '[Sleep timer]'
+          | Actions = [OnClick, RequestFocus, SetTextSubstitution, ShowTextSubstitution, ClearTextSubstitution, GetTextLayoutResult]
+          | MergeDescendants = 'true'
+          |-Node #979 at (l=16.0, t=544.0, r=344.0, b=592.0)px
+          | Focused = 'false'
+          | Text = '[Stream info]'
+          | Actions = [OnClick, RequestFocus, SetTextSubstitution, ShowTextSubstitution, ClearTextSubstitution, GetTextLayoutResult]
+          | MergeDescendants = 'true'
+          |-Node #984 at (l=16.0, t=592.0, r=344.0, b=640.0)px
+          | Focused = 'false'
+          | Text = '[Quality]'
+          | Actions = [OnClick, RequestFocus, SetTextSubstitution, ShowTextSubstitution, ClearTextSubstitution, GetTextLayoutResult]
+          | MergeDescendants = 'true'
+          |-Node #989 at (l=16.0, t=640.0, r=344.0, b=688.0)px
+          | Focused = 'false'
+          | Text = '[Subtitle file]'
+          | Actions = [OnClick, RequestFocus, SetTextSubstitution, ShowTextSubstitution, ClearTextSubstitution, GetTextLayoutResult]
+          | MergeDescendants = 'true'
+          |-Node #994 at (l=16.0, t=688.0, r=344.0, b=736.0)px
+          | Focused = 'false'
+          | Text = '[Save player log]'
+          | Actions = [OnClick, RequestFocus, SetTextSubstitution, ShowTextSubstitution, ClearTextSubstitution, GetTextLayoutResult]
+          | MergeDescendants = 'true'
+          |-Node #999 at (l=16.0, t=736.0, r=344.0, b=784.0)px
+            Focused = 'false'
+            Text = '[External player (position if supported)]'
+            Actions = [OnClick, RequestFocus, SetTextSubstitution, ShowTextSubstitution, ClearTextSubstitution, GetTextLayoutResult]
+            MergeDescendants = 'true'

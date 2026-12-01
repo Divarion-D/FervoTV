@@ -1,0 +1,6 @@
+final-1796146235782 stage=RESUMED windowFocus=true
+movie-started stage=RESUMED windowFocus=true
+vod-paused stage=RESUMED windowFocus=true
+vod-menu stage=RESUMED windowFocus=false
+final-1796146332608 stage=RESUMED windowFocus=true
+final-1796146461120 stage=RESUMED windowFocus=true

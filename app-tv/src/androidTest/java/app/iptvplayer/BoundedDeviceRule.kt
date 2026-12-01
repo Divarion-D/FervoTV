@@ -26,6 +26,10 @@ class BoundedDeviceRule(private val homeVisibleOnPhone: Boolean = false) : TestR
             val context = instrumentation.targetContext
             requireUiTestPackage(context.packageName)
             check(instrumentation.context.packageName == "$UI_TEST_PACKAGE.test") { "Unexpected instrumentation package" }
+            // A sleeping phone exposes no Compose roots even after Activity launch.
+            android.os.ParcelFileDescriptor.AutoCloseInputStream(
+                instrumentation.uiAutomation.executeShellCommand("input keyevent KEYCODE_WAKEUP"),
+            ).use { it.readBytes() }
             val rawMode = (context.getSystemService(Context.UI_MODE_SERVICE) as UiModeManager).currentModeType
             check(rawMode in setOf(Configuration.UI_MODE_TYPE_NORMAL, Configuration.UI_MODE_TYPE_TELEVISION)) {
                 "Expected a phone or television Android UI mode"

@@ -8,6 +8,9 @@ import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.background
+import androidx.compose.ui.semantics.disabled
+import androidx.compose.ui.semantics.semantics
+import app.iptvplayer.core.player.DisplayPolicy
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -18,6 +21,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -49,6 +53,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material3.CircularProgressIndicator
 import app.iptvplayer.R
 import app.iptvplayer.core.Defaults
+import app.iptvplayer.core.model.CornerSize
+import app.iptvplayer.core.model.CornerPosition
 import app.iptvplayer.core.model.PlaylistRefresh
 import app.iptvplayer.core.model.Settings
 import app.iptvplayer.core.player.PlaybackLog
@@ -159,6 +165,7 @@ fun SettingsScreen(
 ) {
     // Row to put the focus back on after a subpage, a dialog or the source editor (UI-005); saved across the editor.
     var lastRow by rememberSaveable { mutableStateOf("refresh") }
+    val groupScroll = rememberScrollState()
     var subpage by remember { mutableStateOf<Pair<Int, String>?>(null) } // title to asset
     subpage?.let { (title, asset) ->
         DocScreen(stringResource(title), asset, onClose = { subpage = null })
@@ -198,7 +205,7 @@ fun SettingsScreen(
     }
 
     if (group == null) {
-        SettingsGroupList(SettingsGroup.valueOf(lastGroupName), onOpen = { lastRow = "help"; lastGroupName = it.name; groupName = it.name }, onClose = onClose)
+        SettingsGroupList(groupScroll, SettingsGroup.valueOf(lastGroupName), onOpen = { lastRow = "help"; lastGroupName = it.name; groupName = it.name }, onClose = onClose)
         return
     }
 
@@ -416,9 +423,64 @@ fun SettingsScreen(
             ) { onChange(settings.copy(playerSoftwareAudio = !settings.playerSoftwareAudio)) }
             var subtitleLanguages by remember(settings.playerSubtitleLanguages) { mutableStateOf(settings.playerSubtitleLanguages) }
             OutlinedTextField(subtitleLanguages, { subtitleLanguages = it; onChange(settings.copy(playerSubtitleLanguages = it)) }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.settings_player_subtitle_languages)) }, placeholder = { Text(stringResource(R.string.settings_player_languages_hint)) })
+            val displayChoices = DisplayPolicy.supported((ctx as? android.app.Activity)?.window)
+            val hasDisplayChoices = displayChoices.size > 1
+            val modeAvailable = hasDisplayChoices || settings.playerDisplayMode.isNotEmpty()
             SettingItem(
-                R.drawable.ic_live_tv, stringResource(R.string.settings_player_match_frame_rate), stringResource(R.string.settings_player_match_frame_rate_summary), Modifier.row("playerMatchFrameRate"), trailing = { Switch(settings.playerMatchFrameRate, onCheckedChange = null) },
-            ) { onChange(settings.copy(playerMatchFrameRate = !settings.playerMatchFrameRate)) }
+                R.drawable.ic_live_tv, stringResource(R.string.display_mode),
+                when {
+                    !hasDisplayChoices -> stringResource(R.string.display_unavailable)
+                    settings.playerDisplayMode.isEmpty() -> stringResource(R.string.display_auto)
+                    displayChoices.none { it.key == settings.playerDisplayMode } -> stringResource(R.string.display_unavailable)
+                    else -> settings.playerDisplayMode
+                },
+                Modifier.row("playerDisplayMode").semantics { if (!modeAvailable) disabled() },
+            ) {
+                if (modeAvailable) {
+                    val values = listOf("") + displayChoices.takeIf { hasDisplayChoices }.orEmpty().map { it.key }
+                    onChange(settings.copy(playerDisplayMode = values[(values.indexOf(settings.playerDisplayMode) + 1).mod(values.size)]))
+                }
+            }
+            SettingItem(
+                R.drawable.ic_live_tv, stringResource(R.string.display_pause),
+                stringResource(R.string.display_pause_summary, settings.playerDisplayPauseMs), Modifier.row("playerDisplayPause"),
+            ) { onChange(settings.copy(playerDisplayPauseMs = (settings.playerDisplayPauseMs + 500).mod(2500))) }
+            val afrAvailable = hasDisplayChoices || settings.playerMatchFrameRate
+            SettingItem(
+                R.drawable.ic_live_tv, stringResource(R.string.settings_player_match_frame_rate),
+                stringResource(if (hasDisplayChoices) R.string.settings_player_match_frame_rate_summary else R.string.display_unavailable),
+                Modifier.row("playerMatchFrameRate").semantics { if (!afrAvailable) disabled() },
+                trailing = { Switch(settings.playerMatchFrameRate, onCheckedChange = null, enabled = afrAvailable) },
+            ) { if (afrAvailable) onChange(settings.copy(playerMatchFrameRate = !settings.playerMatchFrameRate)) }
+            SettingItem(
+                R.drawable.ic_play_arrow, stringResource(R.string.audio_output),
+                stringResource(if (settings.playerStereo) R.string.audio_output_stereo else R.string.audio_output_auto),
+                Modifier.row("playerStereo"),
+            ) { onChange(settings.copy(playerStereo = !settings.playerStereo)) }
+            Text(stringResource(R.string.tunneling_unavailable), style = MaterialTheme.typography.bodySmall)
+            SettingItem(
+                R.drawable.ic_live_tv, stringResource(R.string.corner_size),
+                stringResource(when (settings.playerCornerSize) {
+                    CornerSize.SMALL -> R.string.corner_small
+                    CornerSize.MEDIUM -> R.string.corner_medium
+                    CornerSize.LARGE -> R.string.corner_large
+                }), Modifier.row("playerCornerSize"),
+            ) {
+                val sizes = CornerSize.entries
+                onChange(settings.copy(playerCornerSize = sizes[(settings.playerCornerSize.ordinal + 1) % sizes.size]))
+            }
+            SettingItem(
+                R.drawable.ic_live_tv, stringResource(R.string.corner_position),
+                stringResource(when (settings.playerCornerPosition) {
+                    CornerPosition.TOP_START -> R.string.corner_top_start
+                    CornerPosition.TOP_END -> R.string.corner_top_end
+                    CornerPosition.BOTTOM_START -> R.string.corner_bottom_start
+                    CornerPosition.BOTTOM_END -> R.string.corner_bottom_end
+                }), Modifier.row("playerCornerPosition"),
+            ) {
+                val positions = CornerPosition.entries
+                onChange(settings.copy(playerCornerPosition = positions[(settings.playerCornerPosition.ordinal + 1) % positions.size]))
+            }
             SettingItem(
                 R.drawable.ic_play_arrow, stringResource(R.string.settings_player_audio_only), stringResource(R.string.settings_player_audio_only_summary), Modifier.row("playerAudioOnly"), trailing = { Switch(settings.playerAudioOnly, onCheckedChange = null) },
             ) { onChange(settings.copy(playerAudioOnly = !settings.playerAudioOnly)) }
@@ -652,7 +714,7 @@ fun SettingsScreen(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun SettingsGroupList(focused: SettingsGroup, onOpen: (SettingsGroup) -> Unit, onClose: () -> Unit) {
+private fun SettingsGroupList(scroll: ScrollState, focused: SettingsGroup, onOpen: (SettingsGroup) -> Unit, onClose: () -> Unit) {
     Column(Modifier.fillMaxSize().safeDrawingPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
         TopAppBar(
             title = { Text(stringResource(R.string.section_settings)) },
@@ -660,7 +722,7 @@ private fun SettingsGroupList(focused: SettingsGroup, onOpen: (SettingsGroup) ->
             colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
         )
         Column(
-            Modifier.widthIn(max = 720.dp).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
+            Modifier.widthIn(max = 720.dp).fillMaxWidth().verticalScroll(scroll).padding(horizontal = 16.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             for (group in SettingsGroup.entries) {

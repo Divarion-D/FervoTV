@@ -1,5 +1,6 @@
 package app.iptvplayer.ui
 
+import android.content.ClipData
 import android.content.Intent
 import android.content.Context
 import android.content.res.Configuration
@@ -37,6 +38,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
@@ -51,12 +53,16 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import app.iptvplayer.R
 import app.iptvplayer.core.Defaults
+import app.iptvplayer.core.player.PlaybackLog
 import app.iptvplayer.core.player.PlayerSession
 import app.iptvplayer.core.player.PlayItem
 import app.iptvplayer.core.player.VideoScale
 import app.iptvplayer.core.player.redactStreamUrl
 import app.iptvplayer.initialFocus
 import app.iptvplayer.isTv
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.delay
 
 /** The same timer and technical details in live and VOD, without restarting the session. */
@@ -77,14 +83,30 @@ fun PlayerTools(
     val context = LocalContext.current
     val horizontal = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
     val state by player.state.collectAsState()
+    val current by player.currentItem.collectAsState()
+    val subtitleUrl = current?.subtitleUrl
+    var subtitleName by remember(context, subtitleUrl) { mutableStateOf<String?>(null) }
+    LaunchedEffect(context, subtitleUrl) {
+        subtitleName = subtitleUrl?.let { withContext(Dispatchers.IO) { displayName(context, Uri.parse(it)) } }
+    }
     val remaining by player.sleepRemainingMs.collectAsState()
     val sleepAtEnd by player.sleepAtEnd.collectAsState()
+    val programme by player.programme.collectAsState()
+    val sleepAtProgrammeEnd by player.sleepAtProgrammeEnd.collectAsState()
     var timer by remember { mutableStateOf(false) }
     var details by remember { mutableStateOf(false) }
     var more by remember { mutableStateOf(false) }
     var audio by remember { mutableStateOf(false) }
     var subtitles by remember { mutableStateOf(false) }
+    var subtitleOffset by remember(subtitleUrl) { mutableStateOf(false) }
     var quality by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    val logExport = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { uri ->
+        if (uri != null) scope.launch(Dispatchers.Main.immediate) {
+            val saved = withContext(Dispatchers.IO) { PlaybackLog(context).export(uri) }
+            Toast.makeText(context, if (saved) R.string.log_export_saved else R.string.log_export_failed, Toast.LENGTH_LONG).show()
+        }
+    }
     val subtitlePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) runCatching {
             val name = displayName(context, uri)
@@ -98,8 +120,8 @@ fun PlayerTools(
             player.addSubtitle(uri.toString(), mime)
         }.onFailure { Toast.makeText(context, R.string.player_subtitle_file_error, Toast.LENGTH_LONG).show() }
     }
-    DisposableEffect(timer, details, more, audio, subtitles, quality) {
-        onDialogOpen(timer || details || more || audio || subtitles || quality)
+    DisposableEffect(timer, details, more, audio, subtitles, subtitleOffset, quality) {
+        onDialogOpen(timer || details || more || audio || subtitles || subtitleOffset || quality)
         onDispose { onDialogOpen(false) }
     }
     val transport: @Composable () -> Unit = {
@@ -169,8 +191,15 @@ fun PlayerTools(
             },
             SheetItem(R.drawable.ic_image, context.getString(R.string.player_quality)) { more = false; quality = true },
             SheetItem(R.drawable.ic_folder_open, context.getString(R.string.player_subtitle_file)) { subtitlePicker.launch(arrayOf("text/vtt", "application/x-subrip", "text/plain")) },
-            player.current?.takeUnless { it.drmLicenseUrl != null }?.let { item ->
-                SheetItem(R.drawable.ic_link, context.getString(R.string.player_external)) {
+            current?.takeIf { it.subtitleUrl != null }?.let { item ->
+                SheetItem(R.drawable.ic_subtitles, context.getString(R.string.player_subtitle_offset, item.subtitleOffsetMs)) { subtitleOffset = true }
+            },
+            SheetItem(R.drawable.ic_folder_open, context.getString(R.string.log_export_action)) {
+                runCatching { logExport.launch("fervotv-playback-errors.log") }
+                    .onFailure { Toast.makeText(context, R.string.log_export_failed, Toast.LENGTH_LONG).show() }
+            },
+            player.current?.takeUnless { it.drmLicenseUrl != null || it.drmScheme != null }?.let { item ->
+                SheetItem(R.drawable.ic_link, context.getString(R.string.player_external_position)) {
                     openExternalPlayer(context, item, player.position)
                 }
             },
@@ -181,6 +210,25 @@ fun PlayerTools(
         ) { sheet() } else sheet()
     }
     val unknown = stringResource(R.string.player_info_unknown)
+    if (subtitleOffset && subtitleUrl != null) AlertDialog(
+        onDismissRequest = { subtitleOffset = false },
+        title = { Text(stringResource(R.string.player_subtitle_offset, current?.subtitleOffsetMs ?: 0L)) },
+        text = { Text(subtitleName?.takeIf { it.isNotBlank() } ?: unknown) },
+        confirmButton = {
+            Row {
+                TextButton(onClick = { player.setSubtitleOffset((player.current?.subtitleOffsetMs ?: 0L) - 500L) }) {
+                    Text(stringResource(R.string.player_subtitle_offset_decrease))
+                }
+                TextButton(onClick = { player.setSubtitleOffset((player.current?.subtitleOffsetMs ?: 0L) + 500L) }) {
+                    Text(stringResource(R.string.player_subtitle_offset_increase))
+                }
+                TextButton(onClick = { player.setSubtitleOffset(0L) }) {
+                    Text(stringResource(R.string.player_subtitle_offset_reset))
+                }
+            }
+        },
+        dismissButton = { TextButton(onClick = { subtitleOffset = false }) { Text(stringResource(R.string.close)) } },
+    )
     if (audio && state.audioTracks.isEmpty()) AlertDialog(
         onDismissRequest = { audio = false }, title = { Text(stringResource(R.string.player_audio)) },
         text = { Text(stringResource(R.string.player_no_tracks)) },
@@ -213,12 +261,18 @@ fun PlayerTools(
         onDismiss = { quality = false },
     )
     if (timer) {
-        val options = listOf(0, 15, 30, 45, 60, 90, -1)
+        val t = System.currentTimeMillis()
+        val programmeEnd = current?.live == true && programme?.let { it.start <= t && it.stop > t } == true
+        val options = listOf(0, 15, 30, 45, 60, 90) + when {
+            current?.live == false -> listOf(-1)
+            programmeEnd -> listOf(-2)
+            else -> emptyList()
+        }
         ChoiceDialog(
             title = stringResource(R.string.player_sleep), options = options,
-            selected = if (sleepAtEnd) -1 else if (remaining == null) 0 else options.firstOrNull { it > 0 && it * 60_000L >= remaining!! } ?: 90,
-            label = { if (it < 0) context.getString(R.string.player_sleep_end_item) else if (it == 0) context.getString(R.string.player_sleep_off) else context.getString(R.string.player_sleep_minutes, it) },
-            onSelect = { if (it < 0) player.setSleepAtEnd(true) else player.setSleepTimer(if (it == 0) null else it * 60_000L); timer = false },
+            selected = if (sleepAtProgrammeEnd && programmeEnd) -2 else if (sleepAtEnd) -1 else if (remaining == null) 0 else options.firstOrNull { it > 0 && it * 60_000L >= remaining!! } ?: 90,
+            label = { if (it == -2) context.getString(R.string.player_sleep_end_programme) else if (it < 0) context.getString(R.string.player_sleep_end_item) else if (it == 0) context.getString(R.string.player_sleep_off) else context.getString(R.string.player_sleep_minutes, it) },
+            onSelect = { if (it == -2) player.setSleepAtProgrammeEnd() else if (it < 0) player.setSleepAtEnd(true) else player.setSleepTimer(if (it == 0) null else it * 60_000L); timer = false },
             onDismiss = { timer = false },
         )
     }
@@ -226,8 +280,13 @@ fun PlayerTools(
 }
 
 internal fun externalPlayerIntent(item: PlayItem, positionMs: Long = 0, title: String? = null): Intent =
-    Intent(Intent.ACTION_VIEW).setDataAndType(Uri.parse(item.url), "video/*").apply {
-        if (positionMs > 0) putExtra("position", positionMs)
+    Intent(Intent.ACTION_VIEW).setDataAndType(Uri.parse(item.url), if (item.radio) "audio/*" else "video/*").apply {
+        require(item.drmLicenseUrl == null && item.drmScheme == null) { "DRM cannot be handed to an external player" }
+        if (!item.live && positionMs > 0) putExtra("position", positionMs)
+        if (data?.scheme == "content") {
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            clipData = ClipData.newRawUri("media", data)
+        }
         title?.let { putExtra(Intent.EXTRA_TITLE, it) }
     }
 

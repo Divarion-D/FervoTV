@@ -35,6 +35,7 @@ import app.iptvplayer.core.source.userKey
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.flow.first
 import org.junit.Assert.*
+import org.junit.After
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -60,6 +61,20 @@ class LibrarySearchHistoryUiTest {
     private fun pressBack() {
         InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
         compose.waitForIdle()
+    }
+
+    @After fun captureRemoteResult() {
+        if (!fixture.tv) return
+        val folder = java.io.File(context.filesDir, "remote-acceptance/" +
+            InstrumentationRegistry.getArguments().getString("class").orEmpty().substringAfter('#')).apply { mkdirs() }
+        val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
+        automation.takeScreenshot()?.let { bitmap ->
+            folder.resolve("final.png").outputStream().use { bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+            bitmap.recycle()
+        }
+        folder.resolve("final.txt").writeText(runCatching {
+            compose.onAllNodes(isRoot(), useUnmergedTree = true).printToString(60)
+        }.getOrElse { it.toString() })
     }
 
     @Test
@@ -306,8 +321,26 @@ class LibrarySearchHistoryUiTest {
         compose.onNodeWithText(context.getString(R.string.search_everything)).assertIsDisplayed()
 
         pressBack()
+        val searchRail = hasContentDescription(context.getString(R.string.section_search)) and isFocused()
+        // Rail-opened Search has the root exit guard, not a return-to-Movies jump.
+        InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_LEFT)
+        compose.waitForIdle()
+        repeat(8) {
+            if (compose.onAllNodes(searchRail).fetchSemanticsNodes().isEmpty()) {
+                InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_UP)
+                compose.waitForIdle()
+            }
+        }
+        compose.onNode(searchRail).assertIsFocused()
+        compose.onRoot().performKeyInput {
+            repeat(3) { pressKey(Key.DirectionDown) }
+            pressKey(Key.DirectionCenter)
+        }
         compose.waitUntil(10_000) {
-            compose.onAllNodes(hasText("Test multi audio subtitles", substring = true)).fetchSemanticsNodes().isNotEmpty()
+            compose.onAllNodes(hasContentDescription(movies) and isSelected()).fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.waitUntil(10_000) {
+            compose.onAllNodes(hasText("Test multi audio subtitles", substring = true) and isFocused()).fetchSemanticsNodes().isNotEmpty()
         }
         pressBack()
         compose.waitUntil(10_000) {

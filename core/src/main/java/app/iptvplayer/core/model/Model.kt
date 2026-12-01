@@ -30,6 +30,8 @@ data class Channel(
     /** Explicit M3U tvg-quality / tvg-country values; no inference from names or URLs. */
     val quality: String? = null,
     val country: String? = null,
+    /** Explicit provider radio metadata; never inferred from the stream. */
+    val radio: Boolean = false,
 )
 
 /** One programme of the guide; times are epoch ms with the guide's time shift already applied. */
@@ -78,6 +80,9 @@ sealed interface Source {
         val referer: String? = null,
     ) : Source
 }
+
+enum class CornerSize(val widthDp: Int) { SMALL(240), MEDIUM(320), LARGE(400) }
+enum class CornerPosition { TOP_START, TOP_END, BOTTOM_START, BOTTOM_END }
 
 /** User settings (Настройки). Defaults live in [Defaults]. */
 data class Settings(
@@ -139,8 +144,14 @@ data class Settings(
     val playerSubtitleLanguages: String = "",
     /** PLR-023: match display frame rate when the platform allows it. */
     val playerMatchFrameRate: Boolean = false,
+    val playerDisplayMode: String = "",
+    val playerDisplayPauseMs: Int = 0,
+    /** Prefer a stereo track; does not promise downmix. */
+    val playerStereo: Boolean = false,
     /** PLR-027: start playback with the picture hidden. */
     val playerAudioOnly: Boolean = false,
+    val playerCornerSize: CornerSize = CornerSize.MEDIUM,
+    val playerCornerPosition: CornerPosition = CornerPosition.BOTTOM_END,
     /** PLR-015: default output volume, 0..150. */
     val playerVolume: Int = Defaults.PLAYER_VOLUME,
     /** PLR-021: user-selectable buffer bounds in seconds. */

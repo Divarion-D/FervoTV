@@ -1,0 +1,10 @@
+video-corner position=3703 paused=false video=true current=http://127.0.0.1:8765/live/mp4 error=null
+corner-entry-column position=4490 paused=false video=true current=http://127.0.0.1:8765/live/mp4 error=null
+final-1796147919017 position=15597 paused=false video=true current=http://127.0.0.1:8765/live/mp4 error=null
+video-corner position=3549 paused=false video=true current=http://127.0.0.1:8765/live/mp4 error=null
+corner-entry-column position=4355 paused=false video=true current=http://127.0.0.1:8765/live/mp4 error=null
+final-1796148212405 position=16350 paused=false video=true current=http://127.0.0.1:8765/live/mp4 error=null
+video-corner position=3703 paused=false video=true current=http://127.0.0.1:8765/live/mp4 error=null
+video-corner-entry-row position=4698 paused=false video=true current=http://127.0.0.1:8765/live/mp4 error=null
+video-expanded position=6693 paused=false video=true current=http://127.0.0.1:8765/live/mp4 error=null
+final-1796148518836 position=0 paused=false video=true current=null error=null

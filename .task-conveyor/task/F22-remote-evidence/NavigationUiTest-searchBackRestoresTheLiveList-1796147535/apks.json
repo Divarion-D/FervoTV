@@ -1,0 +1,10 @@
+[
+  {
+    "path": "app-tv/build/outputs/apk/uiTest/app-tv-uiTest.apk",
+    "sha256": "026b3a05e80209dc67d77b3ca11e09295ab4e352388e97a67b65ea4bdb4e6329"
+  },
+  {
+    "path": "app-tv/build/outputs/apk/androidTest/uiTest/app-tv-uiTest-androidTest.apk",
+    "sha256": "4980a01727e22e0837733a3463c6766f84eb8e0b3374f348f13736a9b9d5026b"
+  }
+]
