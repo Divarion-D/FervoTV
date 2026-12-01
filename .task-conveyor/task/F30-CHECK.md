@@ -1,6 +1,6 @@
 # FERVOTV-30 — host geometry and focus
 
-Текущая доработка после 7c771b9 описана в последнем разделе «Rework 2». Все предыдущие назначения/результаты сохранены как история; их FAIL не переименованы в PASS.
+Последняя техническая доработка описана в разделе «Rework 2»; актуальная поправка whitespace и статус назначений — в конце. Исторические FAIL сохранены как FAIL.
 
 ## Initial delivery (historical)
 
@@ -223,3 +223,17 @@ Evidence: F30-evidence/rework2/player-{lock-result.json,output.log}. Both assign
 - FERVOTV-30: расширить ownership на фактический app-tv/src/main/java/app/iptvplayer/ui/LiveParts.kt (RailItem, строка .height(if (tv) 40.dp else 48.dp)); разрешить минимальную высоту 48dp и один runner720 для трёх Design-методов из TASK. Sections.kt только вызывает Rail: дублировать UI/обходить ownership нельзя. Settings scroll/initial-return focus уже исправлены и скомпилированы; Design runtime не проверен: единственный назначенный runner остановился до тестов на исправленной затем ошибке vararg Key. См. F30-CHECK.md, rework/design-result.json.
 - FERVOTV-30: назначить следующий ограниченный диагностический PlayerFocusUiTest: Activity.dispatchKeyEvent получил handled=true на OK/Down при windowFocus=true, но Play отсутствует во всех 3 методах (3 failures); Activity.currentFocus=null. Нужны наблюдение play/pause/resume fake engine и state/focused semantics вокруг первого ключа, без принудительного focus/engine pause. Production-причина не доказана, меню/Back/геометрия не достигнуты. Назначенный единственный прогон завершён; повтор/правка core без назначения запрещены. Evidence: F30-evidence/rework/player-* и F30-CHECK.md.
 - FERVOTV-30: человеческий визуальный просмотр шести PNG в .task-conveyor/task/F30-evidence/checkpoints/ вместе с F30-CHECK.md; пять Design/More изображений исторические, television Player after-OK обновлён. Проверить видимость/контраст фокуса, клиппинг и геометрию глазами; отдельно физический TV/аппаратный пульт, OK/menu/Back. Эти manual критерии не подтверждены host/JUnit, device в этой задаче запрещён.
+
+## Review correction after 418635b — whitespace and run authorization
+
+Reviewed current REWORK.md/TASK.md, branch log and epic-base diff. Review whitespace finding confirmed: the Gradle daemon notice had one trailing ASCII space in each of five committed logs (initial Design/Player, rework Design/Player and rework2 Design). Removed only that space. Committed copies are now whitespace-normalized transcripts; original raw runner output under `.gradle/scoped-check/run-*/output.log` is unchanged. No test result, command, failure, count, timing, metadata or screenshot changed.
+
+Correction to earlier `git diff --check: PASS` statements: those checks covered then-uncommitted changes, not all committed branch evidence. They did not substantiate a clean whole-branch diff; review correctly found the missed committed log whitespace. The corrected check uses the complete staged diff against merge-base `43151e3f7bb9a556853fb2f30fdb69558b8b1422`, including the normalized logs and this report:
+
+```sh
+git diff --cached --check 43151e3f7bb9a556853fb2f30fdb69558b8b1422
+```
+
+Result: PASS, exit 0. No Java/Kotlin/source/test/config change in this correction, so no compilation or runtime workload. No new host assignment is present in TASK.md after the two spent runner attempts; its explicit two-iteration/escalation limit remains binding. Did not reuse old single-run authorization or rerun already PASS checks. The task's required escalation/remaining questions are still recorded in HUMAN.md; no new speculative UI/focus fix or weakened assertion.
+
+Current acceptance remains unchanged: landscape Settings PASS and rail 48dp geometry PASS; two TV Design focus failures remain; latest executed Player evidence still three Play failures, last diagnostic blocked before Gradle with tests0. Menu/Back criteria remain unreached where recorded. UI-005/006/007/010/011/012 and QA-UI-001 are not accepted. Human visual review/physical TV are separate pending manual criteria. Full suite, device/ADB/TV and additional host cycles skipped. No background processes started by this correction.

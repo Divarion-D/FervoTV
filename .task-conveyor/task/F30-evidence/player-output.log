@@ -1,7 +1,7 @@
 + bash /tmp/fervotv39-check.sh :app-tv:testDebugUnitTest --tests app.iptvplayer.PlayerFocusUiTest --rerun
 Picked up JAVA_TOOL_OPTIONS: -Duser.home=/mnt/FILES/Programming/Video-and-Downloaders/IPTV_PLAYER-TASKS/FERVOTV-22/.gradle/java-home
 To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/8.11.1/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
-Daemon will be stopped at the end of the build 
+Daemon will be stopped at the end of the build
 > Task :app-tv:checkKotlinGradlePluginConfigurationErrors SKIPPED
 > Task :app-tv:preBuild UP-TO-DATE
 > Task :app-tv:preDebugBuild UP-TO-DATE
