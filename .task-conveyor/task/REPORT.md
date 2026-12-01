@@ -1,3 +1,27 @@
+# FERVOTV-27: rework подтверждён; два A0 назначены FERVOTV-38/39
+
+Конфликт type/tvg-type уже исправлен в 4045ad9559def85b736556253b00683c13382bf9. Назначенная арбитром проверка после свободного lock: M3uParserTest.explicitRadioMetadataPreservesIdentity — **1 PASS/0 skip**, compile core PASS, run-k4kfmg_u exit0/110.386s, cleanup чистый. UI 4 PASS не повторялись, UI production не менялся. Точная команда/HEAD/evidence: [F27-CHECK.md](F27-CHECK.md).
+
+По решению арбитра в TASK.md backup размера/угла (PLR-026) назначен FERVOTV-38 wave5, сквозной radio (PLR-027) — FERVOTV-39 wave5 после объединения FERVOTV-28. A0 не объявляются исправленными; их закрытие и evidence проверит финализатор перед приёмкой фазы. docs/spec/15-player.md явно связывает частичные PLR-026/027 с F38/F39; статус P3 не повышен. В HUMAN.md отражено решение, прежние запросы scope/host-слота закрыты. Передача только In Review, не тестирование. Ниже сохранена история предыдущих решений и запусков.
+
+---
+
+# FERVOTV-27: REWORK — исправлен конфликт type/tvg-type, два A0 требуют решения арбитра
+
+Оба radio-атрибута проверяются независимо; дополнен M3uParserTest.explicitRadioMetadataPreservesIdentity без изменения приоритета M3uEntry.type и ключей Channel. Новый bounded runner run-eqgiv_1j: exit124/30.048s на host-lock до Gradle, 0 тестов, новый compile/test BLOCKED; cleanup чистый, повторов нет. Предыдущие PASS ниже не относятся к этой правке.
+
+Backup настроек и radio→DB→PlayItem→UI не исправлены: необходимые файлы вне текущего ownership и часть прямо запрещена TASK.md в W4. Конфликт требований REWORK/TASK и конкретные следующие действия переданы арбитру в HUMAN.md; архитектурный BLOCK остаётся. Команда/evidence/границы: [F27-CHECK.md](F27-CHECK.md). Передача In Review, не тестирование. W3/API25 не повторялись.
+
+---
+
+# FERVOTV-27: corner settings / явные radio metadata; host PASS
+
+Разрешённая часть реализована; backup и radio→DB→PlayItem→UI требуют расширения scope (HUMAN.md). По новому назначению арбитра: CornerPlayerUiTest — 4 PASS/0 skip (run-dfomhq8_, exit0/297.825s), отдельно новый M3uParserTest.explicitRadioMetadataPreservesIdentity — 1 PASS/0 skip (run-v4lhcxqp, exit0/80.481s); compile core/app-tv PASS. Оба cleanup чистые. Предыдущий lock-timeout сохранён как история в F27-CHECK.md. Команды, файлы и границы результата: [F27-CHECK.md](F27-CHECK.md). Полная приёмка не заявлена; передача в In Review. История эпики ниже сохранена.
+
+Уточнение арбитра W4: из HUMAN.md удалён только унаследованный пункт о `PlayerSettingsUiTest.displayAndAudioOutputControlsKeepSafeDefaults`. Этот UI-остаток открыт у FERVOTV-22 и назначен агенту эпики; evidence и статус — [F22-W3-CHECK.md](F22-W3-CHECK.md). Он не блокер FERVOTV-27 и не объявлен PASS. API25 уже 1 PASS/0 skip; здесь не повторялся. Собственные пункты FERVOTV-27 сохранены.
+
+---
+
 # FERVOTV-28
 
 Реализация завершена в scope задачи; host-приёмка BLOCKED.

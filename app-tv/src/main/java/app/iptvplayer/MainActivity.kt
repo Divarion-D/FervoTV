@@ -198,6 +198,7 @@ internal suspend fun runEpgSchedule(repo: Repository, online: Flow<Boolean>, ref
 
 class MainActivity : ComponentActivity() {
     private var currentPlayer: PlayerSession? = null
+    private var pip by mutableStateOf(false)
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
@@ -211,15 +212,25 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onStop() {
-        currentPlayer?.background()
+        if (Build.VERSION.SDK_INT < 26 || !isInPictureInPictureMode) currentPlayer?.background()
         super.onStop()
     }
 
     override fun onUserLeaveHint() {
         super.onUserLeaveHint()
-        if (Build.VERSION.SDK_INT >= 26 && currentPlayer?.current != null) {
-            enterPictureInPictureMode(PictureInPictureParams.Builder().setAspectRatio(Rational(16, 9)).build())
+        if (Build.VERSION.SDK_INT >= 26 && currentPlayer?.current != null &&
+            currentPlayer?.state?.value?.videoEnabled == true &&
+            packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_PICTURE_IN_PICTURE)
+        ) {
+            // OEMs can reject PiP even when the feature is advertised.
+            runCatching { enterPictureInPictureMode(PictureInPictureParams.Builder().setAspectRatio(Rational(16, 9)).build()) }
         }
+    }
+
+    override fun onPictureInPictureModeChanged(inPictureInPicture: Boolean, newConfig: android.content.res.Configuration) {
+        super.onPictureInPictureModeChanged(inPictureInPicture, newConfig)
+        pip = inPictureInPicture
+        if (!inPictureInPicture && !lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)) currentPlayer?.background()
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -250,7 +261,7 @@ class MainActivity : ComponentActivity() {
                 var language by remember { mutableStateOf(repo.settings.language) }
                 Localized(language) {
                     AppTheme {
-                        Surface(Modifier.fillMaxSize()) { App(repo, onLanguage = { language = it }, onPlayer = { currentPlayer = it }) }
+                        Surface(Modifier.fillMaxSize()) { App(repo, onLanguage = { language = it }, onPlayer = { currentPlayer = it }, pictureInPicture = pip) }
                     }
                 }
             }
@@ -259,7 +270,7 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-private fun App(repo: Repository, onLanguage: (String) -> Unit, onPlayer: (PlayerSession?) -> Unit = {}) {
+private fun App(repo: Repository, onLanguage: (String) -> Unit, onPlayer: (PlayerSession?) -> Unit = {}, pictureInPicture: Boolean = false) {
     var source by remember { mutableStateOf(repo.source) }
     // BAK-011: the source came from a settings file without its password: ask for it before loading.
     var askPassword by remember { mutableStateOf(repo.passwordMissing) }
@@ -733,7 +744,9 @@ private fun App(repo: Repository, onLanguage: (String) -> Unit, onPlayer: (Playe
             }
         }
         section == Section.Home -> screens.SaveableStateProvider("home") {
-            HomeScreen(repo, src, player, settings, online, task, libraryKinds, continueItem, onSection = { go(it) }, onJump = ::jumpTo, onBack = sectionBack)
+            var preservePlayback by remember { mutableStateOf(playingItem != null) }
+            LaunchedEffect(playingItem) { if (playingItem == null) preservePlayback = false }
+            HomeScreen(repo, src, player, settings.copy(homePreview = settings.homePreview && !preservePlayback), online, task, libraryKinds, continueItem, onSection = { go(it) }, onJump = ::jumpTo, onBack = sectionBack)
         }
         section == Section.Search -> screens.SaveableStateProvider("search") {
             SearchScreen(
@@ -781,7 +794,7 @@ private fun App(repo: Repository, onLanguage: (String) -> Unit, onPlayer: (Playe
         PlaybackContent.SERIES -> section != Section.Series
         null -> false
     }
-    NowPlaying(player, playingElsewhere || settingsOpen || liveManagement)
+    NowPlaying(player, pictureInPicture || playingElsewhere || settingsOpen || liveManagement, settings, pictureInPicture)
 
     if (changelogOffer && availableUpdate == null) {
         val shape = RoundedCornerShape(50)

@@ -259,6 +259,8 @@ class Repository(private val ctx: Context, private val db: AppDb = AppDb.get(ctx
             playerStereo = settingsPrefs.getBoolean("playerStereo", false),
             playerMatchFrameRate = settingsPrefs.getBoolean("playerMatchFrameRate", false),
             playerAudioOnly = settingsPrefs.getBoolean("playerAudioOnly", false),
+            playerCornerSize = enumPref("playerCornerSize", app.iptvplayer.core.model.CornerSize.MEDIUM),
+            playerCornerPosition = enumPref("playerCornerPosition", app.iptvplayer.core.model.CornerPosition.BOTTOM_END),
             playerVolume = settingsPrefs.getInt("playerVolume", Defaults.PLAYER_VOLUME).coerceIn(0, 150),
             playerMinBufferSeconds = settingsPrefs.getInt("playerMinBufferSeconds", Defaults.PLAYER_MIN_BUFFER_MS / 1_000).coerceIn(1, 60),
             playerMaxBufferSeconds = settingsPrefs.getInt("playerMaxBufferSeconds", Defaults.PLAYER_MAX_BUFFER_MS / 1_000).coerceIn(2, 120),
@@ -317,6 +319,8 @@ class Repository(private val ctx: Context, private val db: AppDb = AppDb.get(ctx
                 .putBoolean("playerStereo", v.playerStereo)
                 .putBoolean("playerMatchFrameRate", v.playerMatchFrameRate)
                 .putBoolean("playerAudioOnly", v.playerAudioOnly)
+                .putString("playerCornerSize", v.playerCornerSize.name)
+                .putString("playerCornerPosition", v.playerCornerPosition.name)
                 .putInt("playerVolume", v.playerVolume)
                 .putInt("playerMinBufferSeconds", v.playerMinBufferSeconds)
                 .putInt("playerMaxBufferSeconds", v.playerMaxBufferSeconds)
