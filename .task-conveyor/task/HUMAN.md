@@ -1,8 +1,2 @@
-## FERVOTV-29 — оставшиеся пункты после третьей доработки
-
-- Назначить отдельный ограниченный разбор системного SAF picker: run-or7hyopw, PlayerFilesUiTest.systemSafCreatesOpensAndReopensSyntheticSubtitles:88. CreateDocument/write grant/запись прошли, но созданный filename не найден в первом OpenDocument. Уточнить отображаемое имя/расположение и доступность собственного элемента, не подменять picker прямым helper и не использовать чужие документы. После подтверждённого test-fix потребуется новый разрешённый build/один targeted phone-прогон; текущая квота build исчерпана.
-- Назначить разбор возврата из OS PiP: run-cukqfemu, PlayerInteractionUiTest.systemPipReturnsToSameActivityAndPlayingSession:148. Настоящий вход и рост позиции в той же сессии подтверждены, после REORDER_TO_FRONT/SINGLE_TOP fullscreen/RESUMED не достигнуты10s. Нужен вывод о правильном системном маршруте возврата/OEM/lifecycle и scope для исправления, если оно вне owned tests; MainActivity в этой доработке менять нельзя. После TimeoutException нагрузка остановлена, без retry.
-- Прослушать синтетические MKV-DTS и остальные форматы на телефоне и записать слышимость/режим декодера: software policy/выбранный audio track/позиция не доказывают акустику. Нужен человек с физическим телефоном; результат не выдумывать.
-- Для issue#1 нужен Android15; доступный TECNO CH6i API33 его не закрывает. Android15, USB audio, physical TV/HDMI/ARC/HDR и второй backend оставить отдельными manual/equipment gates.
-
-Снято технической доработкой: content SRT/VTT ERROR_CODE_FAILED_RUNTIME_CHECK — исправлен marker ID после Media3 merge; один host negotiation PASS и исходная реальная cue/offset регрессия PASS в phone/forced-TV. Последний разрешённый build exit0/320.572s; новый device раунд8 PASS/2 FAIL/0skip, все14 исходных сценариев имеют применимый PASS с учётом шести ранее пройденных. Системные два FAIL не считать PASS, A0/P3 не закрывать. Evidence/команды/cleanup — F29-CHECK.md.
+- Прослушать синтетические MKV-DTS
+- Для issue#1 нужен Android15

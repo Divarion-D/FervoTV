@@ -1,1 +1,0 @@
-- Media3 MergingMediaSource добавляет префикс к Format.id → учитывай его в supportsFormat внешних субтитров; регрессия должна использовать реальный merge.
