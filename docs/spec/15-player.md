@@ -307,6 +307,8 @@
 - **Проверка ТВ 03.11.2026:** ✅ Home ставит VOD на паузу, возврат продолжает с того же места. 🟡 Повторная `KEYCODE_MEDIA_PLAY` поставила играющий VOD на паузу; идемпотентные Play/Pause, ducking и возврат после заставки не приняты.
 - **Последующее исправление:** ✅ Команды Play/Pause отделены от toggle в общем слое ввода и обоих live-интерфейсах/VOD. Host TV-тест native-клавиш API 25/34 подтверждает повторные команды без обратного переключения и сброса позиции; аппаратный повтор ещё не выполнен. См. [roadmap](90-roadmap.md#p3-плеер).
 
+- **Host A1 после 8114db9, 01.12.2026:** PlayerFocusUiTest baseline **3 FAIL**, текущий проверенный вариант после исправления fake engine.play() (idle paused default → playing как ExoEngine.play) и keyboard-before-Activity fixture — portrait/landscape **2 PASS**, television **1 FAIL**. Native Activity keys/OK, assertions pause/focus/геометрии/нулевых seeks и close сохранены; fixture не вызывает pause/state setters из test body. В TV Play теперь существует, но после OK/Down Focused=false и фокус на Back10s; harness/app причина не установлена, A1 остаётся BLOCKED. Это Robolectric API34, не устройство. Старые FAIL сохранены отдельно; реальные phone forced-TV 13 PASS/1 system PiP FAIL не переименованы в новые результаты и не повторялись. P3 частично, F40/F41 и hardware/manual остатки открыты. [Свежие host результаты и границы](../../.task-conveyor/task/F22-A1-CHECK.md).
+
 ### PLR-030 Внешний плеер
 - **Суть:** воспроизведение в установленном внешнем плеере.
 - **Критерии приёмки:**

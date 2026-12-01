@@ -1,0 +1,336 @@
+{
+  "base_head": "8114db999f062b0e2ef894934d138b3f0f8ff33f",
+  "kind": "Robolectric host; API34 native graphics, not phone/device",
+  "runs": [
+    {
+      "stage": "baseline",
+      "runner": {
+        "head": "8114db999f062b0e2ef894934d138b3f0f8ff33f",
+        "command": [
+          "/tmp/fervotv25-check.sh",
+          ":app-tv:testDebugUnitTest",
+          "--tests",
+          "app.iptvplayer.PlayerFocusUiTest",
+          "--tests",
+          "app.iptvplayer.DesignInteractionUiTest"
+        ],
+        "filter": "A1 current HEAD PlayerFocusUiTest + DesignInteractionUiTest",
+        "kind": "host",
+        "deadline": 720,
+        "exit_code": 1,
+        "elapsed_seconds": 114.608,
+        "live_descendants": [],
+        "cleanup_errors": []
+      },
+      "tests": [
+        {
+          "method": "app.iptvplayer.DesignInteractionUiTest#televisionMoreAfterRailOkAndBack",
+          "stage": "baseline",
+          "outcome": "FAIL",
+          "time": "11.76",
+          "message": "java.lang.AssertionError: Failed to assert the following: (Focused = 'true')\nSemantics of the node:\nNode #16 at (l=96.0, t=76.0, r=396.0, b=140.0)px\nFocused = 'false'\nText = '[Favourites, Empty]'\nActions = [OnClick, RequestFocus, SetTextSubstitution, ShowTextSubstitution, ClearTextSubstitution, GetTextLayoutResult]\nMergeDescendants = 'true'\nHas 10 siblings\nSelector used: ((Text + EditableText contains 'Favourites' (ignoreCase: false)) && (OnClick is defined))\n",
+          "junit": "baseline/TEST-app.iptvplayer.DesignInteractionUiTest.xml"
+        },
+        {
+          "method": "app.iptvplayer.DesignInteractionUiTest#portraitMoreAfterTouchAndBack",
+          "stage": "baseline",
+          "outcome": "PASS",
+          "time": "0.689",
+          "message": "",
+          "junit": "baseline/TEST-app.iptvplayer.DesignInteractionUiTest.xml"
+        },
+        {
+          "method": "app.iptvplayer.DesignInteractionUiTest#landscapeSettingsAfterTouchAndBack",
+          "stage": "baseline",
+          "outcome": "PASS",
+          "time": "1.389",
+          "message": "",
+          "junit": "baseline/TEST-app.iptvplayer.DesignInteractionUiTest.xml"
+        },
+        {
+          "method": "app.iptvplayer.DesignInteractionUiTest#landscapeMoreAfterTouchAndBack",
+          "stage": "baseline",
+          "outcome": "PASS",
+          "time": "0.346",
+          "message": "",
+          "junit": "baseline/TEST-app.iptvplayer.DesignInteractionUiTest.xml"
+        },
+        {
+          "method": "app.iptvplayer.DesignInteractionUiTest#televisionSettingsAfterOkAndBack",
+          "stage": "baseline",
+          "outcome": "FAIL",
+          "time": "0.249",
+          "message": "java.lang.AssertionError: Failed to assert the following: (Focused = 'true')\nSemantics of the node:\nNode #1296 at (l=296.0, t=392.0, r=984.0, b=448.0)px\nIsTraversalGroup = 'true'\nFocused = 'false'\nText = '[Player]'\nActions = [OnClick, RequestFocus, SetTextSubstitution, ShowTextSubstitution, ClearTextSubstitution, GetTextLayoutResult]\nMergeDescendants = 'true'\nHas 9 siblings\nSelector used: ((Text + EditableText contains 'Player' (ignoreCase: false)) && (OnClick is defined))\n",
+          "junit": "baseline/TEST-app.iptvplayer.DesignInteractionUiTest.xml"
+        },
+        {
+          "method": "app.iptvplayer.DesignInteractionUiTest#portraitSettingsAfterTouchAndBack",
+          "stage": "baseline",
+          "outcome": "PASS",
+          "time": "0.522",
+          "message": "",
+          "junit": "baseline/TEST-app.iptvplayer.DesignInteractionUiTest.xml"
+        },
+        {
+          "method": "app.iptvplayer.PlayerFocusUiTest#portraitPlayerControlsAfterOkMenuAndBack",
+          "stage": "baseline",
+          "outcome": "FAIL",
+          "time": "0.545",
+          "message": "java.lang.AssertionError: Failed to assert the following: (Focused = 'true')\nReason: Expected exactly '1' node but could not find any node that satisfies: (ContentDescription = 'Play' (ignoreCase: false))\n",
+          "junit": "baseline/TEST-app.iptvplayer.PlayerFocusUiTest.xml"
+        },
+        {
+          "method": "app.iptvplayer.PlayerFocusUiTest#televisionPlayerControlsAfterOkMenuAndBack",
+          "stage": "baseline",
+          "outcome": "FAIL",
+          "time": "0.177",
+          "message": "java.lang.AssertionError: Failed to assert the following: (Focused = 'true')\nReason: Expected exactly '1' node but could not find any node that satisfies: (ContentDescription = 'Play' (ignoreCase: false))\n",
+          "junit": "baseline/TEST-app.iptvplayer.PlayerFocusUiTest.xml"
+        },
+        {
+          "method": "app.iptvplayer.PlayerFocusUiTest#landscapePlayerControlsAfterOkMenuAndBack",
+          "stage": "baseline",
+          "outcome": "FAIL",
+          "time": "0.15",
+          "message": "java.lang.AssertionError: Failed to assert the following: (Focused = 'true')\nReason: Expected exactly '1' node but could not find any node that satisfies: (ContentDescription = 'Play' (ignoreCase: false))\n",
+          "junit": "baseline/TEST-app.iptvplayer.PlayerFocusUiTest.xml"
+        }
+      ]
+    },
+    {
+      "stage": "compile-error",
+      "runner": {
+        "head": "8114db999f062b0e2ef894934d138b3f0f8ff33f",
+        "command": [
+          "/tmp/fervotv25-check.sh",
+          ":app-tv:testDebugUnitTest",
+          "--tests",
+          "app.iptvplayer.PlayerFocusUiTest",
+          "--tests",
+          "app.iptvplayer.DesignInteractionUiTest.televisionSettingsAfterOkAndBack",
+          "--tests",
+          "app.iptvplayer.DesignInteractionUiTest.televisionMoreAfterRailOkAndBack"
+        ],
+        "filter": "A1 fixture regressions PlayerFocus 3 + Design television 2",
+        "kind": "host",
+        "deadline": 720,
+        "exit_code": 1,
+        "elapsed_seconds": 40.166,
+        "live_descendants": [],
+        "cleanup_errors": []
+      },
+      "tests": []
+    },
+    {
+      "stage": "fixture-regression",
+      "runner": {
+        "head": "8114db999f062b0e2ef894934d138b3f0f8ff33f",
+        "command": [
+          "/tmp/fervotv25-check.sh",
+          ":app-tv:testDebugUnitTest",
+          "--tests",
+          "app.iptvplayer.PlayerFocusUiTest",
+          "--tests",
+          "app.iptvplayer.DesignInteractionUiTest.televisionSettingsAfterOkAndBack",
+          "--tests",
+          "app.iptvplayer.DesignInteractionUiTest.televisionMoreAfterRailOkAndBack"
+        ],
+        "filter": "A1 fixture regressions after rule visibility compile correction",
+        "kind": "host",
+        "deadline": 720,
+        "exit_code": 1,
+        "elapsed_seconds": 67.69,
+        "live_descendants": [],
+        "cleanup_errors": []
+      },
+      "tests": [
+        {
+          "method": "app.iptvplayer.DesignInteractionUiTest#televisionMoreAfterRailOkAndBack",
+          "stage": "fixture-regression",
+          "outcome": "FAIL",
+          "time": "12.095",
+          "message": "java.lang.AssertionError: Failed to assert the following: (Focused = 'true')\nSemantics of the node:\nNode #59 at (l=12.0, t=648.0, r=228.0, b=696.0)px\nFocused = 'false'\nSelected = 'true'\nContentDescription = '[More]'\nText = '[More]'\nActions = [OnClick, RequestFocus, SetTextSubstitution, ShowTextSubstitution, ClearTextSubstitution, GetTextLayoutResult]\nMergeDescendants = 'true'\nHas 10 siblings\nSelector used: (ContentDescription = 'More' (ignoreCase: false))\n",
+          "junit": "fixture-regression/TEST-app.iptvplayer.DesignInteractionUiTest.xml"
+        },
+        {
+          "method": "app.iptvplayer.DesignInteractionUiTest#televisionSettingsAfterOkAndBack",
+          "stage": "fixture-regression",
+          "outcome": "PASS",
+          "time": "1.539",
+          "message": "",
+          "junit": "fixture-regression/TEST-app.iptvplayer.DesignInteractionUiTest.xml"
+        },
+        {
+          "method": "app.iptvplayer.PlayerFocusUiTest#portraitPlayerControlsAfterOkMenuAndBack",
+          "stage": "fixture-regression",
+          "outcome": "PASS",
+          "time": "1.007",
+          "message": "",
+          "junit": "fixture-regression/TEST-app.iptvplayer.PlayerFocusUiTest.xml"
+        },
+        {
+          "method": "app.iptvplayer.PlayerFocusUiTest#televisionPlayerControlsAfterOkMenuAndBack",
+          "stage": "fixture-regression",
+          "outcome": "FAIL",
+          "time": "0.208",
+          "message": "java.lang.AssertionError: Failed to assert the following: (Focused = 'true')\nSemantics of the node:\nNode #1063 at (l=522.0, t=631.0, r=586.0, b=695.0)px\nFocused = 'false'\nContentDescription = '[Play]'\nActions = [OnClick, RequestFocus]\nMergeDescendants = 'true'\nHas 10 siblings\nSelector used: (ContentDescription = 'Play' (ignoreCase: false))\n",
+          "junit": "fixture-regression/TEST-app.iptvplayer.PlayerFocusUiTest.xml"
+        },
+        {
+          "method": "app.iptvplayer.PlayerFocusUiTest#landscapePlayerControlsAfterOkMenuAndBack",
+          "stage": "fixture-regression",
+          "outcome": "PASS",
+          "time": "0.374",
+          "message": "",
+          "junit": "fixture-regression/TEST-app.iptvplayer.PlayerFocusUiTest.xml"
+        }
+      ]
+    },
+    {
+      "stage": "settled-clock-regression",
+      "runner": {
+        "head": "8114db999f062b0e2ef894934d138b3f0f8ff33f",
+        "command": [
+          "/tmp/fervotv25-check.sh",
+          ":app-tv:testDebugUnitTest",
+          "--tests",
+          "app.iptvplayer.PlayerFocusUiTest",
+          "--tests",
+          "app.iptvplayer.DesignInteractionUiTest.televisionMoreAfterRailOkAndBack"
+        ],
+        "filter": "A1 new stage regressions settled Player focus + geometric More rail",
+        "kind": "host",
+        "deadline": 720,
+        "exit_code": 1,
+        "elapsed_seconds": 67.182,
+        "live_descendants": [],
+        "cleanup_errors": []
+      },
+      "tests": [
+        {
+          "method": "app.iptvplayer.DesignInteractionUiTest#televisionMoreAfterRailOkAndBack",
+          "stage": "settled-clock-regression",
+          "outcome": "PASS",
+          "time": "12.431",
+          "message": "",
+          "junit": "settled-clock-regression/TEST-app.iptvplayer.DesignInteractionUiTest.xml"
+        },
+        {
+          "method": "app.iptvplayer.PlayerFocusUiTest#portraitPlayerControlsAfterOkMenuAndBack",
+          "stage": "settled-clock-regression",
+          "outcome": "PASS",
+          "time": "1.152",
+          "message": "",
+          "junit": "settled-clock-regression/TEST-app.iptvplayer.PlayerFocusUiTest.xml"
+        },
+        {
+          "method": "app.iptvplayer.PlayerFocusUiTest#televisionPlayerControlsAfterOkMenuAndBack",
+          "stage": "settled-clock-regression",
+          "outcome": "FAIL",
+          "time": "0.209",
+          "message": "java.lang.AssertionError: Failed to assert the following: (Focused = 'true')\nSemantics of the node:\nNode #344 at (l=522.0, t=631.0, r=586.0, b=695.0)px\nFocused = 'false'\nContentDescription = '[Play]'\nActions = [OnClick, RequestFocus]\nMergeDescendants = 'true'\nHas 10 siblings\nSelector used: (ContentDescription = 'Play' (ignoreCase: false))\n",
+          "junit": "settled-clock-regression/TEST-app.iptvplayer.PlayerFocusUiTest.xml"
+        },
+        {
+          "method": "app.iptvplayer.PlayerFocusUiTest#landscapePlayerControlsAfterOkMenuAndBack",
+          "stage": "settled-clock-regression",
+          "outcome": "PASS",
+          "time": "0.449",
+          "message": "",
+          "junit": "settled-clock-regression/TEST-app.iptvplayer.PlayerFocusUiTest.xml"
+        }
+      ]
+    }
+  ],
+  "current_by_method": {
+    "app.iptvplayer.DesignInteractionUiTest#televisionMoreAfterRailOkAndBack": {
+      "method": "app.iptvplayer.DesignInteractionUiTest#televisionMoreAfterRailOkAndBack",
+      "stage": "settled-clock-regression",
+      "outcome": "PASS",
+      "time": "12.431",
+      "message": "",
+      "junit": "settled-clock-regression/TEST-app.iptvplayer.DesignInteractionUiTest.xml"
+    },
+    "app.iptvplayer.DesignInteractionUiTest#portraitMoreAfterTouchAndBack": {
+      "method": "app.iptvplayer.DesignInteractionUiTest#portraitMoreAfterTouchAndBack",
+      "stage": "baseline",
+      "outcome": "PASS",
+      "time": "0.689",
+      "message": "",
+      "junit": "baseline/TEST-app.iptvplayer.DesignInteractionUiTest.xml"
+    },
+    "app.iptvplayer.DesignInteractionUiTest#landscapeSettingsAfterTouchAndBack": {
+      "method": "app.iptvplayer.DesignInteractionUiTest#landscapeSettingsAfterTouchAndBack",
+      "stage": "baseline",
+      "outcome": "PASS",
+      "time": "1.389",
+      "message": "",
+      "junit": "baseline/TEST-app.iptvplayer.DesignInteractionUiTest.xml"
+    },
+    "app.iptvplayer.DesignInteractionUiTest#landscapeMoreAfterTouchAndBack": {
+      "method": "app.iptvplayer.DesignInteractionUiTest#landscapeMoreAfterTouchAndBack",
+      "stage": "baseline",
+      "outcome": "PASS",
+      "time": "0.346",
+      "message": "",
+      "junit": "baseline/TEST-app.iptvplayer.DesignInteractionUiTest.xml"
+    },
+    "app.iptvplayer.DesignInteractionUiTest#televisionSettingsAfterOkAndBack": {
+      "method": "app.iptvplayer.DesignInteractionUiTest#televisionSettingsAfterOkAndBack",
+      "stage": "fixture-regression",
+      "outcome": "PASS",
+      "time": "1.539",
+      "message": "",
+      "junit": "fixture-regression/TEST-app.iptvplayer.DesignInteractionUiTest.xml"
+    },
+    "app.iptvplayer.DesignInteractionUiTest#portraitSettingsAfterTouchAndBack": {
+      "method": "app.iptvplayer.DesignInteractionUiTest#portraitSettingsAfterTouchAndBack",
+      "stage": "baseline",
+      "outcome": "PASS",
+      "time": "0.522",
+      "message": "",
+      "junit": "baseline/TEST-app.iptvplayer.DesignInteractionUiTest.xml"
+    },
+    "app.iptvplayer.PlayerFocusUiTest#portraitPlayerControlsAfterOkMenuAndBack": {
+      "method": "app.iptvplayer.PlayerFocusUiTest#portraitPlayerControlsAfterOkMenuAndBack",
+      "stage": "fixture-regression",
+      "outcome": "PASS",
+      "time": "1.007",
+      "message": "",
+      "junit": "fixture-regression/TEST-app.iptvplayer.PlayerFocusUiTest.xml"
+    },
+    "app.iptvplayer.PlayerFocusUiTest#televisionPlayerControlsAfterOkMenuAndBack": {
+      "method": "app.iptvplayer.PlayerFocusUiTest#televisionPlayerControlsAfterOkMenuAndBack",
+      "stage": "fixture-regression",
+      "outcome": "FAIL",
+      "time": "0.208",
+      "message": "java.lang.AssertionError: Failed to assert the following: (Focused = 'true')\nSemantics of the node:\nNode #1063 at (l=522.0, t=631.0, r=586.0, b=695.0)px\nFocused = 'false'\nContentDescription = '[Play]'\nActions = [OnClick, RequestFocus]\nMergeDescendants = 'true'\nHas 10 siblings\nSelector used: (ContentDescription = 'Play' (ignoreCase: false))\n",
+      "junit": "fixture-regression/TEST-app.iptvplayer.PlayerFocusUiTest.xml"
+    },
+    "app.iptvplayer.PlayerFocusUiTest#landscapePlayerControlsAfterOkMenuAndBack": {
+      "method": "app.iptvplayer.PlayerFocusUiTest#landscapePlayerControlsAfterOkMenuAndBack",
+      "stage": "fixture-regression",
+      "outcome": "PASS",
+      "time": "0.374",
+      "message": "",
+      "junit": "fixture-regression/TEST-app.iptvplayer.PlayerFocusUiTest.xml"
+    }
+  },
+  "current_counts": {
+    "PASS": 8,
+    "FAIL": 1,
+    "SKIP": 0
+  },
+  "runtime_counts": {
+    "PASS": 10,
+    "FAIL": 8,
+    "SKIP": 0
+  },
+  "note": "Four unchanged touch methods use baseline PASS. Final Player source reverts the clock experiment to the fixture-regression version. Design More uses settled-clock-regression; clock experiment was only in Player.",
+  "source_sha256": {
+    "app-tv/src/testDebug/java/app/iptvplayer/PlayerFocusUiTest.kt": "295c950e02f57b6b6996bb853641d74cdc91dc8e0904d7a3234bd3a16dbbbfca",
+    "app-tv/src/testDebug/java/app/iptvplayer/DesignInteractionUiTest.kt": "0c8fe86007dccdf1812bc7a0a453659dbf2c7a261776d26441636222dfd30965",
+    "app-tv/src/testDebug/java/app/iptvplayer/RemoteInputModeRule.kt": "0b64d3f4fb932a4060189c051a1293321c22f8db62265d85af51f783cee4a390"
+  },
+  "code_commit": "84db98cdc538d4e84906c8e7668c79b587bafd89"
+}

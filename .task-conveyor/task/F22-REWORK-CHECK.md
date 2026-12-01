@@ -167,3 +167,15 @@ PLR-011/028 сверены с реальными call sites и новым device
 `git diff --check` выполнен. Полный suite, физический TV, аппаратный пульт, акустическая и кадровая приёмка не проводились; P3 остаётся частично.
 
 Вердикт текущего назначения: **НУЖНЫ ДОРАБОТКИ** — A1/CI BLOCK и системные остатки сохранены.
+
+## Текущее назначение A1 host CI после phone acceptance 8114db9
+
+Владелец прямо разрешил необходимые проверки/фиксы управления и отдельно назначил host A1 без повторного согласования лимита F30. Первый bounded baseline двух классов на **8114db9**: run-h035348e, exit1/114.608s/deadline720, **9 методов: 4 PASS/5 FAIL/skip0**. Это новый результат, исторические 3+2 сохранены отдельно. Затем выполнены только затронутые регрессии: одна compilation error rule visibility (0 тестов, исправлена), Player3+DesignTV2 — 3 PASS/2 FAIL, More+Player3 — 3 PASS/1 FAIL; все cleanup live_descendants=[]/cleanup_errors=[], timeout нет.
+
+Исправлены только host harness/маршрут: клавиатурный ввод до Activity с восстановлением прежнего input mode, faithful fake engine.play() вместо paused idle default, естественный Left→Home rail→Down до More→Right возврат Favorites. Assertions исходных focus/viewport/targets/overlap/меню/Back/zero seeks/close сохранены, добавлены начальный playing и pause после реального OK; focus/state команды из test body не добавлялись. Предположение о mainClock не подтвердилось и эксперимент откатан, дальнейших повторов без новой причины нет. Production/androidTest не менялись: phone suite, сборки/установки APK не нужны и не повторялись.
+
+Последние относящиеся результаты: **Design6 PASS; Player2 PASS/1 TV focus FAIL**, всего **8 PASS/1 FAIL/0 skip**, объединение адресных этапов. Текущий A1 **технически BLOCKED**: Play существует после OK, фокус на Back10s, после Down не возвращается; причина harness/app не доказана. Phone acceptance остаётся отдельно13 PASS/1 system PiP FAIL, не новым результатом этого цикла. [Полная матрица, фактические команды/время, JUnit, screenshots/semantics/lifecycle/input mode, отвергнутая гипотеза и остаток арбитру](F22-A1-CHECK.md).
+
+Спецификация UI-005/PLR-029 дополнена текущими host результатами без повышения статусов, P3 частично. HUMAN.md сохранён полным: только прежняя добавленная строка решения владельца дополнена новым разрешением из переписки; история не очищена, human-done не вызывался. F40/F41 и hardware/manual/акустические/кадровые остатки открыты. Отсутствие телевизора не блокирует подтверждённое phone remote управление. Остальной host/full phone suite/Projects и действия accept-wave/finalize/final-review/merge/main/deploy пропущены.
+
+`git diff --check` PASS. Вердикт: **НУЖНЫ ДОРАБОТКИ**, A1 один текущий host TV focus FAIL; чистый GO не заявляется.

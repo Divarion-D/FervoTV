@@ -88,7 +88,7 @@ Video corner завершён run-hv7fooeq: PASS21.701s после удален�
 
 Все 30 runtime runner result.json: live_descendants=[], cleanup_errors=[]; драйвер проверил пустые uitest pids и удаление собственного reverse. Сборки в `F22-remote-evidence/builds/` завершились exit0 без дочерних процессов/cleanup errors; последняя run-e55xbm4n54.709s. После неё изменены только документы/evidence. В опубликованных build logs убраны только хвостовые пробелы; байтовые оригиналы остаются в .gradle/scoped-check. Полный suite и повтор host CI не выполнялись. Старые PlayerFocusUiTest3 FAIL / DesignInteractionUiTest2 FAIL остаются CI BLOCK, **clean/GO нет**.
 
-## Остаток арбитру
+## Остаток арбитру — состояние на 8114db9
 
 - **A1 / CI BLOCK:** прежние PlayerFocusUiTest 3 FAIL (Play отсутствует) и DesignInteractionUiTest 2 TV focus FAIL не стирались и не закрыты новым host PASS. Телефонные проверки подтверждают конкретные реальные маршруты, а не исправность этих host-тестов. Нужен отдельный scoped разбор/решение по текущему host CI; clean/GO не объявлять по phone evidence.
 - FERVOTV-40 — системный SAF/read grant/reopen, FERVOTV-41 — системный возврат PiP; новые частичные наблюдения не закрывают карточки автоматически.
@@ -98,3 +98,17 @@ Video corner завершён run-hv7fooeq: PASS21.701s после удален�
 Ограничение раннего evidence: первые два падения при спящем телефоне не снимали APK SHA/device.json; ещё семь ранних вызовов не содержат отдельного device.json (APK SHA сохранены). Они оставлены без выдуманного заполнения задним числом; устройство/режим фиксируются общим контекстом и последующими metadata. Все последние14 методов имеют APK SHA; отдельный device.json отсутствует у первых трёх PASS (Settings scroll, rail return, subtitles), тип телефона не менялся. Checkpoint-каталоги извлекались накопительно внутри метода: старые final-* и записи keys/lifecycle могут повторяться в следующих архивах; итог определяется native status/JUnit и соответствующим времени финальным checkpoint, а не наличием произвольного старого снимка.
 
 Вердикт: **НУЖНЫ ДОРАБОТКИ** — открытый A1/CI и системные gates; phone-программное управление подтверждено только перечисленными PASS.
+
+## Следующий адресный A1 host-разбор после 8114db9
+
+По новому прямому разрешению владельца выполнен отдельный scoped baseline двух host-классов **на HEAD 8114db9: 4 PASS/5 FAIL**, затем только относящиеся регрессии. Исторические 3+2 FAIL выше не выданы за свежий baseline. Исправлены keyboard-before-Activity fixture, ложный idle-paused ответ fake engine.play() и ошибочное ожидание Left→нижний More вместо геометрической rail-навигации. Production/androidTest не менялись, phone suite/APK не повторялись.
+
+| Проверка | Текущий результат | Граница |
+| --- | --- | --- |
+| DesignInteractionUiTest, 6 методов | 6 последних PASS: 4 touch из baseline, 2 TV после fix | host API34/native graphics, не device |
+| PlayerFocusUiTest, 3 метода | 2 PASS / 1 TV focus FAIL | Play существует, после OK/Down фокус на Back10s; host/app причина не доказана |
+| Phone forced-TV, 14 методов | прежние 13 PASS / 1 system PiP FAIL | TECNO CH6i/API33; в A1-цикле не повторялись |
+
+**A1 всё ещё технически BLOCKED, теперь одним текущим FAIL**, а не историческим числом5. Assertions не ослаблены и не отключены. Гипотеза часов проверена без успеха и откатана; без новой установленной причины одинаковый сбой больше не повторялся. Все runner cleanup пустые. [Полный отчёт, текущая матрица/история, JUnit, PNG/semantics/input journal](F22-A1-CHECK.md). F40/F41, P3 частично и остальные manual/hardware gates сохраняются. Финальное ревью не запускалось; остаток предназначен арбитру.
+
+Вердикт текущего состояния: **НУЖНЫ ДОРАБОТКИ**.
