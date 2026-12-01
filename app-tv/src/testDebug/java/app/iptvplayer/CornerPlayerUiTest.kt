@@ -71,24 +71,31 @@ class CornerPlayerUiTest {
         compose.waitForIdle()
         val sourceSurface = engine.surface
         assertTrue(sourceSurface is TextureView)
+        val sourceSubtitles = engine.subtitleSurface
+        assertTrue(sourceSubtitles != null)
         repeat(2) {
             compose.runOnIdle { pip = true }
             compose.waitForIdle()
             assertNotSame(sourceSurface, engine.surface)
             assertTrue(engine.surface is android.view.SurfaceView)
+            assertNotSame(sourceSubtitles, engine.subtitleSurface)
             compose.runOnIdle { pip = false }
             compose.waitForIdle()
             assertSame("PiP must return video to the existing TextureView", sourceSurface, engine.surface)
+            assertSame("PiP must return subtitles to the existing source overlay", sourceSubtitles, engine.subtitleSurface)
         }
         compose.runOnIdle { pip = true }
         compose.waitForIdle()
         val pipSurface = engine.surface
+        val pipSubtitles = engine.subtitleSurface
         compose.runOnIdle { sourceVisible = false }
         compose.waitForIdle()
         assertSame("Disposing the old screen must keep the PiP surface", pipSurface, engine.surface)
+        assertSame(pipSubtitles, engine.subtitleSurface)
         compose.runOnIdle { pip = false }
         compose.waitForIdle()
         assertNull("A disposed source surface must never be restored", engine.surface)
+        assertNull("A disposed subtitle overlay must never be restored", engine.subtitleSurface)
         assertEquals(1, engine.plays)
         assertEquals(0, engine.stops)
     }
@@ -163,6 +170,7 @@ class CornerPlayerUiTest {
         var plays = 0
         var stops = 0
         var surface: View? = null
+        var subtitleSurface: View? = null
         override val position = 0L
         override val duration = 0L
         override fun play(item: PlayItem) { plays++ }
@@ -173,6 +181,8 @@ class CornerPlayerUiTest {
         override fun seekTo(ms: Long) = Unit
         override fun stop() { stops++ }
         override fun setVideoView(view: View?) { surface = view }
+        override fun createSubtitleView(context: android.content.Context): View = View(context)
+        override fun setSubtitleView(view: View?) { subtitleSurface = view }
         override fun release() = Unit
     }
 }

@@ -32,6 +32,7 @@ import java.time.Duration
 class FakeEngine : PlaybackEngine {
     val calls = mutableListOf<String>()
     var item: PlayItem? = null
+    var subtitleSurface: View? = null
     override val state = MutableStateFlow(PlaybackState())
     override fun play(item: PlayItem) { this.item = item; calls += "play ${item.url}" + if (item.start > 0) " @${item.start}" else ""; state.value = state.value.copy(paused = false) }
     override fun retry() { calls += "retry" }
@@ -54,7 +55,7 @@ class FakeEngine : PlaybackEngine {
     override var duration = 0L
     override fun seekTo(ms: Long) { calls += "seek $ms"; position = ms }
     override fun setVideoView(view: View?) { calls += if (view == null) "view null" else "view" }
-    override fun setSubtitleView(view: View?) { calls += if (view == null) "subtitles view null" else "subtitles view" }
+    override fun setSubtitleView(view: View?) { subtitleSurface = view; calls += if (view == null) "subtitles view null" else "subtitles view" }
     override fun release() { calls += "release" }
     var previousHandler: (() -> Unit)? = null
     var nextHandler: (() -> Unit)? = null
@@ -123,7 +124,7 @@ class PlayerSessionTest {
 
         player.reconfigure { second }
 
-        assertEquals(listOf("play http://a/film.mkv", "muted true", "speed 1.25", "pause", "delay 75", "attach subtitle text/vtt -500", "release"), first.calls)
+        assertEquals(listOf("view null", "play http://a/film.mkv", "muted true", "speed 1.25", "pause", "delay 75", "attach subtitle text/vtt -500", "release"), first.calls)
         assertEquals("http://a/film.mkv", player.current?.url)
         assertEquals(42_000L, player.current?.start)
         assertEquals(-500L, second.item?.subtitleOffsetMs)
@@ -175,14 +176,14 @@ class PlayerSessionTest {
         PlayerSession(memory) { secondEngine }.open(PlayItem("http://new-url", key = "channel-7"))
         assertEquals(2, secondEngine.item?.rememberedAudioTrack)
         assertEquals(-1, secondEngine.item?.rememberedSubtitleTrack)
-        assertEquals(listOf("play http://new-url", "delay 75"), secondEngine.calls)
+        assertEquals(listOf("view null", "play http://new-url", "delay 75"), secondEngine.calls)
     }
 
     @Test fun currentVideoQualityDelegatesWithoutBeingRemembered() {
         session.open(PlayItem("http://adaptive.m3u8"))
         session.selectVideoTrack(3)
         session.clearVideoTrackOverride()
-        assertEquals(listOf("play http://adaptive.m3u8", "video 3", "video auto"), engine.calls)
+        assertEquals(listOf("view null", "play http://adaptive.m3u8", "video 3", "video auto"), engine.calls)
     }
 
     @Test fun workingFormatIsRestoredForLiveButNotVod() {
@@ -225,7 +226,7 @@ class PlayerSessionTest {
         remembered.setVolume(75)
 
         assertEquals(
-            listOf("play http://a/film.mp4", "scale FILL", "volume 125", "scale RATIO_4_3", "volume 75"),
+            listOf("view null", "play http://a/film.mp4", "scale FILL", "volume 125", "scale RATIO_4_3", "volume 75"),
             engine.calls,
         )
         assertEquals(VideoScale.RATIO_4_3.name, memory.get("movie-42", live = false, PlayerMemory.Kind.SCALE))
@@ -242,7 +243,7 @@ class PlayerSessionTest {
         shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(1))
         assertEquals(null, session.current)
         assertEquals(null, session.sleepRemainingMs.value)
-        assertEquals(listOf("play http://a/film.mp4", "stop"), engine.calls)
+        assertEquals(listOf("view null", "play http://a/film.mp4", "stop"), engine.calls)
     }
 
     @Test
@@ -257,7 +258,7 @@ class PlayerSessionTest {
         shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(4))
         assertEquals("http://a/1.ts", session.current?.url)
         assertEquals(null, session.sleepRemainingMs.value)
-        assertEquals(listOf("play http://a/1.ts"), engine.calls)
+        assertEquals(listOf("view null", "play http://a/1.ts"), engine.calls)
     }
 
     @Test fun sleepAtEndIsConsumedOnceAndSuppressesAutoNext() {
@@ -267,7 +268,7 @@ class PlayerSessionTest {
         assertEquals(true, session.consumeSleepAtEnd())
         assertEquals(false, session.consumeSleepAtEnd())
         assertEquals(false, session.sleepAtEnd.value)
-        assertEquals(listOf("play http://a/episode.mp4"), engine.calls)
+        assertEquals(listOf("view null", "play http://a/episode.mp4"), engine.calls)
     }
 
     @Test
@@ -458,7 +459,7 @@ class PlayerSessionTest {
         shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(2))
         assertEquals("http://a/2.ts", session.current?.url)
         assertEquals(null, session.sleepRemainingMs.value)
-        assertEquals(listOf("play http://a/1.ts", "stop", "play http://a/2.ts"), engine.calls)
+        assertEquals(listOf("view null", "play http://a/1.ts", "stop", "view null", "play http://a/2.ts"), engine.calls)
     }
 
     @Test
@@ -466,7 +467,7 @@ class PlayerSessionTest {
         session.open(PlayItem("http://a/1.ts"))
         session.background()
         session.foreground()
-        assertEquals(listOf("play http://a/1.ts", "stop", "play http://a/1.ts"), engine.calls)
+        assertEquals(listOf("view null", "play http://a/1.ts", "stop", "view null", "play http://a/1.ts"), engine.calls)
     }
 
     @Test
@@ -478,7 +479,7 @@ class PlayerSessionTest {
         }
 
         assertEquals(
-            listOf("play http://a/1.ts", "stop", "play http://a/1.ts", "stop", "play http://a/1.ts"),
+            listOf("view null", "play http://a/1.ts", "stop", "view null", "play http://a/1.ts", "stop", "view null", "play http://a/1.ts"),
             engine.calls,
         )
         assertEquals("http://a/1.ts", session.current?.url)
@@ -489,7 +490,7 @@ class PlayerSessionTest {
         session.open(PlayItem("http://a/film.mp4", live = false))
         session.background()
         session.foreground()
-        assertEquals(listOf("play http://a/film.mp4", "pause", "resume"), engine.calls)
+        assertEquals(listOf("view null", "play http://a/film.mp4", "pause", "resume"), engine.calls)
     }
 
     @Test
@@ -499,7 +500,7 @@ class PlayerSessionTest {
         session.background()
         session.foreground()
 
-        assertEquals(listOf("play http://a/film.mp4", "pause", "pause"), engine.calls)
+        assertEquals(listOf("view null", "play http://a/film.mp4", "pause", "pause"), engine.calls)
         assertEquals("http://a/film.mp4", session.current?.url)
     }
 
@@ -510,7 +511,7 @@ class PlayerSessionTest {
         session.close()
         session.foreground()
 
-        assertEquals(listOf("play http://a/1.ts", "stop", "stop"), engine.calls)
+        assertEquals(listOf("view null", "play http://a/1.ts", "stop", "stop"), engine.calls)
         assertEquals(null, session.current)
     }
 
@@ -518,7 +519,7 @@ class PlayerSessionTest {
     fun foregroundWithoutBackgroundIsANoOp() {
         session.open(PlayItem("http://a/1.ts"))
         session.foreground() // the screen's first ON_START
-        assertEquals(listOf("play http://a/1.ts"), engine.calls)
+        assertEquals(listOf("view null", "play http://a/1.ts"), engine.calls)
     }
 
     @Test
@@ -546,7 +547,7 @@ class PlayerSessionTest {
         session.retry()
         session.close()
         session.foreground() // closed: nothing to continue
-        assertEquals(listOf("play http://a/1.ts", "pause", "resume", "retry", "stop"), engine.calls)
+        assertEquals(listOf("view null", "play http://a/1.ts", "pause", "resume", "retry", "stop"), engine.calls)
     }
 
     @Test
@@ -568,7 +569,7 @@ class PlayerSessionTest {
         engine.state.value = engine.state.value.copy(error = PlaybackError(PlaybackError.Kind.Network, "x"))
         session.open(PlayItem("http://a/1.ts")) // after an error it starts again
         session.open(PlayItem("http://a/2.ts"))
-        assertEquals(listOf("play http://a/1.ts", "play http://a/1.ts", "play http://a/2.ts"), engine.calls)
+        assertEquals(listOf("view null", "play http://a/1.ts", "view null", "play http://a/1.ts", "view null", "play http://a/2.ts"), engine.calls)
         assertEquals("http://a/2.ts", session.current?.url)
     }
 
@@ -582,7 +583,7 @@ class PlayerSessionTest {
         assertEquals(764_000, session.position)
         session.close()
         assertEquals(0, session.position)
-        assertEquals(listOf("play http://a/film.mp4 @754000", "seek 0", "seek 764000", "stop"), engine.calls)
+        assertEquals(listOf("view null", "play http://a/film.mp4 @754000", "seek 0", "seek 764000", "stop"), engine.calls)
     }
 
     @Test
@@ -595,6 +596,30 @@ class PlayerSessionTest {
         session.releaseVideoView(preview) // ...then the preview goes: the picture stays on full screen
         session.releaseVideoView(full)
         assertEquals(listOf("view", "view", "view null"), engine.calls)
+    }
+
+    @Test
+    fun subtitleViewsRestoreOnlyStillLiveOwners() {
+        val ctx = RuntimeEnvironment.getApplication()
+        val preview = View(ctx)
+        val pip = View(ctx)
+        session.setSubtitleView(preview)
+        repeat(2) {
+            session.setSubtitleView(pip)
+            session.setSubtitleView(pip)
+            session.releaseSubtitleView(pip)
+            assertEquals(preview, engine.subtitleSurface)
+        }
+        session.setSubtitleView(pip)
+        session.releaseSubtitleView(preview)
+        assertEquals(pip, engine.subtitleSurface)
+        session.releaseSubtitleView(pip)
+        assertEquals(null, engine.subtitleSurface)
+        session.setSubtitleView(preview)
+        session.setSubtitleView(null)
+        session.releaseSubtitleView(preview)
+        assertEquals(null, engine.subtitleSurface)
+        session.release()
     }
 
     @Test

@@ -105,3 +105,38 @@ SHA256 каждого из13 файлов вычислен до операции
 CornerPlayerUiTest не повторялся: прежний run-m4vm9scl остаётся5/5 PASS, неизменность source проверена SHA256. Device run остаётся11 PASS/5 FAIL; OS PiP/SAF, три phone-остатка, F30 лимит/FAIL и все ручные gates открыты. Полный suite, hardware, Projects и прочие проверки повторно не назначались.
 
 После этой записи сохраняется отдельный непустой отчётный коммит с накопленными HUMAN/spec результатами и выполняется обычный push только epic/FERVOTV-22. Фактические commit/upstream/tracked-status после push записываются локально в [merge-completion.json](F22-rework-evidence/merge-completion.json); ignored operational artifacts не возвращаются в Git. Отчёт не является final-review или общим GO: следующий финальный review назначает арбитр. Accept-wave/finalize/final-review/merge В master/deploy/human-done не запускались.
+
+## Исправление двух замечаний повторного финального ревью — 01.12.2026
+
+По прямому запросу владельца «исправь» исправлены A1 (субтитры после PiP) и A2 (пауза при смене display mode). База — `719aae620f0f7a969221f26031642b34dee8e509`; коммит, push и операции конвейера не назначались.
+
+- PlayerSession хранит живые SubtitleView тем же способом, что video View: повторное прикрепление не дублирует запись, освобождение фонового экрана удаляет его из списка, снятие PiP возвращает последний живой overlay либо null. Все UI callers используют общий SubtitleOverlay; менять их не потребовалось. В ExoEngine.setSubtitleView восстановленному overlay сразу передаются currentCues.
+- ExoEngine.attachDisplay пропускает idle-плеер: поверхность может прикрепиться до play, а режим должен применяться после prepare/play, когда можно поставить заданную паузу. Существующие user pause/detach/stop/release сохраняются. Новая DisplayPolicyTest проверяет первый запуск и reconfigure в играющем/приостановленном состоянии на API25 и API34.
+- CornerPlayerUiTest расширен проверкой идентичности реальных subtitle overlays через VideoWindow/NowPlaying: два входа/выхода из PiP-ветки, один play, отсутствие stop, удалённый исходный экран не восстанавливается. PlayerSessionTest дополнительно проверяет повторный attach, освобождение фонового владельца и явное обнуление.
+- В 17 старых точных ожиданиях PlayerSessionTest учтён существовавший до этой доработки `view null` перед `play`. Сравнения не ослаблялись и вызовы не фильтровались. Исходная реализация из `git show 719aae6:core/src/main/java/app/iptvplayer/core/player/Playback.kt` воспроизводится временным BaselinePlayerSession; отдельный BaselineSessionCallTest подтвердил ту же последовательность вызовов. Эта временная диагностика не включается в исходники проекта.
+
+Первый ограниченный прогон `run-evo_9nht`: exit1/241.526s, DisplayPolicyTest **4 PASS/0 skip**; PlayerSessionTest **19 PASS/17 FAIL/0 skip**, все 17 FAIL — отсутствовавший `view null` в старых ожидаемых списках. До обновления ожиданий сохранены `.gradle/scoped-check/run-evo_9nht/TEST-DisplayPolicyTest.xml` и `TEST-PlayerSessionTest-before-expectations.xml`. Cleanup: live_descendants=[], cleanup_errors=[]. UI-задача в этом прогоне не стартовала из-за core FAIL; эти результаты не обозначаются общим PASS.
+
+После обновления точных ожиданий назначен один дополнительный bounded scoped run: PlayerSessionTest, временный BaselineSessionCallTest и ранее не стартовавший один метод CornerPlayerUiTest. Повторять принятые четыре display-проверки оснований нет: production и DisplayPolicyTest после первого прогона не менялись. Итог этого прогона приведён ниже.
+
+Полный suite, остальные UI-тесты, сборка APK, device/SAF/OS PiP, physical TV, акустика и стенд не запускались. PLR-023/026 синхронизированы; P3 остаётся частично, прежние FERVOTV-40/41 и F30 FAIL/BLOCKED не закрывались. Это исправление двух замечаний, а не аппаратная приёмка и не новый запуск конвейерного ревью.
+
+### Итог ограниченной проверки — PASS
+
+`run-v7bns19b`: **exit0 / 397.307s / deadline720s**. PlayerSessionTest **36 PASS**, временный BaselineSessionCallTest **1 PASS**, CornerPlayerUiTest.pipReturnRestoresExistingTextureViewWithoutRestartOrStaleOwner **1 PASS**; failures/errors/skipped — **0**. Вместе с принятыми четырьмя display-результатами первого прогона: **41 постоянная профильная проверка PASS и одна временная baseline-диагностика PASS**. Это результаты рабочего дерева поверх 719aae6, не нового коммита.
+
+Команда второго прогона:
+
+```bash
+tools/run-scoped-check.sh --kind host --deadline 720 \
+  --filter 'PlayerSessionTest + baseline call + CornerPlayerUiTest PiP' -- \
+  /tmp/fervotv25-check.sh -I /tmp/f22-baseline-check.init.gradle \
+  :core:testDebugUnitTest --tests app.iptvplayer.core.player.PlayerSessionTest \
+  --tests app.iptvplayer.core.player.BaselineSessionCallTest \
+  :app-tv:testDebugUnitTest \
+  --tests app.iptvplayer.CornerPlayerUiTest.pipReturnRestoresExistingTextureViewWithoutRestartOrStaleOwner
+```
+
+Компиляция core/app-tv и изменённых unit-тестов прошла в этих двух вызовах. В `.gradle/scoped-check/run-v7bns19b/` сохранены `output.log`, `result.json`, три JUnit XML и исходники временной baseline-диагностики. Четыре display-результата — `.gradle/scoped-check/run-evo_9nht/TEST-DisplayPolicyTest.xml`. Оба runner завершились: live_descendants=[], cleanup_errors=[]. После тестов менялись только отчётные документы. `git diff --check` PASS.
+
+Оба замечания повторного финального ревью исправлены и подтверждены профильными host-проверками. Рецепт приёмки через браузер/мессенджер неприменим к Android UI. Системные SAF/OS PiP/F30 и аппаратные остатки остаются открытыми; статус P3 не повышается. Коммит, push, merge в main и запуск конвейерного ревью не выполнялись.

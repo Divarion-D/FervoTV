@@ -76,6 +76,41 @@ class DisplayPolicyTest {
         }
     }
 
+    @Test fun sharedSessionDefersDisplayChangeUntilPlayAndPreservesPauseOnReconfigure() {
+        Robolectric.buildActivity(Activity::class.java).setup().use { activity ->
+            val context = activity.get()
+            val window = context.window
+            @Suppress("DEPRECATION") val display = window.windowManager.defaultDisplay
+            ShadowDisplayManager.setSupportedModes(display.displayId, display.mode, mode(1, 1920, 1080, 60f), mode(2, 1920, 1080, 50f))
+            for (paused in listOf(false, true)) {
+                var engine = ExoEngine(context, PlaybackConfig(displayMode = "1920x1080@60.0", displayPauseMs = 500), window)
+                val session = PlayerSession { engine }
+                fun exo() = ExoEngine::class.java.getDeclaredField("exo").apply { isAccessible = true }
+                    .get(engine) as androidx.media3.exoplayer.ExoPlayer
+                try {
+                    session.setVideoView(android.view.SurfaceView(context))
+                    assertEquals(0, window.attributes.preferredDisplayModeId)
+                    session.open(PlayItem("http://127.0.0.1:1/film", live = false))
+                    assertEquals(1, window.attributes.preferredDisplayModeId)
+                    assertFalse(exo().playWhenReady)
+                    org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(600))
+                    assertTrue(exo().playWhenReady)
+                    session.setPaused(paused)
+                    session.reconfigure {
+                        ExoEngine(context, PlaybackConfig(displayMode = "1920x1080@50.0", displayPauseMs = 500), window)
+                            .also { engine = it }
+                    }
+                    assertEquals(2, window.attributes.preferredDisplayModeId)
+                    assertFalse(exo().playWhenReady)
+                    org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(600))
+                    assertEquals(!paused, exo().playWhenReady)
+                    assertEquals(paused, session.state.value.paused)
+                } finally { session.release() }
+                assertEquals(0, window.attributes.preferredDisplayModeId)
+            }
+        }
+    }
+
     @Test fun missingWindowHasNoDisplayOptionsOrRequest() {
         assertTrue(DisplayPolicy.supported(null).isEmpty())
         assertFalse(DisplayModeRequest(null).apply("1920x1080@50.0"))

@@ -254,6 +254,7 @@ class PlayerSession(private val memory: PlayerMemory? = null, newEngine: () -> P
     private var view: View? = null
     private val videoViews = mutableListOf<View>()
     private var subtitleView: View? = null
+    private val subtitleViews = mutableListOf<View>()
     private var videoEnabled = true
     private var muted = false
     private var speed = 1f
@@ -529,12 +530,18 @@ class PlayerSession(private val memory: PlayerMemory? = null, newEngine: () -> P
     fun createSubtitleView(context: Context): View? = engine.createSubtitleView(context)
 
     fun setSubtitleView(view: View?) {
+        if (view == null) subtitleViews.clear()
+        else {
+            subtitleViews.remove(view)
+            subtitleViews.add(view)
+        }
         subtitleView = view
         engine.setSubtitleView(view)
     }
 
     fun releaseSubtitleView(view: View) {
-        if (subtitleView === view) setSubtitleView(null)
+        subtitleViews.remove(view)
+        if (subtitleView === view) setSubtitleView(subtitleViews.lastOrNull())
     }
 
     /** The player screen closed: the stream stops, the engine stays for the next channel. */

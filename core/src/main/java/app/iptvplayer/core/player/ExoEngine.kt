@@ -196,6 +196,8 @@ class ExoEngine(ctx: Context, private val config: PlaybackConfig = PlaybackConfi
     }
 
     private fun attachDisplay() {
+        // A session can attach its surface before play; defer the mode change until playback starts.
+        if (exo.playbackState == Player.STATE_IDLE) return
         if (displayMode.apply(config.displayMode) && config.displayPauseMs > 0 && exo.playWhenReady) {
             displayHolding = true
             exo.pause()
