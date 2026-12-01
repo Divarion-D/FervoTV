@@ -400,8 +400,8 @@ class Repository(private val ctx: Context, private val db: AppDb = AppDb.get(ctx
                             readM3u(s) { reader ->
                                 parseM3uEntries(reader, s.url, import::epgUrls) { e ->
                                     job.ensureActive()
-                                    val channel = e.channel.withSourceHeaders(s)
-                                    when (val kind = m3uSection(e.type, channel.url, channel.name)) {
+                                    val channel = e.channel.copy(radio = e.radio).withSourceHeaders(s)
+                                    when (val kind = if (e.radio) null else m3uSection(e.type, channel.url, channel.name)) {
                                         null -> import.channel(channel)
                                         else -> lib.m3u(channel, kind)
                                     }

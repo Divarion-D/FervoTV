@@ -280,7 +280,7 @@ fun PlayerTools(
 }
 
 internal fun externalPlayerIntent(item: PlayItem, positionMs: Long = 0, title: String? = null): Intent =
-    Intent(Intent.ACTION_VIEW).setDataAndType(Uri.parse(item.url), "video/*").apply {
+    Intent(Intent.ACTION_VIEW).setDataAndType(Uri.parse(item.url), if (item.radio) "audio/*" else "video/*").apply {
         require(item.drmLicenseUrl == null && item.drmScheme == null) { "DRM cannot be handed to an external player" }
         if (!item.live && positionMs > 0) putExtra("position", positionMs)
         if (data?.scheme == "content") {

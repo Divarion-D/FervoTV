@@ -46,6 +46,7 @@ data class PlayItem(
     /** Successful live fallback MIME; empty means progressive. Never restored for VOD. */
     val rememberedFormat: String? = null,
     val title: String? = null,
+    val radio: Boolean = false,
     val content: PlaybackContent = if (live) PlaybackContent.LIVE else PlaybackContent.MOVIE,
 )
 
@@ -69,7 +70,7 @@ fun app.iptvplayer.core.model.Channel.playItem(live: Boolean = true, start: Long
     headers = buildMap {
         userAgent?.takeIf { it.isNotBlank() }?.let { put("User-Agent", it) }
         referer?.takeIf { it.isNotBlank() }?.let { put("Referer", it) }
-    }, title = name,
+    }, title = name, radio = radio,
 )
 
 data class AudioTrack(val language: String?, val codec: String?, val channels: Int, val selected: Boolean)
@@ -236,7 +237,7 @@ class PlayerSession(private val memory: PlayerMemory? = null, newEngine: () -> P
     private fun lazyEngine(newEngine: () -> PlaybackEngine) = lazy {
         newEngine().also { engine ->
             stateJob?.cancel()
-            stateJob = scope.launch { engine.state.collect { _state.value = it } }
+            stateJob = scope.launch { engine.state.collect { _state.value = it.copy(videoEnabled = it.videoEnabled && item?.radio != true) } }
             engine.setWorkingFormatListener { format ->
                 item?.takeIf { it.live }?.let { memory?.put(it.key, live = true, PlayerMemory.Kind.FORMAT, format) }
             }
@@ -304,8 +305,7 @@ class PlayerSession(private val memory: PlayerMemory? = null, newEngine: () -> P
         }
         item = null
         open(if (playing.live) playing else playing.copy(start = position))
-        engine.setVideoEnabled(videoEnabled)
-        if (videoEnabled) view?.let(engine::setVideoView)
+        applyVideoEnabled()
         subtitleView?.let(engine::setSubtitleView)
         engine.setMediaNavigationHandlers(previousHandler, nextHandler)
         engine.setMuted(muted)
@@ -333,7 +333,10 @@ class PlayerSession(private val memory: PlayerMemory? = null, newEngine: () -> P
         this.item = selected
         _current.value = selected
         dropped = false
+        applyVideoEnabled()
         engine.play(selected)
+        if (selected.radio || !videoEnabled) applyVideoEnabled()
+        else _state.value = engine.state.value
         memory?.get(item.key, item.live, PlayerMemory.Kind.SCALE)
             ?.let { runCatching { VideoScale.valueOf(it) }.getOrNull() }
             ?.let(engine::setScale)
@@ -434,8 +437,15 @@ class PlayerSession(private val memory: PlayerMemory? = null, newEngine: () -> P
 
     fun setVideoEnabled(enabled: Boolean) {
         videoEnabled = enabled
+        applyVideoEnabled()
+    }
+
+    private fun applyVideoEnabled() {
+        val enabled = videoEnabled && item?.radio != true
         engine.setVideoEnabled(enabled)
-        if (enabled) engine.setVideoView(view)
+        view?.visibility = if (enabled) View.VISIBLE else View.INVISIBLE
+        engine.setVideoView(view.takeIf { enabled })
+        _state.value = engine.state.value.copy(videoEnabled = enabled)
     }
 
     /** Starts a one-shot sleep timer. A value of null cancels it. */
@@ -498,7 +508,8 @@ class PlayerSession(private val memory: PlayerMemory? = null, newEngine: () -> P
     /** Where the picture goes now; the previous view is let go. */
     fun setVideoView(view: View?) {
         this.view = view
-        engine.setVideoView(view)
+        view?.visibility = if (videoEnabled && item?.radio != true) View.VISIBLE else View.INVISIBLE
+        engine.setVideoView(view.takeIf { videoEnabled && item?.radio != true })
     }
 
     /**
