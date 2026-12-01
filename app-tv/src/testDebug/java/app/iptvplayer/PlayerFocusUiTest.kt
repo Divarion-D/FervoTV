@@ -4,6 +4,9 @@ import android.app.UiModeManager
 import android.content.res.Configuration
 import android.view.View
 import androidx.activity.ComponentActivity
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.nativeKeyCode
 import androidx.compose.ui.test.*
@@ -53,7 +56,11 @@ class PlayerFocusUiTest {
             parentFile.mkdirs()
             appendText("layout=$layout tv=$tv\n")
         }
-        val engine = TestEngine()
+        val diagnostics = java.io.File("build/f30-checkpoints/player-$layout-lifecycle.txt").apply {
+            parentFile.mkdirs()
+            writeText("layout=$layout tv=$tv\n")
+        }
+        val engine = TestEngine { diagnostics.appendText("$it\n") }
         val player = PlayerSession { engine }
         var closed = 0
         try {
@@ -62,16 +69,29 @@ class PlayerFocusUiTest {
             compose.mainClock.autoAdvance = false
             compose.setContent {
                 AppTheme {
+                    val observed by player.state.collectAsState()
+                    SideEffect {
+                        diagnostics.appendText("composition sessionPaused=${observed.paused} enginePaused=${engine.state.value.paused} current=${player.current?.url}\n")
+                    }
                     VodPlayer(player, VodPlay(film), emptyMap(), "Film", null, false, false, null, null,
                         onSave = { _, _, _ -> }, onEpisode = {}, onClose = { closed++ })
                 }
             }
             compose.mainClock.advanceTimeBy(100)
+            fun record(stage: String) {
+                compose.runOnIdle {
+                    diagnostics.appendText("$stage sessionPaused=${player.state.value.paused} enginePaused=${engine.state.value.paused} current=${player.current?.url}\n")
+                }
+                java.io.File("build/f30-checkpoints/player-$layout-$stage.txt").writeText(compose.onRoot().printToString())
+            }
+            record("before-ok")
             // Pause through the surface's OK handler, then enter controls through D-pad.
             remote(Key.DirectionCenter)
             compose.mainClock.advanceTimeBy(100)
+            record("after-ok")
             compose.mainClock.autoAdvance = true
             remote(Key.DirectionDown)
+            record("after-down")
             val play = compose.onNodeWithContentDescription(compose.activity.getString(R.string.player_play))
             val more = compose.onNodeWithContentDescription(compose.activity.getString(R.string.section_more))
             compose.saveCheckpoint("player-$layout-after-ok")
@@ -119,19 +139,28 @@ class PlayerFocusUiTest {
         compose.waitForIdle()
     }
 
-    private class TestEngine : PlaybackEngine {
+    private class TestEngine(private val log: (String) -> Unit) : PlaybackEngine {
         override val state = MutableStateFlow(PlaybackState())
         override val position = 120_000L
         override val duration = 300_000L
         val seeks = mutableListOf<Long>()
-        override fun play(item: PlayItem) { state.value = PlaybackState() }
-        override fun pause() { state.value = state.value.copy(paused = true) }
-        override fun resume() { state.value = state.value.copy(paused = false) }
+        override fun play(item: PlayItem) {
+            log("play url=${item.url} beforePaused=${state.value.paused} resetPaused=false")
+            state.value = PlaybackState()
+        }
+        override fun pause() {
+            log("pause beforePaused=${state.value.paused}")
+            state.value = state.value.copy(paused = true)
+        }
+        override fun resume() {
+            log("resume beforePaused=${state.value.paused}")
+            state.value = state.value.copy(paused = false)
+        }
         override fun seekTo(ms: Long) { seeks += ms }
         override fun retry() = Unit
         override fun stop() = Unit
         override fun setMuted(muted: Boolean) = Unit
         override fun setVideoView(view: View?) = Unit
-        override fun release() = Unit
+        override fun release() { log("release paused=${state.value.paused}") }
     }
 }
