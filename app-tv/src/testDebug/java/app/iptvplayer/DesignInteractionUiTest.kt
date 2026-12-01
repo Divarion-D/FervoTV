@@ -35,7 +35,8 @@ import org.robolectric.annotation.GraphicsMode
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [34], qualifiers = "en-w360dp-h800dp-port-mdpi")
 class DesignInteractionUiTest {
-    @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
+    @get:Rule(order = 0) val input = RemoteInputModeRule { it.methodName.startsWith("television") }
+    @get:Rule(order = 1) val compose = createAndroidComposeRule<ComponentActivity>()
 
     @Test fun portraitSettingsAfterTouchAndBack() = settingsRoundTrip(false, "portrait")
 
@@ -86,6 +87,16 @@ class DesignInteractionUiTest {
             if (tv) {
                 favorites.assertIsFocused()
                 compose.onRoot().performKeyInput { pressKey(Key.DirectionLeft) }
+                compose.saveCheckpoint("more-$layout-after-left")
+                compose.onNode(isFocused() and SemanticsMatcher.keyIsDefined(androidx.compose.ui.semantics.SemanticsProperties.Selected))
+                    .assertIsDisplayed()
+                // Left enters the nearest rail row; More is pinned at the bottom.
+                repeat(8) {
+                    if (compose.onAllNodes(hasContentDescription(compose.activity.getString(R.string.section_more)) and isFocused())
+                            .fetchSemanticsNodes().isEmpty()) {
+                        compose.onRoot().performKeyInput { pressKey(Key.DirectionDown) }
+                    }
+                }
                 nav.assertIsFocused()
                 compose.onRoot().performKeyInput { pressKey(Key.DirectionRight) }
                 favorites.assertIsFocused().performKeyInput { pressKey(Key.DirectionCenter) }

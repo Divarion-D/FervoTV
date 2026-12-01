@@ -36,7 +36,8 @@ import org.robolectric.annotation.GraphicsMode
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [34], qualifiers = "en-w360dp-h800dp-port-mdpi")
 class PlayerFocusUiTest {
-    @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
+    @get:Rule(order = 0) val input = RemoteInputModeRule()
+    @get:Rule(order = 1) val compose = createAndroidComposeRule<ComponentActivity>()
 
     @Test fun portraitPlayerControlsAfterOkMenuAndBack() = playerRoundTrip(false, "portrait")
 
@@ -85,10 +86,12 @@ class PlayerFocusUiTest {
                 java.io.File("build/f30-checkpoints/player-$layout-$stage.txt").writeText(compose.onRoot().printToString())
             }
             record("before-ok")
+            assertEquals("play() must start the fixture playing", false, engine.state.value.paused)
             // Pause through the surface's OK handler, then enter controls through D-pad.
             remote(Key.DirectionCenter)
             compose.mainClock.advanceTimeBy(100)
             record("after-ok")
+            assertEquals("OK must pause through the input handler", true, engine.state.value.paused)
             compose.mainClock.autoAdvance = true
             remote(Key.DirectionDown)
             record("after-down")
@@ -145,8 +148,10 @@ class PlayerFocusUiTest {
         override val duration = 300_000L
         val seeks = mutableListOf<Long>()
         override fun play(item: PlayItem) {
-            log("play url=${item.url} beforePaused=${state.value.paused} resetPaused=false")
-            state.value = PlaybackState()
+            log("play url=${item.url} beforePaused=${state.value.paused}")
+            // Match ExoEngine.play(): prepare then play, rather than the idle state's paused default.
+            state.value = PlaybackState(paused = false)
+            log("play afterPaused=${state.value.paused}")
         }
         override fun pause() {
             log("pause beforePaused=${state.value.paused}")
