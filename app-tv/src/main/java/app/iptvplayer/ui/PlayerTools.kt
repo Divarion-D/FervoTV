@@ -203,7 +203,7 @@ fun PlayerTools(
                     openExternalPlayer(context, item, player.position)
                 }
             },
-        )), context.isTv(), { more = false },
+        )), context.isTv(), onDismiss = { more = false },
         ) }
         if (context.isTv()) Dialog(
             onDismissRequest = { more = false }, properties = DialogProperties(usePlatformDefaultWidth = false),

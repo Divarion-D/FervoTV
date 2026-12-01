@@ -87,7 +87,7 @@ typealias SheetGroup = Pair<String?, List<SheetItem>>
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ActionSheet(title: String, channel: Channel?, groups: List<SheetGroup>, wide: Boolean, onDismiss: () -> Unit) {
+fun ActionSheet(title: String, channel: Channel?, groups: List<SheetGroup>, wide: Boolean, header: (@Composable () -> Unit)? = null, onDismiss: () -> Unit) {
     val items = groups.flatMap { it.second }
     val start = items.indexOfFirst { it.selected == true }.coerceAtLeast(0)
     val first = remember { FocusRequester() }
@@ -107,6 +107,7 @@ fun ActionSheet(title: String, channel: Channel?, groups: List<SheetGroup>, wide
                     Text(title, style = TvType.title, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 }
             }
+            if (header != null) item { header() }
             for ((caption, lines) in groups) {
                 if (caption != null) item {
                     Text(

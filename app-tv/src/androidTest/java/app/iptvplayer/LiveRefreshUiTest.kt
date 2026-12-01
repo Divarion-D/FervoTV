@@ -1,5 +1,6 @@
 package app.iptvplayer
 
+import android.content.pm.ActivityInfo
 import android.view.KeyEvent
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -92,8 +93,9 @@ class LiveRefreshUiTest {
         append("#EXTM3U\n")
         if (updated) append("#EXTINF:-1 group-title=\"Synthetic\",Inserted\nhttp://127.0.0.1/inserted\n")
         for (number in 1..80) {
-            val title = if (updated && number == 40) "Updated 40" else "Channel $number"
-            append("#EXTINF:-1 group-title=\"Synthetic\" tvg-chno=\"$number\",$title\n")
+            val title = if (updated && number == 40) "Updated 40" else if (number == 71) "Other 40" else "Channel $number"
+            val group = if (number <= 60) "Synthetic" else "Other $number"
+            append("#EXTINF:-1 group-title=\"$group\" tvg-chno=\"$number\",$title\n")
             append("http://127.0.0.1/channel/$number\n")
         }
     }
@@ -127,10 +129,86 @@ class LiveRefreshUiTest {
     private fun phoneTab(id: Int) = hasText(context.getString(id)) and
         SemanticsMatcher.keyIsDefined(SemanticsProperties.Selected)
 
-    private fun refreshFromSettings(success: Boolean) {
+    private fun search(id: Int, value: String) {
+        compose.waitUntil(10_000) { compose.onAllNodes(row("Channel 1")).fetchSemanticsNodes().isNotEmpty() }
+        val target = hasText(context.getString(id)) and hasClickAction()
         if (fixture.tv) {
-            key(KeyEvent.KEYCODE_BACK) // list → categories
-            key(KeyEvent.KEYCODE_BACK) // categories → rail
+            if (id == R.string.search_categories) key(KeyEvent.KEYCODE_BACK)
+            focusWithKeys(target, KeyEvent.KEYCODE_DPAD_UP)
+            key(KeyEvent.KEYCODE_DPAD_CENTER)
+        } else compose.onNode(target).performTouchInput { click() }
+        compose.onNode(hasSetTextAction()).performTextInput(value)
+        key(KeyEvent.KEYCODE_BACK)
+        if (compose.onAllNodes(hasSetTextAction()).fetchSemanticsNodes().isNotEmpty()) key(KeyEvent.KEYCODE_BACK)
+        compose.waitUntil(5_000) { compose.onAllNodes(hasSetTextAction()).fetchSemanticsNodes().isEmpty() }
+    }
+
+    @Test fun categorySearchAndBackRestoreTheCategoryList() {
+        search(R.string.search_categories, "Other 80")
+        val category = hasText("Other 80") and SemanticsMatcher.keyIsDefined(SemanticsActions.OnLongClick)
+        compose.waitUntil(10_000) { compose.onAllNodes(category).fetchSemanticsNodes().isNotEmpty() }
+        if (fixture.tv) {
+            key(KeyEvent.KEYCODE_DPAD_DOWN)
+            compose.onNode(category).assertIsFocused()
+        }
+        key(KeyEvent.KEYCODE_BACK)
+        compose.onNodeWithText(context.getString(R.string.search_categories)).assertIsDisplayed()
+        if (fixture.tv) compose.onNodeWithText(context.getString(R.string.search_categories)).assertIsFocused()
+    }
+
+    @Test fun landscapeCategoryPickerFiltersAndClearsSearch() {
+        check(!fixture.tv)
+        compose.runOnUiThread { compose.activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE }
+        compose.waitUntil(10_000) { compose.onAllNodes(row("Channel 1")).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithContentDescription(context.getString(R.string.categories)).performTouchInput { click() }
+        val hint = context.getString(R.string.search_categories)
+        compose.onNode(hasText(hint) and hasClickAction()).performTouchInput { click() }
+        compose.onNode(hasSetTextAction()).performTextInput("Other 80")
+        key(KeyEvent.KEYCODE_BACK)
+        if (compose.onAllNodes(hasSetTextAction()).fetchSemanticsNodes().isNotEmpty()) key(KeyEvent.KEYCODE_BACK)
+        val choice = hasText("Other 80") and hasClickAction() and
+            !hasAnyDescendant(hasContentDescription(context.getString(R.string.clear)))
+        compose.onNode(choice).assertIsDisplayed()
+        compose.onNode(hasText("Other 79") and hasClickAction()).assertDoesNotExist()
+        key(KeyEvent.KEYCODE_BACK)
+        compose.onNode(hasText(hint) and hasClickAction()).assertIsDisplayed()
+        compose.onNode(hasText(hint) and hasClickAction()).performTouchInput { click() }
+        compose.onNode(hasSetTextAction()).performTextInput("Other 80")
+        key(KeyEvent.KEYCODE_BACK)
+        if (compose.onAllNodes(hasSetTextAction()).fetchSemanticsNodes().isNotEmpty()) key(KeyEvent.KEYCODE_BACK)
+        compose.onNode(choice).performTouchInput { click() }
+        compose.waitUntil(10_000) { runCatching { compose.onNode(row("Channel 80")).assertIsDisplayed() }.isSuccess }
+        compose.onNode(row("Channel 1")).assertDoesNotExist()
+    }
+
+    @Test fun refreshKeepsSelectedCategoryAndNonEmptySearch() {
+        if (!fixture.tv) search(R.string.search_categories, "Synthetic")
+        val category = hasText("Synthetic") and SemanticsMatcher.keyIsDefined(SemanticsActions.OnLongClick)
+        compose.waitUntil(10_000) { compose.onAllNodes(category).fetchSemanticsNodes().isNotEmpty() }
+        if (fixture.tv) {
+            key(KeyEvent.KEYCODE_BACK)
+            focusWithKeys(category, KeyEvent.KEYCODE_DPAD_DOWN)
+            key(KeyEvent.KEYCODE_DPAD_CENTER)
+            key(KeyEvent.KEYCODE_DPAD_RIGHT)
+        } else compose.onNode(category).performTouchInput { click() }
+        search(R.string.search_channels, "40")
+        compose.waitUntil(5_000) { runCatching { compose.onNode(row("Channel 40")).assertIsDisplayed() }.isSuccess }
+        if (fixture.tv) key(KeyEvent.KEYCODE_DPAD_DOWN)
+        body.set(catalog(updated = true))
+        refreshFromSettings(success = true, preserveSearch = true)
+        compose.waitUntil(10_000) { compose.onAllNodes(row("Updated 40")).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNode(row("Updated 40")).assertIsDisplayed()
+        compose.onNode(row("Channel 1")).assertDoesNotExist()
+        compose.onNode(row("Other 40")).assertDoesNotExist()
+        compose.onNode(hasText("40") and hasClickAction() and SemanticsMatcher("search pill") {
+            !it.config.contains(SemanticsActions.OnLongClick)
+        }).assertIsDisplayed()
+    }
+
+    private fun refreshFromSettings(success: Boolean, preserveSearch: Boolean = false) {
+        if (fixture.tv) {
+            key(if (preserveSearch) KeyEvent.KEYCODE_DPAD_LEFT else KeyEvent.KEYCODE_BACK)
+            key(if (preserveSearch) KeyEvent.KEYCODE_DPAD_LEFT else KeyEvent.KEYCODE_BACK)
             focusWithKeys(hasContentDescription(context.getString(R.string.section_more)), KeyEvent.KEYCODE_DPAD_DOWN)
             key(KeyEvent.KEYCODE_DPAD_CENTER)
         } else compose.onNode(phoneTab(R.string.section_more)).performTouchInput { click() }

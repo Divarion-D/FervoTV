@@ -45,11 +45,10 @@ import coil.transform.Transformation
 
 /**
  * Remembers logo URLs — and whole hosts — that answer 4xx, so tiles go straight to the next candidate
- * instead of waiting for the same error again. Persisted with a timestamp, retried after [Defaults.BROKEN_LOGO_RETRY_MS].
+ * instead of waiting for the same error again. URLs are persisted for [Defaults.BROKEN_LOGO_RETRY_MS]; hosts only for this run.
  * Network errors (timeouts, no connection) are not remembered. Called on the main thread only.
  */
-private object BrokenLogos {
-    private const val HOST = "host:"
+internal class BrokenLogoCache {
     private lateinit var prefs: SharedPreferences
     private val hostFails = HashMap<String, Int>()
     private val hostLoaded = HashSet<String>()
@@ -58,11 +57,14 @@ private object BrokenLogos {
         if (::prefs.isInitialized) return
         prefs = ctx.applicationContext.getSharedPreferences("broken_logos", Context.MODE_PRIVATE)
         val now = System.currentTimeMillis()
-        val expired = prefs.all.filter { (_, t) -> t !is Long || now - t > Defaults.BROKEN_LOGO_RETRY_MS }.keys
+        val expired = prefs.all.filter { (key, t) -> key.startsWith("host:") || t !is Long || now - t > Defaults.BROKEN_LOGO_RETRY_MS }.keys
         if (expired.isNotEmpty()) prefs.edit().apply { expired.forEach(::remove) }.apply()
     }
 
-    fun isBroken(url: String) = prefs.contains(url) || prefs.contains(HOST + host(url))
+    fun isBroken(url: String): Boolean {
+        val h = host(url)
+        return prefs.contains(url) || (h !in hostLoaded && (hostFails[h] ?: 0) >= Defaults.BROKEN_LOGO_HOST_FAILS)
+    }
 
     fun loaded(url: String) {
         hostLoaded += host(url)
@@ -75,12 +77,13 @@ private object BrokenLogos {
         val h = host(url)
         val fails = (hostFails[h] ?: 0) + 1
         hostFails[h] = fails
-        if (h !in hostLoaded && fails >= Defaults.BROKEN_LOGO_HOST_FAILS) edit.putLong(HOST + h, now)
         edit.apply()
     }
 
     private fun host(url: String) = Uri.parse(url).host.orEmpty()
 }
+
+private val brokenLogos = BrokenLogoCache()
 
 /**
  * Logo baked with its backdrop into one picture (33-design §5). Tries the playlist logo, then the auto-found one
@@ -92,9 +95,9 @@ private object BrokenLogos {
 fun ChannelLogo(ch: Channel, modifier: Modifier = Modifier, top: Dp = 8.dp, bottom: Dp = top) {
     val c = MaterialTheme.colorScheme
     val ctx = LocalContext.current
-    BrokenLogos.init(ctx)
+    brokenLogos.init(ctx)
     val candidates = remember(ch.logo, ch.autoLogo) {
-        listOfNotNull(ch.logo, ch.autoLogo).distinct().filterNot(BrokenLogos::isBroken)
+        listOfNotNull(ch.logo, ch.autoLogo).distinct().filterNot(brokenLogos::isBroken)
     }
     var attempt by remember(candidates) { mutableIntStateOf(0) }
     val url = candidates.getOrNull(attempt)
@@ -121,11 +124,11 @@ fun ChannelLogo(ch: Channel, modifier: Modifier = Modifier, top: Dp = 8.dp, bott
                 modifier = Modifier.fillMaxSize(),
                 contentScale = ContentScale.FillBounds,
                 onSuccess = {
-                    BrokenLogos.loaded(url)
+                    brokenLogos.loaded(url)
                     loaded = true
                 },
                 onError = {
-                    BrokenLogos.failed(url, it.result.throwable)
+                    brokenLogos.failed(url, it.result.throwable)
                     attempt++
                 },
             )

@@ -47,6 +47,7 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -76,6 +77,7 @@ private fun BoxScope.PanelFrame(right: Boolean, title: String, onSide: (Action) 
     Box(Modifier.matchParentSize().focusProperties { canFocus = false }.clickable(remember { MutableInteractionSource() }, indication = null, onClick = onClose))
     Column(
         Modifier
+            .testTag("video-panel")
             .align(if (right) Alignment.CenterEnd else Alignment.CenterStart)
             .fillMaxHeight()
             .widthIn(max = 380.dp)

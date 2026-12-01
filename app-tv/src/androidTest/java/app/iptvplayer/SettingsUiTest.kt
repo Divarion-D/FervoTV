@@ -268,6 +268,19 @@ class SettingsUiTest {
         compose.onRoot().performKeyInput { pressKey(Key.DirectionCenter) }
         compose.onNode(action(context.getString(R.string.settings_playlist))).assertIsDisplayed()
 
+        compose.waitUntil(5_000) { runCatching { compose.onNode(action(context.getString(R.string.settings_playlist))).assertIsFocused() }.isSuccess }
+        compose.onRoot().performKeyInput { pressKey(Key.DirectionCenter) }
+        val source = action(context.getString(R.string.settings_source))
+        repeat(3) {
+            if (compose.onAllNodes(source and isFocused()).fetchSemanticsNodes().isEmpty()) compose.onRoot().performKeyInput { pressKey(Key.DirectionDown) }
+        }
+        compose.onNode(source).assertIsFocused()
+        compose.onRoot().performKeyInput { pressKey(Key.DirectionCenter) }
+        compose.waitUntil(5_000) { runCatching { compose.onNodeWithText(context.getString(R.string.source_title)).assertIsDisplayed() }.isSuccess }
+        pressBack()
+        compose.waitUntil(5_000) { runCatching { compose.onNode(source).assertIsFocused() }.isSuccess }
+        pressBack()
+        compose.waitUntil(5_000) { runCatching { compose.onNode(action(context.getString(R.string.settings_playlist))).assertIsFocused() }.isSuccess }
         pressBack()
         compose.waitUntil(5_000) { runCatching { compose.onNode(settings).assertIsFocused() }.isSuccess }
     }
