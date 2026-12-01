@@ -1,0 +1,18 @@
+{
+  "head": "43151e3f7bb9a556853fb2f30fdb69558b8b1422",
+  "command": [
+    "bash",
+    "/tmp/fervotv39-check.sh",
+    ":app-tv:testDebugUnitTest",
+    "--tests",
+    "app.iptvplayer.DesignInteractionUiTest",
+    "--rerun"
+  ],
+  "filter": "app.iptvplayer.DesignInteractionUiTest",
+  "kind": "host",
+  "deadline": 720,
+  "exit_code": 1,
+  "elapsed_seconds": 172.073,
+  "live_descendants": [],
+  "cleanup_errors": []
+}

@@ -1,0 +1,1 @@
+- captureToImage в Robolectric ждёт forceRedraw и падает через 2 с → для host PNG используй GraphicsMode.NATIVE и decorView.draw(Canvas(bitmap)), assertions сохраняй отдельно.
