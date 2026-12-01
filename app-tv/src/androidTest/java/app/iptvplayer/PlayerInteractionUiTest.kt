@@ -1,6 +1,8 @@
 package app.iptvplayer
 
 import android.os.Build
+import android.content.Intent
+import android.content.pm.PackageManager
 import android.view.SurfaceView
 import android.view.View
 import android.view.WindowManager
@@ -18,6 +20,7 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.core.app.ActivityScenario
 import app.iptvplayer.core.model.Channel
 import app.iptvplayer.core.model.Programme
 import app.iptvplayer.core.model.Source
@@ -30,6 +33,7 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.Assert.*
+import org.junit.Assume.assumeTrue
 import org.junit.runner.RunWith
 import java.net.ServerSocket
 import java.net.SocketTimeoutException
@@ -112,6 +116,48 @@ abstract class PlayerDeviceScenario {
 
 @RunWith(AndroidJUnit4::class)
 class PlayerInteractionUiTest : PlayerDeviceScenario() {
+    @Test fun systemPipReturnsToSameActivityAndPlayingSession() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        assumeTrue("BLOCKED: OS PiP requires API26+ and advertised support", Build.VERSION.SDK_INT >= 26 &&
+            context.packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE))
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            lateinit var activity: MainActivity
+            scenario.onActivity { activity = it }
+            val field = MainActivity::class.java.getDeclaredField("currentPlayer").apply { isAccessible = true }
+            await { field.get(activity) != null }
+            lateinit var actual: PlayerSession
+            compose.runOnUiThread {
+                actual = field.get(activity) as PlayerSession
+                actual.open(PlayItem("$root/multi.mp4", live = false, title = "F29 OS PiP"))
+            }
+            await { actual.position > 0 && !actual.state.value.buffering && !actual.state.value.paused }
+            var before = 0L
+            compose.runOnUiThread { before = actual.position }
+            assertTrue(instrumentation.uiAutomation.performGlobalAction(
+                android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_HOME))
+            await(10_000) { activity.isInPictureInPictureMode }
+            await(5_000) { actual.position > before + 300 && !actual.state.value.paused && actual.state.value.error == null }
+            compose.runOnUiThread {
+                assertSame(actual, field.get(activity))
+                before = actual.position
+                evidence("OS PiP entered position=$before paused=${actual.state.value.paused}")
+            }
+            context.startActivity(Intent(activity.intent).setFlags(Intent.FLAG_ACTIVITY_NEW_TASK or
+                Intent.FLAG_ACTIVITY_REORDER_TO_FRONT or Intent.FLAG_ACTIVITY_SINGLE_TOP))
+            await(10_000) { !activity.isInPictureInPictureMode && activity.lifecycle.currentState.isAtLeast(
+                androidx.lifecycle.Lifecycle.State.RESUMED) }
+            scenario.onActivity { assertSame(activity, it) }
+            await(5_000) { actual.position > before + 200 && !actual.state.value.paused && actual.state.value.error == null }
+            compose.runOnUiThread {
+                assertSame(actual, field.get(activity))
+                assertEquals("$root/multi.mp4", actual.current!!.url)
+                evidence("OS PiP returned to same Activity/session position=${actual.position}")
+                actual.close()
+            }
+        }
+    }
+
     @Test fun formatsAdvanceWithRealEngine() {
         // Existing short fixtures only; this matrix makes no HDMI/HDR or acoustic claim.
         for (path in listOf("/static/test.mp4", "/static/test-avc.ts", "/static/hls/live.m3u8",

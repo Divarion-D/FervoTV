@@ -1,7 +1,6 @@
+## FERVOTV-29 — остатки после доработки ревью 2026-12-01
 
-## FERVOTV-29 — требуется разбор арбитра
-
-- После освобождения общего `/tmp/fervotv-p0p3-host.lock` разрешить один новый ограниченный build androidTest/APK: предыдущая попытка exit 124 через 30.088s, Gradle не стартовал. Затем выполнить только семь новых методов по одному в phone/phone-forced-tv, deadline 300s, serial-lock, Awake и owned server/reverse cleanup; команды и границы в `.task-conveyor/task/F29-CHECK.md`. Компиляция и все device-сценарии пока BLOCKED; не считать задачу принятой.
-- После сборки дополнить проверку настоящих системных SAF OpenDocument/CreateDocument/grants и OS PiP/Activity lifecycle: текущие тесты покрывают content URI, PiP layout и session lifecycle напрямую, системный маршрут ими не доказан.
-- Нужна акустическая проверка синтетического MKV-DTS/остальных форматов человеком на телефоне; выбранный audio track/AudioTrack не подтверждает слышимый звук. Для issue #1 нужен Android 15: доступный телефон API33, issue не закрывать по его результату.
-- USB audio и physical TV/HDMI/ARC/HDR требуют соответствующего оборудования; оставить отдельными manual gates, без PASS по forced-TV UI.
+- Разобрать воспроизводимый отказ attach внешнего content SRT в production scope: настоящий ExoEngine после addSubtitle даёт ERROR_CODE_FAILED_RUNTIME_CHECK, cue/offset не подтверждены. Метод и evidence: F29-CHECK.md, run-8e0h9_4p, приватный .gradle/f29/rework-playback-errors-private.log. Core этой задачей менять запрещено; нужен целевой исправляющий scope.
+- Назначить один новый ограниченный build для последних owned test-fix (log redaction ожидание, ранняя диагностика subtitle error). Затем два phone-file метода, шесть ещё не выполненных forced-TV методов и два системных phone-метода, по одному300s; при любом timeout/OOM остановить. Предыдущий разрешённый build успешен449.225s, но лимит одного build исчерпан. Шесть полученных PASS не повторять; весь список команд/evidence в F29-CHECK.md. Системные SAF и OS PiP пока только скомпилированы, NOT RUN.
+- Прослушать синтетические MKV-DTS и остальные форматы на телефоне и записать слышимость/режим декодера: software policy/выбранный audio track/позиция не доказывают акустику. Нужен человек с физическим телефоном; результат не выдумывать.
+- Для issue#1 нужен Android15; доступный TECNO CH6i API33 его не закрывает. Android15, USB audio, physical TV/HDMI/ARC/HDR оставить отдельными manual/equipment gates.
