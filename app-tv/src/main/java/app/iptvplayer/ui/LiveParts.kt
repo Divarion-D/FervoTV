@@ -59,6 +59,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -759,7 +760,11 @@ fun ScheduleList(schedule: List<Programme>, archive: Boolean, now: Long, first: 
             }
         }
     }
-    LaunchedEffect(Unit) { if (start > 0) state.scrollToItem(start) }
+    LaunchedEffect(Unit) {
+        if (start > 0) state.scrollToItem(start)
+        withFrameNanos {}
+        first.requestFocus()
+    }
 }
 
 // --- Bottom line: key hints (UI-010), background task (UI-015), toast ---

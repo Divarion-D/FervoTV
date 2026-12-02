@@ -550,13 +550,6 @@ fun LiveScreen(
         focusedProgramme = null
         scheduleMode = true
         focusGeneration++
-        scope.launch {
-            repeat(2) {
-                withFrameNanos {}
-                if (!scheduleMode) return@launch
-                runCatching { scheduleFocus.requestFocus() }
-            }
-        }
     }
 
     /** After a sheet or a dialog: back on the element it was opened on (UI-011). */
