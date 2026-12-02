@@ -144,7 +144,9 @@
   - «Авто» пытается многоканальный вывод и при сбое вывода (тишина, ошибки, повторяющиеся опустошения буфера) переходит на стерео до конца сеанса, без перезапуска позиции;
   - переключатель «Передавать Dolby/DTS на ресивер»; при включённых ночном режиме или выравнивании звук декодируется в приложении.
 - **Фаза:** P3
-- **Статус:** 🟡 частично: Auto/Stereo в settings/engine, stereo-track policy и безопасные PCM-ограничения. Остаток: HDMI/ARC passthrough/surround/downmix и audible fallback не проверены; manual F32. [FERVOTV-32](https://github.com/Divarion-D/FervoTV/issues/32); [итог/evidence FERVOTV-34](../P0_P3_BACKLOG.md#итог-fervotv-34--02122026).
+- **Статус:** 🟡 частично: Auto/Stereo в settings/engine, stereo-track policy и безопасные PCM-ограничения. Остаток разработки: Не реализованы отдельный режим «Многоканальный», переключатель Dolby/DTS passthrough и полный fallback при тишине/повторных underrun; Stereo выбирает существующую дорожку до 2 каналов и не гарантирует downmix. Сначала отдельная разработка PLR-014 по назначению арбитра, затем аппаратная приёмка F32. [FERVOTV-32](https://github.com/Divarion-D/FervoTV/issues/32); [итог/evidence FERVOTV-34](../P0_P3_BACKLOG.md#итог-fervotv-34--02122026).
+
+- **Граница реализации:** `SettingsScreen` предлагает только Auto/Stereo (`Settings.playerStereo`); `ExoEngine.play` задаёт `setMaxAudioChannelCount(2/Int.MAX_VALUE)`. DefaultAudioSink может автоматически выбрать поддерживаемый вывод, но отдельного пользовательского управления passthrough нет. `shouldRetryStereo` допускает один retry только при AudioTrack init/write error, наличии стереодорожки и отсутствии DRM; после выбора вызывается prepare. Это не полный fallback по тишине/underrun без перезапуска позиции. Назначение разработки перед F32 записано в [HUMAN.md](../../.task-conveyor/task/HUMAN.md).
 
 - **Назначенная host-проверка FERVOTV-25:** UI display/audio controls/defaults — 1 PASS/0 skip на merged W3 HEAD3901370; точный API25 engine-case ранее — 1 PASS/0 skip. Это host-проверки settings/engine, не реального surround/passthrough; [evidence W3](../../.task-conveyor/task/F22-W3-CHECK.md). Аппаратный статус не повышен.
 

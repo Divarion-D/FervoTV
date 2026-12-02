@@ -6,6 +6,8 @@
   by: codex
   from: FERVOTV-34
   tech: база2a97740, 02.12.2026; docs/P0_P3_BACKLOG.md и docs/spec/90-roadmap.md. P0 функциональный phone scope закрыт; P1/P2/P3 частично. F20 последние28 phone/forced-TV PASS; F22 remote13 PASS/1 PiP FAIL; A1 host8 PASS/1 TV focus FAIL. Это разные наборы/heads, не новый общий PASS.
+- [ ] Доработать PLR-014 перед аппаратной приёмкой F32 {#p0-p3-plr014-development}
+  tech: реализовать режим «Многоканальный», пользовательский Dolby/DTS passthrough и полный fallback по тишине/underrun. Auto/Stereo сейчас ограничивает выбор дорожки; downmix не гарантируется. Отдельную задачу разработки назначает арбитр по HUMAN.md; F32 manual следует после реализации.
 - [ ] Закрыть подтверждённые отказы и провести отсутствующую приёмку {#p0-p3-open-gates}
   tech: F10 clock/Day/Now/management; F17/F21 кадры каталога FAIL и большие ступени не проверены; F40 SAF grant/reopen; F41 OS PiP; F22 A1 host TV focus; F37 tunneling; PLR-017/018 второй backend; F32 manual hardware/акустика, human visual. Полный CI/release gate и TV emulator не проверены. Новые runtime-проверки F34 не запускает.
 

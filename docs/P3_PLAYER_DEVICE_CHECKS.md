@@ -12,6 +12,7 @@
 - F28: таймер конца EPG/сдвиг реализован; F22 remote synthetic EPG→menu→90s остановка PASS. Реальный provider EPG/standby не принят.
 - F38/F39: corner size/position backup и radio→Room9→PlayItem реализованы; F22 phone forced-TV corner/radio PASS по выбранным маршрутам. OS PiP return FAIL (F41) не закрыт host surface-регрессией.
 - F22 A1: последние8 host PASS/1 TV focus FAIL; F22 remote: последние13 phone forced-TV PASS/1 OS PiP FAIL. Разные heads/методы, не единый clean gate. Физический TV здесь заново не проверялся.
+- PLR-014, остаток разработки: Не реализованы отдельный режим «Многоканальный», переключатель Dolby/DTS passthrough и полный fallback при тишине/повторных underrun; Stereo выбирает существующую дорожку до 2 каналов и не гарантирует downmix. Сначала отдельная разработка PLR-014 по назначению арбитра, затем аппаратная приёмка F32.
 - F32 manual: audible DTS/TrueHD/AC3, HDMI/ARC/passthrough, Bluetooth/delay, HDR/display modes, OEM PiP и аппаратный пульт; human visual/непринятые corner геометрии открыты.
 
 Ни новый TV emulator PASS, ни полный CI/release gate не заявляются. Отсутствие телевизора не отменяет

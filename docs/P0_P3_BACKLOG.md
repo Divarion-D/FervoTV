@@ -39,7 +39,9 @@ UI-003 согласован с компактной горизонтальной
 
 Сводные статусы реестра: **55 ✅ / 71 🟡 / 2 ⬜**. PLR-014 уточнён с ⬜ до 🟡:
 Auto/Stereo и безопасная PCM policy уже реализованы и имеют узкие host-результаты W3;
-аппаратный surround/passthrough не принят. Остальные статусы не повышены.
+Отдельный режим «Многоканальный», переключатель passthrough и полный fallback при тишине/underrun
+не реализованы: сначала разработка PLR-014 (назначение арбитра в HUMAN.md), затем F32 hardware.
+Аппаратный surround/passthrough не принят. Остальные статусы не повышены.
 
 ### Сверка готовых отчётов и доступности артефактов
 
@@ -69,7 +71,8 @@ Auto/Stereo и безопасная PCM policy уже реализованы и 
 - F30/F22 A1: один текущий `PlayerFocusUiTest.televisionPlayerControlsAfterOkMenuAndBack` FAIL: после OK Play есть, фокус на Back10s. Причина app/harness не установлена; меню/Back этим TV-методом не приняты. Исторические 3+2 FAIL не выдаются за нынешнее число.
 - F17/F21: кадровый FAIL каталога, не пройдены большие ступени 150k VOD/50k каналов/XMLTV300МБ. F10: сквозной EPG clock/Day/Now и полный device management не подтверждены.
 - [FERVOTV-37](https://github.com/Divarion-D/FervoTV/issues/37): tunneling сейчас явно выключен; нужен безопасный capability/conflict/text/fallback pipeline. PLR-017/018: второй backend отсутствует, выбор ABI/DRM/лицензий остаётся отдельной задачей, не «готово» по интерфейсу PlaybackEngine.
-- [FERVOTV-32](https://github.com/Divarion-D/FervoTV/issues/32) **manual gate**: HDMI/ARC/passthrough, Bluetooth/delay, HDR/display modes, слышимый DTS/TrueHD/AC3, аппаратный пульт и OEM PiP. PNG/JUnit не human visual; просмотр дизайна и непринятых corner геометрий остаётся ручным.
+- PLR-014: Не реализованы отдельный режим «Многоканальный», переключатель Dolby/DTS passthrough и полный fallback при тишине/повторных underrun; Stereo выбирает существующую дорожку до 2 каналов и не гарантирует downmix. Сначала отдельная разработка PLR-014 по назначению арбитра, затем аппаратная приёмка F32. [Поручение арбитру](../.task-conveyor/task/HUMAN.md).
+- [FERVOTV-32](https://github.com/Divarion-D/FervoTV/issues/32) **manual gate** (для полного PLR-014 — после разработки): HDMI/ARC/passthrough, Bluetooth/delay, HDR/display modes, слышимый DTS/TrueHD/AC3, аппаратный пульт и OEM PiP. PNG/JUnit не human visual; просмотр дизайна и непринятых corner геометрий остаётся ручным.
 - F31: подтверждение владельцем отзыва ранее отмеченного PAT остаётся открытым по архивному отчёту; актуальность/отзыв токена в F34 не проверены, секреты не читались.
 - SRC-009 source headers, избранное и SET-009 реализованы: не заводить их повторную реализацию. SET-006 — поиск настроек (P6), остаётся ⬜. LIVE-004 архив — CU-001/P4, запись/загрузки/профили — P5, TMDB — P6; ни один из этих объёмов не принят ради закрытия P0–P3.
 
@@ -406,7 +409,7 @@ Runner для device неизменён по ограничениям/cleanup; �
 | PLR-011 🟡 | [Субтитры из файла и синхронизация](spec/15-player.md): SAF MIME и runtime SRT/WebVTT offset без play/prepare/seek; меню ±500/reset | [PlayerTools.kt](../app-tv/src/main/java/app/iptvplayer/ui/PlayerTools.kt); [SubtitlePickerUiTest.kt](../app-tv/src/testDebug/java/app/iptvplayer/SubtitlePickerUiTest.kt) | F29 cue и F22 remote offset PASS; системный grant/reopen F40 FAIL, USB/TV/embedded formats не приняты | [FERVOTV-40](https://github.com/Divarion-D/FervoTV/issues/40) — только указанный остаток |
 | PLR-012 🟡 | [FFmpeg-аудио для ExoPlayer](spec/15-player.md): Bundled FFmpeg audio, сохранённый toggle | [ExoEngine.kt](../core/src/main/java/app/iptvplayer/core/player/ExoEngine.kt); [ExoRecoveryTest.kt](../core/src/test/java/app/iptvplayer/core/player/ExoRecoveryTest.kt) | TV audible DTS/TrueHD/AC3 и матрица маршрутов; phone PCM не acoustic PASS | PLR-012 — только указанный остаток |
 | PLR-013 🟡 | [Предпочитаемые языки](spec/15-player.md): Preferred languages и per-item manual/Off memory | [Playback.kt](../core/src/main/java/app/iptvplayer/core/player/Playback.kt); [PlayerMemoryTest.kt](../core/src/test/java/app/iptvplayer/core/player/PlayerMemoryTest.kt) | Original language по TMDB META-004/P6 | PLR-013 — только указанный остаток |
-| PLR-014 🟡 | [Объёмный звук](spec/15-player.md): Auto/Stereo в settings/engine, stereo-track policy и безопасные PCM-ограничения | [ExoEngine.kt](../core/src/main/java/app/iptvplayer/core/player/ExoEngine.kt); [AudioEffectsProcessorTest.kt](../core/src/test/java/app/iptvplayer/core/player/AudioEffectsProcessorTest.kt) ; [DisplayPolicyTest.kt](../core/src/test/java/app/iptvplayer/core/player/DisplayPolicyTest.kt) | HDMI/ARC passthrough/surround/downmix и audible fallback не проверены; manual F32 | [FERVOTV-32](https://github.com/Divarion-D/FervoTV/issues/32) — только указанный остаток |
+| PLR-014 🟡 | [Объёмный звук](spec/15-player.md): Auto/Stereo в settings/engine, stereo-track policy и безопасные PCM-ограничения | [ExoEngine.kt](../core/src/main/java/app/iptvplayer/core/player/ExoEngine.kt); [AudioEffectsProcessorTest.kt](../core/src/test/java/app/iptvplayer/core/player/AudioEffectsProcessorTest.kt) ; [DisplayPolicyTest.kt](../core/src/test/java/app/iptvplayer/core/player/DisplayPolicyTest.kt) | Не реализованы отдельный режим «Многоканальный», переключатель Dolby/DTS passthrough и полный fallback при тишине/повторных underrun; Stereo выбирает существующую дорожку до 2 каналов и не гарантирует downmix. Сначала отдельная разработка PLR-014 по назначению арбитра, затем аппаратная приёмка F32 | Разработка PLR-014 — назначение арбитра в [HUMAN.md](../.task-conveyor/task/HUMAN.md); затем [FERVOTV-32](https://github.com/Divarion-D/FervoTV/issues/32) manual |
 | PLR-015 ✅ | [Громкость и обработка звука](spec/15-player.md): PCM gain/limiter/night normalization | [AudioEffectsProcessor.kt](../core/src/main/java/app/iptvplayer/core/player/AudioEffectsProcessor.kt); [AudioEffectsProcessorTest.kt](../core/src/test/java/app/iptvplayer/core/player/AudioEffectsProcessorTest.kt) | Нет открытого остатка PCM; encoded passthrough не принимается | — (согласованный объём закрыт) |
 | PLR-016 🟡 | [Синхронизация звука](spec/15-player.md): PCM AudioProcessor delay и per-item memory | [AudioDelayProcessor.kt](../core/src/main/java/app/iptvplayer/core/player/AudioDelayProcessor.kt); [AudioDelayProcessorTest.kt](../core/src/test/java/app/iptvplayer/core/player/AudioDelayProcessorTest.kt) | Реальные output routes, Bluetooth/HDMI, passthrough | PLR-016 — только указанный остаток |
 | PLR-017 ⬜ | [Смена движка для элемента](spec/15-player.md): Есть интерфейс, реализации второго engine нет | [Playback.kt](../core/src/main/java/app/iptvplayer/core/player/Playback.kt); [PlayerSessionTest.kt](../core/src/test/java/app/iptvplayer/core/player/PlayerSessionTest.kt) | Решение о backend/ABI/лицензиях/DRM и реализация; тест интерфейса не второй engine | PLR-017 — только указанный остаток |
@@ -514,3 +517,22 @@ Gradle/ADB и проверки приложения не запускаются.
 собственные тестовые/серверные процессы не создавались, уборка нагрузки не требуется.
 Открытые поручения добавлены в HUMAN.md без удаления унаследованной истории; 1 новый урок записан
 в LESSONS-NEW.md. Передача в In Review означает документальную сверку, не закрытие P1–P3.
+
+## Доработка архитектурного ревью FERVOTV-34
+
+Обычное ревью: замечаний нет. A2 архитектурного ревью исправлено: PLR-014 сохраняет 🟡,
+но отделяет реализованный Auto/Stereo и узкий AudioTrack-error retry от отсутствующих режимов
+2.0/5.1/7.1, пользовательского passthrough и полного fallback при тишине/underrun.
+DefaultAudioSink не доказывает наличие этих пользовательских контрактов. Сначала требуется отдельная
+разработка по назначению арбитра в HUMAN.md, затем manual F32. Синхронизированы карточка,
+матрица, roadmap, PLAN и актуальные дополнения обоих P3-отчётов; старые прогоны не переписаны.
+Код/callers Settings.playerStereo → SettingsScreen → PlaybackConfig.stereo → ExoEngine,
+requiresPcm/shouldRetryStereo и прежний W3-отчёт сверены статически. Прежние host PASS/skip/exit/cleanup
+не изменены, новых runtime-результатов нет. Приложение/Gradle/ADB не запускались по TASK.
+
+Обязательная статическая сверка доработки: 128 уникальных ID, соответствие статусов roadmap/карточкам,
+сохранность всех частичных функций, локальные ссылки/якоря и закреплённые Git-артефакты — PASS.
+Коды выхода/числа выполненных и skip/cleanup проверены по сохранённому F20/F22 evidence;
+отсутствующие raw-логи остаются «не проверено». Валидатор `/tmp/f34-rework-check.py` — exit0;
+`git diff --check` — exit0. Исходные изменения HUMAN.md и удаление LESSONS-NEW.md конвейером сохранены
+отдельно от этой доработки; нового урока для добавления нет.
