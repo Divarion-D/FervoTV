@@ -286,6 +286,9 @@ class LiveNavigationTest {
             compose.activity.dispatchKeyEvent(AndroidKeyEvent(down, down + 500, AndroidKeyEvent.ACTION_DOWN, AndroidKeyEvent.KEYCODE_DPAD_CENTER, 1, 0, -1, 0, AndroidKeyEvent.FLAG_LONG_PRESS))
             compose.activity.dispatchKeyEvent(AndroidKeyEvent(down, down + 501, AndroidKeyEvent.ACTION_UP, AndroidKeyEvent.KEYCODE_DPAD_CENTER, 0))
         }
+        compose.waitUntil(5_000) {
+            compose.onAllNodes(hasText(compose.activity.getString(R.string.favorite_remove)) and isFocused()).fetchSemanticsNodes().isNotEmpty()
+        }
         compose.onNodeWithText(compose.activity.getString(R.string.favorite_remove)).assertIsFocused()
         compose.onRoot().performKeyInput { pressKey(Key.DirectionCenter) }
         compose.waitUntil(10_000) { runBlocking { repo.channel(source, "https://example.invalid/1")?.favorite == false } }
@@ -561,6 +564,7 @@ class LiveNavigationTest {
         compose.waitUntil(5_000) { compose.onAllNodes(hasText("Channel 1") and isFocused()).fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText(compose.activity.getString(R.string.hint_schedule)).assertIsDisplayed()
         compose.onRoot().performKeyInput { pressKey(Key.DirectionRight) }
+        compose.waitForIdle()
         val current = SemanticsMatcher.keyIsDefined(SemanticsActions.RequestFocus) and
             SemanticsMatcher.keyNotDefined(SemanticsActions.OnLongClick) and hasText("Current programme")
         compose.waitUntil(5_000) { compose.onAllNodes(current and isFocused()).fetchSemanticsNodes().isNotEmpty() }
@@ -591,6 +595,7 @@ class LiveNavigationTest {
         compose.waitUntil(5_000) { compose.onAllNodesWithText("Future programme", substring = true).fetchSemanticsNodes().isNotEmpty() }
         compose.waitUntil(5_000) { compose.onAllNodes(hasText("Channel 1") and isFocused()).fetchSemanticsNodes().isNotEmpty() }
         compose.onRoot().performKeyInput { pressKey(Key.DirectionRight) }
+        compose.waitForIdle()
         val programmeRow = SemanticsMatcher.keyIsDefined(SemanticsActions.RequestFocus) and
             SemanticsMatcher.keyNotDefined(SemanticsActions.OnLongClick)
         val current = programmeRow and hasText("Current programme") and isFocused()

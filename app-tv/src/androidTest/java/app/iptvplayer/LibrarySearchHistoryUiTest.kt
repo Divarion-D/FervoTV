@@ -275,7 +275,9 @@ class LibrarySearchHistoryUiTest {
         compose.waitUntil(10_000) { compose.onAllNodes(movies).fetchSemanticsNodes().isNotEmpty() }
         compose.onNode(movies).performTouchInput { click() }
         compose.onNode(movies).assertIsSelected()
-        compose.onNodeWithText("Test multi audio subtitles", substring = true).assertIsDisplayed()
+        compose.waitUntil(10_000) {
+            runCatching { compose.onNodeWithText("Test multi audio subtitles", substring = true).assertIsDisplayed() }.isSuccess
+        }
 
         compose.onNode(series).performTouchInput { click() }
         compose.onNode(series).assertIsSelected()
