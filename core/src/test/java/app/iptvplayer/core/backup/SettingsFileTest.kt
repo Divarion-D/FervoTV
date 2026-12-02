@@ -17,8 +17,6 @@ import app.iptvplayer.core.model.VodKind
 import app.iptvplayer.core.loadPage
 import app.iptvplayer.core.model.Channel
 import app.iptvplayer.core.model.ChannelSort
-import app.iptvplayer.core.model.CornerPosition
-import app.iptvplayer.core.model.CornerSize
 import app.iptvplayer.core.model.PlaylistRefresh
 import app.iptvplayer.core.model.ResumeMode
 import app.iptvplayer.core.model.StartScreen
@@ -152,43 +150,20 @@ class SettingsFileTest {
 
     private fun state(repo: Repository) = runBlocking { repo.backup() }.let { it.copy(guides = it.guides?.map { g -> g.copy(id = 0) }) }
 
-    @Test fun cornerPlayerRoundTrip() {
+    @Test fun obsoleteCornerSettingsAreIgnoredOnRestore() {
         val repo = Repository(ctx, newDb())
-        for (size in CornerSize.entries) for (position in CornerPosition.entries) {
-            val selected = repo.settings.copy(playerCornerSize = size, playerCornerPosition = position)
-            repo.settings = selected
-            val bytes = save(repo, withPassword = false)
-            val fresh = cleanInstall()
-            restore(fresh, bytes)
-            assertEquals(selected, Repository(ctx, dbs.last()).settings)
-        }
-    }
-
-    @Test fun cornerPlayerLegacyDefaults() {
-        val bytes = save(Repository(ctx, newDb()), withPassword = false)
-        val legacy = readBackup(rezip(bytes) { name, text ->
-            if (name == "settings.json") JSONObject(text).apply {
-                remove("playerCornerSize")
-                remove("playerCornerPosition")
-            }.toString() else text
-        }.inputStream()).settings!!
-        assertEquals(CornerSize.MEDIUM, legacy.playerCornerSize)
-        assertEquals(CornerPosition.BOTTOM_END, legacy.playerCornerPosition)
-    }
-
-    @Test fun cornerPlayerUnknownValuesUseDefaults() {
-        val repo = Repository(ctx, newDb())
-        repo.settings = repo.settings.copy(playerCornerSize = CornerSize.LARGE, playerCornerPosition = CornerPosition.TOP_START)
-        val bytes = save(repo, withPassword = false)
-        val unknown = rezip(bytes) { name, text ->
+        val expected = repo.settings.copy(playerVolume = 75)
+        repo.settings = expected
+        val bytes = rezip(save(repo, withPassword = false)) { name, text ->
             if (name == "settings.json") JSONObject(text)
-                .put("playerCornerSize", "FUTURE_SIZE")
-                .put("playerCornerPosition", "FUTURE_POSITION").toString() else text
+                .put("playerCornerSize", "LARGE")
+                .put("playerCornerPosition", "TOP_START").toString() else text
         }
         val fresh = cleanInstall()
-        restore(fresh, unknown)
-        assertEquals(CornerSize.MEDIUM, Repository(ctx, dbs.last()).settings.playerCornerSize)
-        assertEquals(CornerPosition.BOTTOM_END, Repository(ctx, dbs.last()).settings.playerCornerPosition)
+        restore(fresh, bytes)
+        assertEquals(expected, Repository(ctx, dbs.last()).settings)
+        val rewritten = readBackup(save(fresh, withPassword = false).inputStream())
+        assertEquals(expected, rewritten.settings)
     }
 
     @Test fun displayAndAudioOutputRoundTrip() {

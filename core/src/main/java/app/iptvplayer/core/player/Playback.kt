@@ -225,8 +225,7 @@ interface PlaybackEngine {
 }
 
 /**
- * One playback session for the whole app: it lives above the screens, so a screen (the preview window, full screen;
- * the corner player later) only attaches its video view, and moving between them doesn't restart the stream.
+ * One playback session for the whole app: it lives above the screens, so a screen (the preview window, full screen or system PiP) only attaches its video view, and moving between them doesn't restart the stream.
  * The engine is created on first use: an app that never plays doesn't pay for it.
  */
 class PlayerSession(private val memory: PlayerMemory? = null, newEngine: () -> PlaybackEngine) {

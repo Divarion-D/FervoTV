@@ -361,7 +361,7 @@ fun LiveScreen(
             delay(1_000)
         }
     }
-    // The activity owns the shared session; leaving this section moves its surface to the corner player.
+    // The activity owns the shared session and stops it when changing sections.
 
     fun showPreview(item: ChannelItem) {
         preview = item

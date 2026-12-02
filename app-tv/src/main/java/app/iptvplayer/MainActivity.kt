@@ -83,8 +83,7 @@ import app.iptvplayer.core.db.LibraryState
 import app.iptvplayer.core.model.VodKind
 import kotlinx.coroutines.flow.flowOf
 import app.iptvplayer.ui.PhoneNav
-import app.iptvplayer.ui.NowPlaying
-import app.iptvplayer.core.player.PlaybackContent
+import app.iptvplayer.ui.PlaybackOverlay
 import app.iptvplayer.ui.Section
 import app.iptvplayer.ui.isWideLayout
 import androidx.compose.foundation.layout.Box
@@ -374,7 +373,7 @@ private fun App(repo: Repository, onLanguage: (String) -> Unit, onPlayer: (Playe
     val player = remember { PlayerSession(repo.playerMemory, ::newPlayerEngine) }
     val playingItem by player.currentItem.collectAsState()
     LaunchedEffect(settings.playerSoftwareAudio, settings.playerStereo, settings.playerDisplayMode, settings.playerDisplayPauseMs, settings.playerMatchFrameRate) { player.reconfigure(::newPlayerEngine) }
-    LaunchedEffect(source) { player.close() }
+    LaunchedEffect(source, section) { player.close() }
     DisposableEffect(player) {
         onPlayer(player)
         onDispose {
@@ -788,13 +787,11 @@ private fun App(repo: Repository, onLanguage: (String) -> Unit, onPlayer: (Playe
     }
     }
 
-    val playingElsewhere = when (playingItem?.content) {
-        PlaybackContent.LIVE -> section != Section.Live
-        PlaybackContent.MOVIE -> section != Section.Movies
-        PlaybackContent.SERIES -> section != Section.Series
-        null -> false
-    }
-    NowPlaying(player, pictureInPicture || playingElsewhere || settingsOpen || liveManagement, settings, pictureInPicture)
+    PlaybackOverlay(
+        player,
+        sourceHidden = settingsOpen || liveManagement || changelogOpen || editing || askPassword || src == null || section == Section.More,
+        pictureInPicture = pictureInPicture,
+    )
 
     if (changelogOffer && availableUpdate == null) {
         val shape = RoundedCornerShape(50)

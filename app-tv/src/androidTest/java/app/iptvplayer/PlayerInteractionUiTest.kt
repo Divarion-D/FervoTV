@@ -26,7 +26,7 @@ import app.iptvplayer.core.model.Programme
 import app.iptvplayer.core.model.Source
 import app.iptvplayer.core.player.*
 import app.iptvplayer.ui.AppTheme
-import app.iptvplayer.ui.NowPlaying
+import app.iptvplayer.ui.PlaybackOverlay
 import app.iptvplayer.ui.PlayerTools
 import org.junit.After
 import org.junit.Before
@@ -48,7 +48,7 @@ abstract class PlayerDeviceScenario {
     protected lateinit var engine: ExoEngine
     protected lateinit var subtitles: View
     protected val root = "http://127.0.0.1:8765"
-    protected var corner by mutableStateOf(false)
+    protected var surfaceHidden by mutableStateOf(false)
     protected var pipLayout by mutableStateOf(false)
 
     @Before fun createPlayer() {
@@ -62,14 +62,14 @@ abstract class PlayerDeviceScenario {
         compose.setContent {
             AppTheme {
                 Box(Modifier.fillMaxSize()) {
-                    if (corner) NowPlaying(player, true, pictureInPicture = pipLayout)
-                    else {
+                    if (!surfaceHidden) {
                         AndroidView(factory = { SurfaceView(it).also(player::setVideoView) },
                             modifier = Modifier.fillMaxSize(), onRelease = player::releaseVideoView)
                         AndroidView(factory = { subtitles.also(player::setSubtitleView) }, modifier = Modifier.fillMaxSize(),
                             onRelease = player::releaseSubtitleView)
                         PlayerTools(player)
                     }
+                    PlaybackOverlay(player, sourceHidden = surfaceHidden, pictureInPicture = pipLayout)
                 }
             }
         }
@@ -268,20 +268,18 @@ class PlayerInteractionUiTest : PlayerDeviceScenario() {
         }
     }
 
-    @Test fun radioCornerAndProgrammeTimerKeepRealSession() {
+    @Test fun radioAndProgrammeTimerKeepRealSession() {
         open("/multi.mp4")
-        compose.runOnUiThread { corner = true }
-        compose.onNodeWithTag("cornerPlayer").assertIsDisplayed()
+        compose.runOnUiThread { surfaceHidden = true; pipLayout = true }
         advancing()
-        compose.runOnUiThread { pipLayout = true }
         compose.onNodeWithTag("cornerPlayer").assertDoesNotExist()
-        advancing()
         compose.runOnUiThread {
+            surfaceHidden = false
             pipLayout = false
             player.open(PlayItem("$root/multi.mp4", live = false, radio = true, title = "Radio"))
         }
         advancing()
-        compose.onNodeWithTag("corner-video-surface").assertDoesNotExist()
+        compose.onNodeWithTag("pip-video-surface").assertDoesNotExist()
         compose.runOnUiThread {
             assertFalse(player.state.value.videoEnabled)
             player.background()

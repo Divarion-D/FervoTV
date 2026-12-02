@@ -20,7 +20,7 @@ import app.iptvplayer.core.model.Source
 import app.iptvplayer.core.player.*
 import app.iptvplayer.core.source.cacheKey
 import app.iptvplayer.ui.AppTheme
-import app.iptvplayer.ui.NowPlaying
+import app.iptvplayer.ui.PlaybackOverlay
 import app.iptvplayer.ui.VideoWindow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
@@ -40,12 +40,12 @@ class RadioPlaybackUiTest {
     private val engine = TestEngine()
     private var created = 0
     private val player = PlayerSession { created++; engine }
-    private var corner by mutableStateOf(false)
+    private var hidden by mutableStateOf(false)
     private var selected by mutableStateOf<ChannelItem?>(null)
 
     @After fun cleanup() { compose.runOnIdle { player.release() } }
 
-    @Test fun importedRadioHidesSourceAndCornerVideoWithOneSessionAndStop() {
+    @Test fun importedRadioHidesVideoAndStopsWhenItsScreenIsHidden() {
         val ctx = compose.activity
         val source = Source.M3u("content://radio/ui.m3u")
         val text = "#EXTM3U\n#EXTINF:-1 radio=\"true\",Station\nhttps://fixture/one\n#EXTINF:-1,Radio video\nhttps://fixture/radio.mp3\n"
@@ -64,8 +64,8 @@ class RadioPlaybackUiTest {
         compose.runOnIdle { selected = video; player.open(video.channel.playItem()) }
         compose.setContent {
             AppTheme { Box(Modifier.fillMaxSize()) {
-                if (corner) NowPlaying(player, true)
-                else VideoWindow(selected, true, player, false, null, Modifier) {}
+                if (!hidden) VideoWindow(selected, true, player, false, null, Modifier) {}
+                PlaybackOverlay(player, sourceHidden = hidden)
             } }
         }
         compose.onNodeWithTag("live-video-surface").assertExists()
@@ -80,27 +80,14 @@ class RadioPlaybackUiTest {
             assertFalse(player.state.value.videoEnabled)
         }
         compose.onNodeWithTag("live-video-surface").assertDoesNotExist()
-        compose.runOnIdle { corner = true }
-        compose.onNodeWithText("Station · Audio only").assertIsDisplayed()
-        compose.onNodeWithTag("corner-video-surface").assertDoesNotExist()
-        compose.onNodeWithText("Full screen").performClick()
-        compose.onNodeWithTag("corner-video-surface").assertDoesNotExist()
-        assertEquals(2, engine.plays)
-        compose.onNodeWithText("Close").performClick()
-        compose.runOnIdle { player.open(video.channel.playItem()) }
-        compose.onNodeWithTag("corner-video-surface").assertExists()
-        assertTrue(player.state.value.videoEnabled)
-        compose.runOnIdle {
-            player.open(radio.channel.playItem())
-            player.setVideoEnabled(true)
-            assertFalse(player.state.value.videoEnabled)
-        }
-        compose.onNodeWithText("Stop").performClick()
+        compose.runOnIdle { hidden = true }
+        compose.waitForIdle()
+        compose.onNodeWithTag("cornerPlayer").assertDoesNotExist()
+        compose.onNodeWithText("Station · Audio only").assertDoesNotExist()
         assertNull(player.current)
         assertEquals(1, created)
         assertEquals(1, engine.stops)
         assertNull(engine.surface)
-        compose.onNodeWithText("Station · Audio only").assertDoesNotExist()
     }
 
     private class TestEngine : PlaybackEngine {

@@ -43,7 +43,7 @@ class RemoteAcceptanceUiTest {
             val method = InstrumentationRegistry.getArguments().getString("class").orEmpty().substringAfter('#')
             repo.settings = repo.settings.copy(homeVisible = InstrumentationRegistry.getArguments()
                 .getString("class").orEmpty().endsWith("#homeAndSeriesReturnToTheirFocusedContent"),
-                preview = method in setOf("radioCornerAndReturnUseRemote", "videoCornerExpandsAndReturnsWithoutRestart"))
+                preview = method in setOf("radioStopsWhenLeavingLive", "videoStopsWhenLeavingLive"))
             val source = checkNotNull(repo.source)
             val store = PlaylistStore(db)
             val channels = store.allChannels(source.cacheKey()).toList()
@@ -146,13 +146,6 @@ class RemoteAcceptanceUiTest {
         activate(description(R.string.section_more), KeyEvent.KEYCODE_DPAD_RIGHT)
         compose.onNodeWithText(context.getString(R.string.player_controls)).assertIsDisplayed()
     }
-    private fun expandCorner() {
-        val movies = hasText(context.getString(R.string.label_count, context.getString(R.string.section_movies), 0)) and hasClickAction()
-        walk(movies, KeyEvent.KEYCODE_DPAD_RIGHT)
-        checkpoint("corner-entry-column")
-        activate(text(R.string.full_screen), KeyEvent.KEYCODE_DPAD_DOWN)
-    }
-
     @Test fun settingsScrollAndMoreReturnFocus() {
         initialRail()
         railSection(R.string.section_more)
@@ -261,7 +254,7 @@ class RemoteAcceptanceUiTest {
         } finally { instrumentation.removeMonitor(monitor); file.delete() }
     }
 
-    @Test fun radioCornerAndReturnUseRemote() {
+    @Test fun radioStopsWhenLeavingLive() {
         awaitFocus(hasText("Test MP4") and hasClickAction())
         activate(hasText("Test Radio") and hasClickAction())
         playing()
@@ -271,43 +264,23 @@ class RemoteAcceptanceUiTest {
         key(KeyEvent.KEYCODE_BACK)
         key(KeyEvent.KEYCODE_BACK)
         railSection(R.string.section_more)
-        compose.onNodeWithText("Test Radio · ${context.getString(R.string.corner_audio_only)}").assertIsDisplayed()
-        checkpoint("radio-more")
-        // Natural spatial navigation from More into the shared audio bar.
-        expandCorner()
-        checkpoint("radio-expanded")
-        key(KeyEvent.KEYCODE_BACK)
-        awaitFocus(text(R.string.full_screen))
-        activate(text(R.string.stop), KeyEvent.KEYCODE_DPAD_RIGHT)
+        compose.onNodeWithTag("cornerPlayer").assertDoesNotExist()
         compose.waitUntil(5_000) { var stopped = false; compose.runOnUiThread { stopped = session().current == null }; stopped }
+        checkpoint("radio-stopped-in-more")
     }
 
-    @Test fun videoCornerExpandsAndReturnsWithoutRestart() {
+    @Test fun videoStopsWhenLeavingLive() {
         awaitFocus(hasText("Test MP4") and hasClickAction())
         key(KeyEvent.KEYCODE_DPAD_CENTER)
         playing()
-        val player = session()
         key(KeyEvent.KEYCODE_BACK)
         awaitFocus(hasText("Test MP4") and hasClickAction())
         key(KeyEvent.KEYCODE_BACK)
         key(KeyEvent.KEYCODE_BACK)
         railSection(R.string.section_more)
-        compose.onNodeWithTag("cornerPlayer").assertIsDisplayed()
-        checkpoint("video-corner")
-        var before = 0L
-        compose.runOnUiThread { before = player.position }
-        walk(text(R.string.section_settings), KeyEvent.KEYCODE_DPAD_DOWN)
-        checkpoint("video-corner-entry-row")
-        activate(text(R.string.full_screen), KeyEvent.KEYCODE_DPAD_RIGHT)
-        playing()
-        assertSame(player, session())
-        compose.runOnUiThread { assertTrue(player.position >= before) }
-        checkpoint("video-expanded")
-        key(KeyEvent.KEYCODE_BACK)
-        compose.onNodeWithTag("cornerPlayer").assertIsDisplayed()
-        awaitFocus(text(R.string.full_screen))
-        activate(text(R.string.stop), KeyEvent.KEYCODE_DPAD_RIGHT)
-        compose.runOnUiThread { assertNull(player.current) }
+        compose.onNodeWithTag("cornerPlayer").assertDoesNotExist()
+        compose.waitUntil(5_000) { var stopped = false; compose.runOnUiThread { stopped = session().current == null }; stopped }
+        checkpoint("video-stopped-in-more")
     }
 
     @Test fun programmeTimerArmsFromEpgThroughRemoteMenu() {

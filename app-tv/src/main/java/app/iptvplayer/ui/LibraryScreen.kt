@@ -233,7 +233,7 @@ fun LibraryScreen(
         }
     }
     // Leaving the section (another section, Настройки) stops what it played.
-    // The activity owns the shared session; leaving this section moves its surface to the corner player.
+    // The activity owns the shared session and stops it when changing sections.
 
     // --- Moving the focus from code ---
     suspend fun focusCell(index: Int) {
