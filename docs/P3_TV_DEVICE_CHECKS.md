@@ -1,5 +1,23 @@
 # P3: проверка на физическом ТВ
 
+## Актуальный итог FERVOTV-34 — 02.12.2026
+
+**P3 частично**, база `2a97740`; новых device-прогонов здесь нет.
+[Сводка 128 ID, отчёты/артефакты и открытые gates](P0_P3_BACKLOG.md#итог-fervotv-34--02122026).
+Исторические таблицы ниже относятся к своим датам и APK; их FAIL и ограничения сохранены.
+
+- Source UA/Referer, SET-009 reset и избранное уже реализованы; SET-006 — отдельный поиск настроек P6.
+- F23/F25: decoder capability/UHD guard, Auto/Stereo и supportedModes/bounded pause есть; tunneling выключен (F37), второй backend PLR-017/018 отсутствует.
+- F24/F29: MIME/runtime SRT/WebVTT cue и offset проверялись на телефоне; системный SAF/read grant/reopen остаётся FAIL (F40). F26 export проверен host, реальный DocumentsProvider export не принят.
+- F28: таймер конца EPG/сдвиг реализован; F22 remote synthetic EPG→menu→90s остановка PASS. Реальный provider EPG/standby не принят.
+- F38/F39: corner size/position backup и radio→Room9→PlayItem реализованы; F22 phone forced-TV corner/radio PASS по выбранным маршрутам. OS PiP return FAIL (F41) не закрыт host surface-регрессией.
+- F22 A1: последние8 host PASS/1 TV focus FAIL; F22 remote: последние13 phone forced-TV PASS/1 OS PiP FAIL. Разные heads/методы, не единый clean gate. Физический TV здесь заново не проверялся.
+- F32 manual: audible DTS/TrueHD/AC3, HDMI/ARC/passthrough, Bluetooth/delay, HDR/display modes, OEM PiP и аппаратный пульт; human visual/непринятые corner геометрии открыты.
+
+Ни новый TV emulator PASS, ни полный CI/release gate не заявляются. Отсутствие телевизора не отменяет
+подтверждённое управление на телефоне; телефон не подтверждает аппаратные свойства TV.
+
+
 Дата: 03.11.2026. Проверяемая ревизия: `7e3bebf68aa4a623f3e0e99afd872333e3f8da48`.
 Установлен debug APK с SHA-256
 `b9e4e1c1ff92f7b6e3df809f1520ceecea9b19d4ba7d8f6ec4d20b986c809341`.

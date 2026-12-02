@@ -144,7 +144,7 @@
   - «Авто» пытается многоканальный вывод и при сбое вывода (тишина, ошибки, повторяющиеся опустошения буфера) переходит на стерео до конца сеанса, без перезапуска позиции;
   - переключатель «Передавать Dolby/DTS на ресивер»; при включённых ночном режиме или выравнивании звук декодируется в приложении.
 - **Фаза:** P3
-- **Статус:** ⬜ внешний блокер (Auto/Stereo подключены к PlaybackConfig/engine, Stereo предпочитает дорожку до 2 каналов без обещания downmix; надёжная проверка passthrough/fallback требует HDMI/ARC-ресивера и AC3/E-AC3/DTS fixtures, manual FERVOTV-32; PCM DSP нельзя применять к закодированному bitstream)
+- **Статус:** 🟡 частично: Auto/Stereo в settings/engine, stereo-track policy и безопасные PCM-ограничения. Остаток: HDMI/ARC passthrough/surround/downmix и audible fallback не проверены; manual F32. [FERVOTV-32](https://github.com/Divarion-D/FervoTV/issues/32); [итог/evidence FERVOTV-34](../P0_P3_BACKLOG.md#итог-fervotv-34--02122026).
 
 - **Назначенная host-проверка FERVOTV-25:** UI display/audio controls/defaults — 1 PASS/0 skip на merged W3 HEAD3901370; точный API25 engine-case ранее — 1 PASS/0 skip. Это host-проверки settings/engine, не реального surround/passthrough; [evidence W3](../../.task-conveyor/task/F22-W3-CHECK.md). Аппаратный статус не повышен.
 
@@ -220,7 +220,7 @@
   - «Максимальное качество» ограничивает выбор варианта в адаптивном потоке; кнопка «Качество» выбирает вариант для текущего просмотра;
   - туннельный режим показывается только там, где декодер его поддерживает, и выключается после первого сбоя.
 - **Фаза:** P3
-- **Статус:** 🟡 частично (аппаратное декодирование остаётся стандартом Media3, глобальный предел высоты и выбор video track на текущий просмотр реализованы; автоматический software fallback, запрет UHD software и tunneling UI требуют decoder-capability реализации и hardware gate)
+- **Статус:** 🟡 частично: Decoder capability/software-audio retry, UHD software guard и quality; tunneling off. Остаток: безопасный tunneling pipeline F37 и hardware manual F32 открыты. [FERVOTV-37](https://github.com/Divarion-D/FervoTV/issues/37); [итог/evidence FERVOTV-34](../P0_P3_BACKLOG.md#итог-fervotv-34--02122026).
 - **Остаток FERVOTV-25:** tunneling явно выключен, полного PASS нет. Безопасный capability/conflict/text/fallback pipeline назначен в [FERVOTV-37](https://github.com/Divarion-D/FervoTV/issues/37) после FERVOTV-22; аппаратная проверка остаётся FERVOTV-32 manual.
 
 ### PLR-023 Частота кадров и разрешение экрана
@@ -269,7 +269,7 @@
 - **Фаза:** P3
 - **Статус:** 🟡 частично (общий `PlayerSession` без перезапуска переносится в corner/«Сейчас играет», доступны возврат и Stop; системный PiP подключён с API 26. Размер/угол сохраняются в preferences и резервной копии: FERVOTV-38 объединена, host-тесты SettingsFileTest проверяют round-trip, defaults старого архива и неизвестных значений. Системный возврат из OS PiP остаётся FAIL/BLOCKED по F29-CHECK.md и назначен FERVOTV-41 after-FERVOTV-22; host-проверка видеоповерхности не заменяет OS PiP/OEM-приёмку)
 - **Ограниченная доработка после финального ревью:** восстановление предыдущей живой video surface в PlayerSession подтверждено одним назначенным host-прогоном CornerPlayerUiTest: **5 PASS / 0 failure/error/skip**, включая постоянную регрессию через реальные VideoWindow/NowPlaying и исходный TextureView, без нового play/stop и без возврата уничтоженного View. Транзитивная компиляция core/app/test Kotlin PASS, run-m4vm9scl exit0/324.617s, cleanup чистый. Это узкая host-приёмка lifecycle поверхности, не OS PiP/OEM PASS и не приёмка P3; main интегрирован обычным merge-коммитом; 13 служебных файлов сохранены локально и сняты с Git-учёта по решению арбитра. [Отчёт и evidence](../../.task-conveyor/task/F22-REWORK-CHECK.md).
-- **Дополнительный device-прогон:** TECNO CH6i/Android13:16 реальных методов,11 PASS/5 FAIL/skip0; phone4/7, phone-forced-TV7/7, системные SAF/PiP0/2. В phone radio/corner и controls потеряна Compose hierarchy, MP4 height остался0; причины не установлены. OS PiP вход/рост позиции подтверждены, возврат за10s — FAIL; повторов после таймаута нет. FERVOTV-40/41 и все hardware/manual gates остаются открытыми. [Evidence устройства](../../.task-conveyor/task/F22-DEVICE-CHECK.md).
+- **Дополнительный device-прогон:** TECNO CH6i/Android13:16 реальных методов,11 PASS/5 FAIL/skip0; phone4/7, phone-forced-TV7/7, системные SAF/PiP0/2. В phone radio/corner и controls потеряна Compose hierarchy, MP4 height остался0; причины не установлены. OS PiP вход/рост позиции подтверждены, возврат за10s — FAIL; повторов после таймаута нет. FERVOTV-40/41 и все hardware/manual gates остаются открытыми. Исходный F22-DEVICE-CHECK.md в базе F34 отсутствует: независимая сверка его raw-логов не проверена; сводка сохранена в [F22-REWORK-CHECK](../../.task-conveyor/task/F22-REWORK-CHECK.md).
 
 - **Доработка финального ревью FERVOTV-22:** при выходе из PiP общая сессия восстанавливает предыдущий живой SubtitleView вместе с видеоповерхностью; уже освобождённый экран не восстанавливается. Регрессии PlayerSessionTest и реальный Compose-переход VideoWindow/NowPlaying в CornerPlayerUiTest проверяют повторный вход/выход, сохранение сессии и удаление исходного экрана. Результат ограниченной host-проверки — в [отчёте](../../.task-conveyor/task/F22-REWORK-CHECK.md); системный возврат из OS PiP/FERVOTV-41 остаётся FAIL/BLOCKED, P3 частично.
 
@@ -317,5 +317,5 @@
   - фильм открывается во внешнем плеере с сохранённой позиции, если плеер это поддерживает;
   - пункт «Во внешнем плеере» есть в меню элемента и загрузки.
 - **Фаза:** P3
-- **Статус:** 🟡 частично (`ACTION_VIEW`, системный выбор/«Всегда», отдельные настройки для эфира/фильмов/сериалов и best-effort `position` реализованы; универсального стандарта позиции нет, пункты меню элемента/загрузки ещё отсутствуют)
+- **Статус:** 🟡 частично: ACTION_VIEW, per-kind external, best-effort position; пункт live menu. Остаток: Реальный external player/позиция и полная матрица menu/download не приняты. [FERVOTV-28](https://github.com/Divarion-D/FervoTV/issues/28); [итог/evidence FERVOTV-34](../P0_P3_BACKLOG.md#итог-fervotv-34--02122026).
 - **Проверка ТВ 03.11.2026:** ✅ Для синтетического URL открылся системный выбор приложений, Back вернул в Fervo TV. «Всегда» не выбиралось; передача позиции и воспроизведение во внешнем приложении не приняты.
