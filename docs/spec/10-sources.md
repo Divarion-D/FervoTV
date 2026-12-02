@@ -108,7 +108,7 @@
   - в форме источника есть необязательные поля User-Agent и Referer, они применяются ко всем потокам источника;
   - значение элемента важнее значения источника, значение источника важнее значения по умолчанию.
 - **Фаза:** P3
-- **Статус:** 🟡 реализация полей источника и приоритета есть в main: SetupScreen, Source.M3u/Xtream, Repository.withSourceHeaders (значение элемента → источника → Defaults.USER_AGENT), ExoEngine. ExoHeadersTest проверяет HTTP и отсутствие утечки между элементами; нового прогона нет. Повтор обязательного HTTP/hardware-сценария 403 на устройстве остаётся открытым; см. [сверку](../P0_P3_BACKLOG.md).
+- **Статус:** 🟡 частично: SetupScreen/Source/Repository: item → source → default UA/Referer; ExoHeadersTest. Остаток: полный source-import→403 endpoint device не подтверждён; hardware отдельно. [FERVOTV-23](https://github.com/Divarion-D/FervoTV/issues/23); [итог/evidence FERVOTV-34](../P0_P3_BACKLOG.md#итог-fervotv-34--02122026).
 
 ### SRC-010 Фильмы и сериалы из M3U
 - **Суть:** записи M3U с пометкой фильма или сериала попадают в видеотеку, а не в эфир.

@@ -1,5 +1,17 @@
 # Fervo TV
 
+## Сверить итог P0–P3 {#p0-p3-reconciliation}
+
+- [x] Сопоставить 128 ID с результатами четырёх эпик и сохранить непроверенные критерии {#p0-p3-f34-audit}
+  by: codex
+  from: FERVOTV-34
+  tech: база2a97740, 02.12.2026; docs/P0_P3_BACKLOG.md и docs/spec/90-roadmap.md. P0 функциональный phone scope закрыт; P1/P2/P3 частично. F20 последние28 phone/forced-TV PASS; F22 remote13 PASS/1 PiP FAIL; A1 host8 PASS/1 TV focus FAIL. Это разные наборы/heads, не новый общий PASS.
+- [ ] Доработать PLR-014 перед аппаратной приёмкой F32 {#p0-p3-plr014-development}
+  tech: реализовать режим «Многоканальный», пользовательский Dolby/DTS passthrough и полный fallback по тишине/underrun. Auto/Stereo сейчас ограничивает выбор дорожки; downmix не гарантируется. Отдельную задачу разработки назначает арбитр по HUMAN.md; F32 manual следует после реализации.
+- [ ] Закрыть подтверждённые отказы и провести отсутствующую приёмку {#p0-p3-open-gates}
+  tech: F10 clock/Day/Now/management; F17/F21 кадры каталога FAIL и большие ступени не проверены; F40 SAF grant/reopen; F41 OS PiP; F22 A1 host TV focus; F37 tunneling; PLR-017/018 второй backend; F32 manual hardware/акустика, human visual. Полный CI/release gate и TV emulator не проверены. Новые runtime-проверки F34 не запускает.
+
+
 ## Import provider catalogs {#ingestion}
 
 - [x] Завершать импорт и отмену без зависшего состояния {#ingestion-background-state}
@@ -181,7 +193,7 @@ files: [core/src/main/java/app/iptvplayer/core/epg/**, core/src/main/java/app/ip
   from: roadmap
   tech: 2026-11-30: на рабочем дереве epic26c4571 с исправлениями все5 методов в phone и phone-forced-tv PASS (10/10); единая матрица cycle-22-final-matrix и финальная сверка cleanup/settings чистые. Это device-проверка; конвейерные гейты не запускались.
   tech: История FERVOTV-10@2a95853: device выполнены 5 методов × 2 режима; phone PASS4/FAIL1, forced-TV PASS0/FAIL5. Refresh phone: Updated 40 не виден после refresh (строка180); forced-TV: ожидание focus. Приёмка FAIL; .task/F10-DEVICE-CHECK.md.
-  tech: Исторический снимок владельца до передачи базы: 2026-11-29 USB ADB доступен (get-state=device); новый блокер — чистая обновлённая база F10 ещё не передана, база F15 2a95853, F10 HEAD af3452f после F12; [отчёт F15](.task-conveyor/task/REPORT.md). Исторически: FERVOTV-15 rework: A1 UI refresh через Settings вместо прямого repo.load; compileUiTestAndroidTestKotlin PASS exit0/201.144s, run-c8efgkv4; A1 снято повторным ревью; A2 phone/forced-TV BLOCKED (ADB devices повторно пуст); runner cleanup чистый; .task-conveyor/task/REPORT.md и HUMAN.md
+  tech: Исторический снимок владельца до передачи базы: 2026-11-29 USB ADB доступен (get-state=device); новый блокер — чистая обновлённая база F10 ещё не передана, база F15 2a95853, F10 HEAD af3452f после F12; [архив отчёта F15](https://github.com/Divarion-D/FervoTV/blob/198db439cf7fa65bff4d932e5d81848e42a1a92d/.task/REPORT.md). Исторически: FERVOTV-15 rework: A1 UI refresh через Settings вместо прямого repo.load; compileUiTestAndroidTestKotlin PASS exit0/201.144s, run-c8efgkv4; A1 снято повторным ревью; A2 phone/forced-TV BLOCKED (ADB devices повторно пуст); runner cleanup чистый; .task-conveyor/task/REPORT.md и HUMAN.md
 
 - [x] Route home, live TV, guide, VOD, search, favorites and history in one shell {#experience-route-sections}
   tech: `app-tv/src/main/java/app/iptvplayer/MainActivity.kt`; `ui/Sections.kt`; `ui/HomeScreen.kt`; `ui/LiveScreen.kt`; `ui/LibraryScreen.kt`; `ui/SearchScreen.kt`; `ui/MoreScreen.kt`
@@ -600,7 +612,7 @@ files: [PLAN.md, AGENTS.md, CLAUDE.md, README.md, docs/**, .task/HUMAN.md, .task
 - [x] Зафиксировать доступность телефона и готовность базы F10 для F15 {#knowledge-f15-adb-handoff}
   by: codex
   from: agent
-  tech: [отчёт F15](.task-conveyor/task/REPORT.md); get-state=device, exit0/0.019s; база F15 2a95853, F10 HEAD af3452f после F12, F10 staged без unmerged-файлов, передача базы не подтверждена; сборок/методов 0, ожидание интеграции
+  tech: [архив отчёта F15](https://github.com/Divarion-D/FervoTV/blob/198db439cf7fa65bff4d932e5d81848e42a1a92d/.task/REPORT.md); get-state=device, exit0/0.019s; база F15 2a95853, F10 HEAD af3452f после F12, F10 staged без unmerged-файлов, передача базы не подтверждена; сборок/методов 0, ожидание интеграции
 
 - [x] Влить оставшиеся изменения W3 и опубликовать эпику {#knowledge-f10-w3-current-merge}
   by: codex
