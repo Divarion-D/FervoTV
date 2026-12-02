@@ -196,6 +196,8 @@ internal suspend fun runEpgSchedule(repo: Repository, online: Flow<Boolean>, ref
 }
 
 class MainActivity : ComponentActivity() {
+    // Stable across Activity recreation, while a replacement repository resets the composition.
+    private var contentGeneration = 0
     private var currentPlayer: PlayerSession? = null
     private var pip by mutableStateOf(false)
 
@@ -255,8 +257,9 @@ class MainActivity : ComponentActivity() {
     }
 
     internal fun showApp(repo: Repository) {
+        val generation = ++contentGeneration
         setContent {
-            key(repo) {
+            key(generation) {
                 var language by remember { mutableStateOf(repo.settings.language) }
                 Localized(language) {
                     AppTheme {

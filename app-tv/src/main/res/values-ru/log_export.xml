@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="log_export_action">Сохранить журнал плеера</string>
+    <string name="log_export_saved">Журнал плеера сохранён</string>
+    <string name="log_export_failed">Не удалось сохранить журнал плеера</string>
+</resources>

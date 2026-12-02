@@ -1,0 +1,16 @@
+<resources>
+    <string name="epg_binding_title">Привязать телегид: %1$s</string>
+    <string name="epg_binding_logo">Взять и логотип телегида</string>
+    <string name="epg_binding_shift">Сдвиг канала (мин): %1$s</string>
+    <string name="epg_binding_auto">авто</string>
+    <string name="epg_binding_inherit">Сдвиг авто</string>
+    <string name="epg_binding_save_shift">Сохранить сдвиг</string>
+    <string name="epg_binding_reset">Вернуть привязку авто</string>
+    <string name="epg_binding_empty">Нет совпадений</string>
+    <string name="epg_binding_apply">Привязать</string>
+    <string name="epg_binding_close">Закрыть</string>
+    <string name="epg_binding_review">Проверить совпадения</string>
+    <string name="epg_binding_menu">Привязать телегид</string>
+    <string name="epg_binding_saved_refresh_failed">Привязка и сдвиг сохранены. Не удалось обновить телегид: %1$s</string>
+    <string name="epg_binding_refresh_failed">Сопоставление сохранено. Не удалось обновить телегид: %1$s</string>
+</resources>

@@ -1,11 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="manage_live">Управление каналами</string>
-    <string name="manage_range_hint">Выберите первую строку диапазона, затем удерживайте «Скрыть» или «Показать» на последней.</string>
-    <string name="manage_channel_count">Каналов: %1$d</string>
-    <string name="manage_channels">Каналы</string>
-    <string name="filter_visible">Видимые</string>
-    <string name="filter_hidden">Скрытые</string>
-    <string name="collection_order">Порядок подборок</string>
-    <string name="reorder_too_large">Перемещение доступно для списков до %1$d каналов. Порядок не изменён.</string>
+    <string name="manage_live">Manage channels</string>
+    <string name="manage_range_hint">Select the first row, then hold Hide or Show on the last row to apply to the range.</string>
+    <string name="manage_channel_count">Channels: %1$d</string>
+    <string name="manage_channels">Channels</string>
+    <string name="filter_visible">Visible</string>
+    <string name="filter_hidden">Hidden</string>
+    <string name="collection_order">Collection order</string>
+    <string name="reorder_too_large">Moving is available for lists of up to %1$d channels. The order is unchanged.</string>
 </resources>

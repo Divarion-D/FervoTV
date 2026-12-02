@@ -471,7 +471,7 @@ fun LiveScreen(
             }
             return@withContext
         }
-        if (tilesNow) gridState.scrollToItem(i) else listState.scrollToItem(i, -listCenterOffset)
+        if (tilesNow) gridState.requestScrollToItem(i) else listState.requestScrollToItem(i, -listCenterOffset)
         if (tv) {
             items[i]
             snapshotFlow { !stillWanted() || items.itemSnapshotList.getOrNull(i) != null }.first { it }
@@ -486,11 +486,11 @@ fun LiveScreen(
             if (!stillWanted()) return@withContext
             runCatching { listFocus.requestFocus() }
         }
-        if (!tilesNow) listState.scrollToItem(i, -listCenterOffset)
+        if (!tilesNow) listState.requestScrollToItem(i, -listCenterOffset)
     }
 
     LaunchedEffect(selected?.channel?.key, fullscreen, guideNow, tilesNow, listCenterOffset, area, refocus) {
-        if (!refocus && tv && !fullscreen && !guideNow && !tilesNow && selected != null && area == Area.List) focusRow(focusedRow[0]) { area == Area.List }
+        if (!refocus && tv && !fullscreen && !scheduleMode && !guideNow && !tilesNow && selected != null && area == Area.List) focusRow(focusedRow[0]) { area == Area.List }
     }
 
     // Replacing database rows can move focus to the rail before the refreshed page is composed.
@@ -534,7 +534,7 @@ fun LiveScreen(
         scope.launch(Dispatchers.Main.immediate) {
             area = Area.Categories
             catTarget = index.coerceIn(0, (currentGroups.size - 1).coerceAtLeast(0))
-            catState.scrollToItem(catTarget)
+            catState.requestScrollToItem(catTarget)
             repeat(2) {
                 withFrameNanos {}
                 if (generation != inputGeneration[0] || request != focusGeneration || fullscreen || sheet != null || dialog != null || bindingChannel != null || reorder != null || management) return@launch
@@ -549,9 +549,13 @@ fun LiveScreen(
         if (scheduleFor(selected?.channel?.key).isEmpty()) return
         focusedProgramme = null
         scheduleMode = true
+        focusGeneration++
         scope.launch {
-            withFrameNanos {}
-            runCatching { scheduleFocus.requestFocus() }
+            repeat(2) {
+                withFrameNanos {}
+                if (!scheduleMode) return@launch
+                runCatching { scheduleFocus.requestFocus() }
+            }
         }
     }
 

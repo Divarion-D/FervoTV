@@ -192,16 +192,16 @@ fun GuideGrid(
     // The focused row stays in sight.
     LaunchedEffect(rows) {
         snapshotFlow { rows.itemCount > 0 }.first { it }
-        if (listState.firstVisibleItemIndex != top[0]) listState.scrollToItem(top[0], top[1])
+        if (listState.firstVisibleItemIndex != top[0]) listState.requestScrollToItem(top[0], top[1])
         snapshotFlow { cursor.row }.collect { r ->
             val info = listState.layoutInfo
             val visible = info.visibleItemsInfo
-            if (visible.isEmpty()) return@collect listState.scrollToItem(r)
+            if (visible.isEmpty()) return@collect listState.requestScrollToItem(r)
             val full = visible.filter { it.offset >= 0 && it.offset + it.size <= info.viewportEndOffset }
             val first = full.firstOrNull()?.index ?: visible.first().index
             val last = full.lastOrNull()?.index ?: first
-            if (r < first) listState.scrollToItem(r)
-            else if (r > last) listState.scrollToItem((r - (last - first)).coerceAtLeast(0))
+            if (r < first) listState.requestScrollToItem(r)
+            else if (r > last) listState.requestScrollToItem((r - (last - first)).coerceAtLeast(0))
         }
     }
 

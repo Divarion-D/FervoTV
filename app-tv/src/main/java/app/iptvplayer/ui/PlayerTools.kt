@@ -78,7 +78,7 @@ fun PlayerTools(
     favorite: Boolean? = null,
     onFavorite: (() -> Unit)? = null,
     seekStepMs: Long = Defaults.SEEK_STEP_MS,
-    primaryModifier: Modifier = Modifier,
+    primaryModifier: Modifier = Modifier.initialFocus(),
 ) {
     val context = LocalContext.current
     val horizontal = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
@@ -134,7 +134,7 @@ fun PlayerTools(
             PlayerControlButton(
                 if (state.error != null) R.drawable.ic_replay else if (state.paused) R.drawable.ic_play_arrow else R.drawable.ic_pause,
                 stringResource(if (state.error != null) R.string.retry else if (state.paused) R.string.player_play else R.string.player_pause),
-                primary = true, modifier = primaryModifier.initialFocus(),
+                primary = true, modifier = primaryModifier,
                 onClick = { if (state.error != null) player.retry() else onPause() },
             )
             if (onChannelStep != null) PlayerControlButton(

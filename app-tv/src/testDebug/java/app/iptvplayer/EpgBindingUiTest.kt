@@ -29,6 +29,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
+@org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], qualifiers = "en-land")
 class EpgBindingUiTest {
@@ -73,10 +74,16 @@ class EpgBindingUiTest {
         db.close()
     }
     private fun click(id: Int) = compose.onNodeWithText(compose.activity.getString(id)).performClick()
+    private fun revealCandidate() {
+        compose.waitUntil(5000) {
+            runCatching { compose.onNodeWithText(compose.activity.getString(R.string.epg_binding_save_shift)).assertIsEnabled() }.isSuccess
+        }
+        compose.onNode(hasScrollAction()).performScrollToNode(hasText("Alpha One · one"))
+    }
     @Test fun manualLogoShiftAndReset() {
         var open by mutableStateOf(true)
         compose.setContent { AppTheme { if (open) EpgBindingDialog(repo, channel) { open = false } } }
-        compose.waitUntil(5000) { compose.onAllNodesWithText("Alpha One · one").fetchSemanticsNodes().isNotEmpty() }
+        revealCandidate()
         compose.onNodeWithText("Alpha One · one").performScrollTo().performClick()
         compose.onNode(isToggleable()).performScrollTo().performClick()
         compose.onNodeWithText("+15").performScrollTo().performClick()
@@ -93,7 +100,7 @@ class EpgBindingUiTest {
         click(R.string.epg_binding_close)
         compose.waitUntil(5000) { !open }
         compose.runOnIdle { open = true }
-        compose.waitUntil(5000) { compose.onAllNodesWithText("Alpha One · one").fetchSemanticsNodes().isNotEmpty() }
+        revealCandidate()
         compose.onNodeWithText(compose.activity.getString(R.string.epg_binding_reset)).performScrollTo().performClick()
         compose.waitUntil(5000) { !open }
         assertNull(runBlocking { UserStore(db).channelState(channel.key) }?.epg)

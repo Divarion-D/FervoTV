@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="epg_settings_title">Телегид XMLTV</string>
+    <string name="epg_settings_unavailable">Управление источниками пока недоступно</string>
+    <string name="epg_settings_add">Добавить источник</string>
+    <string name="epg_settings_empty">Источники не добавлены</string>
+    <string name="epg_settings_url">Адрес XMLTV (HTTP/HTTPS)</string>
+    <string name="epg_settings_invalid_url">Введите полный HTTP/HTTPS адрес</string>
+    <string name="epg_settings_agent">User-Agent (пусто — стандартный)</string>
+    <string name="epg_settings_schedule">Расписание обновления</string>
+    <string name="epg_settings_save">Сохранить</string>
+    <string name="epg_settings_edit">Изменить</string>
+    <string name="epg_settings_refresh">Обновить</string>
+    <string name="epg_settings_delete">Удалить</string>
+    <string name="epg_settings_delete_confirm">Удалить источник %1$s и его программу передач?</string>
+    <string name="epg_settings_shift">Сдвиг: %1$d мин</string>
+    <string name="epg_settings_earlier">Раньше на 15 мин</string>
+    <string name="epg_settings_later">Позже на 15 мин</string>
+    <string name="epg_settings_inherit">Использовать общий сдвиг</string>
+    <string name="epg_settings_own_shift">Собственный сдвиг</string>
+    <string name="epg_settings_source_shift">Сдвиг источника (мин): %1$s</string>
+    <string name="epg_settings_days">Дней программы</string>
+    <string name="epg_settings_saved">Последнее обновление: %1$s</string>
+    <string name="epg_settings_attempt">Последняя попытка: %1$s</string>
+    <string name="epg_settings_never">Ещё не обновлялся</string>
+    <string name="epg_settings_loaded">Каналов: %1$d · передач: %2$d · совпало: %3$d</string>
+    <string name="epg_settings_unmatched">Ни один канал не совпал с плейлистом</string>
+    <string name="epg_settings_failed">Обновление не удалось. Предыдущий телегид сохранён.</string>
+    <string name="epg_settings_damaged">Файл повреждён: загружена только прочитанная часть</string>
+    <string name="epg_settings_error">Операция не выполнена: %1$s</string>
+    <string name="epg_settings_working">Выполняется…</string>
+    <string name="epg_settings_duplicate">Такой адрес уже добавлен</string>
+</resources>

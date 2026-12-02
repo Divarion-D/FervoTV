@@ -57,18 +57,20 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
+@org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], qualifiers = "en-w1280dp-h720dp-land-television")
 @OptIn(ExperimentalTestApi::class)
 class LiveNavigationTest {
-    @get:Rule(order = 2) val compose = createAndroidComposeRule<ComponentActivity>()
-    @get:Rule(order = 0) val tmp = TemporaryFolder()
+    @get:Rule(order = 0) val input = RemoteInputModeRule()
+    @get:Rule(order = 3) val compose = createAndroidComposeRule<ComponentActivity>()
+    @get:Rule(order = 1) val tmp = TemporaryFolder()
     private lateinit var repo: Repository
     private lateinit var source: Source
     private lateinit var playlist: java.io.File
     private var database: AppDb? = null
     // Compose must cancel its Room collectors before the database closes; the temporary directory is removed last.
-    @get:Rule(order = 1) val databaseCloser = object : TestWatcher() {
+    @get:Rule(order = 2) val databaseCloser = object : TestWatcher() {
         override fun finished(description: Description) { database?.close() }
     }
     private val engine = TestEngine()
@@ -270,7 +272,7 @@ class LiveNavigationTest {
         compose.mainClock.advanceTimeBy(500)
         val channel = hasText("Channel 1") and !hasSetTextAction() and SemanticsMatcher.keyIsDefined(SemanticsActions.OnLongClick)
         compose.waitUntil(10_000) { compose.onAllNodes(channel).fetchSemanticsNodes().isNotEmpty() }
-        compose.onNode(channel).performSemanticsAction(SemanticsActions.RequestFocus)
+        focusWhenReady(channel)
 
         compose.onRoot().performKeyInput { pressKey(Key.Menu) }
         compose.onNodeWithText(compose.activity.getString(R.string.favorite_add)).assertIsFocused()
@@ -348,7 +350,7 @@ class LiveNavigationTest {
         start(channels = 3)
         compose.onNode(hasText("News") and hasClickAction()).performClick()
         val first = hasText("Channel 1") and SemanticsMatcher.keyIsDefined(SemanticsActions.OnLongClick)
-        compose.onNode(first).performSemanticsAction(SemanticsActions.RequestFocus)
+        focusWhenReady(first)
         compose.onRoot().performKeyInput { pressKey(Key.Menu) }
         compose.onNode(hasTextExactly(compose.activity.getString(R.string.fav_move)) and hasClickAction()).performClick()
         compose.waitUntil(10_000) { compose.onAllNodesWithContentDescription(compose.activity.getString(R.string.save)).fetchSemanticsNodes().isNotEmpty() }
@@ -370,7 +372,7 @@ class LiveNavigationTest {
         start(channels = 3)
         compose.onNode(hasText("News") and hasClickAction()).performClick()
         val channel = hasText("Channel 1") and SemanticsMatcher.keyIsDefined(SemanticsActions.OnLongClick)
-        compose.onNode(channel).performSemanticsAction(SemanticsActions.RequestFocus)
+        focusWhenReady(channel)
         compose.onRoot().performKeyInput { pressKey(Key.Menu) }
         compose.onNode(hasTextExactly(compose.activity.getString(R.string.fav_move)) and hasClickAction()).performClick()
         compose.waitUntil(10_000) { compose.onAllNodes(isDialog()).fetchSemanticsNodes().isNotEmpty() }
@@ -396,7 +398,7 @@ class LiveNavigationTest {
         start(channels = MAX_REORDER_CHANNELS + 1)
         compose.onNode(hasText("News") and hasClickAction()).performClick()
         val channel = hasText("Channel 1") and SemanticsMatcher.keyIsDefined(SemanticsActions.OnLongClick)
-        compose.onNode(channel).performSemanticsAction(SemanticsActions.RequestFocus)
+        focusWhenReady(channel)
         compose.onRoot().performKeyInput { pressKey(Key.Menu) }
         compose.onNode(hasTextExactly(compose.activity.getString(R.string.fav_move)) and hasClickAction()).performClick()
         val message = compose.activity.getString(R.string.reorder_too_large, MAX_REORDER_CHANNELS)
@@ -437,6 +439,7 @@ class LiveNavigationTest {
             .performTouchInput { longClick() }
         compose.waitUntil(10_000) { runBlocking { (1..3).all { repo.channel(source, "https://example.invalid/$it")?.hidden == true } } }
         compose.onNodeWithText(compose.activity.getString(R.string.filter_hidden)).performClick()
+        compose.waitUntil(10_000) { compose.onAllNodesWithContentDescription(compose.activity.getString(R.string.show)).fetchSemanticsNodes().size == 3 }
         compose.onAllNodesWithContentDescription(compose.activity.getString(R.string.show)).assertCountEquals(3)
     }
 
@@ -456,16 +459,31 @@ class LiveNavigationTest {
         compose.onAllNodesWithContentDescription(compose.activity.getString(R.string.show)).assertCountEquals(2)
     }
 
+    private fun focusWhenReady(row: SemanticsMatcher) {
+        compose.waitUntil(10_000) { compose.onAllNodes(row).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNode(row).performSemanticsAction(SemanticsActions.RequestFocus)
+        compose.waitUntil(5_000) { compose.onAllNodes(row and isFocused()).fetchSemanticsNodes().isNotEmpty() }
+    }
+
     private fun moveFirstChannelInList(title: String) {
         compose.onNode(hasText(title) and hasClickAction()).performClick()
         val first = hasText("Channel 1") and SemanticsMatcher.keyIsDefined(SemanticsActions.OnLongClick)
         compose.waitUntil(10_000) { compose.onAllNodes(first).fetchSemanticsNodes().isNotEmpty() }
-        compose.onNode(first).performSemanticsAction(SemanticsActions.RequestFocus)
+        focusWhenReady(first)
         compose.onRoot().performKeyInput { pressKey(Key.Menu) }
         compose.onNode(hasTextExactly(compose.activity.getString(R.string.fav_move)) and hasClickAction()).performClick()
         compose.waitUntil(10_000) { compose.onAllNodesWithContentDescription(compose.activity.getString(R.string.save)).fetchSemanticsNodes().isNotEmpty() }
-        compose.onNode(isDialog()).performKeyInput { pressKey(Key.DirectionDown); pressKey(Key.DirectionCenter) }
-        compose.onNodeWithContentDescription(compose.activity.getString(R.string.save)).performClick()
+        compose.waitUntil(5_000) { compose.onAllNodes(isFocused() and hasAnyAncestor(isDialog())).fetchSemanticsNodes().isNotEmpty() }
+        compose.runOnUiThread {
+            val dialog = org.robolectric.shadows.ShadowDialog.getLatestDialog()
+            for (key in listOf(AndroidKeyEvent.KEYCODE_DPAD_DOWN, AndroidKeyEvent.KEYCODE_DPAD_CENTER)) {
+                for (action in listOf(AndroidKeyEvent.ACTION_DOWN, AndroidKeyEvent.ACTION_UP)) {
+                    dialog.dispatchKeyEvent(AndroidKeyEvent(action, key))
+                }
+            }
+        }
+        compose.waitForIdle()
+        compose.onNodeWithContentDescription(compose.activity.getString(R.string.save)).performSemanticsAction(SemanticsActions.OnClick) { it() }
         compose.waitUntil(10_000) { compose.onAllNodes(first and isFocused()).fetchSemanticsNodes().isNotEmpty() }
     }
 

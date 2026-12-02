@@ -62,7 +62,7 @@ fun EpgBindingDialog(repo: Repository, channel: Channel, suggestions: List<Sugge
                 if (errors.isEmpty()) onClose()
                 else {
                     error = ctx.getString(R.string.epg_binding_saved_refresh_failed, errors.joinToString("; ") { errorText(ctx, it) })
-                    listState.scrollToItem(0)
+                    listState.requestScrollToItem(0)
                 }
             } catch (e: CancellationException) { throw e }
             catch (e: Exception) { error = errorText(ctx, e) }
