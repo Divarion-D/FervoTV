@@ -5,6 +5,9 @@
 Kotlin-компиляция и cleanup PASS. Устройство не использовалось; повторный CI и
 приёмка на телефоне/TV остаются отдельными этапами.
 
+Дополнительная передача F45 ниже проверяется отдельно: прежние 39 PASS не закрывают
+её device FAIL и недостигнутые проверки cooldown.
+
 ## База и причина
 
 База задачи/эпики: `6fff232f11f62e9c88419917798fae0ee07bddc2`.
@@ -164,3 +167,76 @@ JUnit обоих классов, output.log и result.json сохранены л
 финализатор синхронизирует фазу после объединения волн. ADB отложен до волны 2;
 physical TV, большие EPG, кадровые критерии, полный suite и повторная сверка Projects
 пропущены согласно TASK. Повторный CI итогового SHA остаётся за ревью конвейера.
+
+## Техническая передача F45: видимость «Нет программы»
+
+Источник: соседняя ветка `feature/FERVOTV-45`, её `docs/P1_EPG_HOST.md` и локальный
+каталог `/mnt/FILES/Programming/Video-and-Downloaders/IPTV_PLAYER-TASKS/FERVOTV-45/.task-conveyor/task/F45-evidence/device/run-u_jgsp94/`.
+Сохранённый run: TECNO CH6i, Android 13 / API 33, **телефон с forced-TV**, не TV;
+SHA `8a7840b265cf1c0e71e95539f4fa00a6a6cd6ed5`, exit 1 / 11.364 с.
+`EpgInteractionUiTest.shortEpgEmptyAndErrorKeepNoProgrammeAndRespectCooldown`
+падает на строке 360 (`no_programme.assertIsDisplayed`). Успешный контроль short EPG
+выше прошёл; из лога нельзя определить, была ли это итерация empty или HTTP 503.
+Финальные cooldown/HTTP assertions ниже отказа не выполнены.
+
+В этом каталоге есть result и instrumentation/output logs, но **нет semantics dump,
+скриншота или размеров дисплея**; не подменяем их старыми снимками F22 из worktree.
+По одному сохранённому stack trace точный механизм того device FAIL не доказан.
+
+Сверка веток: база F45 — `6fff232f11f62e9c88419917798fae0ee07bddc2`;
+F45 не слита в эпическую ветку и здесь не переносилась. Production diff F45 затрагивает
+только проверку корня XMLTV, а не short Xtream JSON или компоновку Live. `LiveParts.kt`
+в проверенном F45 SHA и в базе этого исправления совпадает:
+blob `a6380315485e891ade98913af612f768e2856915`. Компоновка правой колонки LiveScreen
+также совпадала; наши дополнительные изменения возврата фокуса не участвуют в этом маршруте.
+
+**Подтверждён самостоятельный дефект приложения в owned Live:** на коротком TV-экране
+превью фиксированной ширины 272 dp сохраняло высоту 153 dp. После отступов, toolbar
+и hints оставшаяся панель `DetailsPanel` получала слишком мало высоты; её padding
+и заголовок канала вытесняли `no_programme` за обрезаемую границу. Это воспроизведено
+на настоящем LiveScreen без HTTP/Xtream и device harness новым host-методом
+`LiveNavigationTest.forcedTvLandscapeKeepsNoProgrammeVisible`:
+Robolectric API 34 / native graphics, 800×360 dp landscape с TV input, preview off.
+Это модель короткого экрана, не измеренные размеры телефона из F45.
+
+До исправления: runner `run-61wvi5gm`, exit 1 / 159.642 с, JUnit 1 тест / 1 failure /
+skip 0, тот же `Assert failed: The component is not displayed!`.
+База — `7713fd5559478f84d96f9384678d95109291ba66` с новым host-тестом.
+Транзитивная компиляция PASS, cleanup пустой. Evidence сохранены локально в
+`.task-conveyor/task/F44-evidence/f45-live-short-height/red/`.
+
+Исправление только в контейнере LiveScreen: `BoxWithConstraints` ограничивает ширину
+превью из доступной половины высоты и его пропорции 16:9. На высоком экране прежняя
+ширина остаётся ограничением, на коротком превью уменьшается и центрируется, освобождая
+место для текста. `VideoWindow` и `DetailsPanel` в LiveParts не менялись; логика short
+EPG, состояния, фокус и cooldown не менялись. Первая компиляция правки выявила обращение
+к `maxHeight` через вложенный Compose scope; исправлено локальным расчётом перед Column.
+Этот запуск `run-2e_80sqb`: exit 1 / 97.920 с, 0 тестов, cleanup пустой; evidence в
+`.task-conveyor/task/F44-evidence/f45-live-short-height/compile-error/`.
+
+Команда обоих тестовых запусков (окружение Gradle/JDK указано выше):
+
+```bash
+tools/run-scoped-check.sh --deadline 720 --filter app.iptvplayer.LiveNavigationTest.forcedTvLandscapeKeepsNoProgrammeVisible -- ./gradlew --no-daemon --max-workers=1 -Pkotlin.compiler.execution.strategy=in-process --console=plain :app-tv:testDebugUnitTest --tests app.iptvplayer.LiveNavigationTest.forcedTvLandscapeKeepsNoProgrammeVisible
+```
+
+После исправления: **runner `run-d0qc1to4`, exit 0 / 315.952 с; 1 PASS, 0 failures,
+0 errors, 0 skipped. Kotlin-компиляция PASS, `live_descendants=[]`, `cleanup_errors=[]`.**
+Проверялся только новый метод, не весь LiveNavigationTest и не прежний набор 39 тестов.
+Логи, result и JUnit сохранены в
+`.task-conveyor/task/F44-evidence/f45-live-short-height/green/`.
+`git diff --check`: PASS. Таймаутов/OOM и повторов после них не было.
+Проверенная база `7713fd5559478f84d96f9384678d95109291ba66` с этими исходниками:
+
+- `LiveScreen.kt` SHA-256: `8f4d4dad3a48450df9c8b5d0b92294c89840897af2e85918edf7d70d43bf1f10`;
+- `LiveNavigationTest.kt` SHA-256: `69fb9ed0bc8512022b8c4ebef53b6ba7c010afcb01e249fd39a8438c6b94cd6f`.
+
+**Граница результата:** host-воспроизведение устанавливает дефект геометрии приложения
+и обосновывает owned-исправление. Оно не доказывает, что только этот дефект вызвал
+конкретный run F45 без dump/скриншота, и не принимает его сетевые/cooldown assertions.
+LIVE-006 / EPG-002 остаются **частично**. Адресная device-проверка — W2 F49 на общем
+фундаменте: тот же целый метод в phone forced-TV, включая финальный cooldown и HTTP 503.
+Прежние 39 PASS относятся к предыдущему SHA и не закрывают этот FAIL.
+Файлы/ветка F45, EpgInteractionUiTest и device runner не менялись; ADB и полный suite
+не запускались. Конфликт dirty-фильтра TaskConveyor остаётся отдельно эскалированным;
+ради него код, конфигурация и локальная `.task-conveyor` не менялись.

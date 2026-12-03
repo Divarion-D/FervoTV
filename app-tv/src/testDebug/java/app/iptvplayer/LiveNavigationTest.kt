@@ -239,6 +239,14 @@ class LiveNavigationTest {
         compose.onNodeWithContentDescription(compose.activity.getString(R.string.back)).assertIsFocused()
     }
 
+    @Test
+    @Config(qualifiers = "en-w800dp-h360dp-land-television")
+    fun forcedTvLandscapeKeepsNoProgrammeVisible() {
+        phoneLandscapeViewport()
+        start(tv = true, channels = 3)
+        compose.onNodeWithText(compose.activity.getString(R.string.no_programme)).assertIsDisplayed()
+    }
+
     @Test fun favoriteTileShowsHeart() {
         start(channels = 1, settings = Settings(preview = false, rememberLive = false, liveTiles = true), favorite = 1)
         compose.onNodeWithContentDescription(compose.activity.getString(R.string.row_favorite)).assertIsDisplayed()

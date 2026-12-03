@@ -1403,21 +1403,25 @@ fun LiveScreen(
                         channelArea(Modifier.weight(1f).fillMaxHeight(), false)
                         Spacer(Modifier.width(16.dp))
                         // Preview and programme (272)
-                        Column(Modifier.width(if (compact) 240.dp else 272.dp).fillMaxHeight()) {
-                            if (!fullscreen) VideoWindow(
-                                preview, playingKey != null && playingKey == preview?.channel?.key, player, !online,
-                                if (!settings.preview) stringResource(R.string.preview_off) else null,
-                                Modifier, ::openPreviewFull,
-                            )
-                            Spacer(Modifier.height(12.dp))
-                            val item = selected ?: preview
-                            val itemSchedule = scheduleFor(item?.channel?.key)
-                            if (scheduleMode && item != null && itemSchedule.isNotEmpty()) ScheduleList(
-                                itemSchedule, item.channel.archiveDays > 0, now, scheduleFocus, focusedProgramme, scheduleState,
-                                Modifier.weight(1f).fillMaxWidth().onFocusChanged { if (it.hasFocus) area = Area.Schedule }.remoteKeys(::scheduleKeys),
-                                onFocus = { focusedProgramme = it },
-                            ) { p -> if (p.start <= currentTime()) watch(focusedRow[0], item) else programmeMenu(item, p, focusedRow[0]) }
-                            else DetailsPanel(item, itemSchedule, now, Modifier.weight(1f).fillMaxWidth())
+                        BoxWithConstraints(Modifier.width(if (compact) 240.dp else 272.dp).fillMaxHeight()) {
+                            val previewMaxWidth = maxHeight / 2 * (16f / 9f)
+                            Column(Modifier.fillMaxSize()) {
+                                if (!fullscreen) VideoWindow(
+                                    preview, playingKey != null && playingKey == preview?.channel?.key, player, !online,
+                                    if (!settings.preview) stringResource(R.string.preview_off) else null,
+                                    // Reserve space for programme text on short forced-TV screens.
+                                    Modifier.widthIn(max = previewMaxWidth).align(Alignment.CenterHorizontally), ::openPreviewFull,
+                                )
+                                Spacer(Modifier.height(12.dp))
+                                val item = selected ?: preview
+                                val itemSchedule = scheduleFor(item?.channel?.key)
+                                if (scheduleMode && item != null && itemSchedule.isNotEmpty()) ScheduleList(
+                                    itemSchedule, item.channel.archiveDays > 0, now, scheduleFocus, focusedProgramme, scheduleState,
+                                    Modifier.weight(1f).fillMaxWidth().onFocusChanged { if (it.hasFocus) area = Area.Schedule }.remoteKeys(::scheduleKeys),
+                                    onFocus = { focusedProgramme = it },
+                                ) { p -> if (p.start <= currentTime()) watch(focusedRow[0], item) else programmeMenu(item, p, focusedRow[0]) }
+                                else DetailsPanel(item, itemSchedule, now, Modifier.weight(1f).fillMaxWidth())
+                            }
                         }
                     }
                     // Key hints (TV) and the background task
