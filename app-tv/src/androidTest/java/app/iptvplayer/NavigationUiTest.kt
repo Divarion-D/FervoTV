@@ -340,11 +340,21 @@ class NavigationUiTest {
         compose.onNode(matcher).assertIsFocused().assertIsDisplayed()
     }
 
+    private fun hint(key: String, action: Int) {
+        // The footer caption can repeat a heading; identify its preceding key label.
+        val afterKey = SemanticsMatcher("hint caption after $key") { caption ->
+            val siblings = caption.parent?.children.orEmpty()
+            val index = siblings.indexOfFirst { it.id == caption.id }
+            index > 0 && hasText(key).matches(siblings[index - 1])
+        }
+        compose.onNode(hasText(context.getString(action)) and afterKey).assertIsDisplayed()
+    }
+
     private fun remoteMovesFocusBetweenLiveChannels() {
         val first = channel("Test MP4")
         awaitFocus(first)
-        compose.onNodeWithText(context.getString(R.string.hint_watch)).assertIsDisplayed()
-        compose.onNodeWithText(context.getString(R.string.hint_categories)).assertIsDisplayed()
+        hint(context.getString(R.string.key_ok), R.string.hint_watch)
+        hint("◀", R.string.hint_categories)
         evidence("list rows and remote hints visible")
 
         // Page in the list, then return via categories and the section rail.
@@ -353,10 +363,10 @@ class NavigationUiTest {
         key(KeyEvent.KEYCODE_CHANNEL_UP)
         awaitFocus(first)
         key(KeyEvent.KEYCODE_BACK)
-        compose.onNodeWithText(context.getString(R.string.hint_channels)).assertIsDisplayed()
+        hint("▶", R.string.hint_channels)
         key(KeyEvent.KEYCODE_BACK)
         awaitFocus(androidx.compose.ui.test.hasContentDescription(context.getString(R.string.section_live)))
-        compose.onNodeWithText(context.getString(R.string.hint_open)).assertIsDisplayed()
+        hint(context.getString(R.string.key_ok), R.string.hint_open)
         key(KeyEvent.KEYCODE_DPAD_RIGHT)
         key(KeyEvent.KEYCODE_DPAD_RIGHT)
         awaitFocus(first)
