@@ -1125,9 +1125,17 @@ fun LiveScreen(
         val generation = inputGeneration[0]
         scope.launch {
             val at = repo.indexOf(currentFilter, item.channel.key, item.occurrence) ?: focusedRow[0]
-            if (generation != inputGeneration[0] || !scheduleMode) return@launch
-            focusRow(at)
-            scheduleMode = false
+            val target = repo.channelAt(currentFilter, at) ?: return@launch
+            kotlinx.coroutines.withTimeoutOrNull(5_000) {
+                snapshotFlow {
+                    val page = currentItems
+                    at < page.itemCount && page.loadState.refresh is LoadState.NotLoading &&
+                        page[at]?.channel?.id == target.channel.id
+                }.first { it }
+                if (generation != inputGeneration[0] || !scheduleMode) return@withTimeoutOrNull
+                focusRow(at) { generation == inputGeneration[0] && scheduleMode }
+                if (generation == inputGeneration[0] && area == Area.List) scheduleMode = false
+            }
         }
     }
 

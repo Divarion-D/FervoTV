@@ -598,8 +598,6 @@ class LiveNavigationTest {
             playlist.writeText(playlist.readText().replace("$title\n", "$updated\n")
                 .replace("#EXTM3U\n", "#EXTM3U\n#EXTINF:-1 group-title=\"News\",Inserted $refresh\nhttps://example.invalid/new/$refresh\n"))
             runBlocking { repo.load(source) }
-            compose.waitUntil(10_000) { compose.onAllNodesWithText(updated).fetchSemanticsNodes().isNotEmpty() }
-            awaitFocus(current)
             if (refresh == 0) compose.onNode(current).performKeyInput { pressKey(Key.DirectionLeft) }
             else compose.onNode(current).performKeyInput { pressKey(Key.Back) }
             awaitFocus(channelRow and hasText(updated))

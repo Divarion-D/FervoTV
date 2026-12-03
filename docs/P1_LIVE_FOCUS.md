@@ -2,7 +2,8 @@
 
 03.12.2026. **Итог: частично.** Исходный CI-сценарий проходит на базе задачи;
 правка возврата после reload и новый тест ещё не скомпилированы и не выполнены:
-общий host-lock заблокировал следующий запуск. Устройство не использовалось.
+общий host-lock заблокировал запуск, в том числе повторное назначение после ревью.
+Устройство не использовалось.
 
 ## База и причина
 
@@ -32,11 +33,17 @@ lazy-строк. В базе задачи уже есть `62b0673`: запро�
 на другой канал после вставки/перестановки. Теперь перед возвратом вызывается существующий
 `repo.indexOf(currentFilter, key, occurrence)`. Номер дубликата сохраняет именно выбранную
 строку при одинаковых URL. Новое пользовательское действие отменяет результат поиска.
-Для удалённого канала остаётся прежний fallback по индексу.
+Для удалённого канала используется прежний индекс, если строка в БД ещё существует.
+После замечания A2 получаем актуальный ID через `repo.channelAt` и ждём в Paging
+эту строку с `LoadState.NotLoading` до вызова `focusRow`. Ожидание ограничено 5 с;
+при таймауте, отсутствии строки или отмене новым вводом расписание остаётся открытым.
+Оно закрывается только после перехода фокуса в `Area.List`.
 
 В `LiveNavigationTest` добавлен сценарий для Channel 4 с URL Channel 1: открытие расписания,
 два reload с переименованием и вставкой строки, сохранение фокуса передачи, возврат Left,
-затем Back к тому же дубликату. В исходном сценарии сохранены все assertions и добавлен
+затем Back к тому же дубликату. После A2 удалено ожидание появления переименованной
+строки перед Left/Back: возврат запрашивается сразу после reload, пока Paging может
+ещё показывать прежние строки. В исходном сценарии сохранены все assertions и добавлен
 semantics dump при таймауте ожидания фокуса. Новый сценарий **не выполнен**.
 `LiveParts`, `GuideGrid`, `Sections`, MainActivity, EPG и общий runner не изменялись.
 
@@ -65,23 +72,40 @@ export JAVA_TOOL_OPTIONS="-Duser.home=$PWD/.gradle/test-home -Dmaven.repo.local=
 таймаута повтор и следующие тесты остановлены. Это не FAIL приложения и не подтверждение
 red/green нового сценария. `git diff --check` и `git diff --cached --check`: PASS.
 
-Обязательный остаток после освобождения host-lock — один фильтрованный запуск:
+При доработке после ревью выполнена попытка обязательного запуска обоих классов:
 
 ```bash
 tools/run-scoped-check.sh --deadline 720 --filter 'app.iptvplayer.LiveNavigationTest,app.iptvplayer.ActivityGuideClockTest' -- ./gradlew --no-daemon --max-workers=1 -Pkotlin.compiler.execution.strategy=in-process --console=plain :app-tv:testDebugUnitTest --tests app.iptvplayer.LiveNavigationTest --tests app.iptvplayer.ActivityGuideClockTest
 ```
 
-Нужны новая транзитивная компиляция, JUnit обоих классов и успешный cleanup.
+Runner `run-747kcaul`, база `c1568fc024ad0426b33439bcdf1a083f3385286f` с рабочими
+изменениями: **BLOCKED**, exit 124, 30.100 с; `output.log` пустой, Gradle не запущен,
+0 выполненных тестов, JUnit отсутствует, `live_descendants=[]`, `cleanup_errors=[]`.
+После этого добавлено условие закрытия только при `Area.List`; оно также не проверено.
+Повторов после таймаута не было. Остаток прежний: транзитивная компиляция итоговых
+исходников, JUnit обоих классов и успешный cleanup после освобождения lock.
 Локальные evidence (вся `.task-conveyor` исключена из Git по указанию владельца):
 
 - `.task-conveyor/task/F44-evidence/ci-job.log` и `ci-reports/app-tv/build/test-results/testDebugUnitTest/TEST-app.iptvplayer.LiveNavigationTest.xml`;
 - `.task-conveyor/task/F44-evidence/baseline/{output.log,result.json,TEST-app.iptvplayer.LiveNavigationTest.xml}`;
 - `.task-conveyor/task/F44-evidence/lock-blocked/{output.log,result.json}`.
+- `.task-conveyor/task/F44-evidence/rework/{output.log,result.json}`.
 
 Хеши изменённых исходников, к которым относится непроверенный остаток:
 
-- `LiveScreen.kt`: `866d2d4c27cbe46e93a54dc856e6e9aacc1c9dcf3fc420fae631947303060ba6`;
-- `LiveNavigationTest.kt`: `87246c97cbdd778a11f6035ae98a3ed4042a6299c865adbc712ddc9cfec2a946`.
+- `LiveScreen.kt`: `680bc1314f48aa64e19fe20a5392a9b5a0fa90028283c4cd977afceca129d1ed`;
+- `LiveNavigationTest.kt`: `df70bb5d2014dc8d8f93cfe986722895bc19f335c69acae8595d623154ffc866`.
+
+## Сохранность исторических evidence (P2/A2)
+
+Папка `.task-conveyor` остаётся локальной по прямому указанию владельца. Старые
+материалы не исчезли из истории Git: все markdown-ссылки на них в `P0_P3_BACKLOG.md`,
+`spec/15-player.md` и `spec/30-ui-navigation.md` заменены на неизменяемые blob-ссылки
+коммита `6fff232f11f62e9c88419917798fae0ee07bddc2`. Наличие каждого целевого blob
+проверено через `git cat-file -e`. Внутренние относительные ссылки архивных отчётов
+открываются в том же сохранённом дереве, включая
+[A1 baseline/result.json](https://github.com/Divarion-D/FervoTV/blob/6fff232f11f62e9c88419917798fae0ee07bddc2/.task-conveyor/task/F22-A1-evidence/baseline/result.json).
+В этих трёх документах изменены только адреса ссылок; ID, статусы и результаты не менялись.
 
 ## Требования и границы приёмки
 
