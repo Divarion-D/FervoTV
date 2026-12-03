@@ -5,6 +5,7 @@ import android.app.UiModeManager
 import android.content.res.Configuration
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -40,6 +41,7 @@ import java.net.ServerSocket
 import java.net.SocketException
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicReference
 
 @RunWith(RobolectricTestRunner::class)
@@ -178,6 +180,95 @@ class BackgroundStatusUiTest {
             assertTrue(repo.libraryState.value is LibraryState.Failed)
         } finally {
             server.close()
+            worker.join(5000)
+            assertFalse(worker.isAlive)
+            db.close()
+        }
+    }
+
+    @Test fun realRefreshAfterReconnectShowsProgressAndReplacesPreservedCatalogOnce() = runBlocking {
+        val db = Room.inMemoryDatabaseBuilder(compose.activity, AppDb::class.java).allowMainThreadQueries().build()
+        val repo = Repository(compose.activity, db)
+        val online = MutableStateFlow(false)
+        val server = ServerSocket(0, 8, InetAddress.getLoopbackAddress())
+        val active = AtomicReference<java.net.Socket?>()
+        val failure = AtomicReference<Throwable?>()
+        val requests = AtomicInteger()
+        val release = CountDownLatch(1)
+        val worker = Thread {
+            try {
+                while (!server.isClosed) server.accept().use { socket ->
+                    active.set(socket)
+                    socket.soTimeout = 5000
+                    val input = socket.getInputStream().bufferedReader()
+                    while (!input.readLine().isNullOrEmpty()) { }
+                    if (requests.incrementAndGet() == 1) {
+                        socket.getOutputStream().write("HTTP/1.1 503 Unavailable\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".toByteArray())
+                    } else {
+                        check(release.await(5, TimeUnit.SECONDS)) { "Refresh body was not released" }
+                        val body = "#EXTM3U\n#EXTINF:-1,Updated\nhttp://fixture/updated\n".toByteArray()
+                        socket.getOutputStream().write("HTTP/1.1 200 OK\r\nContent-Length: ${body.size}\r\nConnection: close\r\n\r\n".toByteArray() + body)
+                    }
+                    active.set(null)
+                }
+            } catch (e: Throwable) {
+                if (!server.isClosed) failure.set(e)
+            }
+        }
+        var schedule: Job? = null
+        worker.start()
+        try {
+            val source = Source.M3u("http://127.0.0.1:${server.localPort}/fixture.m3u")
+            val filter = ChannelFilter(source.cacheKey())
+            PlaylistStore(db).import(source.cacheKey()) {
+                it.channel(Channel("Saved", "http://fixture/saved", "Fixture"))
+                it.channel(Channel("Also saved", "http://fixture/other", "Fixture"))
+            }
+            val savedAt = repo.savedAt(source)
+            compose.setContent { AppTheme {
+                BackgroundStatusFrame(repo.libraryState.collectAsState().value,
+                    online.collectAsState().value, showStatus = true) { }
+            } }
+            compose.onNodeWithText("Offline. Check your connection.").assertIsDisplayed()
+            try { repo.load(source); fail("Expected HTTP failure") }
+            catch (_: app.iptvplayer.core.net.HttpException) { }
+            assertTrue(repo.libraryState.value is LibraryState.Failed)
+            assertEquals(savedAt, repo.savedAt(source))
+            assertEquals(listOf("Saved", "Also saved"), repo.firstChannels(filter, 2).map { it.channel.name })
+            compose.onNode(hasProgressBarRangeInfo(ProgressBarRangeInfo.Indeterminate)).assertDoesNotExist()
+
+            var attempted = 0L
+            val refreshJob = launch(Dispatchers.Default, start = CoroutineStart.UNDISPATCHED) {
+                runPlaylistSchedule(online, waitMs = {
+                    PlaylistRefresh.ON_START.waitMs(savedAt!!, attempted, 100, 3)
+                }) {
+                    attempted = 100
+                    assertEquals(1, repo.load(source))
+                }
+            }
+            schedule = refreshJob
+            assertEquals(1, requests.get()) // offline schedule has made no HTTP request
+            online.value = true
+            compose.waitUntil(5000) { requests.get() == 2 }
+            compose.onNodeWithText("Library import: 0 processed. Total unknown").assertIsDisplayed()
+            compose.onNode(hasProgressBarRangeInfo(ProgressBarRangeInfo.Indeterminate)).assertIsDisplayed()
+            release.countDown()
+            withTimeout(5000) { refreshJob.join() }
+            assertTrue(repo.libraryState.value is LibraryState.Done)
+            assertEquals(listOf("Updated"), repo.firstChannels(filter, 2).map { it.channel.name })
+            compose.onNode(hasProgressBarRangeInfo(ProgressBarRangeInfo.Indeterminate)).assertDoesNotExist()
+            compose.onNodeWithText("Library import", substring = true).assertDoesNotExist()
+            online.value = false
+            compose.onNodeWithText("Offline. Check your connection.").assertIsDisplayed()
+            online.value = true
+            compose.onNodeWithText("Offline.", substring = true).assertDoesNotExist()
+            assertEquals(2, requests.get())
+            assertNull(failure.get())
+        } finally {
+            release.countDown()
+            server.close()
+            active.get()?.close()
+            schedule?.cancelAndJoin()
             worker.join(5000)
             assertFalse(worker.isAlive)
             db.close()
