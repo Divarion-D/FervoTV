@@ -20,6 +20,7 @@ import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.swipe
 import org.junit.Assert.assertEquals
+import android.view.ViewConfiguration
 import android.view.KeyEvent
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.ComposeTimeoutException
@@ -87,7 +88,7 @@ class LiveGuideUiTest {
                             val title = if (updatedPlaylist.get()) "Provider MP4 refreshed" else "Test MP4"
                             val text = "#EXTM3U\n" + listOf(
                                 Triple("Formats", title, "mp4"),
-                                Triple("Formats", "Test MPEG-TS", "mpeg2.ts"),
+                                Triple("Formats", if (updatedPlaylist.get()) "Provider TS refreshed" else "Test MPEG-TS", "mpeg2.ts"),
                                 Triple("Edge cases", "Missing logo", "extensionless"),
                                 Triple("Sports", "Test Sports", "sports"),
                                 Triple("News", "Test News", "news"),
@@ -217,8 +218,10 @@ class LiveGuideUiTest {
         val formats = category("Formats")
         fun dragFormats() {
             val handle = hasContentDescription(context.getString(R.string.fav_move)) and hasParent(hasAnyDescendant(hasText("Formats")))
+            // Consume touch slop, then cross the 28dp reorder threshold exactly once.
+            val distance = ViewConfiguration.get(context).scaledTouchSlop + 36 * context.resources.displayMetrics.density
             compose.onNode(handle, useUnmergedTree = true).performTouchInput {
-                swipe(Offset(center.x, center.y), Offset(center.x, center.y + height * .65f), 500)
+                swipe(Offset(center.x, center.y), Offset(center.x, center.y + distance), 500)
             }
         }
         if (!fixture.tv) {
@@ -231,12 +234,18 @@ class LiveGuideUiTest {
             compose.waitUntil(5_000) { runBlocking { repo.categories(source, true).first().first().name == "Edge cases" } }
 
             val before = playlistRequests.get()
+            val savedBefore = checkNotNull(runBlocking { repo.savedAt(source) })
             updatedPlaylist.set(true)
             compose.onNode(tab(context.getString(R.string.section_more))).performTouchInput { click() }
             choose(context.getString(R.string.section_settings))
             choose(context.getString(R.string.settings_playlist))
             choose(context.getString(R.string.settings_refresh_now))
-            compose.waitUntil(10_000) { playlistRequests.get() > before }
+            compose.waitUntil(10_000) {
+                playlistRequests.get() > before && runBlocking {
+                    (repo.savedAt(source) ?: 0) > savedBefore &&
+                        repo.channel(source, "http://127.0.0.1:8765/live/mpeg2.ts")?.channel?.name == "Provider TS refreshed"
+                }
+            }
             val status = context.getString(R.string.playlist_updated_at, "").trim()
             compose.waitUntil(10_000) {
                 compose.onAllNodes(hasText(context.getString(R.string.settings_refresh_now)) and hasText(status, substring = true)).fetchSemanticsNodes().isNotEmpty()
@@ -247,7 +256,7 @@ class LiveGuideUiTest {
             compose.waitUntil(5_000) { compose.onAllNodes(category(context.getString(R.string.group_all))).fetchSemanticsNodes().isNotEmpty() }
             assertTrue("Hidden row stays absent after refresh", compose.onAllNodes(first).fetchSemanticsNodes().isEmpty())
             assertTrue("Hidden edit survives refresh", runBlocking { repo.channel(source, channelKey)?.hidden == true })
-            assertEquals("My MP4", runBlocking { repo.channel(source, channelKey)?.name })
+            assertEquals("My MP4", runBlocking { repo.channel(source, channelKey)?.channel?.name })
             assertTrue("Favorite survives refresh", runBlocking { repo.channel(source, channelKey)?.favorite == true })
             assertEquals(listOf("Edge cases", "Formats", "Sports", "News"), runBlocking { repo.categories(source, true).first().map { it.name } })
             val collection = runBlocking { repo.collections().first().single { it.name == "My collection" } }
@@ -277,7 +286,7 @@ class LiveGuideUiTest {
             first = channel("Provider MP4 refreshed")
             compose.waitUntil(5_000) { compose.onAllNodes(first).fetchSemanticsNodes().isNotEmpty() }
             compose.onNode(first).assertIsDisplayed()
-            assertEquals("Provider MP4 refreshed", runBlocking { repo.channel(source, channelKey)?.name })
+            assertEquals("Provider MP4 refreshed", runBlocking { repo.channel(source, channelKey)?.channel?.name })
             val collection = runBlocking { repo.collections().first().single() }
             assertEquals("My collection", collection.name)
             assertEquals(1, runBlocking { repo.channelCount(ChannelFilter(source.cacheKey(), ChannelGroup.Collection(collection.id))) })
