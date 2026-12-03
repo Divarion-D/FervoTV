@@ -312,6 +312,7 @@ fun LiveScreen(
     var bindingSuggestions by remember(source) { mutableStateOf<List<app.iptvplayer.core.epg.Suggestion>?>(null) }
     var schedule by remember { mutableStateOf<Pair<String, List<Programme>>?>(null) }
     var scheduleMode by remember { mutableStateOf(false) }
+    var pendingSchedule by remember { mutableStateOf<Pair<String, Long>?>(null) }
     var sheet by remember { mutableStateOf<SheetSpec?>(null) }
     var reorder by remember { mutableStateOf<ReorderSpec?>(null) }
     var reorderSaving by remember { mutableStateOf(false) }
@@ -546,10 +547,24 @@ fun LiveScreen(
     fun focusSelectedCategory() = focusCategory(currentGroups.indexOfFirst { it.group == group }.coerceAtLeast(0))
 
     fun enterSchedule() {
-        if (scheduleFor(selected?.channel?.key).isEmpty()) return
+        val key = selected?.channel?.key ?: return
+        if (scheduleFor(key).isEmpty()) {
+            pendingSchedule = key to SystemClock.elapsedRealtime()
+            return
+        }
         focusedProgramme = null
         scheduleMode = true
         focusGeneration++
+    }
+
+    LaunchedEffect(pendingSchedule, schedule, selected?.channel?.key, area, fullscreen) {
+        val (key, requestedAt) = pendingSchedule ?: return@LaunchedEffect
+        // shortcut: honor an early Right for 5 s; extend if short EPG routinely needs longer.
+        if (area != Area.List || fullscreen || selected?.channel?.key != key || SystemClock.elapsedRealtime() - requestedAt > 5_000) pendingSchedule = null
+        else if (scheduleFor(key).isNotEmpty()) {
+            pendingSchedule = null
+            enterSchedule()
+        }
     }
 
     /** After a sheet or a dialog: back on the element it was opened on (UI-011). */

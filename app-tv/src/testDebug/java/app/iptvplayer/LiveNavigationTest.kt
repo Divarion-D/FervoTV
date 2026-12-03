@@ -585,7 +585,10 @@ class LiveNavigationTest {
         channel.assertIsFocused().performKeyInput { pressKey(Key.DirectionRight) }
         compose.mainClock.advanceTimeBy(100)
         compose.waitForIdle()
-        channel.assertIsFocused()
+        val ownSchedule = SemanticsMatcher.keyIsDefined(SemanticsActions.RequestFocus) and
+            SemanticsMatcher.keyNotDefined(SemanticsActions.OnLongClick) and hasText("Channel 2 current") and isFocused()
+        assertTrue(compose.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsActions.OnLongClick) and hasText("Channel 2") and isFocused()).fetchSemanticsNodes().isNotEmpty() ||
+            compose.onAllNodes(ownSchedule).fetchSemanticsNodes().isNotEmpty())
         compose.onAllNodes(hasText("Current programme") and isFocused()).assertCountEquals(0)
     }
 
