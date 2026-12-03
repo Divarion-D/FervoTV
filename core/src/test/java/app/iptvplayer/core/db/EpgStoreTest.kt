@@ -115,6 +115,37 @@ class EpgStoreTest {
     }
 
     @Test
+    fun nonXmltvResponseKeepsPreviousGuide() {
+        importPlaylist()
+        val (id, _) = importGuide()
+        val before = epg.source(id)
+        for (body in listOf("<html><body>Service unavailable</body></html>", "", "<error/>")) {
+            val error = runCatching { epg.import(id, body.byteInputStream(), 1, now) }.exceptionOrNull()
+            assertTrue("Non-XMLTV response must fail", error is org.xmlpull.v1.XmlPullParserException)
+            assertEquals(before, epg.source(id))
+            assertEquals("Новости", items()[0].now?.title)
+            assertEquals(5, rows("programme"))
+            assertEquals(0, rows("programme_stage"))
+        }
+    }
+
+    @Test
+    fun smallGzipSkipsBrokenProgrammeAndFiltersChannelsAndDays() {
+        importPlaylist()
+        val broken = """<programme start="bad" stop="20261028153000 +0300" channel="a.ru"><title>Broken</title></programme>"""
+        val xml = xmltv.replace("</tv>", "$broken</tv>")
+        val id = epg.addSource("http://e/no-extension").id
+        val bytes = java.io.ByteArrayOutputStream().also { out ->
+            java.util.zip.GZIPOutputStream(out).use { it.write(xml.toByteArray()) }
+        }.toByteArray()
+        assertEquals(EpgResult(3, 5, 2), epg.import(id, unpacked(bytes.inputStream()), 1, now))
+        assertEquals(5, rows("programme"))
+        assertEquals(EpgResult(3, 6, 2), epg.import(id, unpacked(bytes.inputStream()), 14, now))
+        assertEquals(6, rows("programme"))
+        assertEquals(0, rows("programme_stage"))
+    }
+
+    @Test
     fun guideWithNoMatchingChannelSaysSo() {
         importPlaylist()
         val (id, result) = importGuide("""<tv><channel id="z"><display-name>Zzz</display-name></channel></tv>""")
@@ -154,6 +185,16 @@ class EpgStoreTest {
         UserStore(db).setEpgShift("http://a", -60)
         assertEquals("Кино", items(shift = 0)[0].now?.title)
         assertEquals("Второй сейчас", items(shift = 0)[1].now?.title) // other channels keep the source's shift
+
+        importPlaylist()
+        importGuide()
+        assertEquals(-60, runBlocking { UserStore(db).channelState("http://a") }?.epgShift)
+        assertEquals(0, epg.source(id)?.shift)
+        assertEquals("Кино", items(shift = 15)[0].now?.title)
+        UserStore(db).setEpgShift("http://a", null)
+        assertEquals("Новости", items(shift = -60)[0].now?.title)
+        epg.updateSource(epg.source(id)!!.copy(shift = null))
+        assertEquals("Кино", items(shift = -60)[0].now?.title)
     }
 
     @Test

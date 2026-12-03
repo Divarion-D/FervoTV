@@ -272,7 +272,7 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-private fun App(repo: Repository, onLanguage: (String) -> Unit, onPlayer: (PlayerSession?) -> Unit = {}, pictureInPicture: Boolean = false) {
+internal fun App(repo: Repository, onLanguage: (String) -> Unit, onPlayer: (PlayerSession?) -> Unit = {}, pictureInPicture: Boolean = false, connectivity: Flow<Boolean>? = null) {
     var source by remember { mutableStateOf(repo.source) }
     // BAK-011: the source came from a settings file without its password: ask for it before loading.
     var askPassword by remember { mutableStateOf(repo.passwordMissing) }
@@ -293,7 +293,7 @@ private fun App(repo: Repository, onLanguage: (String) -> Unit, onPlayer: (Playe
     var refreshRequest by remember { mutableIntStateOf(0) }
     var task by remember { mutableStateOf<BgTask?>(null) } // what runs in the background (UI-015)
     val ctx = LocalContext.current
-    val onlineFlow = remember { onlineFlow(ctx.applicationContext) }
+    val onlineFlow = remember(connectivity) { connectivity ?: onlineFlow(ctx.applicationContext) }
     val online by onlineFlow.collectAsState(initial = false)
     val libraryState by repo.libraryState.collectAsState()
     val scope = rememberCoroutineScope()

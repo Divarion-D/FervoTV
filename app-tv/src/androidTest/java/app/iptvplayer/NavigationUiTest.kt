@@ -4,7 +4,6 @@ import android.view.KeyEvent
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.isFocused
-import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -13,18 +12,12 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.click
-import androidx.compose.ui.test.hasAnySibling
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
-import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performTouchInput
-import androidx.compose.ui.test.printToString
-import androidx.compose.ui.test.ComposeTimeoutException
-import androidx.compose.ui.test.isRoot
-import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
@@ -37,6 +30,18 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.test.hasProgressBarRangeInfo
 import app.iptvplayer.core.Repository
+import app.iptvplayer.core.player.PlayerSession
+import app.iptvplayer.core.player.ExoEngine
+import app.iptvplayer.core.db.PlaylistStore
+import app.iptvplayer.core.source.cacheKey
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
+import androidx.compose.ui.test.isRoot
+import androidx.compose.ui.test.printToString
+import java.io.File
+import androidx.compose.ui.test.hasClickAction
 import app.iptvplayer.core.db.AppDb
 import org.junit.rules.ExternalResource
 import java.net.InetAddress
@@ -64,7 +69,29 @@ class NavigationUiTest {
         private lateinit var server: ServerSocket
         private lateinit var worker: Thread
         private val sockets = CopyOnWriteArrayList<Socket>()
+        private var acceptanceMethod = false
+        private var liveAcceptance = false
+        override fun apply(base: org.junit.runners.model.Statement, description: org.junit.runner.Description): org.junit.runners.model.Statement {
+            acceptanceMethod = description.methodName == "navigatesWithTheDeviceInputMode"
+            return super.apply(base, description)
+        }
         override fun before() {
+            liveAcceptance = fixture.tv && acceptanceMethod
+            if (liveAcceptance) {
+                // This route needs decoded media, unlike the loading-key regressions below.
+                val db = AppDb.get(context)
+                val repo = Repository(context, db)
+                repo.settings = repo.settings.copy(preview = true, liveTiles = false)
+                val source = checkNotNull(repo.source)
+                val store = PlaylistStore(db)
+                val channels = store.allChannels(source.cacheKey()).toList().mapIndexed { i, ch ->
+                    ch.copy(url = "http://127.0.0.1:8765/multi.mp4?channel=$i")
+                }
+                store.import(source.cacheKey()) { batch -> channels.forEach(batch::channel) }
+                // Seed history to test the panel independently of its 60-second eligibility rule.
+                runBlocking { repo.watched(channels[1].key); kotlinx.coroutines.delay(10); repo.watched(channels[0].key) }
+                return
+            }
             server = ServerSocket(0, 1, InetAddress.getByName("127.0.0.1"))
             worker = thread(name = "p0-pending-media") {
                 try { while (!server.isClosed) sockets += server.accept() }
@@ -77,6 +104,7 @@ class NavigationUiTest {
             } catch (e: Throwable) { after(); throw e }
         }
         override fun after() {
+            if (liveAcceptance) return
             server.close()
             worker.join(3_000)
             sockets.forEach { it.close() }
@@ -97,7 +125,23 @@ class NavigationUiTest {
     fun navigatesWithTheDeviceInputMode() {
         val tv = fixture.tv
         if (tv) {
-            remoteMovesFocusBetweenLiveChannels()
+            try {
+                remoteMovesFocusBetweenLiveChannels()
+            } catch (failure: Throwable) {
+                // Preserve the actual failing surface before Activity/fixture teardown.
+                runCatching {
+                    File(context.filesDir, "p1-live-failure.txt").writeText(
+                        failure.toString() + "\n" + compose.onAllNodes(isRoot(), useUnmergedTree = true).printToString(60),
+                    )
+                    InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()?.let { bitmap ->
+                        File(context.filesDir, "p1-live-failure.png").outputStream().use {
+                            bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it)
+                        }
+                        bitmap.recycle()
+                    }
+                }.onFailure { failure.addSuppressed(it) }
+                throw failure
+            }
         } else {
             touchMovesFromLiveToMoreAndBack()
         }
@@ -264,47 +308,132 @@ class NavigationUiTest {
         compose.onNodeWithText(context.getString(R.string.search_channels)).assertIsDisplayed()
     }
 
+    private fun session(): PlayerSession = MainActivity::class.java.getDeclaredField("currentPlayer")
+        .apply { isAccessible = true }.get(compose.activity) as PlayerSession
+
+    private fun playing() {
+        compose.waitUntil(20_000) {
+            var ready = false
+            compose.runOnUiThread {
+                session().let { ready = it.current != null && !it.state.value.buffering &&
+                    !it.state.value.paused && it.state.value.error == null && it.position > 0 }
+            }
+            ready
+        }
+        var before = 0L
+        compose.runOnUiThread { before = session().position }
+        compose.waitUntil(5_000) {
+            var advancing = false
+            compose.runOnUiThread { advancing = session().position > before + 200 && session().state.value.error == null }
+            advancing
+        }
+    }
+
+    private fun evidence(step: String) {
+        InstrumentationRegistry.getInstrumentation().sendStatus(0, android.os.Bundle().apply {
+            putString("navigation_step", step)
+        })
+    }
+
+    private fun awaitFocus(matcher: SemanticsMatcher) {
+        compose.waitUntil(10_000) { compose.onAllNodes(matcher and isFocused()).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNode(matcher).assertIsFocused().assertIsDisplayed()
+    }
+
+    private fun hint(key: String, action: Int) {
+        // The footer caption can repeat a heading; identify its preceding key label.
+        val afterKey = SemanticsMatcher("hint caption after $key") { caption ->
+            val siblings = caption.parent?.children.orEmpty()
+            val index = siblings.indexOfFirst { it.id == caption.id }
+            index > 0 && hasText(key).matches(siblings[index - 1])
+        }
+        compose.onNode(hasText(context.getString(action)) and afterKey).assertIsDisplayed()
+    }
+
     private fun remoteMovesFocusBetweenLiveChannels() {
         val first = channel("Test MP4")
-        val second = channel("Test MPEG-TS")
+        awaitFocus(first)
+        hint(context.getString(R.string.key_ok), R.string.hint_watch)
+        hint("◀", R.string.hint_categories)
+        evidence("list rows and remote hints visible")
 
-        compose.waitUntil(10_000) { compose.onAllNodes(first).fetchSemanticsNodes().isNotEmpty() }
-        compose.waitUntil(10_000) { runCatching { compose.onNode(first).assertIsFocused() }.isSuccess }
-        compose.onRoot().performKeyInput { pressKey(Key.DirectionDown) }
-        compose.onNode(second).assertIsFocused()
-
-        compose.onRoot().performKeyInput {
-            pressKey(Key.DirectionUp)
-            pressKey(Key.DirectionCenter)
-        }
-        val firstPosition = context.getString(R.string.player_position, 1)
-        val secondPosition = context.getString(R.string.player_position, 2)
-        compose.waitUntil(10_000) { compose.onAllNodes(hasText(firstPosition)).fetchSemanticsNodes().isNotEmpty() }
-        compose.onRoot().performKeyInput { pressKey(Key.DirectionCenter) }
-
-        val next = context.getString(R.string.channel_next)
-        val previous = context.getString(R.string.channel_previous)
-        compose.waitUntil(5_000) { runCatching { compose.onNodeWithContentDescription(next).fetchSemanticsNode() }.isSuccess }
-        compose.onNodeWithContentDescription(next).performTouchInput { click() }
-        compose.waitUntil(5_000) { compose.onAllNodes(hasText(secondPosition)).fetchSemanticsNodes().isNotEmpty() }
-        compose.onNode(hasText("Test MPEG-TS") and hasAnySibling(hasText(secondPosition))).assertIsDisplayed()
-
-        compose.onNodeWithContentDescription(previous).performTouchInput { click() }
-        compose.waitUntil(5_000) { compose.onAllNodes(hasText(firstPosition)).fetchSemanticsNodes().isNotEmpty() }
-        compose.onNode(hasText("Test MP4") and hasAnySibling(hasText(firstPosition))).assertIsDisplayed()
-
-        key(KeyEvent.KEYCODE_BACK) // close controls before testing player key handling
-        key(KeyEvent.KEYCODE_2)
-        key(KeyEvent.KEYCODE_DPAD_CENTER)
-        compose.waitUntil(5_000) { compose.onAllNodes(hasText(secondPosition)).fetchSemanticsNodes().isNotEmpty() }
-        key(KeyEvent.KEYCODE_LAST_CHANNEL)
-        compose.waitUntil(5_000) { compose.onAllNodes(hasText(firstPosition)).fetchSemanticsNodes().isNotEmpty() }
-        key(KeyEvent.KEYCODE_CHANNEL_UP)
-        compose.waitUntil(5_000) { compose.onAllNodes(hasText(secondPosition)).fetchSemanticsNodes().isNotEmpty() }
+        // Page in the list, then return via categories and the section rail.
         key(KeyEvent.KEYCODE_CHANNEL_DOWN)
-        compose.waitUntil(5_000) { compose.onAllNodes(hasText(firstPosition)).fetchSemanticsNodes().isNotEmpty() }
+        awaitFocus(channel("Channel 11"))
+        key(KeyEvent.KEYCODE_CHANNEL_UP)
+        awaitFocus(first)
         key(KeyEvent.KEYCODE_BACK)
-        try { compose.waitUntil(5_000) { compose.onAllNodes(channel("Test MP4") and isFocused()).fetchSemanticsNodes().isNotEmpty() } }
-        catch (e: ComposeTimeoutException) { throw AssertionError(compose.onAllNodes(isRoot(), useUnmergedTree = true).printToString(maxDepth = 50), e) }
+        hint("▶", R.string.hint_channels)
+        key(KeyEvent.KEYCODE_BACK)
+        awaitFocus(androidx.compose.ui.test.hasContentDescription(context.getString(R.string.section_live)))
+        hint(context.getString(R.string.key_ok), R.string.hint_open)
+        key(KeyEvent.KEYCODE_DPAD_RIGHT)
+        key(KeyEvent.KEYCODE_DPAD_RIGHT)
+        awaitFocus(first)
+        evidence("list page 1 -> 11 -> 1; rail -> categories -> same row")
+
+        playing()
+        compose.onNodeWithTag("live-video-surface").assertIsDisplayed()
+        val player = session()
+        lateinit var exo: Any
+        lateinit var timeline: Any
+        var previewPosition = 0L
+        compose.runOnUiThread {
+            val engine = PlayerSession::class.java.getDeclaredMethod("getEngine")
+                .apply { isAccessible = true }.invoke(player) as ExoEngine
+            exo = ExoEngine::class.java.getDeclaredField("exo").apply { isAccessible = true }
+                .get(engine)
+            timeline = exo.javaClass.getMethod("getCurrentTimeline").apply { isAccessible = true }.invoke(exo)
+            previewPosition = player.position
+            assertEquals(1, exo.javaClass.getMethod("getMediaItemCount").apply { isAccessible = true }.invoke(exo))
+        }
+        key(KeyEvent.KEYCODE_DPAD_CENTER)
+        position(1)
+        compose.onNodeWithTag("live-preview-overlay").assertDoesNotExist()
+        playing()
+        compose.runOnUiThread {
+            assertSame("Activity must retain its playback session", player, session())
+            assertSame("Fullscreen must retain the prepared media timeline", timeline, exo.javaClass.getMethod("getCurrentTimeline").apply { isAccessible = true }.invoke(exo))
+            assertTrue("Playback must continue past the preview position", player.position > previewPosition)
+        }
+        evidence("decoded preview -> fullscreen: same session/timeline, advancing position")
+
+        // 1 -> 3 makes Recall (1) distinguishable from the adjacent previous channel (2).
+        key(KeyEvent.KEYCODE_3)
+        key(KeyEvent.KEYCODE_DPAD_CENTER)
+        position(3)
+        key(KeyEvent.KEYCODE_LAST_CHANNEL); position(1)
+        key(KeyEvent.KEYCODE_LAST_CHANNEL); position(3)
+        key(KeyEvent.KEYCODE_CHANNEL_DOWN); position(2)
+        key(KeyEvent.KEYCODE_CHANNEL_DOWN); position(1)
+        key(KeyEvent.KEYCODE_CHANNEL_UP); position(2)
+        evidence("digit 3 + OK; Recall 3 -> 1 -> 3; adjacent CH- 3 -> 2 -> 1; CH+ -> 2")
+
+        key(KeyEvent.KEYCODE_DPAD_RIGHT)
+        val panel = hasAnyAncestor(hasTestTag("video-panel"))
+        compose.waitUntil(5_000) { compose.onAllNodes(hasTestTag("video-panel")).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNode(hasText(context.getString(R.string.panel_recent)) and hasTestTag("video-panel")).assertIsDisplayed()
+        val recentFirst = hasText("1  Test MP4") and hasClickAction() and panel
+        awaitFocus(recentFirst)
+        key(KeyEvent.KEYCODE_DPAD_DOWN)
+        awaitFocus(hasText("2  Test MPEG-TS") and hasClickAction() and panel)
+        key(KeyEvent.KEYCODE_DPAD_UP)
+        awaitFocus(recentFirst)
+        key(KeyEvent.KEYCODE_DPAD_CENTER)
+        position(1)
+        compose.onNodeWithTag("video-panel").assertDoesNotExist()
+        key(KeyEvent.KEYCODE_DPAD_RIGHT)
+        compose.waitUntil(5_000) { compose.onAllNodes(hasTestTag("video-panel")).fetchSemanticsNodes().isNotEmpty() }
+        key(KeyEvent.KEYCODE_BACK)
+        compose.onNodeWithTag("video-panel").assertDoesNotExist()
+        position(1)
+        evidence("seeded recent panel: D-pad first -> second -> first; OK switches 2 -> 1; reopen and Back dismiss")
+
+        key(KeyEvent.KEYCODE_BACK)
+        awaitFocus(first)
+        compose.onNodeWithTag("live-video-surface").assertIsDisplayed()
+        playing()
+        compose.runOnUiThread { assertSame(player, session()) }
+        evidence("Back fullscreen -> preview/list, focus on last watched channel 1, playback advances")
     }
 }

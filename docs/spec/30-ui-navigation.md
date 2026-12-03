@@ -48,9 +48,9 @@
 - **Фаза:** P0
 - **Статус:** ✅ принято в P0: начальный канал, возврат из плеера и через боковое меню; начальный фокус группы настроек и возврат из редактора источника/группы/настроек проверены программными клавишами в phone forced-TV. Физический TV проверяется отдельно.
 - **Свежая проверка 30.11.2026:** Device: начальный фокус, список→категория→rail→категория→тот же канал; настройки→редактор→та же строка→та же группа→Ещё — PASS. Дополнительно host Settings help (Player/EPG, Back и фокус) — 1 PASS, `run-hdttl4bw`. [Evidence](../P0_P3_BACKLOG.md#закрытие-функциональных-остатков-p0-на-телефоне).
-- **Дополнительная phone-проверка 01.12.2026:** TECNO CH6i/Android13/API33, `phone-forced-tv`, программные Up/Down/Left/Right/Center/Enter/Back. Device PASS: `NavigationUiTest.sideRailReturnsToTheSameChannel`, `SettingsUiTest.opensSettingsAndReturnsWithTheDeviceInputMode` и новый `RemoteAcceptanceUiTest.settingsScrollAndMoreReturnFocus` (History/Back, прокрутка к Player, два входа/возврата на видимую строку). Touch, принудительное назначение фокуса и подмена состояния не использованы. Это телефонная проверка конкретных маршрутов, не физический TV/аппаратный пульт и не полная QA-UI-001. На момент phone-проверки host PlayerFocusUiTest 3 FAIL и DesignInteractionUiTest 2 TV focus FAIL сохранялись отдельными CI-блокерами; актуальный адресный A1-разбор приведён ниже, история не очищена. [Матрица и evidence](../../.task-conveyor/task/F22-REMOTE-CHECK.md).
+- **Дополнительная phone-проверка 01.12.2026:** TECNO CH6i/Android13/API33, `phone-forced-tv`, программные Up/Down/Left/Right/Center/Enter/Back. Device PASS: `NavigationUiTest.sideRailReturnsToTheSameChannel`, `SettingsUiTest.opensSettingsAndReturnsWithTheDeviceInputMode` и новый `RemoteAcceptanceUiTest.settingsScrollAndMoreReturnFocus` (History/Back, прокрутка к Player, два входа/возврата на видимую строку). Touch, принудительное назначение фокуса и подмена состояния не использованы. Это телефонная проверка конкретных маршрутов, не физический TV/аппаратный пульт и не полная QA-UI-001. На момент phone-проверки host PlayerFocusUiTest 3 FAIL и DesignInteractionUiTest 2 TV focus FAIL сохранялись отдельными CI-блокерами; актуальный адресный A1-разбор приведён ниже, история не очищена. [Матрица и evidence](https://github.com/Divarion-D/FervoTV/blob/6fff232f11f62e9c88419917798fae0ee07bddc2/.task-conveyor/task/F22-REMOTE-CHECK.md).
 
-- **Адресный host A1 после 8114db9, 01.12.2026:** baseline двух классов на актуальном HEAD — 4 PASS/5 FAIL. После исправления keyboard-before-Activity fixture и реального геометрического rail-маршрута оба TV Design метода PASS; четыре неизменённых touch host-метода PASS из baseline. Последние результаты всего набора — **8 PASS/1 FAIL/0 skip** (объединение адресных этапов, не новый общий прогон). Оставшийся PlayerFocusUiTest TV FAIL: Play существует после OK, фокус на Back10s; причина host/app не доказана, A1 **BLOCKED**. Phone device 13 PASS/1 OS PiP FAIL не повторялись и не заменяют host CI. UI-005 не повышен до полной QA-UI-001/физического TV, P3 частично, F40/F41 и manual gates открыты. [Матрица, JUnit, checkpoints/input-mode и cleanup](../../.task-conveyor/task/F22-A1-CHECK.md).
+- **Адресный host A1 после 8114db9, 01.12.2026:** baseline двух классов на актуальном HEAD — 4 PASS/5 FAIL. После исправления keyboard-before-Activity fixture и реального геометрического rail-маршрута оба TV Design метода PASS; четыре неизменённых touch host-метода PASS из baseline. Последние результаты всего набора — **8 PASS/1 FAIL/0 skip** (объединение адресных этапов, не новый общий прогон). Оставшийся PlayerFocusUiTest TV FAIL: Play существует после OK, фокус на Back10s; причина host/app не доказана, A1 **BLOCKED**. Phone device 13 PASS/1 OS PiP FAIL не повторялись и не заменяют host CI. UI-005 не повышен до полной QA-UI-001/физического TV, P3 частично, F40/F41 и manual gates открыты. [Матрица, JUnit, checkpoints/input-mode и cleanup](https://github.com/Divarion-D/FervoTV/blob/6fff232f11f62e9c88419917798fae0ee07bddc2/.task-conveyor/task/F22-A1-CHECK.md).
 
 ### UI-006 Сенсорное управление
 - **Суть:** на телефоне всё доступно пальцем; жесты дают те же команды, что пульт.
@@ -70,7 +70,8 @@
   - текущий раздел отмечен; при фокусе на пункте видна его подпись;
   - пока что-то играет в углу или в режиме «только звук», появляется пункт «Сейчас играет».
 - **Фаза:** P1
-- **Статус:** 🟡 меню разделов и адаптивная навигация есть, общий «Сейчас играет» уже реализован в MainActivity/NowPlaying (22a2151). Исторические phone-маршруты сохранены; полный physical-TV маршрут остаётся.
+- **Статус:** 🟡 частично (сверка FERVOTV-43, 03.12.2026). F47 phone forced-TV: список→категории→rail→категории→та же строка PASS. Остаток: Остальные разделы и physical TV не приняты; прежний PlayerFocusUiTest FAIL относится к отдельному P3, а не новому Live PASS.
+- **Evidence и границы F43:** [P1_PHONE_LIVE](../P1_PHONE_LIVE.md). Полный ID не закрыт; [итог P1](../P0_P3_BACKLOG.md#итог-fervotv-43--03122026).
 
 ### UI-008 Настройка бокового меню
 - **Суть:** вид и состав бокового меню.
@@ -95,7 +96,8 @@
   - подсказки меняются вместе с фокусом и контекстом;
   - на телефоне не показываются.
 - **Фаза:** P1
-- **Статус:** 🟡 частично (подсказки по области фокуса в «Эфире» и «Телегиде», только на TV; на TV не проверено)
+- **Статус:** 🟡 частично (сверка FERVOTV-43, 03.12.2026). F47 phone forced-TV: четыре пары клавиша/подсказка PASS; F49 вход/выход из передач PASS. Остаток: Полнота всех поверхностей и читаемость с TV-дистанции не приняты.
+- **Evidence и границы F43:** [P1_PHONE_LIVE](../P1_PHONE_LIVE.md); [P1_PHONE_EPG](../P1_PHONE_EPG.md). Полный ID не закрыт; [итог P1](../P0_P3_BACKLOG.md#итог-fervotv-43--03122026).
 
 ### UI-011 Контекстные меню
 - **Суть:** долгий OK, клавиша Menu или долгое касание на любом элементе открывают его меню; это основной способ найти действие.
@@ -104,7 +106,8 @@
   - порядок пунктов в меню каждого типа можно поменять в настройках (с P6);
   - Back закрывает меню без действия.
 - **Фаза:** P1
-- **Статус:** 🟡 частично (меню канала и категории, сортировка — шторка справа на широком экране и нижний лист на телефоне; группы, значки, Back без действия; порядок пунктов — с P6; на TV не проверено)
+- **Статус:** 🟡 частично (сверка FERVOTV-43, 03.12.2026). F44 host: меню и focus PASS; F43 A1 phone touch: меню канала/категории, Back и подтверждение reset PASS. Остаток: Другие разделы/пункты меню, UI-013/P6 и physical TV не приняты.
+- **Evidence и границы F43:** [P1_LIVE_FOCUS](../P1_LIVE_FOCUS.md); [P1_PHONE_MANAGEMENT](../P1_PHONE_MANAGEMENT.md). Полный ID не закрыт; [итог P1](../P0_P3_BACKLOG.md#итог-fervotv-43--03122026).
 - **Регрессия CI 02.12.2026:** Отложенный фокус списка отменяется при входе в программу передач; ленивые списки запрашивают прокрутку для следующего layout. Статус приёмки не повышен; проверки и остатки — [отчёт CI](../CI_46930156275.md).
 
 ### UI-012 Экран «Ещё»
@@ -142,7 +145,8 @@
   - показывает название задачи и прогресс; по окончании — итог на несколько секунд;
   - не перекрывает фокус и не забирает его.
 - **Фаза:** P1
-- **Статус:** 🟡 частично: Общий статус фонового импорта, счётчик/indeterminate и итог. Остаток: Total потока неизвестен: процента нет; большой импорт F17 по кадрам FAIL, не новый PASS UI. [FERVOTV-31](https://github.com/Divarion-D/FervoTV/issues/31); [итог/evidence FERVOTV-34](../P0_P3_BACKLOG.md#итог-fervotv-34--02122026).
+- **Статус:** 🟡 частично (сверка FERVOTV-43, 03.12.2026). F46 host App→штатный refresh: Running(0), indeterminate без процентов, Done и итоговая плашка PASS. Остаток: Длительность итоговой плашки и большие импорты/кадры не измерялись; прежний нагрузочный FAIL сохранён.
+- **Evidence и границы F43:** [P1_BACKGROUND_CHECK](../P1_BACKGROUND_CHECK.md). Полный ID не закрыт; [итог P1](../P0_P3_BACKLOG.md#итог-fervotv-43--03122026).
 
 ### UI-016 Состояние сети
 - **Суть:** приложение замечает отсутствие сети и честно об этом говорит, продолжая работать на сохранённых данных.
@@ -151,7 +155,8 @@
   - при попытке запустить поток без сети — сообщение «нет подключения», а не ошибка декодера;
   - при появлении сети отложенные задачи запускаются сами.
 - **Фаза:** P1
-- **Статус:** 🟡 частично: Ожидание сети без busy, ручной/плановый refresh и сохранение каталога. Остаток: Host fixture offline/reconnect PASS; системный offline/online устройства не проверен. [FERVOTV-31](https://github.com/Divarion-D/FervoTV/issues/31); [итог/evidence FERVOTV-34](../P0_P3_BACKLOG.md#итог-fervotv-34--02122026).
+- **Статус:** 🟡 частично (сверка FERVOTV-43, 03.12.2026). F46 host App с синтетическим connectivity: offline без busy, HTTP503 сохраняет каталог, reconnect делает один refresh PASS. Остаток: Системный ConnectivityManager/offline на устройстве и сообщение при запуске потока без сети не проверены.
+- **Evidence и границы F43:** [P1_BACKGROUND_CHECK](../P1_BACKGROUND_CHECK.md). Полный ID не закрыт; [итог P1](../P0_P3_BACKLOG.md#итог-fervotv-43--03122026).
 
 ### UI-017 Тема и акцентный цвет
 - **Суть:** тёмная, светлая или системная тема для всего приложения, включая панели плеера; свой акцентный цвет и цвет рамки фокуса.
