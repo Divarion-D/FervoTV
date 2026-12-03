@@ -33,6 +33,7 @@ import app.iptvplayer.core.model.Source
 import app.iptvplayer.core.source.cacheKey
 import app.iptvplayer.ui.*
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.After
@@ -298,6 +299,47 @@ class EpgInteractionUiTest {
         importGuide(io { EpgStore(db).sourceList() }.single().id)
         assertEquals(15, io { UserStore(db).channelState(channel.key) }!!.epgShift)
         assertEquals(programmes.first().start + 15 * 60_000, schedule(channel).first().start)
+
+        // Use the real guide toolbar after refresh; the controlled clock changes no device settings.
+        val guideRepo = Repository(context, db, MutableStateFlow(NOW))
+        val session = PlayerSession { ExoEngine(context) }.also { player = it }
+        var inGuide by mutableStateOf(!fixture.tv)
+        mount {
+            LiveScreen(guideRepo, source, session, repo.settings.copy(preview = false, epgDays = 3),
+                true, null, {}, guide = inGuide, onGuide = { inGuide = it })
+        }
+        if (fixture.tv) {
+            val row = hasText(channel.name) and SemanticsMatcher.keyIsDefined(SemanticsActions.OnLongClick)
+            compose.waitUntil(5000) { compose.onAllNodes(row and isFocused()).fetchSemanticsNodes().isNotEmpty() }
+            compose.onRoot().performKeyInput { pressKey(Key.DirectionRight) }
+            val programme = hasText("Current bulletin") and
+                SemanticsMatcher.keyIsDefined(SemanticsActions.RequestFocus) and
+                SemanticsMatcher.keyNotDefined(SemanticsActions.OnLongClick)
+            compose.waitUntil(5000) { compose.onAllNodes(programme and isFocused()).fetchSemanticsNodes().isNotEmpty() }
+            compose.onNode(programme).performKeyInput { pressKey(Key.DirectionLeft) }
+            compose.waitUntil(5000) { compose.onAllNodes(row and isFocused()).fetchSemanticsNodes().isNotEmpty() }
+            compose.onNodeWithContentDescription(context.getString(R.string.view_guide)).performTouchInput { click() }
+        }
+        compose.waitUntil(5000) {
+            compose.onAllNodesWithText("Current bulletin").fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithText("Current bulletin").assertIsDisplayed()
+        compose.onNodeWithText("Synthetic description").assertIsDisplayed()
+        if (fixture.tv) {
+            compose.onRoot().performKeyInput { pressKey(Key.DirectionRight) }
+            compose.onNodeWithText(context.getString(R.string.hint_to_channel)).assertIsDisplayed()
+            InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
+            compose.onNodeWithText(context.getString(R.string.hint_window_full)).assertIsDisplayed()
+        }
+        // Toolbar and day sheet use actual touch input, even in forced-TV.
+        button(R.string.day_today).performTouchInput { click() }
+        button(R.string.day_tomorrow).performTouchInput { click() }
+        button(R.string.day_tomorrow).assertIsDisplayed()
+        compose.onNodeWithContentDescription(context.getString(R.string.guide_now)).performTouchInput { click() }
+        button(R.string.day_today).assertIsDisplayed()
+        compose.onNodeWithText("Current bulletin").assertIsDisplayed()
+
+        mount { if (open) EpgBindingDialog(repo, channel) { open = false } }
         compose.runOnIdle { open = true }
         bindingCandidateReady()
         activate(button(R.string.epg_binding_reset))
@@ -306,7 +348,7 @@ class EpgInteractionUiTest {
         assertTrue(schedule(channel).isEmpty())
     }
 
-    @Test fun shortEpgEmptyAndErrorKeepNoProgrammeAndRespectCooldown() {
+    @Test fun shortEpgEmptyAndErrorKeepNoProgrammeAndRespectCooldown() = try {
         val xtream = Source.Xtream(root, "synthetic", "synthetic")
         val empty = Channel("Empty short guide", "$root/empty", "Synthetic", key = "synthetic|42")
         val failed = Channel("Failed short guide", "$root/failed", "Synthetic", key = "synthetic|43")
@@ -372,6 +414,18 @@ class EpgInteractionUiTest {
         assertTrue("HTTP 503 must reach the caller", error is app.iptvplayer.core.net.HttpException)
         assertEquals(503, (error as app.iptvplayer.core.net.HttpException).code)
         assertEquals(2, requests.count { it.contains("action=get_short_epg") && it.contains("stream_id=43&") })
+    } catch (failure: Throwable) {
+        val semantics = compose.onAllNodes(isRoot(), useUnmergedTree = true).printToString(maxDepth = 50)
+        context.openFileOutput("epg-short-failure.txt", 0).bufferedWriter().use {
+            it.write("requests=$requests\nresponses=$responses\nerrors=$serverErrors\n$semantics")
+        }
+        InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()?.let { bitmap ->
+            context.openFileOutput("epg-short-failure.png", 0).use {
+                bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it)
+            }
+            bitmap.recycle()
+        }
+        throw AssertionError("requests=$requests responses=$responses errors=$serverErrors\n$semantics", failure)
     }
 
     private companion object {
