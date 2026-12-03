@@ -20,6 +20,7 @@ import app.iptvplayer.core.db.PlaylistStore
 import app.iptvplayer.core.model.Channel
 import app.iptvplayer.core.model.PlaylistRefresh
 import app.iptvplayer.core.model.Source
+import app.iptvplayer.core.model.StartScreen
 import app.iptvplayer.core.model.Settings
 import app.iptvplayer.core.player.PlayerMemory
 import app.iptvplayer.core.source.cacheKey
@@ -40,6 +41,7 @@ import java.net.ServerSocket
 import java.net.SocketException
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicReference
 
 @RunWith(RobolectricTestRunner::class)
@@ -180,6 +182,94 @@ class BackgroundStatusUiTest {
             server.close()
             worker.join(5000)
             assertFalse(worker.isAlive)
+            db.close()
+        }
+    }
+
+    @Test fun realRefreshAfterReconnectShowsProgressAndReplacesPreservedCatalogOnce() = runBlocking {
+        val db = Room.inMemoryDatabaseBuilder(compose.activity, AppDb::class.java).allowMainThreadQueries().build()
+        val repo = Repository(compose.activity, db)
+        val online = MutableStateFlow(false)
+        val server = ServerSocket(0, 8, InetAddress.getLoopbackAddress())
+        val active = AtomicReference<java.net.Socket?>()
+        val failure = AtomicReference<Throwable?>()
+        val requests = AtomicInteger()
+        val release = CountDownLatch(1)
+        val worker = Thread {
+            try {
+                while (!server.isClosed) server.accept().use { socket ->
+                    active.set(socket)
+                    socket.soTimeout = 5000
+                    val input = socket.getInputStream().bufferedReader()
+                    while (!input.readLine().isNullOrEmpty()) { }
+                    if (requests.incrementAndGet() == 1) {
+                        socket.getOutputStream().write("HTTP/1.1 503 Unavailable\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".toByteArray())
+                    } else {
+                        check(release.await(60, TimeUnit.SECONDS)) { "Refresh body was not released" }
+                        val body = "#EXTM3U\n#EXTINF:-1,Updated\nhttp://fixture/updated\n".toByteArray()
+                        socket.getOutputStream().write("HTTP/1.1 200 OK\r\nContent-Length: ${body.size}\r\nConnection: close\r\n\r\n".toByteArray() + body)
+                    }
+                    active.set(null)
+                }
+            } catch (e: Throwable) {
+                if (!server.isClosed) failure.set(e)
+            }
+        }
+        val originalSource = repo.source
+        val originalSettings = repo.settings
+        worker.start()
+        try {
+            val source = Source.M3u("http://127.0.0.1:${server.localPort}/fixture.m3u")
+            val filter = ChannelFilter(source.cacheKey())
+            PlaylistStore(db).import(source.cacheKey()) {
+                it.channel(Channel("Saved", "http://fixture/saved", "Fixture"))
+                it.channel(Channel("Also saved", "http://fixture/other", "Fixture"))
+            }
+            val savedAt = repo.savedAt(source)
+            try { repo.load(source); fail("Expected HTTP failure") }
+            catch (_: app.iptvplayer.core.net.HttpException) { }
+            assertTrue(repo.libraryState.value is LibraryState.Failed)
+            assertEquals(savedAt, repo.savedAt(source))
+            assertEquals(listOf("Saved", "Also saved"), repo.firstChannels(filter, 2).map { it.channel.name })
+
+            repo.source = source
+            repo.settings = originalSettings.copy(playlistRefresh = PlaylistRefresh.ON_START,
+                autoLogos = false, preview = false, homeVisible = false, startScreen = StartScreen.LIVE)
+            compose.setContent { AppTheme { App(repo, onLanguage = {}, connectivity = online) } }
+            compose.onNodeWithText("Offline. Check your connection.").assertIsDisplayed()
+            compose.waitUntil(5000) { compose.onAllNodesWithText("Saved").fetchSemanticsNodes().isNotEmpty() }
+            compose.onNode(hasProgressBarRangeInfo(ProgressBarRangeInfo.Indeterminate)).assertDoesNotExist()
+            assertEquals(1, requests.get()) // offline schedule has made no HTTP request
+            online.value = true
+            compose.waitUntil(5000) { requests.get() == 2 }
+            compose.onNodeWithText("Library import: 0 processed. Total unknown").assertIsDisplayed()
+            compose.onNode(hasProgressBarRangeInfo(ProgressBarRangeInfo.Indeterminate)).assertIsDisplayed()
+            release.countDown()
+            compose.waitUntil(5000) {
+                repo.libraryState.value is LibraryState.Done &&
+                    compose.onAllNodesWithText("Playlist updated").fetchSemanticsNodes().isNotEmpty()
+            }
+            compose.onNodeWithText("Playlist updated").assertIsDisplayed()
+            compose.onNodeWithText("Updating the playlist").assertDoesNotExist()
+            assertTrue(repo.libraryState.value is LibraryState.Done)
+            assertEquals(listOf("Updated"), repo.firstChannels(filter, 2).map { it.channel.name })
+            compose.onNode(hasProgressBarRangeInfo(ProgressBarRangeInfo.Indeterminate)).assertDoesNotExist()
+            compose.onNodeWithText("Library import", substring = true).assertDoesNotExist()
+            online.value = false
+            compose.onNodeWithText("Offline. Check your connection.").assertIsDisplayed()
+            online.value = true
+            compose.onNodeWithText("Offline.", substring = true).assertDoesNotExist()
+            assertEquals(2, requests.get())
+            assertNull(failure.get())
+        } finally {
+            release.countDown()
+            server.close()
+            active.get()?.close()
+            compose.activityRule.scenario.close()
+            worker.join(5000)
+            assertFalse(worker.isAlive)
+            repo.source = originalSource
+            repo.settings = originalSettings
             db.close()
         }
     }
