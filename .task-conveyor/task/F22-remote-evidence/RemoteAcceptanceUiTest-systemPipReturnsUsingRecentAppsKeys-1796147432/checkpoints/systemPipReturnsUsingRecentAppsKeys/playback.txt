@@ -1,2 +1,0 @@
-movie-started position=31040 paused=false video=true current=http://127.0.0.1:8765/playlist-http.m3u|movie|multi error=null
-final-1796147461650 position=48704 paused=false video=true current=http://127.0.0.1:8765/playlist-http.m3u|movie|multi error=null

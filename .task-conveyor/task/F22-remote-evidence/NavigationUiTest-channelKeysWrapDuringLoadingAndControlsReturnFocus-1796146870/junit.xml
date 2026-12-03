@@ -1,2 +1,0 @@
-<?xml version='1.0' encoding='utf-8'?>
-<testsuite name="app.iptvplayer.NavigationUiTest" tests="1" failures="0" errors="0" skipped="0"><testcase classname="app.iptvplayer.NavigationUiTest" name="channelKeysWrapDuringLoadingAndControlsReturnFocus" time="7.953" /></testsuite>

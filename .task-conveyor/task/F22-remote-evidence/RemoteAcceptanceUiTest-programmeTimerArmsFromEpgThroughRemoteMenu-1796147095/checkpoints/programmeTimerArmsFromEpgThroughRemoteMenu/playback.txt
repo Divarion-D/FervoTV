@@ -1,3 +1,0 @@
-programme-timer-armed position=4269 paused=false video=true current=http://127.0.0.1:8765/live/mp4 error=null
-programme-timer-stopped position=0 paused=false video=true current=null error=null
-final-1796147190795 position=0 paused=false video=true current=null error=null

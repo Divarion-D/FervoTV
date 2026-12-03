@@ -239,6 +239,14 @@ class LiveNavigationTest {
         compose.onNodeWithContentDescription(compose.activity.getString(R.string.back)).assertIsFocused()
     }
 
+    @Test
+    @Config(qualifiers = "en-w800dp-h360dp-land-television")
+    fun forcedTvLandscapeKeepsNoProgrammeVisible() {
+        phoneLandscapeViewport()
+        start(tv = true, channels = 3)
+        compose.onNodeWithText(compose.activity.getString(R.string.no_programme)).assertIsDisplayed()
+    }
+
     @Test fun favoriteTileShowsHeart() {
         start(channels = 1, settings = Settings(preview = false, rememberLive = false, liveTiles = true), favorite = 1)
         compose.onNodeWithContentDescription(compose.activity.getString(R.string.row_favorite)).assertIsDisplayed()
@@ -567,13 +575,65 @@ class LiveNavigationTest {
         compose.waitForIdle()
         val current = SemanticsMatcher.keyIsDefined(SemanticsActions.RequestFocus) and
             SemanticsMatcher.keyNotDefined(SemanticsActions.OnLongClick) and hasText("Current programme")
-        compose.waitUntil(5_000) { compose.onAllNodes(current and isFocused()).fetchSemanticsNodes().isNotEmpty() }
+        awaitFocus(current)
         ticks.value += 60_000
         compose.waitForIdle()
         compose.onNode(current).assertIsFocused()
         compose.onNode(current and isFocused()).performKeyInput { pressKey(Key.DirectionLeft) }
-        compose.waitUntil(5_000) { compose.onAllNodes(hasText("Channel 1") and isFocused()).fetchSemanticsNodes().isNotEmpty() }
+        awaitFocus(SemanticsMatcher.keyIsDefined(SemanticsActions.OnLongClick) and hasText("Channel 1"))
         compose.onNode(SemanticsMatcher.keyIsDefined(SemanticsActions.OnLongClick) and hasText("Channel 1")).assertIsFocused()
+    }
+
+    private fun awaitFocus(target: SemanticsMatcher, timeout: Long = 5_000) {
+        try {
+            compose.waitUntil(timeout) { compose.onAllNodes(target and isFocused()).fetchSemanticsNodes().isNotEmpty() }
+        } catch (error: ComposeTimeoutException) {
+            throw AssertionError("Missing focus: $target\n" + compose.onRoot(useUnmergedTree = true).printToString(), error)
+        }
+    }
+
+    @Test fun scheduleReturnsToTheSameDuplicateAfterReloadWithLeftAndBack() {
+        start(schedule = true, duplicate = true)
+        val channelRow = SemanticsMatcher.keyIsDefined(SemanticsActions.OnLongClick)
+        val current = SemanticsMatcher.keyIsDefined(SemanticsActions.RequestFocus) and
+            SemanticsMatcher.keyNotDefined(SemanticsActions.OnLongClick) and hasText("Current programme")
+        focusWhenReady(channelRow and hasText("Channel 4"))
+        var title = "Channel 4"
+        repeat(2) { refresh ->
+            compose.onRoot().performKeyInput { pressKey(Key.DirectionRight) }
+            awaitFocus(current)
+            val updated = "Updated 4 - $refresh"
+            playlist.writeText(playlist.readText().replace("$title\n", "$updated\n")
+                .replace("#EXTM3U\n", "#EXTM3U\n#EXTINF:-1 group-title=\"News\",Inserted $refresh\nhttps://example.invalid/new/$refresh\n"))
+            runBlocking { repo.load(source) }
+            if (refresh == 0) compose.onNode(current).performKeyInput { pressKey(Key.DirectionLeft) }
+            else compose.onNode(current).performKeyInput { pressKey(Key.Back) }
+            awaitFocus(channelRow and hasText(updated))
+            title = updated
+        }
+    }
+
+    @Test fun backLeavesScheduleWhenPagingRefreshTimesOut() {
+        start(schedule = true)
+        compose.onRoot().performKeyInput { pressKey(Key.DirectionRight) }
+        val current = SemanticsMatcher.keyIsDefined(SemanticsActions.RequestFocus) and
+            SemanticsMatcher.keyNotDefined(SemanticsActions.OnLongClick) and hasText("Current programme")
+        awaitFocus(current)
+        blockPage.set(true)
+        database!!.runInTransaction {
+            database!!.openHelper.writableDatabase.execSQL("UPDATE channel SET name = name")
+        }
+        compose.waitUntil(5_000) { pageStarted.count == 0L }
+        val release = background.launch { delay(6_000); pageReleased.countDown() }
+        try {
+            compose.onNode(current).performKeyInput { pressKey(Key.Back) }
+            compose.mainClock.advanceTimeBy(6_000)
+            awaitFocus(hasText(compose.activity.getString(R.string.search_channels)), 10_000)
+            compose.onAllNodes(current).assertCountEquals(0)
+        } finally {
+            pageReleased.countDown()
+            release.cancel()
+        }
     }
 
     @Test fun rapidChannelChangeDoesNotOpenThePreviousSchedule() {
