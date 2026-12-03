@@ -576,9 +576,9 @@ class LiveNavigationTest {
         compose.onNode(SemanticsMatcher.keyIsDefined(SemanticsActions.OnLongClick) and hasText("Channel 1")).assertIsFocused()
     }
 
-    private fun awaitFocus(target: SemanticsMatcher) {
+    private fun awaitFocus(target: SemanticsMatcher, timeout: Long = 5_000) {
         try {
-            compose.waitUntil(5_000) { compose.onAllNodes(target and isFocused()).fetchSemanticsNodes().isNotEmpty() }
+            compose.waitUntil(timeout) { compose.onAllNodes(target and isFocused()).fetchSemanticsNodes().isNotEmpty() }
         } catch (error: ComposeTimeoutException) {
             throw AssertionError("Missing focus: $target\n" + compose.onRoot(useUnmergedTree = true).printToString(), error)
         }
@@ -602,6 +602,29 @@ class LiveNavigationTest {
             else compose.onNode(current).performKeyInput { pressKey(Key.Back) }
             awaitFocus(channelRow and hasText(updated))
             title = updated
+        }
+    }
+
+    @Test fun backLeavesScheduleWhenPagingRefreshTimesOut() {
+        start(schedule = true)
+        compose.onRoot().performKeyInput { pressKey(Key.DirectionRight) }
+        val current = SemanticsMatcher.keyIsDefined(SemanticsActions.RequestFocus) and
+            SemanticsMatcher.keyNotDefined(SemanticsActions.OnLongClick) and hasText("Current programme")
+        awaitFocus(current)
+        blockPage.set(true)
+        database!!.runInTransaction {
+            database!!.openHelper.writableDatabase.execSQL("UPDATE channel SET name = name")
+        }
+        compose.waitUntil(5_000) { pageStarted.count == 0L }
+        val release = background.launch { delay(6_000); pageReleased.countDown() }
+        try {
+            compose.onNode(current).performKeyInput { pressKey(Key.Back) }
+            compose.mainClock.advanceTimeBy(6_000)
+            awaitFocus(hasText(compose.activity.getString(R.string.search_channels)), 10_000)
+            compose.onAllNodes(current).assertCountEquals(0)
+        } finally {
+            pageReleased.countDown()
+            release.cancel()
         }
     }
 
