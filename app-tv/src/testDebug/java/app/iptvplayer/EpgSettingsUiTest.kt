@@ -310,6 +310,58 @@ class EpgSettingsUiTest {
         assertEquals(825, settings.epgShift)
     }
 
+    @Test @Config(qualifiers = "en-port")
+    fun manualGzipRefreshRejectsHtmlAndKeepsGuide() {
+        val listener = ServerSocket(0, 2, InetAddress.getByName("127.0.0.1")).also { server = it }
+        val now = System.currentTimeMillis()
+        val format = DateTimeFormatter.ofPattern("yyyyMMddHHmmss Z").withZone(ZoneOffset.UTC)
+        val xml = """<tv><channel id="demo"><display-name>Demo</display-name></channel>
+            <programme channel="demo" start="${format.format(Instant.ofEpochMilli(now - 60000))}" stop="${format.format(Instant.ofEpochMilli(now + 3600000))}"><title>Downloaded</title></programme></tv>"""
+        val gzip = java.io.ByteArrayOutputStream().also { out ->
+            java.util.zip.GZIPOutputStream(out).use { it.write(xml.toByteArray()) }
+        }.toByteArray()
+        val agents = java.util.concurrent.CopyOnWriteArrayList<String>()
+        serverThread = Thread({
+            try {
+                for (body in listOf(gzip, "<html><body>Unavailable</body></html>".toByteArray())) {
+                    listener.accept().use { socket ->
+                        socket.soTimeout = 5000
+                        val reader = socket.getInputStream().bufferedReader()
+                        var line = reader.readLine()
+                        while (!line.isNullOrEmpty()) {
+                            if (line.startsWith("User-Agent:", ignoreCase = true)) agents += line.substringAfter(':').trim()
+                            line = reader.readLine()
+                        }
+                        socket.getOutputStream().write("HTTP/1.1 200 OK\r\nContent-Length: ${body.size}\r\nConnection: close\r\n\r\n".toByteArray() + body)
+                    }
+                }
+            } catch (e: IOException) { if (!listener.isClosed) throw e }
+        }, "epg-gzip-html-fixture").apply { isDaemon = true; start() }
+        PlaylistStore(db).import("fixture", userKey = "fixture") {
+            it.channel(Channel("Demo", "https://example.invalid/channel", "Test", tvgId = "demo"))
+        }
+        open()
+        click(R.string.epg_settings_add)
+        field(R.string.epg_settings_url, "http://127.0.0.1:${listener.localPort}/guide")
+        field(R.string.epg_settings_agent, "F45 synthetic")
+        click(R.string.epg_settings_save)
+        awaitSources(1)
+        click(R.string.epg_settings_refresh)
+        compose.waitUntil(5000) { rows().single().savedAt != null }
+        val imported = rows().single()
+        assertEquals("ok 1 1 1 0", imported.status)
+        compose.waitUntil(5000) {
+            runCatching { compose.onNodeWithText(text(R.string.epg_settings_refresh)).assertIsEnabled() }.isSuccess
+        }
+        click(R.string.epg_settings_refresh)
+        compose.waitUntil(5000) { rows().single().status?.startsWith("error ") == true }
+        compose.onNodeWithText(text(R.string.epg_settings_failed)).performScrollTo().assertExists()
+        assertEquals(imported.savedAt, rows().single().savedAt)
+        assertEquals(listOf("F45 synthetic", "F45 synthetic"), agents.toList())
+        val programme = db.epg().programmes(listOf(db.epg().channel(imported.id, "demo")!!.id), now - 60000, now + 3600000).single()
+        assertEquals("Downloaded", programme.title)
+    }
+
     @Test fun displaysUnmatchedAndFailedRefreshKeepsPreviousGuide() {
         val listener = ServerSocket(0, 1, InetAddress.getByName("127.0.0.1")).also { server = it }
         serverThread = Thread({

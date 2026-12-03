@@ -2,6 +2,7 @@ package app.iptvplayer.core.epg
 
 import android.util.Xml
 import org.xmlpull.v1.XmlPullParser
+import org.xmlpull.v1.XmlPullParserException
 import java.io.BufferedInputStream
 import java.io.InputStream
 import java.util.zip.GZIPInputStream
@@ -37,6 +38,10 @@ fun parseXmltv(
     // Lenient about undeclared entities (&nbsp;) and similar slips of real-world generators.
     runCatching { p.setFeature("http://xmlpull.org/v1/doc/features.html#relaxed", true) }
     p.setInput(input, null) // encoding from the XML declaration
+    // HTTP 200 can contain a provider's error page; it must not replace the saved guide.
+    if (p.nextTag() != XmlPullParser.START_TAG || p.name != "tv") {
+        throw XmlPullParserException("Expected XMLTV <tv> root", p, null)
+    }
     val open = HashMap<String, XmltvProgramme>() // programmes without stop, waiting for the next one of their channel
     var event = p.eventType
     while (event != XmlPullParser.END_DOCUMENT) {

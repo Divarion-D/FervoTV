@@ -73,6 +73,17 @@ class XmltvTest {
     }
 
     @Test
+    fun rejectsNonXmltvBeforeEmittingChannels() {
+        for (body in listOf("", "<html><channel id=\"fake\"/></html>", "<error/>")) {
+            var emitted = false
+            val error = runCatching { parseXmltv(body.byteInputStream(), { true }, { emitted = true }, { emitted = true }) }.exceptionOrNull()
+            assertTrue(error is XmlPullParserException)
+            assertTrue(!emitted)
+        }
+        assertTrue(parse("<tv/>".toByteArray()).first.isEmpty())
+    }
+
+    @Test
     fun timeFormats() {
         assertEquals(time("2026-10-28T15:00Z"), parseXmltvTime("20261028180000 +0300"))
         assertEquals(time("2026-10-28T15:00Z"), parseXmltvTime("20261028180000 +03:00"))

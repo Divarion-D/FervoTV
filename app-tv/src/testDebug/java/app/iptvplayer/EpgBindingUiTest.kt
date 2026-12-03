@@ -105,6 +105,29 @@ class EpgBindingUiTest {
         compose.waitUntil(5000) { !open }
         assertNull(runBlocking { UserStore(db).channelState(channel.key) }?.epg)
     }
+    @Test fun channelShiftLowerBoundaryAndInheritance() = channelShiftBoundary(-840)
+    @Test fun channelShiftUpperBoundaryAndInheritance() = channelShiftBoundary(840)
+
+    private fun channelShiftBoundary(boundary: Int) {
+        UserStore(db).setEpgShift(channel.key, boundary)
+        var open by mutableStateOf(true)
+        compose.setContent { AppTheme { if (open) EpgBindingDialog(repo, channel) { open = false } } }
+        revealCandidate()
+        val blocked = if (boundary < 0) "−15" else "+15"
+        val allowed = if (boundary < 0) "+15" else "−15"
+        compose.onNodeWithText(blocked).performScrollTo().assertIsNotEnabled()
+        compose.onNodeWithText(allowed).performScrollTo().performClick()
+        compose.onNodeWithText(compose.activity.getString(R.string.epg_binding_save_shift)).performScrollTo().performClick()
+        compose.waitUntil(5000) { !open }
+        assertEquals(boundary + if (boundary < 0) 15 else -15, runBlocking { repo.channelEpgShift(channel.key) })
+        compose.runOnIdle { open = true }
+        revealCandidate()
+        compose.onNodeWithText(compose.activity.getString(R.string.epg_binding_inherit)).performScrollTo().performClick()
+        compose.onNodeWithText(compose.activity.getString(R.string.epg_binding_save_shift)).performScrollTo().performClick()
+        compose.waitUntil(5000) { !open }
+        assertNull(runBlocking { repo.channelEpgShift(channel.key) })
+    }
+
     @Test fun reviewRequiresExplicitChoiceAndCancelKeepsUnbound() {
         var pick by mutableStateOf(false)
         var open by mutableStateOf(true)
@@ -268,6 +291,56 @@ class EpgBindingUiTest {
         compose.onNodeWithText(compose.activity.getString(R.string.epg_binding_review)).assertDoesNotExist()
         compose.runOnIdle { repo.dismissEpgReview(source, dismissed = false) }
         compose.onNodeWithText("Alpha").assertExists()
+    }
+
+    @Test fun nonemptyShortEpgIsDecodedStoredAndThrottled() = shortEpgResponse(200, true)
+    @Test fun emptyShortEpgIsThrottled() = shortEpgResponse(200, false)
+    @Test fun failedShortEpgIsThrottled() = shortEpgResponse(503, false)
+
+    private fun shortEpgResponse(status: Int, nonempty: Boolean) {
+        val server = ServerSocket(0, 2, InetAddress.getByName("127.0.0.1"))
+        val requests = java.util.concurrent.CopyOnWriteArrayList<String>()
+        val now = System.currentTimeMillis() / 1000
+        val body = if (nonempty) """{"epg_listings":[{"title":"U2hvcnQ=","description":"RGV0YWlscw==","start_timestamp":"${now - 60}","stop_timestamp":"${now + 3600}"}]}"""
+            else """{"epg_listings":[]}"""
+        val worker = Thread {
+            try {
+                while (!server.isClosed) server.accept().use { socket ->
+                    socket.soTimeout = 5000
+                    val reader = socket.getInputStream().bufferedReader()
+                    requests += reader.readLine()
+                    while (!reader.readLine().isNullOrEmpty()) { }
+                    socket.getOutputStream().write(("HTTP/1.1 $status Fixture\r\nContent-Length: ${body.length}\r\nConnection: close\r\n\r\n" + body).toByteArray())
+                }
+            } catch (_: java.io.IOException) { }
+        }
+        val source = Source.Xtream("http://127.0.0.1:${server.localPort}", "synthetic", "synthetic")
+        val ch = Channel("Unmatched", "http://unused", "All", key = "synthetic|42")
+        PlaylistStore(db).import(source.cacheKey(), userKey = "synthetic") { it.channel(ch) }
+        worker.start()
+        try {
+            runBlocking {
+                val error = runCatching { repo.loadShortEpg(source, ch) }.exceptionOrNull()
+                if (status == 200) assertNull(error)
+                else assertTrue(error is app.iptvplayer.core.net.HttpException)
+                repeat(3) { repo.loadShortEpg(source, ch) }
+                val programmes = repo.schedule(source, ch.key, (now - 60) * 1000, (now + 3600) * 1000)
+                if (nonempty) {
+                    assertEquals("Short", programmes.single().title)
+                    assertEquals("Details", programmes.single().description)
+                    assertEquals((now - 60) * 1000, programmes.single().start)
+                } else {
+                    assertTrue(programmes.isEmpty())
+                    assertNull(EpgStore(db).binding(source.cacheKey(), ch.key)?.epgId)
+                }
+            }
+            assertEquals(1, requests.size)
+            assertTrue(requests.single().contains("action=get_short_epg&stream_id=42&limit=10"))
+        } finally {
+            server.close()
+            worker.join(5000)
+            assertFalse(worker.isAlive)
+        }
     }
 
     @Test fun cancelledShortEpgDoesNotWriteOrRequestAgain() {
