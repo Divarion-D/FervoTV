@@ -18,6 +18,7 @@ import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasParent
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.swipe
 import org.junit.Assert.assertEquals
 import android.view.ViewConfiguration
@@ -216,6 +217,12 @@ class LiveGuideUiTest {
         compose.waitUntil(5_000) { compose.onAllNodes(first).fetchSemanticsNodes().isEmpty() }
 
         val formats = category("Formats")
+        fun revealCategory(target: SemanticsMatcher) {
+            // Favorites and collections can move provider chips outside the composed LazyRow.
+            compose.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.HorizontalScrollAxisRange))
+                .performScrollToNode(target)
+            compose.onNode(target).assertIsDisplayed()
+        }
         fun dragFormats() {
             val handle = hasContentDescription(context.getString(R.string.fav_move)) and hasParent(hasAnyDescendant(hasText("Formats")))
             // Consume touch slop, then cross the 28dp reorder threshold exactly once.
@@ -225,6 +232,7 @@ class LiveGuideUiTest {
             }
         }
         if (!fixture.tv) {
+            revealCategory(formats)
             compose.onNode(formats).performTouchInput { longClick() }
             choose(context.getString(R.string.fav_move))
             dragFormats()
@@ -253,6 +261,7 @@ class LiveGuideUiTest {
             pressBack()
             pressBack()
             compose.onNode(tab(context.getString(R.string.section_live))).performTouchInput { click() }
+            revealCategory(category(context.getString(R.string.group_all)))
             compose.waitUntil(5_000) { compose.onAllNodes(category(context.getString(R.string.group_all))).fetchSemanticsNodes().isNotEmpty() }
             assertTrue("Hidden row stays absent after refresh", compose.onAllNodes(first).fetchSemanticsNodes().isEmpty())
             assertTrue("Hidden edit survives refresh", runBlocking { repo.channel(source, channelKey)?.hidden == true })
@@ -273,7 +282,10 @@ class LiveGuideUiTest {
         choose(context.getString(R.string.show_hidden))
         compose.waitUntil(5_000) { compose.onAllNodes(first).fetchSemanticsNodes().isNotEmpty() }
         if (fixture.tv) key(KeyEvent.KEYCODE_MENU)
-        else compose.onNode(all).performTouchInput { longClick() }
+        else {
+            revealCategory(all)
+            compose.onNode(all).performTouchInput { longClick() }
+        }
         choose(context.getString(R.string.reset_all))
         compose.waitUntil(5_000) { compose.onAllNodes(isDialog()).fetchSemanticsNodes().isNotEmpty() }
         // Confirmation has a separate focus order from the vertical action sheet.
@@ -302,7 +314,10 @@ class LiveGuideUiTest {
             }
             compose.onNode(formats).assertIsFocused()
             key(KeyEvent.KEYCODE_MENU)
-        } else compose.onNode(formats).performTouchInput { longClick() }
+        } else {
+            revealCategory(formats)
+            compose.onNode(formats).performTouchInput { longClick() }
+        }
         choose(context.getString(R.string.fav_move))
         compose.waitUntil(5_000) { compose.onAllNodes(isDialog()).fetchSemanticsNodes().isNotEmpty() }
         if (fixture.tv) {

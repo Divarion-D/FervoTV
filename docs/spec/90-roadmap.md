@@ -16,16 +16,18 @@
 незавершённые ветки, host, phone touch, phone forced-TV и physical TV. Статусы фаз
 не повышены по наличию кода. P4–P6 зависимости перечислены отдельно в реестре.
 
-## Текущее состояние приёмки фаз — 02.12.2026
+## Текущее состояние приёмки фаз — P1 актуализирована 03.12.2026
 
-Сверка FERVOTV-34 по базе `2a97740` после четырёх эпик; новых прогонов нет.
+Для P0/P2/P3 сохранена сверка FERVOTV-34 по базе `2a97740` от 02.12.2026.
+P1 сведена после волн FERVOTV-43; [шесть отчётов, все 39 ID и остатки](../P0_P3_BACKLOG.md#итог-fervotv-43--03122026).
+Сведение документации не является повторным запуском прежних тестов.
 [Реестр 128 ID, отчёты, коды выхода/skip/cleanup и остатки](../P0_P3_BACKLOG.md#итог-fervotv-34--02122026)
 разделяет реализацию, принятый scope и непроверенные критерии. Срез FERVOTV-7 выше исторический.
 
 | Фаза | Что подтверждено | Итог приёмки фазы | Что остаётся |
 | --- | --- | --- | --- |
 | P0 | 28 ID ✅, 6 функциональных остатков приняты phone/forced-TV; SRC-006 non-debuggable ≤100ms | **Закрыто: функциональный phone scope** | Полный release gate и физический TV не проверялись. Ранние debug-FAIL сохранены; архив LIVE-004 — CU-001/P4 |
-| P1 | FERVOTV-10 слита; management/reorder/ranges, EPG settings/review/shift, short EPG и badges есть | **Частично** | Сквозной clock/Day/Now, device management/refresh/focus не приняты по F10; XMLTV300МБ и hardware не подтверждены |
+| P1 | F43: F44 focus/геометрия и F45 EPG host PASS, F46 App refresh host PASS; F47 один и F49 два phone forced-TV метода PASS; A1 phone touch management FAIL до переноса/refresh/reset, исправление без повторного device | **Частично: 12 ✅ / 27 🟡, 39 ID** | Полный management/EPG UI scope, реальный Xtream, XMLTV300МБ/50k, кадры и physical TV не приняты; [evidence/остатки](../P0_P3_BACKLOG.md#итог-fervotv-43--03122026) |
 | P2 | FERVOTV-17 слита; F18 management, F19 help, F31 status; F20 последние28 PASS (14 методов × два phone режима) | **Частично** | F17/F21 small кадровый FAIL; 150k VOD/50k каналов/XMLTV300МБ успешный device не подтверждён; все критерии фазы не приняты |
 | P3 | FERVOTV-22 слита в базу `2a97740`; F22 remote последние13 PASS/1 system PiP FAIL; A1 последние8 PASS/1 host focus FAIL | **Частично** | SAF F40, OS PiP F41, host TV focus, tunneling F37, второй backend PLR-017/018, реальные provider/standby и manual hardware F32 |
 
@@ -100,6 +102,14 @@ Phone forced-TV подтверждает только UI; это не HDMI/ARC, 
 - SRC-002, SRC-003, PLR-001 проверены на реальных данных (локальный файл, тестовый Xtream-аккаунт, поток TS и MP4).
 
 ## P1 Live TV + EPG
+
+**Итог FERVOTV-43 на 03.12.2026: частично.** Все 39 ID сохранены: 12 ✅ ранее приняты,
+27 🟡 имеют открытые критерии; статусы не повышены по узким PASS. Проверенные маршруты,
+source/APK/run evidence и остатки сведены в [реестре P1](../P0_P3_BACKLOG.md#p1--39-функций)
+и [итоге шести отчётов](../P0_P3_BACKLOG.md#итог-fervotv-43--03122026).
+Синтетический phone forced-TV не закрывает physical TV, реальный Xtream, нагрузку или кадры;
+F21 прежний FAIL сохраняется, F32 ведёт аппаратный/нагрузочный остаток.
+Финальная сверка CI по итоговому SHA и повторное ревью остаются отдельными гейтами конвейера.
 
 Опирается на дизайн-систему `33-design.md`.
 

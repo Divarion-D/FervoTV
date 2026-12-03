@@ -1,6 +1,17 @@
 # FERVOTV-48 — избранное, порядок и правки после refresh
 
-## Итог: частично, device-приёмка не проверена
+## Итог: частично, A1 device FAIL; исправление теста требует приёмки
+
+
+03.12.2026 остаток выполнен в `epic/FERVOTV-43` на базе
+`54064631257a2a7591a38e9b4b723b5c38087b9e`: сборка пары APK **PASS**,
+ровно один назначенный device-метод в **phone touch** — **FAIL**, 1 выполнен / 1 failure / 0 skipped.
+После него исправлена адресная причина в тесте: перед обращением к категории
+горизонтальный LazyRow прокручивается до нужного элемента. Production-код не менялся.
+Успех всего маршрута не заявляется; повторного device-запуска нет.
+Точные SHA, команды, результат доработки и cleanup — [продолжение A1](#продолжение-a1-в-эпике--03122026).
+
+## История F48 до финализации эпики
 
 Подготовлен расширенный `LiveGuideUiTest#channelMenuFavoritesHiddenResetAndReorderCancel`.
 Выполненного device-сценария нет, новых PASS нет. Production-код не изменён.
@@ -149,3 +160,121 @@ A1/A2 исправлены в коде; успешная приёмка по н�
 `FERVOTV-43/.gradle/p1-wave2/handoff.json`. Повторный запуск F48 требует отдельного
 возврата очереди от арбитра; одновременно с F49 устройство не используется.
 Остаток сборки и одного device-прогона обновлён в локальном `.task-conveyor/task/HUMAN.md`.
+
+
+## Продолжение A1 в эпике — 03.12.2026
+
+Workspace F48 удалён после слияния, поэтому продолжение выполнено в существующем
+worktree F43, без изменения корневой ветки. **P1 и все восемь ID таблицы остаются частичными.**
+Непроверенный маршрут не назван принятым. Ранние BLOCKED/compile FAIL выше — история,
+не результаты новых APK. F47/F49 не повторялись.
+
+### Сборка и точные исходники
+
+База сборки и device — `54064631257a2a7591a38e9b4b723b5c38087b9e`;
+проверенный blob LiveGuideUiTest.kt — `eff5172b87d3cd8abe791293c35d661d6a53b034`,
+SHA-256 — `5f3d4d86a19fc906059177f3915b4431ea4f9d6da4b30193178d9d595050bceb`.
+В production совпадают blobs W1: LiveScreen `3531880bd146a2765cc5eff90bbcea8299c4fe5f`,
+MainActivity `e467b960def3b6e1014971c8483af023d12cfb71`, Xmltv `88a8b990ff7e9adfbe07716ffd71b2e776aa5cea`.
+Исходники и хеши зафиксированы до сборки в `.gradle/f43-final/source.json`.
+
+```bash
+JAVA_HOME=/home/divarion_d/.local/share/jdk-17 \
+ANDROID_HOME=/home/divarion_d/Android/Sdk \
+GRADLE_USER_HOME="$PWD/.gradle/f43-final/user-home" \
+JAVA_TOOL_OPTIONS="-Duser.home=$PWD/.gradle/f43-final/java-home" \
+tools/run-scoped-check.sh --kind build --deadline 720 \
+  --filter 'FERVOTV-43 A1 final APK pair LiveGuideUiTest#channelMenuFavoritesHiddenResetAndReorderCancel' -- \
+  ./gradlew --no-daemon --max-workers=1 -Pkotlin.compiler.execution.strategy=in-process \
+  --console=plain :app-tv:assembleUiTest :app-tv:assembleUiTestAndroidTest
+```
+
+Штатный общий host-lock. Использована локальная копия существующего Gradle cache и
+штатного debug-keystore в указанном user.home; зависимости, signing config и release не менялись.
+`run-mug6a8gz`: **PASS**, exit 0 / 366.836 с, `BUILD SUCCESSFUL`, 86 задач;
+Kotlin приложения и androidTest скомпилирован. `live_descendants=[]`, `cleanup_errors=[]`.
+Проверены package names `.uitest` и `.uitest.test` через aapt.
+
+SHA-256 пары, использованной в единственном device-запуске:
+
+- app-tv-uiTest.apk: `8044bba955c08652239b217504751b08d5615b7ce9a5ebe90944200fcac9c975`.
+- app-tv-uiTest-androidTest.apk: `fa86524bc4e6fecd07dcecaff399f5840bffd5d3828a78f62b6a5f6a6d1cce81`.
+
+### Единственный device-метод
+
+Устройство — **телефон TECNO CH6i, Android 13 / API 33**, эффективный режим **phone touch**,
+проверяемый BoundedDeviceRule. Это не forced-TV и не аппаратный TV.
+После прямого поручения владельца проверены приватный handoff F48→F49, удаление workspace F49,
+состояние `device`, свободный serial-lock и отсутствие процессов тестовых пакетов.
+Владение для одного метода зафиксировано в `.gradle/f43-final/device-private.json` и
+приватном `/tmp/fervotv43-device-handoff.json`; serial не включён в git.
+
+```bash
+ANDROID_SERIAL=<serial-из-приватного-handoff> \
+ADB=/home/divarion_d/Android/Sdk/platform-tools/adb \
+tools/run-scoped-check.sh --kind device --deadline 300 \
+  --filter 'app.iptvplayer.LiveGuideUiTest#channelMenuFavoritesHiddenResetAndReorderCancel' --mode phone
+```
+
+`run-uv70z6fp`: **FAIL**, exit 1 / 19.345 с; instrumentation: **1 выполнен / 1 failure / 0 skipped**.
+Ошибка на `LiveGuideUiTest.kt:228`: `Failed to inject touch input`,
+`Expected exactly '1' node but could not find any node` для `Formats` + `OnLongClick`.
+Достигнуты меню/Back, добавление избранного, переименование, создание подборки, скрытие
+и исчезновение строки; полный PASS этим префиксом не заявляется.
+До переноса категории, refresh, проверок сохранности, reset и отмены изменённого черновика
+выполнение не дошло. Это ошибка обращения теста к отсутствующему semantics-узлу,
+не доказанная потеря правок или дефект production refresh/reset.
+
+В phone-layout категории реализованы LazyRow: после добавления служебного избранного
+и подборки нужный chip может находиться вне составленной области. В тесте добавлен
+`revealCategory`: `performScrollToNode` горизонтального списка и assertion видимости
+перед обращением к Formats/Все. Тот же приём прокрутки к невидимому узлу уже применяется
+в других Compose-тестах проекта. Сам long press и drag остаются touch-событиями;
+assertions реального переноса, нового savedAt/имени, сохранности и reset не ослаблены.
+Скриншот/semantics дерева в момент FAIL этот метод не сохранял; полный контекст геометрии
+по одному stack trace не восстановлен. Окончательный вывод о runtime после исправления
+требует нового отдельного назначения, поэтому статус не повышен.
+
+Финальный исправленный тест: blob `259685bce6b1b822bcf5d0e885044bbbcab8afef`,
+SHA-256 `c38d4dd3e81204b9e38a736c7e06a9064b7e7cf084cb624ca3771a01e22eb829`.
+Проверка типов исправления — отдельная сборка той же пары с тем же лимитом 720 с,
+filter `FERVOTV-43 A1 category-reveal fix APK pair compilation only`; результат ниже.
+**Повторного instrumentation нет: за назначение выполнен ровно один device-метод.**
+
+### Проверка компиляции исправленного теста
+
+`run-l1u02izb`: **PASS**, exit 0 / 124.495 с; `BUILD SUCCESSFUL`,
+86 задач (4 выполнены / 82 up-to-date). `compileUiTestAndroidTestKotlin` выполнен;
+`live_descendants=[]`, `cleanup_errors=[]`. Тот же scoped runner, host-lock и deadline 720 с.
+Проверен исправленный blob `259685bce6b1b822bcf5d0e885044bbbcab8afef` поверх базы `5406463`.
+Логи/metadata: `.gradle/scoped-check/run-l1u02izb/{output.log,result.json}`,
+исходник и хеши — `.gradle/f43-final/{source-fixed.json,apks-fixed.json}`.
+
+Финальная пара **после исправления**, на устройство не устанавливалась и не запускалась:
+
+- app-tv-uiTest.apk: `8044bba955c08652239b217504751b08d5615b7ce9a5ebe90944200fcac9c975`.
+- app-tv-uiTest-androidTest.apk: `1248882a2b2baab7a51f07804ec99b6de341bc7afc8931b36236d0814f2095a5`.
+
+Компиляция финального теста подтверждена; runtime прокрутки, drag/Save/refresh/reset/cancel
+не проверен. A1 не объявляется закрытой приёмкой. Для арбитра остаток — новое отдельное
+назначение на один phone touch метод с этой парой, без повторов F47/F49.
+
+### Cleanup и evidence
+
+Device runner держал serial-lock до force-stop обоих изолированных пакетов;
+`live_descendants=[]`, `cleanup_errors=[]`. Дополнительный read под тем же serial-lock:
+`test_processes=[]`; затем lock освобождён, приватный handoff переведён в RELEASED.
+Reverse mappings и внешний сервер не создавались. Локальный loopback server закрыт/join
+штатным rule; ошибок teardown нет. Fixture/preferences/override восстанавливает
+BoundedDeviceRule после закрытия Activity. Пользовательские release/debug не менялись.
+
+Evidence остаются локально: `.gradle/scoped-check/run-mug6a8gz/{output.log,result.json}`,
+`.gradle/scoped-check/run-uv70z6fp/{output.log,result.json,command-5.log}`;
+`.gradle/f43-final/{source.json,apks.json,device.log,device-cleanup-private.json}`.
+Нативный instrumentation даёт текстовый результат, отдельный JUnit не создавался.
+Сводный реестр и спецификации обновлены финализатором в этой эпике; статусы 12 ✅ / 27 🟡 сохранены.
+Полный suite, F47/F49, physical TV, кадры, нагрузка и Projects пропущены.
+
+Финальная документальная проверка: `git diff --check` PASS; 39 ID и статусы совпадают
+в реестре, roadmap и спецификациях (12 ✅ / 27 🟡); 26 новых локальных ссылок/якорей
+проверены, недоступных нет. Исторический полный suite и новые device PASS этим не заявляются.
