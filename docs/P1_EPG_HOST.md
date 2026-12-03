@@ -32,6 +32,37 @@
 
 ## Проверки
 
+### Доработка по замечаниям P2 и A2
+
+Проверен коммит `8c066b813acb8c6f538c4a1565e2f158dd6acaef` без изменений кода.
+Замечание обоих ревьюеров о невыполненных компиляции и host-тестах **закрыто**:
+**33 теста PASS, 0 failures, 0 errors, 0 skipped**. После проверки изменён только этот отчёт;
+производственный код и тесты остались теми же.
+
+| Scoped run | Результат | Время | JUnit |
+| --- | --- | --- | --- |
+| `run-aj_1s35m` | Прерван SIGTERM, exit 143; до тестов не дошёл | 284.323 с | 0 выполнено; не PASS, причина сигнала не установлена |
+| `run-4gqlhuo8` | PASS, exit 0 | 118.251 с | `EpgStoreTest`: 7; `XmltvTest`: 5; ошибок и пропусков нет |
+| `run-gu9zmpwo` | PASS, exit 0 | 240.328 с | `EpgBindingUiTest`: 12; `EpgSettingsUiTest`: 9; ошибок и пропусков нет |
+
+После SIGTERM общий пакет разделён на два последовательных запуска: `:core:testDebugUnitTest`
+с теми же восемью фильтрами и `:app-tv:testDebugUnitTest` с теми же двумя фильтрами из команды ниже.
+Оба — через штатный scoped runner с общим host-lock, deadline 720 с каждый, без увеличения heap
+и без расширения набора тестов. Kotlin-компиляция `core`/`app-tv` и их unit-тестов **PASS**
+(`compileDebugKotlin`, `compileDebugUnitTestKotlin`); прежние предупреждения в плеере/его тестах
+не менялись. У всех трёх runner `live_descendants=[]`, `cleanup_errors=[]`.
+
+Evidence: `.gradle/scoped-check/<run>/result.json` и `output.log`.
+JUnit: `core/build/test-results/testDebugUnitTest/TEST-app.iptvplayer.core.{db.EpgStoreTest,epg.XmltvTest}.xml`
+и `app-tv/build/test-results/testDebugUnitTest/TEST-app.iptvplayer.{EpgBindingUiTest,EpgSettingsUiTest}.xml`.
+Копии metadata, логов и четырёх JUnit сохранены локально в
+`.task-conveyor/task/F45-evidence/rework/<run>/`.
+
+`git diff --check`: PASS. Host-остаток удалён из локального HUMAN.md; разрешённый реальный
+Xtream остаётся отдельным provider-остатком. Общая приёмка P1 остаётся **частичной**.
+
+### История первого хода
+
 Первый запуск `EpgStoreTest.nonXmltvResponseKeepsPreviousGuide`:
 `tools/run-scoped-check.sh --deadline 720 --filter EpgStoreTest.nonXmltvResponseKeepsPreviousGuide -- ./gradlew --no-daemon --max-workers=1 -Pkotlin.compiler.execution.strategy=in-process --console=plain :core:testDebugUnitTest --tests app.iptvplayer.core.db.EpgStoreTest.nonXmltvResponseKeepsPreviousGuide`.
 
@@ -42,11 +73,14 @@ Cleanup: `live_descendants=[]`, `cleanup_errors=[]`. Это не падение 
 Итоговый пакет после отдельного ограниченного ожидания освобождения lock также **BLOCKED**:
 exit 124 через 30.049 с, Gradle не запущен, выполнено 0 тестов.
 Evidence: `.gradle/scoped-check/run-slx0qt3y/result.json`, `output.log`.
-Cleanup: `live_descendants=[]`, `cleanup_errors=[]`. Дополнительных повторов нет.
-**Kotlin-компиляция и все перечисленные host-тесты в этой задаче не проверены**;
-таблица выше описывает покрываемые assertions, а не новый PASS. Новая регрессия до правки не запускалась.
+Cleanup: `live_descendants=[]`, `cleanup_errors=[]`. В первом ходе компиляция и host-тесты
+не были проверены; это ограничение снято двумя успешными прогонами при доработке выше.
+Новая регрессия до правки не запускалась.
 
-Команда итогового пакета (окружение: `JAVA_HOME=/home/divarion_d/.local/share/jdk-17`,
+### Команда проверенного набора
+
+Общий пакет; при доработке выполнен двумя последовательными прогонами, разделёнными по модулю
+на границе `:app-tv:testDebugUnitTest` (окружение: `JAVA_HOME=/home/divarion_d/.local/share/jdk-17`,
 `ANDROID_HOME=/home/divarion_d/Android/Sdk`, `GRADLE_USER_HOME=$PWD/.gradle/user-home`,
 `JAVA_TOOL_OPTIONS=-Duser.home=$PWD/.gradle/java-home`; локальная `.m2` указывает на готовый Robolectric cache):
 
@@ -67,10 +101,8 @@ tools/run-scoped-check.sh --deadline 720 \
   --tests app.iptvplayer.EpgSettingsUiTest --tests app.iptvplayer.EpgBindingUiTest
 ```
 
-Сводка и metadata обоих запусков также сохранены локально в
-`.task-conveyor/task/F45-evidence/`. Разбор host-lock и адресная проверка перед приёмкой
-переданы арбитру через `.task-conveyor/task/HUMAN.md`.
-`git diff --check`: PASS.
+Сводка и metadata двух ранних BLOCKED-запусков сохранены локально в
+`.task-conveyor/task/F45-evidence/`; они сохранены как история и не подменяют новые PASS.
 
 Пропущены согласно TASK: ADB до волны 2, полный suite, большой XMLTV, эмуляторы, TV,
 поздние функции, повторная сверка Projects. `XtreamTest` не назначался заново: Xtream-парсер не менялся;
