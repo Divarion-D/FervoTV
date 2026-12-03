@@ -17,6 +17,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasParent
 import androidx.compose.ui.test.hasAnyDescendant
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.swipe
@@ -217,6 +218,7 @@ class LiveGuideUiTest {
         compose.waitUntil(5_000) { compose.onAllNodes(first).fetchSemanticsNodes().isEmpty() }
 
         val formats = category("Formats")
+        val inReorder = hasAnyAncestor(isDialog())
         fun revealCategory(target: SemanticsMatcher) {
             // Favorites and collections can move provider chips outside the composed LazyRow.
             compose.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.HorizontalScrollAxisRange))
@@ -224,7 +226,7 @@ class LiveGuideUiTest {
             compose.onNode(target).assertIsDisplayed()
         }
         fun dragFormats() {
-            val handle = hasContentDescription(context.getString(R.string.fav_move)) and hasParent(hasAnyDescendant(hasText("Formats")))
+            val handle = hasContentDescription(context.getString(R.string.fav_move)) and hasParent(hasAnyDescendant(hasText("Formats"))) and inReorder
             // Consume touch slop, then cross the 28dp reorder threshold exactly once.
             val distance = ViewConfiguration.get(context).scaledTouchSlop + 36 * context.resources.displayMetrics.density
             compose.onNode(handle, useUnmergedTree = true).performTouchInput {
@@ -236,8 +238,8 @@ class LiveGuideUiTest {
             compose.onNode(formats).performTouchInput { longClick() }
             choose(context.getString(R.string.fav_move))
             dragFormats()
-            assertTrue("Draft must actually move Formats", compose.onNodeWithText("Formats").fetchSemanticsNode().boundsInRoot.top >
-                compose.onNodeWithText("Edge cases").fetchSemanticsNode().boundsInRoot.top)
+            assertTrue("Draft must actually move Formats", compose.onNode(hasText("Formats") and inReorder).fetchSemanticsNode().boundsInRoot.top >
+                compose.onNode(hasText("Edge cases") and inReorder).fetchSemanticsNode().boundsInRoot.top)
             compose.onNodeWithContentDescription(context.getString(R.string.save)).performTouchInput { click() }
             compose.waitUntil(5_000) { runBlocking { repo.categories(source, true).first().first().name == "Edge cases" } }
 
@@ -325,8 +327,8 @@ class LiveGuideUiTest {
             key(KeyEvent.KEYCODE_DPAD_DOWN)
         } else {
             dragFormats()
-            assertTrue("Cancel must discard a changed draft", compose.onNodeWithText("Formats").fetchSemanticsNode().boundsInRoot.top >
-                compose.onNodeWithText("Edge cases").fetchSemanticsNode().boundsInRoot.top)
+            assertTrue("Cancel must discard a changed draft", compose.onNode(hasText("Formats") and inReorder).fetchSemanticsNode().boundsInRoot.top >
+                compose.onNode(hasText("Edge cases") and inReorder).fetchSemanticsNode().boundsInRoot.top)
         }
         pressBack() // cancel the draft, retaining the persisted order
         compose.waitUntil(5_000) { compose.onAllNodes(isDialog()).fetchSemanticsNodes().isEmpty() }

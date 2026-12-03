@@ -27,7 +27,7 @@ P1 сведена после волн FERVOTV-43; [шесть отчётов, в
 | Фаза | Что подтверждено | Итог приёмки фазы | Что остаётся |
 | --- | --- | --- | --- |
 | P0 | 28 ID ✅, 6 функциональных остатков приняты phone/forced-TV; SRC-006 non-debuggable ≤100ms | **Закрыто: функциональный phone scope** | Полный release gate и физический TV не проверялись. Ранние debug-FAIL сохранены; архив LIVE-004 — CU-001/P4 |
-| P1 | F43: F44 focus/геометрия и F45 EPG host PASS, F46 App refresh host PASS; F47 один и F49 два phone forced-TV метода PASS; A1 phone touch management FAIL до переноса/refresh/reset, исправление без повторного device | **Частично: 12 ✅ / 27 🟡, 39 ID** | Полный management/EPG UI scope, реальный Xtream, XMLTV300МБ/50k, кадры и physical TV не приняты; [evidence/остатки](../P0_P3_BACKLOG.md#итог-fervotv-43--03122026) |
+| P1 | F43: F44 focus/геометрия и F45 EPG host PASS, F46 App refresh host PASS; F47 один и F49 два phone forced-TV метода PASS; A1 phone touch management: один метод PASS, включая перенос/refresh/reset/cancel | **Частично: 12 ✅ / 27 🟡, 39 ID** | Полный management/EPG UI scope, реальный Xtream, XMLTV300МБ/50k, кадры и physical TV не приняты; [evidence/остатки](../P0_P3_BACKLOG.md#итог-fervotv-43--03122026) |
 | P2 | FERVOTV-17 слита; F18 management, F19 help, F31 status; F20 последние28 PASS (14 методов × два phone режима) | **Частично** | F17/F21 small кадровый FAIL; 150k VOD/50k каналов/XMLTV300МБ успешный device не подтверждён; все критерии фазы не приняты |
 | P3 | FERVOTV-22 слита в базу `2a97740`; F22 remote последние13 PASS/1 system PiP FAIL; A1 последние8 PASS/1 host focus FAIL | **Частично** | SAF F40, OS PiP F41, host TV focus, tunneling F37, второй backend PLR-017/018, реальные provider/standby и manual hardware F32 |
 
