@@ -1,5 +1,0 @@
-Media test server: http://127.0.0.1:8765/
-Playlist: http://<host-ip>:8765/playlist-http.m3u
-127.0.0.1 - - [01/Dec/2026 20:38:44] "GET /multi.mp4 HTTP/1.1" 200 -
-127.0.0.1 - - [01/Dec/2026 20:38:45] "GET /multi.mp4 HTTP/1.1" 206 -
-127.0.0.1 - - [01/Dec/2026 20:38:45] "GET /multi.mp4 HTTP/1.1" 206 -

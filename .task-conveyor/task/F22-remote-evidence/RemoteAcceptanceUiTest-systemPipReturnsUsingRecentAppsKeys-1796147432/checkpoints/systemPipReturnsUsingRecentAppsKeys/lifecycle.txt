@@ -1,2 +1,0 @@
-movie-started stage=RESUMED windowFocus=true
-final-1796147461650 stage=STARTED windowFocus=false

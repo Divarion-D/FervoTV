@@ -567,13 +567,44 @@ class LiveNavigationTest {
         compose.waitForIdle()
         val current = SemanticsMatcher.keyIsDefined(SemanticsActions.RequestFocus) and
             SemanticsMatcher.keyNotDefined(SemanticsActions.OnLongClick) and hasText("Current programme")
-        compose.waitUntil(5_000) { compose.onAllNodes(current and isFocused()).fetchSemanticsNodes().isNotEmpty() }
+        awaitFocus(current)
         ticks.value += 60_000
         compose.waitForIdle()
         compose.onNode(current).assertIsFocused()
         compose.onNode(current and isFocused()).performKeyInput { pressKey(Key.DirectionLeft) }
-        compose.waitUntil(5_000) { compose.onAllNodes(hasText("Channel 1") and isFocused()).fetchSemanticsNodes().isNotEmpty() }
+        awaitFocus(SemanticsMatcher.keyIsDefined(SemanticsActions.OnLongClick) and hasText("Channel 1"))
         compose.onNode(SemanticsMatcher.keyIsDefined(SemanticsActions.OnLongClick) and hasText("Channel 1")).assertIsFocused()
+    }
+
+    private fun awaitFocus(target: SemanticsMatcher) {
+        try {
+            compose.waitUntil(5_000) { compose.onAllNodes(target and isFocused()).fetchSemanticsNodes().isNotEmpty() }
+        } catch (error: ComposeTimeoutException) {
+            throw AssertionError("Missing focus: $target\n" + compose.onRoot(useUnmergedTree = true).printToString(), error)
+        }
+    }
+
+    @Test fun scheduleReturnsToTheSameDuplicateAfterReloadWithLeftAndBack() {
+        start(schedule = true, duplicate = true)
+        val channelRow = SemanticsMatcher.keyIsDefined(SemanticsActions.OnLongClick)
+        val current = SemanticsMatcher.keyIsDefined(SemanticsActions.RequestFocus) and
+            SemanticsMatcher.keyNotDefined(SemanticsActions.OnLongClick) and hasText("Current programme")
+        focusWhenReady(channelRow and hasText("Channel 4"))
+        var title = "Channel 4"
+        repeat(2) { refresh ->
+            compose.onRoot().performKeyInput { pressKey(Key.DirectionRight) }
+            awaitFocus(current)
+            val updated = "Updated 4 - $refresh"
+            playlist.writeText(playlist.readText().replace("$title\n", "$updated\n")
+                .replace("#EXTM3U\n", "#EXTM3U\n#EXTINF:-1 group-title=\"News\",Inserted $refresh\nhttps://example.invalid/new/$refresh\n"))
+            runBlocking { repo.load(source) }
+            compose.waitUntil(10_000) { compose.onAllNodesWithText(updated).fetchSemanticsNodes().isNotEmpty() }
+            awaitFocus(current)
+            if (refresh == 0) compose.onNode(current).performKeyInput { pressKey(Key.DirectionLeft) }
+            else compose.onNode(current).performKeyInput { pressKey(Key.Back) }
+            awaitFocus(channelRow and hasText(updated))
+            title = updated
+        }
     }
 
     @Test fun rapidChannelChangeDoesNotOpenThePreviousSchedule() {

@@ -1121,8 +1121,12 @@ fun LiveScreen(
     }
 
     fun leaveSchedule() {
+        val item = selected ?: return
+        val generation = inputGeneration[0]
         scope.launch {
-            focusRow(focusedRow[0])
+            val at = repo.indexOf(currentFilter, item.channel.key, item.occurrence) ?: focusedRow[0]
+            if (generation != inputGeneration[0] || !scheduleMode) return@launch
+            focusRow(at)
             scheduleMode = false
         }
     }

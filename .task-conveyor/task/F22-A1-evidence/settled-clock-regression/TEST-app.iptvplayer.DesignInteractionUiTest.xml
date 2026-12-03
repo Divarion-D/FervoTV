@@ -1,7 +1,0 @@
-<?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="app.iptvplayer.DesignInteractionUiTest" tests="1" skipped="0" failures="0" errors="0" timestamp="2026-12-01T18:25:36" hostname="Divarion-D" time="12.431">
-  <properties/>
-  <testcase name="televisionMoreAfterRailOkAndBack" classname="app.iptvplayer.DesignInteractionUiTest" time="12.431"/>
-  <system-out><![CDATA[]]></system-out>
-  <system-err><![CDATA[]]></system-err>
-</testsuite>

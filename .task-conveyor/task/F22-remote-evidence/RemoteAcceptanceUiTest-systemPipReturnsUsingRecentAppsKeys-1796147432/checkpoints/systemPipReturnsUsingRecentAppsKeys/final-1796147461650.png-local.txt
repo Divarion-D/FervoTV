@@ -1,3 +1,0 @@
-Raw OS Recent Apps screenshot preserved locally at .gradle/f22-remote-private/final-1796147461650.png
-SHA256 38c40a87dd20bfc5f1641fb5b65e6db644dca4ab20537dea3a32034f81a02be1
-Not published: includes other application cards. Native result, key trace and lifecycle observations are retained here.
