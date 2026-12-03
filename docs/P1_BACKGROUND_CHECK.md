@@ -5,6 +5,10 @@
 физическое устройство не использовалось. Итог UI-015/016: **частично**;
 описанный ниже функциональный host-сценарий **закрыт**.
 
+Текущий код: `54fb52e7c3c99370188cc52e696c80b9fdcf9ac8`. Результаты для
+исходного `baa8f94` и последующей доработки разделены ниже. Таблица относится
+к доработанному коду, а не к прогону арбитра на исходном коммите.
+
 ## Требования и фактическое поведение
 
 | ID | Проверяемый контракт | Evidence | Статус и остаток |
@@ -43,6 +47,28 @@ env JAVA_HOME=/home/divarion_d/.local/share/jdk-17 \
   :app-tv:testDebugUnitTest --tests app.iptvplayer.BackgroundStatusUiTest
 ```
 
+### Прогон арбитра на исходном baa8f94
+
+Арбитр выполнил назначенный host-прогон на точном коммите
+`baa8f94a811e76cf9ac8418b14c69f841e390794`:
+`.gradle/scoped-check/run-zvf9ixbm/result.json`, exit 0, 236.983 с,
+`live_descendants: []`, `cleanup_errors: []`. Kotlin core/app/test PASS.
+По переданному арбитром JUnit результату — 8 tests, failures 0, errors 0,
+skipped 0, включая `realRefreshAfterReconnectShowsProgressAndReplacesPreservedCatalogOnce`.
+JUnit сохранялся в
+`app-tv/build/test-results/testDebugUnitTest/TEST-app.iptvplayer.BackgroundStatusUiTest.xml`;
+этот путь перезаписывается последующими прогонами и сейчас содержит результат
+доработанного сценария ниже. Результат runner арбитра прочитан из отдельного
+`run-zvf9ixbm/result.json`; прогон в этом ходе не повторялся.
+
+На `baa8f94` успешный refresh вызывался тестом напрямую через Repository и
+планировщик, проверялись состояния импорта и `BackgroundStatusFrame`.
+Этот PASS подтверждает только исходный host-контракт; итоговый `BgTask` через
+корневой App, полный MainActivity и более поздние изменения он не доказывает.
+Назначенный пункт host-прогона выполнен; в HUMAN.md он уже не числится открытым.
+
+### Прогон доработанного сценария по ревью
+
 Повторный ход по ревью: **PASS**, exit 0, 182.62 с, 8 тестов, 0 failures,
 0 errors, 0 skipped. Kotlin-компиляция приложения и тестов PASS.
 `git diff --check`: PASS. Runner: `live_descendants: []`, `cleanup_errors: []`.
@@ -51,8 +77,10 @@ env JAVA_HOME=/home/divarion_d/.local/share/jdk-17 \
 - `.gradle/scoped-check/run-wwutun4h/output.log` и `result.json`;
 - `app-tv/build/test-results/testDebugUnitTest/TEST-app.iptvplayer.BackgroundStatusUiTest.xml`.
 
-Прогон выполнен на HEAD `baa8f94a811e76cf9ac8418b14c69f841e390794` с исправлениями
-рабочего дерева, включёнными в коммит этой доработки. Проверенные Git blob SHA:
+Этот отдельный прогон выполнен на HEAD `baa8f94a811e76cf9ac8418b14c69f841e390794`
+с исправлениями рабочего дерева, затем включёнными в коммит
+`54fb52e7c3c99370188cc52e696c80b9fdcf9ac8`. Он проверяет доработанный корневой App
+в ComponentActivity, не полный жизненный цикл MainActivity. Проверенные Git blob SHA:
 
 - MainActivity.kt: `e467b960def3b6e1014971c8483af023d12cfb71`;
 - BackgroundStatusUiTest.kt: `47d60fe50977f019cf60070d8e16c9b79882086c`.
@@ -60,7 +88,8 @@ env JAVA_HOME=/home/divarion_d/.local/share/jdk-17 \
 Первая попытка до ревью: **BLOCKED**, exit 124 через 30.055 с ожидания общего
 `/tmp/fervotv-p0p3-host.lock`, 0 тестов, Gradle не запускался. Evidence:
 `.gradle/scoped-check/run-lpzavn05/result.json`; descendants [], cleanup_errors [].
-Текущий успешный прогон снял этот блокер; первая попытка не объявляется PASS.
+Успешные host-прогоны сняли этот блокер; первая попытка не объявляется PASS.
+Текущая синхронизация отчёта меняет только документацию, без повторного запуска тестов.
 
 Пропущены полный suite, ADB, системные переключатели, TV, большие импорты,
 тайминги и повторная сверка Projects. Локальная `.task-conveyor` не входит в коммит.
