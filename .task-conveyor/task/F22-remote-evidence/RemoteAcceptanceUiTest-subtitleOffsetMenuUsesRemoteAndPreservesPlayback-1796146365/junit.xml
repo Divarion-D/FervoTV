@@ -1,2 +1,0 @@
-<?xml version='1.0' encoding='utf-8'?>
-<testsuite name="app.iptvplayer.RemoteAcceptanceUiTest" tests="1" failures="0" errors="0" skipped="0"><testcase classname="app.iptvplayer.RemoteAcceptanceUiTest" name="subtitleOffsetMenuUsesRemoteAndPreservesPlayback" time="16.491" /></testsuite>

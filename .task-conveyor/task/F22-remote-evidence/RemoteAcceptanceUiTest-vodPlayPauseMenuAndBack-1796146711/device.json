@@ -1,7 +1,0 @@
-{
-  "ro.product.model": "TECNO CH6i",
-  "ro.build.version.sdk": "33",
-  "ro.build.version.release": "13",
-  "mode": "phone-forced-tv",
-  "input": "programmatic Android keys; no physical remote"
-}

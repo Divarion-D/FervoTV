@@ -1,9 +1,0 @@
-layout=landscape tv=false
-play url=https://example.invalid/film.mp4 beforePaused=true
-play afterPaused=false
-composition sessionPaused=false enginePaused=false current=https://example.invalid/film.mp4
-before-ok sessionPaused=false enginePaused=false current=https://example.invalid/film.mp4
-pause beforePaused=false
-after-ok sessionPaused=true enginePaused=true current=https://example.invalid/film.mp4
-after-down sessionPaused=true enginePaused=true current=https://example.invalid/film.mp4
-release paused=true

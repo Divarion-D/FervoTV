@@ -1,4 +1,0 @@
-history-open stage=RESUMED windowFocus=true
-settings-player-scrolled stage=RESUMED windowFocus=true
-settings-player-restored stage=RESUMED windowFocus=true
-final-1796146198014 stage=RESUMED windowFocus=true

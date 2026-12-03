@@ -1,7 +1,0 @@
-movie-started position=30991 paused=false video=true current=http://127.0.0.1:8765/playlist-http.m3u|movie|multi error=null
-vod-paused position=31013 paused=true video=true current=http://127.0.0.1:8765/playlist-http.m3u|movie|multi error=null
-vod-menu position=31013 paused=true video=true current=http://127.0.0.1:8765/playlist-http.m3u|movie|multi error=null
-vod-after-menu-down position=32268 paused=false video=true current=http://127.0.0.1:8765/playlist-http.m3u|movie|multi error=null
-vod-after-menu-up position=32883 paused=false video=true current=http://127.0.0.1:8765/playlist-http.m3u|movie|multi error=null
-vod-returned-to-card position=0 paused=false video=true current=null error=null
-final-1796147053350 position=0 paused=false video=true current=null error=null

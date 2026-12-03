@@ -1,3 +1,0 @@
-movie-started stage=RESUMED windowFocus=true
-subtitle-offset-reset stage=RESUMED windowFocus=false
-final-1796146383943 stage=RESUMED windowFocus=true
