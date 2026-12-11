@@ -40,10 +40,11 @@ fun loadXtream(s: Source.Xtream, onCategory: (String) -> Unit, onChannel: (Chann
 }
 
 /**
- * The account check (player_api.php without an action): throws [ErrorCode.XTREAM_REJECTED] for a wrong login,
+ * Read-only account check (player_api.php without an action); authentication is separate from subscription status.
+ * Throws [ErrorCode.XTREAM_REJECTED] for a wrong login,
  * [ErrorCode.XTREAM_NOT_XTREAM] when the server doesn't answer like Xtream Codes.
  */
-fun checkXtream(s: Source.Xtream) {
+fun checkXtream(s: Source.Xtream): XtreamAccountInfo {
     // Some panels answer a wrong login with 401/403 or an HTML page instead of auth = 0.
     val auth = try {
         get(s, api(s))
@@ -52,7 +53,19 @@ fun checkXtream(s: Source.Xtream) {
     }
     val info = runCatching { JSONObject(auth) }.getOrNull() ?: throw CoreException(ErrorCode.XTREAM_NOT_XTREAM)
     // optInt also accepts "1" as a string, which some panels return.
-    if (info.optJSONObject("user_info")?.optInt("auth") != 1) throw CoreException(ErrorCode.XTREAM_REJECTED)
+    val user = info.optJSONObject("user_info")
+    if (user?.optInt("auth") != 1) throw CoreException(ErrorCode.XTREAM_REJECTED)
+    return XtreamAccountInfo(
+        status = (user.opt("status") as? String)?.trim()?.takeIf { it.isNotEmpty() },
+        expiresAtEpochSeconds = user.optString("exp_date").toLongOrNull(),
+        isTrial = when (user.optString("is_trial")) {
+            "1", "true" -> true
+            "0", "false" -> false
+            else -> null
+        },
+        activeConnections = user.optString("active_cons").toIntOrNull()?.takeIf { it >= 0 },
+        maxConnections = user.optString("max_connections").toIntOrNull()?.takeIf { it >= 0 },
+    )
 }
 
 internal fun api(s: Source.Xtream) = "${s.server.trimEnd('/')}/player_api.php?username=${enc(s.user)}&password=${enc(s.pass)}"
