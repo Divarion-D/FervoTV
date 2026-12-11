@@ -18,6 +18,9 @@ import app.iptvplayer.core.model.ChannelSort
 import app.iptvplayer.core.model.PlaylistRefresh
 import app.iptvplayer.core.model.Settings
 import app.iptvplayer.core.model.Source
+import app.iptvplayer.core.model.SourceEntry
+import app.iptvplayer.core.model.SourceRegistryState
+import app.iptvplayer.core.model.SourceScope
 import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
@@ -36,9 +39,11 @@ import java.util.zip.ZipOutputStream
 /*
  * The Fervo TV backup format (BAK-001, BAK-011): a ZIP, extension `.fervo`, of JSON files.
  *
- *   manifest.json  {"format": "fervo", "formatVersion": 1, "appVersion": "0.2", "createdAt": "2026-10-29T10:00:00Z",
+ *   manifest.json  {"format": "fervo", "formatVersion": 2, "appVersion": "0.2", "createdAt": "2026-10-29T10:00:00Z",
  *                   "parts": ["source", "settings", "guide", "channels"]}
  *   source.json    {"type": "m3u", "url": …} | {"type": "xtream", "server", "user", "hls", "password"?}
+ *   sources.json   replaces source.json: {"entries": [{"id", "name", "label", source fields, "legacyCacheKey"?,
+ *                   "legacyUserKey"?}], "primaryId": UUID|null, "scope": "all"|UUID}
  *   settings.json  every field of Settings by name (missing = default, unknown = ignored)
  *   guide.json     {"sources": [{"url", "userAgent"?, "refresh", "refreshDays", "shift"?}]}  (priority order)
  *   channels.json  {"channels": [{"key", "name"?, "hidden"?, "favorite"?, "favoriteName"?, "epg"?, "epgShift"?, "logo"?}],
@@ -53,11 +58,12 @@ import java.util.zip.ZipOutputStream
  * Keys are the stable keys of channels and categories, so edits land on the channels of a fresh import. A favourite
  * also carries its channel's provider name (LIVE-008), to be found in another source; without one it works by key.
  * Later versions (P5) add parts and fields; [FORMAT_VERSION] goes up only when old readers would misread a file.
- * A reader takes the parts it knows and ignores the rest.
+ * Version 1 remains readable. Version 2 prevents old readers from silently dropping the registry and selection.
+ * A reader takes the parts it knows and ignores the rest within a supported version.
  */
 
 const val FORMAT = "fervo"
-const val FORMAT_VERSION = 1
+const val FORMAT_VERSION = 2
 const val BACKUP_EXTENSION = "fervo"
 
 /** What is read from one file at most: a settings file is kilobytes; this keeps a hostile one from filling memory. */
@@ -65,7 +71,7 @@ private const val MAX_BYTES = 16L shl 20
 
 /**
  * The content of a settings file (BAK-011). A null part isn't in the file and isn't touched by a restore.
- * [passwordMissing] (read side): the Xtream account came without its password, the app asks for it.
+ * [passwordMissing] (read side): at least one Xtream account has no usable password.
  */
 data class Backup(
     val source: Source? = null,
@@ -78,12 +84,19 @@ data class Backup(
     val library: LibraryData? = null,
     /** Watched marks, positions and history of films and episodes (P2). */
     val watched: List<Watch>? = null,
+    /** Replaces the legacy [source] part; null leaves the registry untouched, empty means Setup. */
+    val registry: SourceRegistryState? = null,
+    /** Read-side IDs of Xtream entries that need a password; never connection strings. */
+    val missingPasswordSourceIds: Set<String> = emptySet(),
 )
 
 /** Writes [b] to [out] (and closes it). The Xtream password goes in only [withPassword]: the file isn't encrypted. */
 fun writeBackup(out: OutputStream, b: Backup, withPassword: Boolean, appVersion: String, now: Long) {
     val parts = LinkedHashMap<String, JSONObject>()
-    b.source?.let { parts["source"] = sourceJson(it, withPassword) }
+    if (b.registry != null) {
+        require(b.source == null || b.source == b.registry.primary?.source) { "Conflicting backup sources" }
+        parts["sources"] = registryJson(b.registry, withPassword)
+    } else b.source?.let { parts["source"] = sourceJson(it, withPassword) }
     b.settings?.let { parts["settings"] = settingsJson(it) }
     b.guides?.let { list -> parts["guide"] = JSONObject().put("sources", JSONArray(list.map(::guideJson))) }
     b.channels?.let { parts["channels"] = channelsJson(it) }
@@ -116,23 +129,31 @@ fun readBackup(input: InputStream): Backup {
     val files = unzip(input)
     val manifest = files["manifest.json"]?.let(::json) ?: throw CoreException(ErrorCode.BACKUP_FOREIGN)
     if (manifest.optString("format") != FORMAT) throw CoreException(ErrorCode.BACKUP_FOREIGN)
-    val version = manifest.optInt("formatVersion", 0)
+    val version = manifest.opt("formatVersion") as? Int ?: throw CoreException(ErrorCode.BACKUP_CORRUPT)
     if (version < 1) throw CoreException(ErrorCode.BACKUP_CORRUPT)
     if (version > FORMAT_VERSION) throw CoreException(ErrorCode.BACKUP_NEWER, version.toString())
     return try {
         val parts = manifest.getJSONArray("parts").let { a -> List(a.length()) { a.getString(it) } }
+        require(parts.distinct().size == parts.size)
+        require("sources" !in parts || (version >= 2 && "source" !in parts))
         // A part the manifest lists but the archive lacks: the file was cut off.
         fun part(name: String): JSONObject? =
             if (name in parts) json(files["$name.json"] ?: throw CoreException(ErrorCode.BACKUP_CORRUPT)) else null
         val source = part("source")
+        val registry = part("sources")?.let(::readRegistry)
+        val missingPasswords = registry?.entries.orEmpty()
+            .filter { (it.source as? Source.Xtream)?.pass?.isBlank() == true }.map { it.id }.toSet()
+        val legacySource = source?.let(::readSource)
         Backup(
-            source = source?.let(::readSource),
-            passwordMissing = source?.optString("type") == "xtream" && !source.has("password"),
+            source = legacySource,
+            passwordMissing = (legacySource is Source.Xtream && legacySource.pass.isBlank()) || missingPasswords.isNotEmpty(),
             settings = part("settings")?.let(::readSettings),
             guides = part("guide")?.getJSONArray("sources")?.objects()?.map(::readGuide),
             channels = part("channels")?.let(::readChannels),
             library = part("library")?.let(::readLibrary),
             watched = part("watched")?.getJSONArray("items")?.objects()?.map(::readWatch),
+            registry = registry,
+            missingPasswordSourceIds = missingPasswords,
         )
     } catch (e: JSONException) {
         throw CoreException(ErrorCode.BACKUP_CORRUPT)
@@ -204,10 +225,42 @@ private fun sourceJson(s: Source, withPassword: Boolean): JSONObject = when (s) 
 private fun readSource(j: JSONObject): Source = when (j.getString("type")) {
     "m3u" -> Source.M3u(nonBlank(j.getString("url")), j.optStringOrNull("userAgent"), j.optStringOrNull("referer"))
     "xtream" -> Source.Xtream(
-        nonBlank(j.getString("server")), nonBlank(j.getString("user")), j.optString("password", ""), j.optBoolean("hls"),
+        nonBlank(j.getString("server")), nonBlank(j.getString("user")), j.optStringOrNull("password").orEmpty(), j.optBoolean("hls"),
         j.optStringOrNull("userAgent"), j.optStringOrNull("referer"),
     )
     else -> throw JSONException("source type") // ponytail: a newer source type (Stalker, P5) reads as damaged, not as "newer"
+}
+
+private fun registryJson(state: SourceRegistryState, withPassword: Boolean): JSONObject = JSONObject()
+    .put("entries", JSONArray(state.entries.map { entry ->
+        sourceJson(entry.source, withPassword).put("id", entry.id).put("name", entry.name).put("label", entry.label)
+            .putOpt("legacyCacheKey", entry.legacyCacheKey).putOpt("legacyUserKey", entry.legacyUserKey)
+    }))
+    .put("primaryId", state.primaryId ?: JSONObject.NULL)
+    .put("scope", when (val scope = state.scope) { SourceScope.All -> "all"; is SourceScope.One -> scope.sourceId })
+
+private fun readRegistry(json: JSONObject): SourceRegistryState {
+    val entries = json.getJSONArray("entries").objects().map { entry ->
+        val required = listOf("id", "name", "label", "type") + when (entry.getString("type")) {
+            "m3u" -> listOf("url")
+            "xtream" -> listOf("server", "user")
+            else -> throw JSONException("source type")
+        }
+        require(required.all { entry.get(it) is String })
+        require(listOf("password", "userAgent", "referer", "legacyCacheKey", "legacyUserKey")
+            .all { entry.isNull(it) || entry.get(it) is String })
+        require(entry.isNull("hls") || entry.get("hls") is Boolean)
+        SourceEntry(
+            id = entry.getString("id"), name = entry.getString("name"), label = entry.getString("label"),
+            source = readSource(entry), legacyCacheKey = entry.optStringOrNull("legacyCacheKey"),
+            legacyUserKey = entry.optStringOrNull("legacyUserKey"),
+        )
+    }
+    val primary = json.get("primaryId").let {
+        if (it == JSONObject.NULL) null else it as? String ?: throw JSONException("primary ID")
+    }
+    val scope = json.getString("scope").let { if (it == "all") SourceScope.All else SourceScope.One(it) }
+    return SourceRegistryState(entries, primary, scope)
 }
 
 // --- settings ---
