@@ -239,6 +239,66 @@ class MultiSourceRepositoryTest {
         }
     }
 
+    @Test fun legacyConnectionEditDropsOldEpgReviewBeforePublishingAlias() = runBlocking {
+        connectionEditDropsOldEpgReview(legacyFacade = true)
+    }
+
+    @Test fun registryConnectionEditDropsOldEpgReviewBeforePublishingAlias() = runBlocking {
+        connectionEditDropsOldEpgReview(legacyFacade = false)
+    }
+
+    private suspend fun connectionEditDropsOldEpgReview(legacyFacade: Boolean) {
+        FakeServer { path ->
+            val names = when (path) { "/BB" -> listOf("Gamma"); "/Cc" -> listOf("Beta"); else -> listOf("Alpha", "Beta") }
+            200 to ("#EXTM3U\n" + names.joinToString("\n") { "#EXTINF:-1,$it\nhttp://stream/$it.ts" })
+        }.use { server ->
+            val a = repo.addSource("A", "A", Source.M3u("${server.url}/Aa"))
+            val b = repo.addSource("B", "B", Source.M3u("${server.url}/Cc"))
+            repo.loadSource(a.id)
+            repo.loadSource(b.id)
+            val epg = EpgStore(db)
+            val guide = epg.addSource("http://synthetic/guide").id
+            val xml = "<tv>" + listOf("Alpha", "Beta", "Gamma").joinToString("") { name ->
+                """<channel id="$name-one"><display-name>$name One</display-name></channel>
+                    <channel id="$name-two"><display-name>$name Two</display-name></channel>"""
+            } + "</tv>"
+            epg.import(guide, xml.byteInputStream(), days = 1)
+            val old = repo.autoMatchEpg(a.source)
+            assertEquals(2, old.unsure.size)
+            repo.dismissEpgReview(a.source)
+            repo.acceptEpgReview(a.source, old.unsure.first().first.key)
+            repo.autoMatchEpg(b.source)
+            val aReview = repo.sourceEpgMatchReviews.value.getValue(a.id)
+            val bReview = repo.sourceEpgMatchReviews.value.getValue(b.id)
+            assertEquals(1, aReview.result!!.unsure.size)
+            assertTrue(aReview.dismissed)
+            assertFalse(aReview.handled.isEmpty())
+            repo.selectSources(SourceScope.One(b.id))
+            repo.selectSources(SourceScope.All)
+            repo.updateSource(a.id, "A renamed", "AA", a.source)
+            assertEquals(aReview, repo.sourceEpgMatchReviews.value[a.id])
+            val changed = (a.source as Source.M3u).copy(url = "${server.url}/BB")
+            assertEquals(a.source.cacheKey(), changed.cacheKey()) // connection equality must win over the old hash
+            val before = server.requests.size
+            if (legacyFacade) repo.source = changed else repo.updateSource(a.id, "A changed", "A", changed)
+            assertNull(repo.sourceEpgMatchReviews.value[a.id])
+            assertNull(repo.epgMatchReviews.value[a.source.cacheKey()])
+            assertNull(repo.epgMatchReviews.value[changed.cacheKey()])
+            assertEquals(bReview, repo.sourceEpgMatchReviews.value[b.id])
+            assertEquals(bReview, repo.epgMatchReviews.value[b.source.cacheKey()])
+            assertEquals(before, server.requests.size)
+            repo.loadSource(a.id)
+            repo.startEpgMatch(changed)
+            val refreshed = withTimeout(5_000) {
+                repo.epgMatchReviews.first { states -> states[changed.cacheKey()]?.let { !it.running && it.result != null } == true }
+            }.getValue(changed.cacheKey())
+            assertEquals(listOf("Gamma"), refreshed.result!!.unsure.map { it.first.name })
+            assertTrue(refreshed.handled.isEmpty())
+            assertFalse(refreshed.dismissed)
+            assertEquals(bReview, repo.sourceEpgMatchReviews.value[b.id])
+        }
+    }
+
     @Test fun favoriteMovesByNameOnlyAfterItsProviderIsDeleted() = runBlocking {
         var missing = false
         FakeServer { path ->

@@ -227,9 +227,15 @@ class Repository(private val ctx: Context, private val db: AppDb = AppDb.get(ctx
 
     private fun publishSources() {
         val next = registry.snapshot()
-        if (next.entries != sourceState.value.entries) sourcesPrepared = false
-        sourceState.value = next
-        updateMatchReviews { it }
+        val previous = sourceState.value
+        if (next.entries != previous.entries) sourcesPrepared = false
+        val changed = previous.entries.filter { old -> next.entries.none { it.id == old.id && it.source == old.source } }.map { it.id }.toSet()
+        synchronized(matchReviews) {
+            // Drop old channels before the new connection can expose their review under its cacheKey.
+            if (changed.isNotEmpty()) updateMatchReviews { it - changed }
+            sourceState.value = next
+            updateMatchReviews { it }
+        }
     }
 
     private fun prepareSources() {
