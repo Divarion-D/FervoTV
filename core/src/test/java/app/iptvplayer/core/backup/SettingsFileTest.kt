@@ -22,6 +22,7 @@ import app.iptvplayer.core.model.ResumeMode
 import app.iptvplayer.core.model.StartScreen
 import app.iptvplayer.core.model.VodSort
 import app.iptvplayer.core.model.Source
+import app.iptvplayer.core.model.SourceRegistryState
 import app.iptvplayer.core.model.SubtitleBackground
 import app.iptvplayer.core.model.SubtitleColor
 import app.iptvplayer.core.model.SubtitleFont
@@ -193,7 +194,9 @@ class SettingsFileTest {
     fun roundTripGivesTheSameState() {
         val old = configured()
         val before = state(old)
-        val bytes = save(old, withPassword = true)
+        val bytes = rezip(save(old, withPassword = true)) { name, text ->
+            if (name == "manifest.json") JSONObject(text).put("formatVersion", 1).toString() else text
+        }
 
         val fresh = cleanInstall()
         restore(fresh, bytes)
@@ -270,12 +273,21 @@ class SettingsFileTest {
         }
         val noPart = rezip(good) { name, text -> if (name == "guide.json") null else text }
         val badJson = rezip(good) { name, text -> if (name == "channels.json") text.dropLast(5) else text }
+        val badRegistry = ByteArrayOutputStream().also { out ->
+            writeBackup(out, Backup(registry = SourceRegistryState(),
+                settings = target.settings.copy(language = "changed"), guides = emptyList()), true, "fixture", 0)
+        }.toByteArray().let { bytes ->
+            rezip(bytes) { name, text ->
+                if (name == "sources.json") """{"entries":[],"primaryId":"missing","scope":"all"}""" else text
+            }
+        }
         val foreignZip = ByteArrayOutputStream().also { o ->
             ZipOutputStream(o).use { it.putNextEntry(ZipEntry("readme.txt")); it.write("hello".toByteArray()) }
         }.toByteArray()
         val cases = listOf(
             good.copyOf(good.size / 2) to ErrorCode.BACKUP_CORRUPT, // cut off
             badJson to ErrorCode.BACKUP_CORRUPT,
+            badRegistry to ErrorCode.BACKUP_CORRUPT,
             noPart to ErrorCode.BACKUP_CORRUPT, // listed in the manifest but missing
             newer to ErrorCode.BACKUP_NEWER,
             foreignZip to ErrorCode.BACKUP_FOREIGN,
