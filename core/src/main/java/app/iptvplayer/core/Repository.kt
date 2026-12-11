@@ -105,7 +105,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runInterruptible
 import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.sync.Mutex
@@ -159,19 +158,33 @@ class Repository(private val ctx: Context, private val db: AppDb = AppDb.get(ctx
     private val shortEpgAsked = ConcurrentHashMap<String, Long>()
     private val shortEpgLock = Mutex()
     private val matchReviews = MutableStateFlow<Map<String, EpgMatchReview>>(emptyMap())
-    val epgMatchReviews: StateFlow<Map<String, EpgMatchReview>> = matchReviews.asStateFlow()
+    val sourceEpgMatchReviews: StateFlow<Map<String, EpgMatchReview>> = matchReviews.asStateFlow()
+    private val legacyMatchReviews = MutableStateFlow<Map<String, EpgMatchReview>>(emptyMap())
+    /** Single-source screens still read cacheKey; ambiguous hashes have no compatibility alias. */
+    val epgMatchReviews: StateFlow<Map<String, EpgMatchReview>> = legacyMatchReviews.asStateFlow()
+
+    private fun updateMatchReviews(transform: (Map<String, EpgMatchReview>) -> Map<String, EpgMatchReview>): Map<String, EpgMatchReview> =
+        synchronized(matchReviews) {
+            val next = transform(matchReviews.value)
+            matchReviews.value = next
+            val aliases = sources.value.entries.groupBy { it.source.cacheKey() }.mapNotNull { (key, entries) ->
+                entries.singleOrNull()?.let { next[it.id] }?.let { key to it }
+            }.toMap()
+            legacyMatchReviews.value = next.filterKeys { it.toLongOrNull() != null } + aliases
+            next
+        }
 
     fun startEpgMatch(s: Source) {
         val key = catalogueKey(s)
         synchronized(matchReviews) {
             if (matchReviews.value[key]?.running == true) return
-            matchReviews.update { it + (key to EpgMatchReview(running = true)) }
+            updateMatchReviews { it + (key to EpgMatchReview(running = true)) }
         }
         background.launch {
             try { sourceWork(key) { autoMatchEpg(s) } }
             catch (e: CancellationException) { throw e }
             catch (e: Exception) {
-                matchReviews.update { states -> states + (key to (states[key] ?: EpgMatchReview()).copy(
+                updateMatchReviews { states -> states + (key to (states[key] ?: EpgMatchReview()).copy(
                     running = false, error = e.message ?: e.javaClass.simpleName,
                 )) }
             }
@@ -179,15 +192,15 @@ class Repository(private val ctx: Context, private val db: AppDb = AppDb.get(ctx
     }
 
     fun dismissEpgReview(s: Source, dismissed: Boolean = true) {
-        matchReviews.update { states ->
-            val state = states[catalogueKey(s)] ?: return@update states
+        updateMatchReviews { states ->
+            val state = states[catalogueKey(s)] ?: return@updateMatchReviews states
             states + (catalogueKey(s) to state.copy(dismissed = dismissed))
         }
     }
 
     fun acceptEpgReview(s: Source, channelKey: String) {
-        matchReviews.update { states ->
-            val state = states[catalogueKey(s)] ?: return@update states
+        updateMatchReviews { states ->
+            val state = states[catalogueKey(s)] ?: return@updateMatchReviews states
             states + (catalogueKey(s) to state.copy(handled = state.handled + channelKey,
                 result = state.result?.let { AutoMatch(it.sure, it.unsure.filter { it.first.key != channelKey }) }))
         }
@@ -216,6 +229,7 @@ class Repository(private val ctx: Context, private val db: AppDb = AppDb.get(ctx
         val next = registry.snapshot()
         if (next.entries != sourceState.value.entries) sourcesPrepared = false
         sourceState.value = next
+        updateMatchReviews { it }
     }
 
     private fun prepareSources() {
@@ -272,7 +286,8 @@ class Repository(private val ctx: Context, private val db: AppDb = AppDb.get(ctx
                 else -> registry.add(if (value is Source.M3u) "M3U" else "Xtream", if (value is Source.M3u) "M3U" else "Xtream", value)
             }
             // Legacy preferences remain readable by W3 callers; catalogue identity never uses them.
-            val e = prefs.edit()
+            val e = prefs.edit().remove("passwordMissing")
+            if (primary != null && primary.source != value) e.putBoolean("refreshRequired:${primary.id}", true)
             when (value) {
                 is Source.M3u -> e.putString("type", "m3u").putString("url", value.url)
                     .putString("userAgent", value.userAgent).putString("referer", value.referer)
@@ -319,7 +334,11 @@ class Repository(private val ctx: Context, private val db: AppDb = AppDb.get(ctx
             stopSource(id)
             try {
                 registry.update(id, name, label, source).also {
-                    if (previous != source) retiredConnections.add(previous)
+                    if (previous != source) {
+                        retiredConnections.add(previous)
+                        prefs.edit().putBoolean("refreshRequired:$id", true).apply()
+                    }
+                    if (sources.value.primaryId == id) prefs.edit().remove("passwordMissing").apply()
                     vodInfos.clear()
                     publishSources()
                 }
@@ -337,12 +356,13 @@ class Repository(private val ctx: Context, private val db: AppDb = AppDb.get(ctx
                     prepareSources()
                     db.runInTransaction { store.delete(id); library.delete(id) }
                     registry.remove(id)
+                    prefs.edit().remove("refreshRequired:$id").apply()
                     retiredConnections.add(previous)
                     publishSources()
                 } }
                 libraryJobs.remove(id)
                 libraryStates.update { it - id }
-                matchReviews.update { it - id }
+                updateMatchReviews { it - id }
             } finally { synchronized(sourceJobs) { unavailable.remove(id) } }
         }
     }
@@ -545,7 +565,8 @@ class Repository(private val ctx: Context, private val db: AppDb = AppDb.get(ctx
      */
     suspend fun savedAt(s: Source): Long? = withContext(Dispatchers.IO) {
         importLock.withLock { prepareSources() }
-        store.savedAt(catalogueKey(s))
+        val id = catalogueKey(s)
+        if (prefs.getBoolean("refreshRequired:$id", false)) null else store.savedAt(id)
     }
 
     /**
@@ -597,6 +618,7 @@ class Repository(private val ctx: Context, private val db: AppDb = AppDb.get(ctx
                     job.ensureActive()
                 }
             }
+            if (sourceFor(id) == s) prefs.edit().remove("refreshRequired:$id").apply()
             if (s is Source.Xtream) startLibrary(entry)
             count
         }
@@ -866,7 +888,10 @@ class Repository(private val ctx: Context, private val db: AppDb = AppDb.get(ctx
     suspend fun resetEdits(s: Source, category: String?) = io { user.reset(catalogueKey(s), category) }
 
     /** A channel was watched long enough for "Недавние" (LIVE-010, see [app.iptvplayer.core.player.WatchTimer]). */
-    suspend fun watched(key: String) = io { user.watched(key) }
+    suspend fun watched(key: String) = io {
+        val origin = key.substringBefore('|').takeIf { id -> sources.value.entries.any { it.id == id } }
+        user.watched(key, sourceId = origin)
+    }
 
     /** Keys of the channels of [s] in "Недавние", most recent first. */
     suspend fun recentKeys(s: Source): List<String> = withContext(Dispatchers.IO) { prepareSources(); user.recentKeys(catalogueKey(s)) }
@@ -1116,8 +1141,7 @@ class Repository(private val ctx: Context, private val db: AppDb = AppDb.get(ctx
                 SourceScope.All -> { libraryUser.clearHistory(); user.clearRecent() }
                 is SourceScope.One -> {
                     db.openHelper.writableDatabase.execSQL("DELETE FROM watch WHERE sourceId = ?", arrayOf(scope.sourceId))
-                    db.openHelper.writableDatabase.execSQL("""DELETE FROM recent WHERE ckey IN
-                        (SELECT ch.ckey FROM channel ch JOIN source s ON s.id = ch.sourceId WHERE s.sourceKey = ?)""", arrayOf(scope.sourceId))
+                    user.clearRecent(scope.sourceId)
                 }
             }
         }
@@ -1180,7 +1204,7 @@ class Repository(private val ctx: Context, private val db: AppDb = AppDb.get(ctx
                 httpStream(src.url, src.userAgent ?: Defaults.USER_AGENT) { input ->
                     epg.import(id, unpacked(input), settings.epgDays, now) { job.ensureActive() }
                 }.also {
-                    matchReviews.update { states -> states.mapValues { (_, state) -> state.copy(result = null, error = null) } }
+                    updateMatchReviews { states -> states.mapValues { (_, state) -> state.copy(result = null, error = null) } }
                 }
             } catch (e: CancellationException) {
                 throw e
@@ -1251,7 +1275,7 @@ class Repository(private val ctx: Context, private val db: AppDb = AppDb.get(ctx
         val key = catalogueKey(s)
         val (result, refetch) = withContext(Dispatchers.IO) { epgLock.withLock {
             epg.autoMatch(key).also { (result, _) ->
-                matchReviews.update { it + (key to EpgMatchReview(running = true, result = result)) }
+                updateMatchReviews { it + (key to EpgMatchReview(running = true, result = result)) }
             }
         } }
         val errors = refreshBoundEpg(refetch)
@@ -1265,8 +1289,8 @@ class Repository(private val ctx: Context, private val db: AppDb = AppDb.get(ctx
                 else suggestions.take(Defaults.EPG_MATCH_SUGGESTIONS).filter { it.score >= Defaults.EPG_MATCH_MIN }
                     .takeIf { it.isNotEmpty() }?.let { channel to it }
             })
-            val published = matchReviews.updateAndGet { states ->
-                val state = states[key] ?: return@updateAndGet states
+            val published = updateMatchReviews { states ->
+                val state = states[key] ?: return@updateMatchReviews states
                 val remaining = if (state.handled.isEmpty()) reviewed
                     else AutoMatch(reviewed.sure, reviewed.unsure.filter { it.first.key !in state.handled })
                 states + (key to state.copy(running = false, result = remaining, error = errors.takeIf { it.isNotEmpty() }

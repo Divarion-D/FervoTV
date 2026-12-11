@@ -146,10 +146,10 @@ class MultiSourceRepositoryTest {
             assertTrue(runCatching { repo.load(deletedConnection) }.exceptionOrNull() is IllegalStateException)
             assertEquals(listOf(b.id), repo.sources.value.entries.map { it.id })
             assertEquals(b.id, repo.sources.value.primaryId)
-            assertEquals(bBefore, repo.firstChannels(ChannelFilter(b.id), 20))
+            assertEquals(bBefore.map { it.copy(favorite = true) }, repo.firstChannels(ChannelFilter(b.id), 20))
             assertEquals(1, repo.collections().first().size)
             assertEquals(1, repo.firstChannels(ChannelFilter(group = ChannelGroup.Collection(collection)), 20).size)
-            assertTrue(repo.firstChannels(ChannelFilter(group = ChannelGroup.Favorites), 20).isEmpty())
+            assertEquals(b.id, repo.firstChannels(ChannelFilter(group = ChannelGroup.Favorites), 20).single().channel.sourceId)
             assertNull(repo.sourceFor(a.id))
             repo.clearHistory() // selected B only; A's retained history must survive
             repo.selectSources(SourceScope.All)
@@ -157,6 +157,146 @@ class MultiSourceRepositoryTest {
             assertEquals(listOf(a.id), loadPage { db.libraryUser().scopedHistory(null, listOf(b.id), true) }.data.map { it.sourceId })
             assertTrue(loadPage { db.libraryUser().scopedHistory(null, listOf(b.id), false) }.data.isEmpty())
         }
+    }
+
+    @Test fun changingLegacyConnectionForcesManualRefreshUntilImportSucceeds() = runBlocking {
+        var failNew = true
+        FakeServer { path ->
+            if (path == "/new" && failNew) 503 to "Unavailable"
+            else 200 to playlist.replace("Same news", if (path == "/new") "New news" else "Old news")
+        }.use { server ->
+            val old = Source.M3u("${server.url}/old")
+            val changed = old.copy(url = "${server.url}/new")
+            repo.settings = repo.settings.copy(playlistRefresh = PlaylistRefresh.MANUAL)
+            repo.source = old
+            repo.load(old)
+            val a = repo.sources.value.primaryId!!
+            val b = repo.addSource("B", "B", Source.M3u("${server.url}/other"))
+            repo.loadSource(b.id)
+            val other = repo.firstChannels(ChannelFilter(b.id), 10)
+            assertNotNull(repo.savedAt(old))
+            repo.source = changed
+            assertEquals(a, repo.sources.value.primaryId)
+            assertNull(repo.savedAt(changed))
+            repo = Repository(ctx, db)
+            assertNull(repo.savedAt(changed)) // pending state survives process recreation
+            assertTrue(runCatching { repo.load(changed) }.isFailure)
+            assertNull(repo.savedAt(changed))
+            assertTrue(repo.firstChannels(ChannelFilter(a), 10).all { it.channel.name == "Old news" })
+            failNew = false
+            // The existing MainActivity branch must load even in MANUAL mode.
+            if (repo.savedAt(changed) == null) repo.load(changed)
+            assertNotNull(Repository(ctx, db).savedAt(changed))
+            assertTrue(repo.firstChannels(ChannelFilter(a), 10).all { it.channel.name == "New news" })
+            assertEquals(other, repo.firstChannels(ChannelFilter(b.id), 10))
+            val before = server.requests.size
+            repo.updateSource(a, "Renamed", "A", changed)
+            assertNotNull(repo.savedAt(changed)) // metadata-only editing does not require a download
+            assertEquals(before, server.requests.size)
+        }
+    }
+
+    @Test fun savingEnteredPasswordClearsRestoreFlagAcrossRestart() = runBlocking {
+        val missing = Source.Xtream("http://synthetic", "fixture", "")
+        val backup = app.iptvplayer.core.backup.Backup(source = missing, passwordMissing = true)
+        repo.restore(backup)
+        assertTrue(repo.passwordMissing)
+        repo.source = missing.copy(pass = "entered")
+        assertFalse(repo.passwordMissing)
+        assertFalse(Repository(ctx, db).passwordMissing)
+        repo.restore(backup)
+        assertTrue(repo.passwordMissing) // importing a password-free file must still prompt
+        repo.updateSource(repo.sources.value.primaryId!!, "X", "X", missing.copy(pass = "entered"))
+        assertFalse(Repository(ctx, db).passwordMissing)
+    }
+
+    @Test fun epgReviewsKeepSynchronousLegacyReadsAndDoNotAliasCollidingHashes() = runBlocking {
+        FakeServer { 200 to "#EXTM3U\n#EXTINF:-1,Alpha\nhttp://stream/alpha.ts\n" }.use { server ->
+            val source = Source.M3u("${server.url}/Aa")
+            val a = repo.addSource("A", "A", source)
+            repo.loadSource(a.id)
+            val epg = EpgStore(db)
+            val id = epg.addSource("http://synthetic/guide").id
+            epg.import(id, """<tv><channel id="one"><display-name>Alpha One</display-name></channel>
+                <channel id="two"><display-name>Alpha Two</display-name></channel></tv>""".byteInputStream(), days = 1)
+            repo.startEpgMatch(source)
+            val review = withTimeout(5_000) {
+                repo.epgMatchReviews.first { it[source.cacheKey()]?.let { !it.running && it.result != null } == true }
+            }.getValue(source.cacheKey())
+            assertEquals(1, review.result!!.unsure.size)
+            assertEquals(review, repo.sourceEpgMatchReviews.value[a.id])
+            repo.dismissEpgReview(source)
+            assertTrue(repo.epgMatchReviews.value.getValue(source.cacheKey()).dismissed)
+            repo.acceptEpgReview(source, review.result.unsure.single().first.key)
+            assertTrue(repo.epgMatchReviews.value.getValue(source.cacheKey()).result!!.unsure.isEmpty())
+            val colliding = source.copy(url = "${server.url}/BB")
+            assertEquals(source.cacheKey(), colliding.cacheKey())
+            val b = repo.addSource("B", "B", colliding)
+            assertNull(repo.epgMatchReviews.value[source.cacheKey()])
+            assertNotNull(repo.sourceEpgMatchReviews.value[a.id])
+            repo.deleteSource(b.id)
+            assertNotNull(repo.epgMatchReviews.value[source.cacheKey()])
+        }
+    }
+
+    @Test fun favoriteMovesByNameOnlyAfterItsProviderIsDeleted() = runBlocking {
+        var missing = false
+        FakeServer { path ->
+            200 to if (path == "/a" && missing) "#EXTM3U\n#EXTINF:-1,Other\nhttp://stream/other.ts\n" else playlist
+        }.use { server ->
+            val a = repo.addSource("A", "A", Source.M3u("${server.url}/a"))
+            val b = repo.addSource("B", "B", Source.M3u("${server.url}/b"))
+            repo.loadSource(a.id)
+            repo.loadSource(b.id)
+            val original = repo.firstChannels(ChannelFilter(a.id), 10).first().channel
+            repo.setFavorite(original, true)
+            val favorites = ChannelFilter(b.id, group = ChannelGroup.Favorites)
+            assertEquals(0, repo.channelCount(favorites))
+            missing = true
+            repo.loadSource(a.id)
+            assertEquals(0, repo.channelCount(favorites)) // active owner stays isolated even without this channel
+            repo.deleteSource(a.id)
+            val mapped = repo.firstChannels(favorites, 10).single().channel
+            assertEquals(b.id, mapped.sourceId)
+            assertTrue(mapped.key != original.key)
+            repo.setFavorite(mapped, false)
+            assertTrue(repo.firstChannels(favorites, 10).isEmpty())
+            assertFalse(UserStore(db).dump().channels.any { it.ckey == original.key && it.favorite != null })
+        }
+    }
+
+    @Test fun clearingRecentUsesStoredOriginAfterChannelDisappears() = runBlocking { clearDisappearedRecent(false) }
+
+    @Test fun clearingRecentKeepsLegacyOriginAfterChannelDisappears() = runBlocking { clearDisappearedRecent(true) }
+
+    private suspend fun clearDisappearedRecent(legacy: Boolean) {
+        val source = Source.M3u("http://synthetic/a")
+        val original = Channel("Original", "http://stream/original.ts", "All")
+        val store = PlaylistStore(db)
+        val a = if (legacy) {
+            ctx.getSharedPreferences("iptv", Context.MODE_PRIVATE).edit().putString("type", "m3u").putString("url", source.url).commit()
+            File(ctx.filesDir, "sources.json").delete()
+            store.import(source.cacheKey(), userKey = source.userKey()) { it.channel(original) }
+            UserStore(db).watched(original.key, 1)
+            repo = Repository(ctx, db)
+            repo.sources.value.primary!!
+        } else {
+            repo.addSource("A", "A", source).also { entry ->
+                store.import(entry.id) { it.channel(original.copy(key = "${entry.id}|${original.key}")) }
+            }
+        }
+        val channel = repo.firstChannels(ChannelFilter(a.id), 10).single().channel
+        repo.watched(channel.key)
+        val b = repo.addSource("B", "B", Source.M3u("http://synthetic/b"))
+        val other = original.copy(key = "${b.id}|${original.key}")
+        store.import(b.id) { it.channel(other) }
+        repo.watched(other.key)
+        store.import(a.id) { it.channel(Channel("Replacement", "http://replacement", "All", key = "${a.id}|replacement")) }
+        repo.selectSources(SourceScope.One(a.id))
+        repo.clearHistory()
+        store.import(a.id) { it.channel(channel) }
+        assertTrue(repo.recentKeys(source).isEmpty())
+        assertEquals(listOf(other.key), repo.recentKeys(b.source))
     }
 
     @Test fun legacySnapshotAndUserKeysAreAdoptedWithoutInventingHistoryOrigin() = runBlocking {
