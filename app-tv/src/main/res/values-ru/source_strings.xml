@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sources_title">Источники</string>
+    <string name="sources_add">Добавить источник</string>
+    <string name="sources_edit">Изменить источник</string>
+    <string name="sources_empty">Источников пока нет</string>
+    <string name="sources_name">Название источника</string>
+    <string name="sources_label">Короткая метка</string>
+    <string name="sources_type_m3u">M3U / M3U8</string>
+    <string name="sources_type_xtream">Xtream Codes</string>
+    <string name="sources_identity">%1$s · %2$s</string>
+    <string name="sources_counts">Каналы: %1$s · Фильмы: %2$s · Сериалы: %3$s</string>
+    <string name="sources_updated">Обновлено: %1$s</string>
+    <string name="sources_primary">Основной источник</string>
+    <string name="sources_make_primary">Назначить основным</string>
+    <string name="sources_actions">Действия с источником %1$s</string>
+    <string name="sources_delete_title">Удалить источник?</string>
+    <string name="sources_delete_confirm">Удалить «%1$s» и его каталог? Остальные источники сохранятся.</string>
+    <string name="sources_deleting">Удаление источника…</string>
+    <string name="sources_delete_error">Не удалось удалить источник. Попробуйте ещё раз.</string>
+    <string name="sources_saving">Сохранение источника…</string>
+    <string name="sources_save_error">Не удалось сохранить источник. Попробуйте ещё раз.</string>
+    <string name="sources_invalid_connection">Укажите адрес HTTP(S) (или выберите файл M3U), логин и заголовки без переносов строк.</string>
+    <string name="sources_check">Проверить аккаунт</string>
+    <string name="sources_checking">Проверка аккаунта…</string>
+    <string name="sources_check_error">Не удалось проверить аккаунт. Проверьте подключение и реквизиты, затем повторите попытку.</string>
+    <string name="sources_expiry">Срок действия: %1$s</string>
+    <string name="sources_active">Активен: %1$s</string>
+    <string name="sources_trial">Пробный: %1$s</string>
+    <string name="sources_connections">Подключения: %1$s / %2$s</string>
+    <string name="sources_yes">Да</string>
+    <string name="sources_no">Нет</string>
+    <string name="sources_unknown">Неизвестно</string>
+    <string name="sources_all">Все источники</string>
+    <string name="sources_scope_item">%1$s · Каналы: %2$s</string>
+    <string name="sources_refresh_selected">Обновить выбранный источник</string>
+    <string name="sources_refresh_all">Обновить все источники</string>
+    <string name="sources_refreshing">Обновление источников…</string>
+</resources>
