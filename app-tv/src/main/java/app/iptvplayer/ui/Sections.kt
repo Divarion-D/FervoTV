@@ -174,12 +174,12 @@ enum class JumpMode { FOCUS, OPEN, PLAY }
  * A section opened on one item: [key] of the channel, film or series; [group] = its provider category to open (null =
  * the list as it is); [episode] = the episode of a series to play. [id] makes every request new.
  */
-data class Jump(val key: String, val group: String?, val mode: JumpMode, val episode: String? = null, val id: Long = System.nanoTime())
+data class Jump(val key: String, val group: String?, val mode: JumpMode, val episode: String? = null, val id: Long = System.nanoTime(), val sourceId: String? = null)
 
 /** HOME-002, HOME-006: OK on something to go on with plays it in its section, from where it stopped. */
 fun ContinueItem.playJump(): Pair<Section, Jump> = when (this) {
-    is ChannelContinue -> Section.Live to Jump(channel.channel.key, ChannelGroup.Category(channel.channel.group).encode(), JumpMode.PLAY)
-    is VodContinue -> kind.section() to Jump(itemKey, null, JumpMode.PLAY, episode = next?.key ?: watch.vkey.takeIf { watch.kind == VodKind.SERIES })
+    is ChannelContinue -> Section.Live to Jump(channel.channel.key, ChannelGroup.Category(channel.channel.group, channel.channel.sourceId).encode(), JumpMode.PLAY, sourceId = channel.channel.sourceId)
+    is VodContinue -> kind.section() to Jump(itemKey, null, JumpMode.PLAY, episode = next?.key ?: watch.vkey.takeIf { watch.kind == VodKind.SERIES }, sourceId = watch.sourceId)
 }
 
 /** "Лабиринт", "Шоу · S1 · E3", "Первый канал": what an item to go on with is. */
@@ -262,6 +262,7 @@ fun SectionFrame(
                         top = if (compact) 8.dp else 24.dp, bottom = if (tv) 24.dp else if (compact) 8.dp else 16.dp,
                     ),
                 ) {
+                    LocalSourceControls.current()
                     Row(
                         Modifier.fillMaxWidth().height(40.dp).then(if (compact) Modifier.horizontalScroll(rememberScrollState()) else Modifier),
                         verticalAlignment = Alignment.CenterVertically,
@@ -285,6 +286,7 @@ fun SectionFrame(
                     Modifier.weight(1f).consumeWindowInsets(WindowInsets.navigationBars)
                         .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)).padding(horizontal = 16.dp),
                 ) {
+                    LocalSourceControls.current()
                     Row(
                         Modifier.fillMaxWidth().padding(top = 8.dp).height(56.dp),
                         verticalAlignment = Alignment.CenterVertically,

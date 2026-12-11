@@ -29,6 +29,9 @@ internal object UiFixtures {
         val saved = preferenceNames.associateWith { name ->
             context.getSharedPreferences(name, Context.MODE_PRIVATE).all.toMap()
         }
+        val registryFiles = listOf("sources.json", "sources.json.bak").map { java.io.File(context.filesDir, it) }
+        val registrySaved = registryFiles.associateWith { it.takeIf(java.io.File::exists)?.readBytes() }
+        registryFiles.forEach { it.delete() }
         try {
             seed(context, baseUrl, db)
             return block()
@@ -39,6 +42,7 @@ internal object UiFixtures {
                 try {
                     reset(context.packageName, db)
                 } finally {
+                    registrySaved.forEach { (file, bytes) -> if (bytes == null) file.delete() else file.writeBytes(bytes) }
                     saved.forEach { (name, values) ->
                         val editor = context.getSharedPreferences(name, Context.MODE_PRIVATE).edit().clear()
                         values.forEach { (key, value) -> editor.restore(key, value) }

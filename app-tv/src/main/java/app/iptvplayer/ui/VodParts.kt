@@ -79,14 +79,14 @@ fun VodGroup.asChannelGroup(): ChannelGroup = when (this) {
     VodGroup.All -> ChannelGroup.All
     VodGroup.Favorites -> ChannelGroup.Favorites
     VodGroup.Recent -> ChannelGroup.Recent
-    is VodGroup.Category -> ChannelGroup.Category(name)
+    is VodGroup.Category -> ChannelGroup.Category(name, sourceId)
     is VodGroup.Collection -> ChannelGroup.Collection(id)
 }
 
 fun ChannelGroup.asVodGroup(): VodGroup = when (this) {
     ChannelGroup.Favorites -> VodGroup.Favorites
     ChannelGroup.Recent -> VodGroup.Recent
-    is ChannelGroup.Category -> VodGroup.Category(name)
+    is ChannelGroup.Category -> VodGroup.Category(name, sourceId)
     is ChannelGroup.Collection -> VodGroup.Collection(id)
     else -> VodGroup.All
 }
@@ -100,7 +100,7 @@ fun List<VodGroupCount>.named(ctx: Context, kind: VodKind): List<GroupCount> = m
         is VodGroup.Category -> if (g.title == NO_GROUP) ctx.getString(R.string.group_none) else g.title
         is VodGroup.Collection -> g.title
     }
-    GroupCount(g.group.asChannelGroup(), title, g.count, g.hidden)
+    GroupCount(g.group.asChannelGroup(), title, g.count, g.hidden, g.sourceId)
 }
 
 // --- Words for values ---
@@ -231,7 +231,7 @@ fun PosterCard(item: VodItem?, tv: Boolean, modifier: Modifier, onFocus: () -> U
             }
         }
         Text(
-            item?.title.orEmpty(), style = MaterialTheme.typography.titleSmall, color = if (focused) c.primary else c.onSurface,
+            sourceTitle(item?.title.orEmpty(), item?.sourceId, item?.kind), style = MaterialTheme.typography.titleSmall, color = if (focused) c.primary else c.onSurface,
             minLines = 2, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.dp),
         )
         Text(item?.year?.toString().orEmpty(), style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant, maxLines = 1)
@@ -270,7 +270,7 @@ fun VodRow(item: VodItem?, tall: Boolean, modifier: Modifier, onFocus: () -> Uni
                 .then(if (share != null) Modifier.progressLine(share, if (focused) Ext.onFocusTrack else Ext.nowTrack, if (focused) Ext.onFocus else Ext.now, 2.dp) else Modifier),
             verticalArrangement = Arrangement.Center,
         ) {
-            Text(item.title, style = if (tall) MaterialTheme.typography.titleMedium else TvType.titleSmall, color = fg, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(sourceTitle(item.title, item.sourceId, item.kind), style = if (tall) MaterialTheme.typography.titleMedium else TvType.titleSmall, color = fg, maxLines = 1, overflow = TextOverflow.Ellipsis)
             val facts = vodFacts(item, item.progress?.duration)
             if (facts.isNotEmpty()) Text(facts, style = if (tall) MaterialTheme.typography.bodyMedium else TvType.bodySmall, color = dim, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }

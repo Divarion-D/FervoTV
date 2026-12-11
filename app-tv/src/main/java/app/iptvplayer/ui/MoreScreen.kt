@@ -80,7 +80,6 @@ import app.iptvplayer.core.model.ChannelItem
 import app.iptvplayer.core.model.Source
 import app.iptvplayer.core.model.VodItem
 import app.iptvplayer.core.model.VodKind
-import app.iptvplayer.core.source.cacheKey
 import app.iptvplayer.isTv
 import app.iptvplayer.remoteKeys
 import kotlinx.coroutines.launch
@@ -112,7 +111,7 @@ fun MoreScreen(
     val tv = remember { ctx.isTv() }
     val wide = isWideLayout()
     val scope = rememberCoroutineScope()
-    val key = source.cacheKey()
+    val key = ""
     var page by rememberSaveable { mutableStateOf(MorePage.Favorites) } // focused (wide) / last opened
     var inside by rememberSaveable { mutableStateOf(false) } // phone: the page is open; wide: the focus is in it
     val rowFocus = remember { MorePage.entries.associateWith { FocusRequester() } }
@@ -124,7 +123,7 @@ fun MoreScreen(
     val favMovies = remember(key) { repo.vod(VodFilter(key, VodKind.MOVIE, VodGroup.Favorites)) }.collectAsLazyPagingItems()
     val favSeries = remember(key) { repo.vod(VodFilter(key, VodKind.SERIES, VodGroup.Favorites)) }.collectAsLazyPagingItems()
     val history by remember { repo.historyList() }.collectAsState(initial = emptyList())
-    val recent by remember(source) { repo.recentFlow(source) }.collectAsState(initial = emptyList())
+    val recent by remember(source) { repo.recentFlow() }.collectAsState(initial = emptyList())
     val favCount = favChannels.itemCount + favMovies.itemCount + favSeries.itemCount
     val historyCount = history.size + recent.size
 
@@ -270,7 +269,7 @@ private fun FavoritesPage(
     var filter by rememberSaveable { mutableStateOf(FavFilter.ALL) }
     var sheet by remember { mutableStateOf<Pair<String, List<SheetGroup>>?>(null) }
     var moving by remember { mutableStateOf<FavoriteReorder?>(null) }
-    val key = source.cacheKey()
+    val key = ""
 
     fun startMoving(kind: FavFilter, itemKey: String) {
         scope.launch {
@@ -279,17 +278,18 @@ private fun FavoritesPage(
                 FavFilter.MOVIES -> VodFilter(key, VodKind.MOVIE, VodGroup.Favorites).let { f -> repo.firstVod(f, repo.vodCount(f)).map { ReorderEntry(it.key, it.title) } }
                 else -> VodFilter(key, VodKind.SERIES, VodGroup.Favorites).let { f -> repo.firstVod(f, repo.vodCount(f)).map { ReorderEntry(it.key, it.title) } }
             }
-            if (list.none { it.key == itemKey }) return@launch // removed or refreshed while the menu was open
-            moving = FavoriteReorder(kind, itemKey, list)
+            val unique = list.distinctBy { it.key }
+            if (unique.none { it.key == itemKey }) return@launch // removed or refreshed while the menu was open
+            moving = FavoriteReorder(kind, itemKey, unique)
         }
     }
 
     fun saveMoving(kind: FavFilter, keys: List<String>) {
         scope.launch {
             when (kind) {
-                FavFilter.CHANNELS -> repo.reorder(source, ChannelGroup.Favorites, keys)
-                FavFilter.MOVIES -> repo.reorderVod(source, VodKind.MOVIE, VodGroup.Favorites, keys)
-                else -> repo.reorderVod(source, VodKind.SERIES, VodGroup.Favorites, keys)
+                FavFilter.CHANNELS -> repo.sources.value.entries.forEach { repo.reorder(it.id, ChannelGroup.Favorites, keys) }
+                FavFilter.MOVIES -> keys.firstOrNull()?.let { repo.vodInSources(VodKind.MOVIE, it)?.sourceId }?.let { repo.reorderVod(it, VodKind.MOVIE, VodGroup.Favorites, keys) }
+                else -> keys.firstOrNull()?.let { repo.vodInSources(VodKind.SERIES, it)?.sourceId }?.let { repo.reorderVod(it, VodKind.SERIES, VodGroup.Favorites, keys) }
             }
             moving = null
         }
@@ -299,7 +299,7 @@ private fun FavoritesPage(
         sheet = title to listOf(
             null to listOf(
                 SheetItem(R.drawable.ic_favorite_fill, ctx.getString(R.string.fav_remove), danger = true) {
-                    scope.launch { if (kind == FavFilter.CHANNELS) repo.setFavorite(source, itemKey, false) else repo.setVodFavorite(itemKey, false) }
+                    scope.launch { if (kind == FavFilter.CHANNELS) repo.channelInSources(itemKey)?.let { repo.setFavorite(it.channel, false) } else repo.setVodFavorite(itemKey, false) }
                 },
                 SheetItem(R.drawable.ic_swap_vert, ctx.getString(R.string.fav_move)) { startMoving(kind, itemKey) },
             ),
@@ -336,7 +336,7 @@ private fun FavoritesPage(
             } else LazyColumn(Modifier.weight(1f).fillMaxWidth(), rememberLazyListState(), verticalArrangement = Arrangement.spacedBy(4.dp), contentPadding = PaddingValues(top = 8.dp, bottom = 16.dp)) {
                 if (filter == FavFilter.ALL || filter == FavFilter.CHANNELS) {
                     if (filter == FavFilter.ALL && channels.itemCount > 0) item(key = "hc") { PageHeading(stringResource(R.string.search_kind_channels)) }
-                    items(channels.itemCount, key = channels.itemKey { "c:" + it.channel.key }) { i ->
+                    items(channels.itemCount, key = channels.itemKey { "c:${it.channel.key}|${it.occurrence}" }) { i ->
                         val ch = channels[i]
                         ChannelRow(
                             ch, false, now, !wide, Modifier.remoteKeysMenu({ ch?.let { open(it, onJump) } }) { ch?.let { menu(FavFilter.CHANNELS, it.channel.key, it.channel.name) } }, {},
@@ -362,10 +362,10 @@ private fun FavoritesPage(
 }
 
 private fun open(ch: ChannelItem, onJump: (Section, Jump) -> Unit) =
-    onJump(Section.Live, Jump(ch.channel.key, ChannelGroup.Favorites.encode(), JumpMode.PLAY))
+    onJump(Section.Live, Jump(ch.channel.key, ChannelGroup.Favorites.encode(), JumpMode.PLAY, sourceId = ch.channel.sourceId))
 
 private fun open(item: VodItem, onJump: (Section, Jump) -> Unit) =
-    onJump(item.kind.section(), Jump(item.key, VodGroup.Favorites.asChannelGroup().encode(), JumpMode.OPEN))
+    onJump(item.kind.section(), Jump(item.key, VodGroup.Favorites.asChannelGroup().encode(), JumpMode.OPEN, sourceId = item.sourceId))
 
 private fun FavFilter.title(): Int = when (this) {
     FavFilter.ALL -> R.string.filter_all
@@ -520,7 +520,7 @@ private fun HistoryLine(item: ContinueItem, title: String, tall: Boolean, modifi
                 .then(if (share != null) Modifier.progressLine(share, if (focused) Ext.onFocusTrack else Ext.nowTrack, if (focused) Ext.onFocus else Ext.now, 2.dp) else Modifier),
             verticalArrangement = Arrangement.Center,
         ) {
-            Text(title, style = if (tall) MaterialTheme.typography.titleMedium else TvType.titleSmall, color = fg, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(sourceTitle(title, when (item) { is ChannelContinue -> item.channel.channel.sourceId; is VodContinue -> item.watch.sourceId }, (item as? VodContinue)?.kind), style = if (tall) MaterialTheme.typography.titleMedium else TvType.titleSmall, color = fg, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(details, style = if (tall) MaterialTheme.typography.bodyMedium else TvType.bodySmall, color = dim, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }

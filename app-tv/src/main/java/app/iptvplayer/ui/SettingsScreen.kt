@@ -224,6 +224,7 @@ fun SettingsScreen(
     }
 
     Column(Modifier.fillMaxSize().safeDrawingPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
+        LocalSourceControls.current()
         TopAppBar(
             title = { Text(stringResource(group.title)) },
             navigationIcon = { BackButton(onClick = { if (!epgSaving) groupName = null }) },
@@ -252,7 +253,7 @@ fun SettingsScreen(
                     { CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp) }
                 } else null,
             ) { if (!refreshing) onRefreshNow() }
-            SettingItem(R.drawable.ic_playlist_play, stringResource(R.string.settings_source), sourceLabel, Modifier.row("source"), onClick = onEditSource)
+            SettingItem(R.drawable.ic_playlist_play, stringResource(R.string.sources_title), sourceLabel, Modifier.row("source"), onClick = onEditSource)
             SettingItem(
                 R.drawable.ic_schedule, stringResource(R.string.settings_auto_refresh),
                 stringResource(R.string.settings_auto_refresh_summary, settings.playlistRefresh.label(ctx, settings.refreshDays)),
@@ -691,6 +692,7 @@ fun SettingsScreen(
 @Composable
 private fun SettingsGroupList(scroll: ScrollState, focused: SettingsGroup, onOpen: (SettingsGroup) -> Unit, onClose: () -> Unit) {
     Column(Modifier.fillMaxSize().safeDrawingPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
+        LocalSourceControls.current()
         TopAppBar(
             title = { Text(stringResource(R.string.section_settings)) },
             navigationIcon = { BackButton(onClose) },
@@ -749,6 +751,7 @@ fun DocScreen(title: String, asset: String, onClose: () -> Unit) {
     val ctx = LocalContext.current
     val blocks = remember(asset) { ctx.assets.open(asset).bufferedReader().use { docBlocks(it.readLines()) } }
     Column(Modifier.fillMaxSize().safeDrawingPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
+        LocalSourceControls.current()
         TopAppBar(
             title = { Text(title) },
             navigationIcon = { BackButton(onClose) },

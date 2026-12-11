@@ -18,6 +18,38 @@ import androidx.compose.ui.res.stringResource
 import app.iptvplayer.R
 import app.iptvplayer.core.model.SourceScope
 import app.iptvplayer.core.model.SourceSummary
+import app.iptvplayer.core.model.VodKind
+import app.iptvplayer.core.Repository
+import androidx.compose.runtime.staticCompositionLocalOf
+
+internal val LocalSourceControls = staticCompositionLocalOf<@Composable () -> Unit> { {} }
+
+internal val LocalCategoryKind = staticCompositionLocalOf<VodKind?> { null }
+
+internal val LocalSourceLabels = staticCompositionLocalOf<Map<VodKind?, Map<String, String>>> { emptyMap() }
+
+internal fun sourceLabels(summaries: List<SourceSummary>, scope: SourceScope): Map<VodKind?, Map<String, String>> =
+    (listOf(null) + VodKind.entries).associateWith { kind ->
+        val active = summaries.filter { summary ->
+            (scope == SourceScope.All || (scope as? SourceScope.One)?.sourceId == summary.entry.id) && when (kind) {
+                null -> (summary.channels ?: 0) > 0
+                VodKind.MOVIE -> (summary.movies ?: 0) > 0
+                VodKind.SERIES -> (summary.series ?: 0) > 0
+            }
+        }
+        if (active.size > 1) active.associate { it.entry.id to it.entry.label } else emptyMap()
+    }
+
+@Composable
+internal fun sourceTitle(title: String, sourceId: String?, kind: VodKind? = null): String =
+    LocalSourceLabels.current[kind]?.get(sourceId)?.let { "$title · $it" } ?: title
+
+/** Old saved jumps may lack provenance; resolve only an unambiguous owner, independently of the current scope. */
+internal suspend fun Repository.channelInSources(key: String, sourceId: String? = null) =
+    sources.value.entries.filter { sourceId == null || it.id == sourceId }.mapNotNull { channel(it.id, key) }.singleOrNull()
+
+internal suspend fun Repository.vodInSources(kind: VodKind, key: String, sourceId: String? = null) =
+    sources.value.entries.filter { sourceId == null || it.id == sourceId }.mapNotNull { vodItem(it.id, kind, key) }.singleOrNull()
 
 /** Selection only emits a scope; the owner persists it. Refresh is a separate, explicit action. */
 @Composable
