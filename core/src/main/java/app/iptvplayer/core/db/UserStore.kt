@@ -86,9 +86,9 @@ internal const val FAVORITE_MATCHES =
     JOIN channel_state f ON f.favorite IS NOT NULL
     JOIN channel m ON m.id = COALESCE(
         (SELECT MIN(c.id) FROM channel c WHERE c.sourceId = s.id AND c.ckey = f.ckey),
-        (SELECT MIN(c.id) FROM channel c WHERE c.sourceId = s.id AND c.matchName = f.favoriteMatch AND c.name = f.favoriteName),
-        (SELECT MIN(c.id) FROM channel c WHERE c.sourceId = s.id AND c.matchName = f.favoriteMatch))
-    WHERE s.sourceKey = :sourceKey AND s.savedAt IS NOT NULL"""
+        (SELECT MIN(c.id) FROM channel c WHERE c.sourceId = s.id AND c.matchName = f.favoriteMatch AND c.name = f.favoriteName AND f.ckey NOT GLOB '????????-????-????-????-????????????|*' AND NOT EXISTS (SELECT 1 FROM channel origin JOIN source os ON os.id = origin.sourceId WHERE os.savedAt IS NOT NULL AND origin.ckey = f.ckey)),
+        (SELECT MIN(c.id) FROM channel c WHERE c.sourceId = s.id AND c.matchName = f.favoriteMatch AND f.ckey NOT GLOB '????????-????-????-????-????????????|*' AND NOT EXISTS (SELECT 1 FROM channel origin JOIN source os ON os.id = origin.sourceId WHERE os.savedAt IS NOT NULL AND origin.ckey = f.ckey)))
+    WHERE (:sourceKey = '' OR s.sourceKey = :sourceKey) AND s.savedAt IS NOT NULL"""
 
 /** Keys of the saved source's channels that are favourites, with their place in "Избранное" (LIVE-013). */
 internal const val FAVORITES = "SELECT ckey, MIN(position) AS position FROM ($FAVORITE_MATCHES) GROUP BY ckey"

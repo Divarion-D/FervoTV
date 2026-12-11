@@ -148,7 +148,7 @@ class PlaylistStoreTest {
             old.version = 8
         }
         val migrated = Room.databaseBuilder(RuntimeEnvironment.getApplication(), AppDb::class.java, file.path)
-            .addMigrations(MIGRATION_8_9).allowMainThreadQueries().build()
+            .addMigrations(MIGRATION_8_9, MIGRATION_9_10).allowMainThreadQueries().build()
         try {
             val row = runBlocking { loadPage { PlaylistStore(migrated).itemSource(ChannelFilter("k", ChannelGroup.Favorites), 0) } }.data.single()
             assertFalse(row.channel.radio)
