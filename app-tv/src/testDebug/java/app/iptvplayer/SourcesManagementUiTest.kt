@@ -11,12 +11,15 @@ import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import app.iptvplayer.core.model.Source
 import app.iptvplayer.core.model.SourceEntry
 import app.iptvplayer.core.model.SourceScope
 import app.iptvplayer.core.model.SourceSummary
 import app.iptvplayer.core.source.xtream.XtreamAccountInfo
 import app.iptvplayer.ui.AppTheme
+import app.iptvplayer.ui.ActionSheet
+import app.iptvplayer.ui.SheetItem
 import app.iptvplayer.ui.SourceAccountState
 import app.iptvplayer.ui.SourceEditor
 import app.iptvplayer.ui.SourceSelector
@@ -161,6 +164,59 @@ class SourcesManagementUiTest {
         assertEquals("Provider A", first.name)
     }
 
+    @Test fun touchNewM3uDraftSurvivesSavedStateRestore() {
+        val saved = mutableListOf<SourceEntry>()
+        var checks = 0
+        val restoration = StateRestorationTester(compose)
+        restoration.setContent { AppTheme { SourceEditor(null, { saved += it }, { checks++ }, {}) } }
+        field(R.string.sources_name, "New draft")
+        field(R.string.sources_label, "NEW")
+        field(R.string.field_playlist_url, "content://synthetic.provider/document/list")
+        field(R.string.field_user_agent, "Draft agent")
+        field(R.string.field_referer, "https://draft.invalid/")
+        restoration.emulateSavedInstanceStateRestore()
+        assertTrue(saved.isEmpty())
+        assertEquals(0, checks)
+        button(R.string.save).assertIsEnabled()
+        click(R.string.save)
+        assertEquals("New draft", saved.single().name)
+        assertEquals("NEW", saved.single().label)
+        assertEquals(Source.M3u("content://synthetic.provider/document/list", "Draft agent", "https://draft.invalid/"), saved.single().source)
+    }
+
+    @Test fun touchEditedXtreamDraftRestoresAllFieldsAndResetsForAnotherSource() {
+        val saved = mutableListOf<SourceEntry>()
+        var initial by mutableStateOf(second)
+        val restoration = StateRestorationTester(compose)
+        restoration.setContent { AppTheme { SourceEditor(initial, { saved += it }, {}, {}) } }
+        field(R.string.sources_name, "Edited draft")
+        field(R.string.sources_label, "EDIT")
+        field(R.string.field_server, "https://edited.invalid")
+        field(R.string.field_login, "draft-user")
+        field(R.string.field_password, " draft password ")
+        click(R.string.xtream_hls)
+        field(R.string.field_user_agent, "Draft agent")
+        field(R.string.field_referer, "https://draft.invalid/")
+        click(R.string.sources_type_m3u)
+        field(R.string.field_playlist_url, "https://draft.invalid/list.m3u")
+        restoration.emulateSavedInstanceStateRestore()
+        button(R.string.sources_type_m3u).assertIsSelected()
+        compose.onNode(hasText(text(R.string.field_playlist_url)) and hasSetTextAction()).assertTextContains("https://draft.invalid/list.m3u")
+        click(R.string.sources_type_xtream)
+        compose.onNode(hasText(text(R.string.field_password)) and hasSetTextAction())
+            .assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Password))
+        assertTrue(saved.isEmpty())
+        click(R.string.save)
+        assertEquals(second.copy(name = "Edited draft", label = "EDIT", source = Source.Xtream(
+            "https://edited.invalid", "draft-user", " draft password ", false, "Draft agent", "https://draft.invalid/",
+        )), saved.single())
+        compose.runOnIdle { initial = first }
+        compose.onNode(hasText(text(R.string.sources_name)) and hasSetTextAction()).assertTextContains(first.name)
+        button(R.string.sources_type_m3u).assertIsSelected()
+        click(R.string.save)
+        assertEquals(first, saved.last())
+    }
+
     @Test fun touchListActionsConfirmOnceAndDisplayDeletionProgress() {
         var adds = 0
         val edited = mutableListOf<String>()
@@ -298,6 +354,43 @@ class SourcesManagementUiTest {
         back()
         compose.onNode(hasText("A") and hasClickAction()).assertIsFocused()
         assertEquals(0, refreshes)
+    }
+
+    @Test @Config(qualifiers = "en-w1280dp-h720dp-land-television-mdpi")
+    fun remoteLongSourceSelectorFocusesSelectedBeyondFirstPage() {
+        val sources = List(30) { index -> SourceSummary(first.copy(id = java.util.UUID.randomUUID().toString(), label = "P$index"), index) }
+        var scope by mutableStateOf<SourceScope>(SourceScope.One(sources.last().entry.id))
+        val selections = mutableListOf<SourceScope>()
+        var refreshes = 0
+        compose.setContent { AppTheme {
+            SourceSelector(sources, scope, true, { scope = it; selections += it }, { refreshes++ }, Modifier.initialFocus())
+        } }
+        key(Key.DirectionCenter)
+        compose.onNodeWithText(text(R.string.sources_scope_item, "P29", "29")).assertIsDisplayed().assertIsFocused()
+        assertTrue(selections.isEmpty())
+        key(Key.DirectionUp)
+        compose.onNodeWithText(text(R.string.sources_scope_item, "P28", "28")).assertIsFocused()
+        key(Key.DirectionCenter)
+        assertEquals(listOf(SourceScope.One(sources[28].entry.id)), selections)
+        compose.onNode(hasText("P28") and hasClickAction()).assertIsFocused()
+        assertEquals(0, refreshes)
+    }
+
+    @Test fun remoteLongPhoneSheetFocusesSelectionWithCaptionsAndHeader() {
+        var open by mutableStateOf(true)
+        var dismisses = 0
+        var chosen = 0
+        val before = List(30) { index -> SheetItem(null, "Option $index") {} }
+        val selected = SheetItem(null, "Selected", selected = true) { chosen++ }
+        compose.setContent { AppTheme {
+            if (open) ActionSheet("Choices", null, listOf("First group" to before, "Last group" to listOf(selected)), false,
+                header = { androidx.compose.material3.Text("Header") }, onDismiss = { open = false; dismisses++ })
+        } }
+        compose.onNodeWithText("Selected").assertIsDisplayed().assertIsFocused()
+        compose.onNodeWithText("Selected").performKeyInput { pressKey(Key.DirectionCenter) }
+        assertEquals(1, chosen)
+        assertEquals(1, dismisses)
+        compose.onAllNodes(isDialog()).assertCountEquals(0)
     }
 
     @Test @Config(qualifiers = "en-w1280dp-h720dp-land-television-mdpi")

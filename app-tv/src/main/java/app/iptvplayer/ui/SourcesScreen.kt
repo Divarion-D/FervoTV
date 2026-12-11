@@ -39,6 +39,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
@@ -186,16 +187,16 @@ fun SourceEditor(
     val context = LocalContext.current
     val original = initial?.source
     val x = original as? Source.Xtream
-    var name by remember(initial) { mutableStateOf(initial?.name.orEmpty()) }
-    var label by remember(initial) { mutableStateOf(initial?.label.orEmpty()) }
-    var type by remember(initial) { mutableStateOf(initial?.type ?: SourceType.M3U) }
-    var url by remember(initial) { mutableStateOf((original as? Source.M3u)?.url.orEmpty()) }
-    var server by remember(initial) { mutableStateOf(x?.server.orEmpty()) }
-    var user by remember(initial) { mutableStateOf(x?.user.orEmpty()) }
-    var password by remember(initial) { mutableStateOf(x?.pass.orEmpty()) }
-    var hls by remember(initial) { mutableStateOf(x?.hls ?: false) }
-    var agent by remember(initial) { mutableStateOf(when (original) { is Source.M3u -> original.userAgent; is Source.Xtream -> original.userAgent; null -> null }.orEmpty()) }
-    var referer by remember(initial) { mutableStateOf(when (original) { is Source.M3u -> original.referer; is Source.Xtream -> original.referer; null -> null }.orEmpty()) }
+    var name by rememberSaveable(initial?.id) { mutableStateOf(initial?.name.orEmpty()) }
+    var label by rememberSaveable(initial?.id) { mutableStateOf(initial?.label.orEmpty()) }
+    var type by rememberSaveable(initial?.id) { mutableStateOf(initial?.type ?: SourceType.M3U) }
+    var url by rememberSaveable(initial?.id) { mutableStateOf((original as? Source.M3u)?.url.orEmpty()) }
+    var server by rememberSaveable(initial?.id) { mutableStateOf(x?.server.orEmpty()) }
+    var user by rememberSaveable(initial?.id) { mutableStateOf(x?.user.orEmpty()) }
+    var password by rememberSaveable(initial?.id) { mutableStateOf(x?.pass.orEmpty()) }
+    var hls by rememberSaveable(initial?.id) { mutableStateOf(x?.hls ?: false) }
+    var agent by rememberSaveable(initial?.id) { mutableStateOf(when (original) { is Source.M3u -> original.userAgent; is Source.Xtream -> original.userAgent; null -> null }.orEmpty()) }
+    var referer by rememberSaveable(initial?.id) { mutableStateOf(when (original) { is Source.M3u -> original.referer; is Source.Xtream -> original.referer; null -> null }.orEmpty()) }
     var checkedSource by remember(initial) { mutableStateOf(x) }
     val pickFile = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {

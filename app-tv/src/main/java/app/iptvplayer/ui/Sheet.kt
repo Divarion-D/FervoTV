@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
@@ -90,12 +91,16 @@ typealias SheetGroup = Pair<String?, List<SheetItem>>
 fun ActionSheet(title: String, channel: Channel?, groups: List<SheetGroup>, wide: Boolean, header: (@Composable () -> Unit)? = null, onDismiss: () -> Unit) {
     val items = groups.flatMap { it.second }
     val start = items.indexOfFirst { it.selected == true }.coerceAtLeast(0)
+    val startGroup = groups.indexOfFirst { items.getOrNull(start) in it.second }
+    val startRow = 1 + (if (header != null) 1 else 0) + start + groups.take(startGroup + 1).count { it.first != null }
     val first = remember { FocusRequester() }
     var focused by remember { mutableStateOf<SheetItem?>(null) }
     val run: (SheetItem) -> Unit = { onDismiss(); it.onClick() }
     val content: @Composable () -> Unit = {
+        val list = rememberLazyListState()
         LazyColumn(
             Modifier.remoteKeys { a, long -> if (a == Action.Ok && !long) { focused?.let(run); true } else false },
+            state = list,
             contentPadding = PaddingValues(16.dp),
         ) {
             item {
@@ -122,7 +127,14 @@ fun ActionSheet(title: String, channel: Channel?, groups: List<SheetGroup>, wide
             }
         }
         LaunchedEffect(Unit) {
+            if (items.isEmpty()) return@LaunchedEffect
             withFrameNanos {}
+            val layout = list.layoutInfo
+            if (layout.visibleItemsInfo.none { it.index == startRow && it.offset >= layout.viewportStartOffset &&
+                    it.offset + it.size <= layout.viewportEndOffset }) {
+                list.scrollToItem(startRow)
+                withFrameNanos {}
+            }
             runCatching { first.requestFocus() }
         }
     }
