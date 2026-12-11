@@ -43,6 +43,7 @@ data class VodItem(
     val progress: Progress?,
     /** Database row id; changes with every refresh, use [key] to refer to the item. */
     val id: Long = 0,
+    val sourceId: String? = null,
 )
 
 /**
@@ -65,6 +66,7 @@ data class Episode(
     val duration: Long?,
     val released: String?,
     val progress: Progress?,
+    val sourceId: String? = null,
 )
 
 /** A film or series as a source gives it (SRC-010, SRC-011); the import cleans its title and stores it. */

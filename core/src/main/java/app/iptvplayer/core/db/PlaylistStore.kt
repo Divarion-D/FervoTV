@@ -40,7 +40,7 @@ sealed interface ChannelGroup {
     data object Recent : ChannelGroup
     data object Archive : ChannelGroup
     /** By the provider's name, not the user's one. */
-    data class Category(val name: String) : ChannelGroup
+    data class Category(val name: String, val sourceId: String? = null) : ChannelGroup
     data class Collection(val id: Long) : ChannelGroup
 }
 
@@ -50,7 +50,7 @@ fun ChannelGroup.encode(): String = when (this) {
     ChannelGroup.Favorites -> "favorites"
     ChannelGroup.Recent -> "recent"
     ChannelGroup.Archive -> "archive"
-    is ChannelGroup.Category -> "category:$name"
+    is ChannelGroup.Category -> sourceId?.let { "source-category:$it:$name" } ?: "category:$name"
     is ChannelGroup.Collection -> "collection:$id"
 }
 
@@ -60,6 +60,7 @@ fun decodeGroup(v: String?): ChannelGroup = when {
     v == "recent" -> ChannelGroup.Recent
     v == "archive" -> ChannelGroup.Archive
     v == null -> ChannelGroup.All
+    v.startsWith("source-category:") -> v.removePrefix("source-category:").let { ChannelGroup.Category(it.substringAfter(':'), it.substringBefore(':')) }
     v.startsWith("category:") -> ChannelGroup.Category(v.removePrefix("category:"))
     v.startsWith("collection:") -> v.removePrefix("collection:").toLongOrNull()?.let(ChannelGroup::Collection) ?: ChannelGroup.All
     else -> ChannelGroup.All
@@ -74,23 +75,25 @@ enum class Visibility { VISIBLE, HIDDEN, ALL }
  * and the same filter (and the Pager built on it) keeps working on the new ones.
  */
 data class ChannelFilter(
-    val sourceKey: String,
+    val sourceKey: String = "",
     val group: ChannelGroup = ChannelGroup.All,
     val search: String = "",
     val sort: ChannelSort = ChannelSort.PROVIDER,
     val visibility: Visibility = Visibility.VISIBLE,
     /** Only channels with a guide (EPG-010 "Показывать каналы без программы" off). */
     val guideOnly: Boolean = false,
+    /** Null uses sourceKey (empty = all saved); Repository supplies the selected registry IDs. */
+    val sourceKeys: List<String>? = null,
 )
 
 /** A programme found in the grid (EPG-010) and the channel it is on. */
-data class ProgrammeHit(val key: String, val channel: String, val programme: Programme)
+data class ProgrammeHit(val key: String, val channel: String, val programme: Programme, val sourceId: String? = null)
 
 /**
  * A list with its count for the category column (LIVE-001, LIVE-010); [hidden] = a hidden category (LIVE-012).
  * [title] is the user's or the provider's name; empty for the service lists, which the apps name (UI-022).
  */
-data class GroupCount(val group: ChannelGroup, val title: String, val count: Int, val hidden: Boolean = false)
+data class GroupCount(val group: ChannelGroup, val title: String, val count: Int, val hidden: Boolean = false, val sourceId: String? = null)
 
 /** The saved channels of playlist sources: streaming import, lists for the screens. */
 class PlaylistStore(private val db: AppDb, private val clock: () -> Long = System::currentTimeMillis) {
@@ -210,7 +213,7 @@ class PlaylistStore(private val db: AppDb, private val clock: () -> Long = Syste
             }
         }
         return combine(service, collections, categories(sourceKey, withHidden)) { s, c, cats ->
-            s + c + cats.map { GroupCount(ChannelGroup.Category(it.name), it.title, it.count, it.hidden) }
+            s + c + cats.map { GroupCount(ChannelGroup.Category(it.name), it.title, it.count, it.hidden, it.sourceId) }
         }.distinctUntilChanged()
     }
 
@@ -338,12 +341,12 @@ class PlaylistStore(private val db: AppDb, private val clock: () -> Long = Syste
             val words = searchText(text).split(' ').filter { it.isNotEmpty() }
             if (words.isEmpty()) return@withContext emptyList()
             val (list, args) = f.sql(
-                "ch.ckey AS ckey, ch.epgId AS epgId, COALESCE(st.epgShift, es.shift) AS shift, COALESCE(st.name, ch.name) AS name",
+                "(SELECT CASE WHEN sourceKey GLOB '????????-????-????-????-????????????' THEN sourceKey END FROM source WHERE id = ch.sourceId) AS sourceId, ch.ckey AS ckey, ch.epgId AS epgId, COALESCE(st.epgShift, es.shift) AS shift, COALESCE(st.name, ch.name) AS name",
                 order = false, where = " AND ch.epgId IS NOT NULL",
             )
             // Guide time: a shift can move a programme by up to ±14 h, so ask a bit wider and cut after shifting.
             // HOME-009: [to] bounds the start (shifted like [from]); the (channelId, start) index serves both ends.
-            val sql = "SELECT q.ckey, q.shift, p.start, p.stop, p.title, p.description, q.name FROM programme p JOIN ($list) q ON q.epgId = p.channelId" +
+            val sql = "SELECT q.ckey, q.shift, p.start, p.stop, p.title, p.description, q.name, q.sourceId FROM programme p JOIN ($list) q ON q.epgId = p.channelId" +
                 " WHERE p.id IN (SELECT rowid FROM programme_fts WHERE programme_fts MATCH ?) AND p.stop > ? AND p.start < ? ORDER BY p.start"
             val out = LinkedHashMap<Pair<String, Long>, ProgrammeHit>()
             val until = if (to == Long.MAX_VALUE) to else to + SHIFT_MAX_MS
@@ -353,7 +356,7 @@ class PlaylistStore(private val db: AppDb, private val clock: () -> Long = Syste
                     val title = c.getString(4)
                     val ms = (if (c.isNull(1)) shift else c.getInt(1)) * 60_000L
                     val p = Programme(c.getLong(2) + ms, c.getLong(3) + ms, title, c.getString(5))
-                    if (p.stop > from && p.start < to) out.getOrPut(c.getString(0) to p.start) { ProgrammeHit(c.getString(0), c.getString(6), p) }
+                    if (p.stop > from && p.start < to) out.getOrPut(c.getString(0) to p.start) { ProgrammeHit(c.getString(0), c.getString(6), p, c.getString(7)) }
                 }
             }
             out.values.sortedBy { it.programme.start }
@@ -528,7 +531,7 @@ private val GUIDE_TABLES = arrayOf("source", "channel", "channel_state", "epg_ch
 
 private const val ITEM_COLUMNS =
     "ch.id AS id, COALESCE(st.name, ch.name) AS name, ch.url AS url, cat.name AS `group`, COALESCE(st.logo, ch.logo) AS logo, " +
-        "ch.tvgId AS tvgId, ch.autoLogo AS autoLogo, ch.ckey AS `key`, ch.number AS number, ch.archiveDays AS archiveDays, " +
+        "(SELECT CASE WHEN sourceKey GLOB '????????-????-????-????-????????????' THEN sourceKey END FROM source WHERE id = ch.sourceId) AS sourceId, ch.tvgId AS tvgId, ch.autoLogo AS autoLogo, ch.ckey AS `key`, ch.number AS number, ch.archiveDays AS archiveDays, " +
         "ch.userAgent AS userAgent, ch.referer AS referer, ch.drmLicenseUrl AS drmLicenseUrl, ch.drmScheme AS drmScheme, ch.quality AS quality, ch.country AS country, ch.radio AS radio, " +
         "COALESCE(ch.number, ch.position + 1) AS displayNumber, FAVORITE AS favorite, " +
         "(SELECT COUNT(*) FROM channel d WHERE d.sourceId = ch.sourceId AND d.ckey = ch.ckey AND d.position < ch.position) AS occurrence, " +
@@ -562,6 +565,7 @@ private fun ChannelFilter.sql(
     val args = ArrayList<Any>()
     fun favorites(): String {
         args += sourceKey
+        args += sourceKey
         return "(${FAVORITES.replace(":sourceKey", "?")})"
     }
     // A hidden category hides its channels from "Все" and "С архивом", not from the lists the user made.
@@ -585,15 +589,21 @@ private fun ChannelFilter.sql(
         }
         else -> {}
     }
-    sql.append(" WHERE ch.sourceId = (SELECT id FROM source WHERE sourceKey = ? AND savedAt IS NOT NULL)")
-    args += sourceKey
+    val keys = sourceKeys ?: sourceKey.takeIf { it.isNotEmpty() }?.let(::listOf)
+    sql.append(" WHERE ch.sourceId IN (SELECT id FROM source WHERE savedAt IS NOT NULL")
+    if (keys != null) {
+        sql.append(" AND sourceKey IN (${keys.joinToString { "?" }.ifEmpty { "NULL" }})")
+        args.addAll(keys)
+    }
+    sql.append(")")
     when (group) {
         is ChannelGroup.Category -> {
             sql.append(
-                " AND ch.categoryId = (SELECT c.id FROM category c JOIN source s ON s.id = c.sourceId" +
-                    " WHERE s.sourceKey = ? AND s.savedAt IS NOT NULL AND c.name = ?)"
+                " AND ch.categoryId IN (SELECT c.id FROM category c JOIN source s ON s.id = c.sourceId" +
+                    " WHERE (? = '' OR s.sourceKey = ?) AND s.savedAt IS NOT NULL AND c.name = ?)"
             )
-            args += sourceKey
+            args += group.sourceId ?: sourceKey
+            args += group.sourceId ?: sourceKey
             args += group.name
         }
         ChannelGroup.Archive -> sql.append(" AND ch.archiveDays > 0")
@@ -615,7 +625,7 @@ private fun ChannelFilter.sql(
     }
     sql.append(where)
     args.addAll(whereArgs)
-    if (order) sql.append(" ORDER BY ").append(orderBy(::favorites))
+    if (order) sql.append(" ORDER BY ").append(orderBy(::favorites)).append(", ch.id")
     sql.append(limit)
     return sql.toString() to args
 }

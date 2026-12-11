@@ -46,9 +46,43 @@ class MigrationTest {
     }
 
     private fun open(file: File) = Room.databaseBuilder(RuntimeEnvironment.getApplication(), AppDb::class.java, file.path)
-        .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9)
+        .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11)
         .allowMainThreadQueries()
         .build()
+
+    @Test fun version10To11PreservesRecentAndRecoversOnlyKnownOrigins() {
+        val a = "11111111-1111-1111-1111-111111111111"
+        val b = "22222222-2222-2222-2222-222222222222"
+        val file = oldDatabase(10) { old ->
+            old.execSQL("INSERT INTO source(id, sourceKey, savedAt, epgUrls) VALUES (1, '$a', 42, ''), (2, '$b', 42, '')")
+            old.execSQL("INSERT INTO category(id, sourceId, name, position, ckey) VALUES (1, 1, 'A', 0, 'a'), (2, 2, 'B', 0, 'b')")
+            old.execSQL("""INSERT INTO channel(sourceId, categoryId, position, name, url, ckey) VALUES
+                (1, 1, 0, 'Known', 'http://known', 'known'), (2, 2, 0, 'Other', 'http://other', 'other'),
+                (1, 1, 1, 'Shared', 'http://shared', 'shared'), (2, 2, 1, 'Shared', 'http://shared', 'shared')""")
+            old.execSQL("INSERT INTO recent(ckey, watchedAt) VALUES ('known', 1), ('other', 2), ('$a|gone', 3), ('unknown', 4), ('shared', 5)")
+        }
+        val db = open(file)
+        try {
+            val origins = db.query("SELECT ckey, sourceId FROM recent ORDER BY watchedAt", emptyArray()).use { rows ->
+                buildMap<String, String?> { while (rows.moveToNext()) put(rows.getString(0), if (rows.isNull(1)) null else rows.getString(1)) }
+            }
+            assertEquals(mapOf("known" to a, "other" to b, "$a|gone" to a, "unknown" to null, "shared" to null), origins)
+            UserStore(db).clearRecent(a)
+            db.query("SELECT COUNT(*) FROM recent", emptyArray()).use { rows -> rows.moveToFirst(); assertEquals(3, rows.getInt(0)) }
+        } finally { db.close() }
+    }
+
+    @Test fun version9To10KeepsHistoryWithoutGuessingItsProvider() {
+        val file = oldDatabase(9) { old ->
+            old.execSQL("INSERT INTO watch(vkey, kind, title, position, duration, watched, watchedAt) VALUES ('old', 'MOVIE', 'Old', 20000, 120000, 0, 42)")
+        }
+        val db = open(file)
+        try {
+            val watch = runBlocking { LibraryUser(db).watch("old") }!!
+            assertEquals(20_000L, watch.position)
+            assertEquals(null, watch.sourceId)
+        } finally { db.close() }
+    }
 
     @Test fun version7To8PreservesUserDataAndStoresBadges() {
         val file = oldDatabase(7) { db ->

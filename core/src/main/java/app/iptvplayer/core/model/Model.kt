@@ -32,6 +32,8 @@ data class Channel(
     val country: String? = null,
     /** Explicit provider radio metadata; never inferred from the stream. */
     val radio: Boolean = false,
+    /** Stable registry ID; null for an item not yet stored. */
+    val sourceId: String? = null,
 )
 
 /** One programme of the guide; times are epoch ms with the guide's time shift already applied. */

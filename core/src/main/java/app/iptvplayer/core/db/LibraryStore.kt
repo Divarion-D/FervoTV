@@ -141,7 +141,7 @@ sealed interface VodGroup {
     data object Recent : VodGroup
 
     /** By the provider's name. */
-    data class Category(val name: String) : VodGroup
+    data class Category(val name: String, val sourceId: String? = null) : VodGroup
     data class Collection(val id: Long) : VodGroup
 }
 
@@ -153,10 +153,11 @@ data class VodFilter(
     val search: String = "",
     val sort: VodSort = VodSort.PROVIDER,
     val visibility: Visibility = Visibility.VISIBLE,
+    val sourceKeys: List<String>? = null,
 )
 
 /** A list of the category column with its count; [title] empty for service lists (the apps name them). */
-data class VodGroupCount(val group: VodGroup, val title: String, val count: Int, val hidden: Boolean = false)
+data class VodGroupCount(val group: VodGroup, val title: String, val count: Int, val hidden: Boolean = false, val sourceId: String? = null)
 
 /** SRC-016: what a library import did. [added] / [updated] / [removed] compare with the previous copy by key. */
 data class LibraryResult(val movies: Int, val series: Int, val added: Int, val updated: Int, val removed: Int)
@@ -172,6 +173,7 @@ sealed interface LibraryState {
 /** A row of a catalogue query. */
 data class VodListRow(
     val id: Long,
+    val sourceId: String?,
     val key: String,
     val kind: VodKind,
     val name: String,
@@ -192,23 +194,24 @@ data class VodListRow(
 ) {
     fun item() = VodItem(
         key, kind, name, title, year, tags.split(' ').filter { it.isNotEmpty() }, category, poster, backdrop, rating, added,
-        plot, genre, url, favorite, hidden, progress, id,
+        plot, genre, url, favorite, hidden, progress, id, sourceId,
     )
 }
 
 data class EpisodeWithProgress(
     @Embedded val e: EpisodeRow,
+    val sourceId: String?,
     @Embedded(prefix = "w_") val progress: Progress?,
 ) {
-    fun episode() = Episode(e.ckey, e.seriesKey, e.season, e.episode, e.title, e.name, e.url, e.image, e.plot, e.duration, e.released, progress)
+    fun episode() = Episode(e.ckey, e.seriesKey, e.season, e.episode, e.title, e.name, e.url, e.image, e.plot, e.duration, e.released, progress, sourceId)
 }
 
 data class Previous(val ckey: String, val added: Long, val name: String, val url: String?, val poster: String?)
 
-private const val ACTIVE_LIBRARY = "(SELECT id FROM library WHERE sourceKey = :sourceKey AND savedAt IS NOT NULL)"
+private const val ACTIVE_LIBRARY = "(SELECT id FROM library WHERE (:sourceKey = '' OR sourceKey = :sourceKey) AND savedAt IS NOT NULL)"
 
 private const val EPISODE_COLUMNS =
-    "e.*, w.position AS w_position, w.duration AS w_duration, w.watched AS w_watched, w.watchedAt AS w_at"
+    "(SELECT CASE WHEN sourceKey GLOB '????????-????-????-????-????????????' THEN sourceKey END FROM library WHERE id = e.libraryId) AS sourceId, e.*, w.position AS w_position, w.duration AS w_duration, w.watched AS w_watched, w.watchedAt AS w_at"
 
 @Dao
 abstract class LibraryDao {
@@ -225,7 +228,7 @@ abstract class LibraryDao {
     abstract suspend fun savedAt(sourceKey: String): Long?
 
     /** The sections the saved library has (by the `(libraryId, kind, position)` index). */
-    @Query("SELECT DISTINCT kind FROM vod WHERE libraryId = $ACTIVE_LIBRARY")
+    @Query("SELECT DISTINCT kind FROM vod WHERE libraryId IN $ACTIVE_LIBRARY")
     abstract fun kinds(sourceKey: String): List<VodKind>
 
     @Query("SELECT id FROM library WHERE sourceKey = :sourceKey")
@@ -283,17 +286,17 @@ abstract class LibraryDao {
 
     /** Categories of a section with counts of visible items, the user's order first (as [PlaylistDao.categories]). */
     @Query(
-        """SELECT cat.name AS name, COALESCE(cs.name, cat.name) AS title, COALESCE(cs.hidden, 0) AS hidden,
+        """SELECT (SELECT CASE WHEN sourceKey GLOB '????????-????-????-????-????????????' THEN sourceKey END FROM library WHERE id = cat.libraryId) AS sourceId, cat.name AS name, COALESCE(cs.name, cat.name) AS title, COALESCE(cs.hidden, 0) AS hidden,
         total.count - COALESCE(h.count, 0) AS count
         FROM vod_category cat
-        JOIN (SELECT categoryId, COUNT(*) AS count FROM vod WHERE libraryId = $ACTIVE_LIBRARY GROUP BY categoryId) total
+        JOIN (SELECT categoryId, COUNT(*) AS count FROM vod WHERE libraryId IN $ACTIVE_LIBRARY GROUP BY categoryId) total
             ON total.categoryId = cat.id
         LEFT JOIN (
             SELECT v.categoryId, COUNT(*) AS count FROM vod_state st CROSS JOIN vod v ON v.ckey = st.vkey
-            WHERE st.hidden = 1 AND v.libraryId = $ACTIVE_LIBRARY GROUP BY v.categoryId
+            WHERE st.hidden = 1 AND v.libraryId IN $ACTIVE_LIBRARY GROUP BY v.categoryId
         ) h ON h.categoryId = cat.id
         LEFT JOIN vod_category_state cs ON cs.ckey = cat.ckey
-        WHERE cat.libraryId = $ACTIVE_LIBRARY AND cat.kind = :kind
+        WHERE cat.libraryId IN $ACTIVE_LIBRARY AND cat.kind = :kind
         AND (:withHidden OR (COALESCE(cs.hidden, 0) = 0 AND total.count > COALESCE(h.count, 0)))
         ORDER BY cs.position IS NULL, cs.position, cat.position"""
     )
@@ -307,14 +310,14 @@ abstract class LibraryDao {
 
     @Query(
         """SELECT $EPISODE_COLUMNS FROM episode e LEFT JOIN watch w ON w.vkey = e.ckey
-        WHERE e.libraryId = $ACTIVE_LIBRARY AND e.seriesKey = :series ORDER BY e.season = 0, e.season, e.episode, e.position"""
+        WHERE e.libraryId IN $ACTIVE_LIBRARY AND e.seriesKey = :series ORDER BY e.season = 0, e.season, e.episode, e.position"""
     )
     abstract suspend fun episodes(sourceKey: String, series: String): List<EpisodeWithProgress>
 
-    @Query("SELECT $EPISODE_COLUMNS FROM episode e LEFT JOIN watch w ON w.vkey = e.ckey WHERE e.libraryId = $ACTIVE_LIBRARY AND e.ckey = :key LIMIT 1")
+    @Query("SELECT $EPISODE_COLUMNS FROM episode e LEFT JOIN watch w ON w.vkey = e.ckey WHERE e.libraryId IN $ACTIVE_LIBRARY AND e.ckey = :key LIMIT 1")
     abstract suspend fun episode(sourceKey: String, key: String): EpisodeWithProgress?
 
-    @Query("SELECT episodesAt FROM vod WHERE libraryId = $ACTIVE_LIBRARY AND ckey = :series LIMIT 1")
+    @Query("SELECT episodesAt FROM vod WHERE libraryId IN $ACTIVE_LIBRARY AND ckey = :series LIMIT 1")
     abstract suspend fun episodesAt(sourceKey: String, series: String): Long?
 
     @Query("DELETE FROM episode WHERE libraryId = :libraryId AND seriesKey = :series")
@@ -504,7 +507,7 @@ class LibraryStore(private val db: AppDb, private val clock: () -> Long = System
             }
         }
         return combine(service, collections, categories(sourceKey, kind, withHidden)) { s, c, cats ->
-            s + c + cats.map { VodGroupCount(VodGroup.Category(it.name), it.title, it.count, it.hidden) }
+            s + c + cats.map { VodGroupCount(VodGroup.Category(it.name), it.title, it.count, it.hidden, it.sourceId) }
         }.distinctUntilChanged()
     }
 
@@ -566,7 +569,7 @@ private const val SQL_VARS = 500
 internal val LIBRARY_TABLES = arrayOf("library", "vod_category", "vod", "vod_state", "vod_category_state", "watch", "vod_collection_item")
 
 private const val ITEM_COLUMNS =
-    "v.id AS id, v.ckey AS `key`, v.kind AS kind, COALESCE(st.name, v.name) AS name, COALESCE(st.name, v.title) AS title, " +
+    "(SELECT CASE WHEN sourceKey GLOB '????????-????-????-????-????????????' THEN sourceKey END FROM library WHERE id = v.libraryId) AS sourceId, v.id AS id, v.ckey AS `key`, v.kind AS kind, COALESCE(st.name, v.name) AS name, COALESCE(st.name, v.title) AS title, " +
         "v.year AS year, v.tags AS tags, cat.name AS category, v.poster AS poster, v.backdrop AS backdrop, v.rating AS rating, " +
         "v.added AS added, v.plot AS plot, v.genre AS genre, v.url AS url, st.favorite IS NOT NULL AS favorite, HIDDEN AS hidden, " +
         "w.position AS w_position, w.duration AS w_duration, w.watched AS w_watched, w.watchedAt AS w_at"
@@ -605,16 +608,22 @@ private fun VodFilter.query(
         is VodGroup.Category -> if (order && sort == VodSort.PROVIDER) sql.append(" LEFT JOIN vod_order o ON o.list = cat.ckey AND o.vkey = v.ckey")
         else -> {}
     }
-    sql.append(" WHERE v.libraryId = (SELECT id FROM library WHERE sourceKey = ? AND savedAt IS NOT NULL) AND v.kind = ?")
-    args += sourceKey
+    val keys = sourceKeys ?: sourceKey.takeIf { it.isNotEmpty() }?.let(::listOf)
+    sql.append(" WHERE v.libraryId IN (SELECT id FROM library WHERE savedAt IS NOT NULL")
+    if (keys != null) {
+        sql.append(" AND sourceKey IN (${keys.joinToString { "?" }.ifEmpty { "NULL" }})")
+        args.addAll(keys)
+    }
+    sql.append(") AND v.kind = ?")
     args += kind.name
     when (group) {
         is VodGroup.Category -> {
             sql.append(
-                " AND v.categoryId = (SELECT c.id FROM vod_category c JOIN library l ON l.id = c.libraryId" +
-                    " WHERE l.sourceKey = ? AND l.savedAt IS NOT NULL AND c.kind = ? AND c.name = ?)"
+                " AND v.categoryId IN (SELECT c.id FROM vod_category c JOIN library l ON l.id = c.libraryId" +
+                    " WHERE (? = '' OR l.sourceKey = ?) AND l.savedAt IS NOT NULL AND c.kind = ? AND c.name = ?)"
             )
-            args += sourceKey
+            args += group.sourceId ?: sourceKey
+            args += group.sourceId ?: sourceKey
             args += kind.name
             args += group.name
         }
@@ -636,12 +645,12 @@ private fun VodFilter.query(
     }
     sql.append(where)
     args.addAll(whereArgs)
-    if (order) sql.append(" ORDER BY ").append(orderBy())
+    if (order) sql.append(" ORDER BY ").append(orderBy()).append(", v.id")
     sql.append(limit)
     // Deep offsets walk the catalog index; metadata and progress joins touch only the selected page.
     val result = if (page) {
         "SELECT ${select.replace("HIDDEN", rowHidden)} FROM vod v$joins$progressJoin WHERE v.id IN ($sql)" +
-            if (order) " ORDER BY ${orderBy()}" else ""
+            if (order) " ORDER BY ${orderBy()}, v.id" else ""
     } else sql.toString()
     return SimpleSQLiteQuery(result, args.toTypedArray())
 }

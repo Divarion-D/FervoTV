@@ -71,6 +71,7 @@ data class Watch(
     val duration: Long = 0,
     val watched: Boolean = false,
     val watchedAt: Long,
+    val sourceId: String? = null,
 )
 
 private const val ACTIVE = "(SELECT id FROM library WHERE sourceKey = :sourceKey AND savedAt IS NOT NULL)"
@@ -248,6 +249,12 @@ abstract class LibraryUserDao {
         ORDER BY w.watchedAt DESC LIMIT :limit"""
     )
     abstract fun unfinished(limit: Int, sourceKey: String?): Flow<List<Watch>>
+
+    @Query("SELECT * FROM watch WHERE (:kind IS NULL OR kind = :kind) AND (:all OR sourceId IN (:sources)) ORDER BY watchedAt DESC")
+    abstract fun scopedHistory(kind: VodKind?, sources: List<String>, all: Boolean): PagingSource<Int, Watch>
+
+    @Query("SELECT * FROM watch WHERE :all OR sourceId IN (:sources) ORDER BY watchedAt DESC LIMIT :limit")
+    abstract fun scopedLatest(limit: Int, sources: List<String>, all: Boolean): Flow<List<Watch>>
 
     // --- BAK-011: everything, as stored ---
     @Query("SELECT * FROM vod_state ORDER BY vkey") abstract fun allStates(): List<VodState>
