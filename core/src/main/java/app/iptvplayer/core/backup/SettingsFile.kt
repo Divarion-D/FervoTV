@@ -233,8 +233,10 @@ private fun readSource(j: JSONObject): Source = when (j.getString("type")) {
 
 private fun registryJson(state: SourceRegistryState, withPassword: Boolean): JSONObject = JSONObject()
     .put("entries", JSONArray(state.entries.map { entry ->
+        // The legacy Xtream cache key exposes a password hash even without the password field.
         sourceJson(entry.source, withPassword).put("id", entry.id).put("name", entry.name).put("label", entry.label)
-            .putOpt("legacyCacheKey", entry.legacyCacheKey).putOpt("legacyUserKey", entry.legacyUserKey)
+            .putOpt("legacyCacheKey", entry.legacyCacheKey.takeIf { withPassword || entry.source !is Source.Xtream })
+            .putOpt("legacyUserKey", entry.legacyUserKey)
     }))
     .put("primaryId", state.primaryId ?: JSONObject.NULL)
     .put("scope", when (val scope = state.scope) { SourceScope.All -> "all"; is SourceScope.One -> scope.sourceId })

@@ -14,6 +14,8 @@ import app.iptvplayer.core.model.SourceEntry
 import app.iptvplayer.core.model.SourceRegistryState
 import app.iptvplayer.core.model.SourceScope
 import app.iptvplayer.core.model.VodKind
+import app.iptvplayer.core.source.cacheKey
+import app.iptvplayer.core.source.userKey
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.*
@@ -102,12 +104,28 @@ class MultiSourceSettingsFileTest {
         assertTrue(restored.passwordMissing)
         assertEquals(state.copy(entries = state.entries.map { entry ->
             val source = entry.source
-            if (source is Source.Xtream) entry.copy(source = source.copy(pass = "")) else entry
+            if (source is Source.Xtream) entry.copy(source = source.copy(pass = ""), legacyCacheKey = null) else entry
         }), restored.registry)
         assertEquals(backup, readBackup(save(backup, withPassword = true).inputStream()))
         // Export must not mutate the in-memory credentials.
         assertEquals("fixture-password", (state.entries[0].source as Source.Xtream).pass)
         assertEquals("other-password", (state.entries[2].source as Source.Xtream).pass)
+    }
+
+    @Test fun passwordFreeExportOmitsPasswordDerivedCacheAliases() {
+        val state = registry.copy(entries = (registry.entries + third).map { entry ->
+            entry.copy(legacyCacheKey = entry.source.cacheKey(), legacyUserKey = entry.source.userKey())
+        })
+        val backup = Backup(registry = state)
+        val without = save(backup, withPassword = false)
+        val rows = JSONObject(files(without).getValue("sources.json")).getJSONArray("entries")
+        assertFalse(rows.getJSONObject(0).has("legacyCacheKey"))
+        assertEquals(second.source.cacheKey(), rows.getJSONObject(1).getString("legacyCacheKey"))
+        assertFalse(rows.getJSONObject(2).has("legacyCacheKey"))
+        val restored = readBackup(without.inputStream()).registry!!
+        assertEquals(listOf(null, second.source.cacheKey(), null), restored.entries.map { it.legacyCacheKey })
+        assertEquals(state.entries.map { it.legacyUserKey }, restored.entries.map { it.legacyUserKey })
+        assertEquals(backup, readBackup(save(backup, withPassword = true).inputStream()))
     }
 
     @Test fun missingNullAndEmptyPasswordsAreTrackedBySourceId() {
