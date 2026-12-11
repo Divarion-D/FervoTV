@@ -13,6 +13,7 @@ import app.iptvplayer.core.model.SourceScope
 import app.iptvplayer.core.model.VodKind
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.*
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TestRule
@@ -32,6 +33,11 @@ class SourcesUiTest {
     @get:Rule(order = 2) val compose = createAndroidComposeRule<MainActivity>()
     private val context get() = InstrumentationRegistry.getInstrumentation().targetContext
     private val repo get() = Repository(context)
+    @Before fun awaitInitialFocus() {
+        if (device.tv) compose.waitUntil(10_000) {
+            compose.onAllNodes(hasText("Shared movie", substring = true) and isFocused()).fetchSemanticsNodes().isNotEmpty()
+        }
+    }
     private fun text(id: Int) = context.getString(id)
     private fun action(value: String) = hasText(value, substring = true) and hasClickAction()
     private fun activate(matcher: SemanticsMatcher) {
@@ -46,9 +52,21 @@ class SourcesUiTest {
     }
     private fun click(id: Int) = activate(action(text(id)))
     private fun field(id: Int, value: String) = compose.onNode(hasText(text(id)) and hasSetTextAction()).performScrollTo().performTextReplacement(value)
-    private fun manager() = click(R.string.sources_title)
+    private fun manager() {
+        awaitInitialFocus()
+        click(R.string.sources_title)
+        compose.onNode(action(text(R.string.sources_add))).assertExists()
+        val first = repo.sources.value.entries.first().name
+        compose.waitUntil(10_000) { compose.onAllNodes(action(first)).fetchSemanticsNodes().isNotEmpty() }
+    }
+    private fun edit(name: String) {
+        compose.onNode(hasScrollToNodeAction()).performScrollToNode(action(name))
+        activate(action(name))
+    }
     private fun delete(name: String) {
-        activate(hasContentDescription(context.getString(R.string.sources_actions, name)))
+        val actions = hasContentDescription(context.getString(R.string.sources_actions, name))
+        compose.onNode(hasScrollToNodeAction()).performScrollToNode(actions)
+        activate(actions)
         click(R.string.delete)
         activate(hasText(text(R.string.delete)) and hasClickAction() and hasAnyAncestor(isDialog()))
     }
@@ -56,7 +74,7 @@ class SourcesUiTest {
 
     @Test fun manageSourcesPreservesOtherProvider() {
         manager()
-        activate(action("Provider B"))
+        edit("Provider B")
         field(R.string.sources_name, "Edited B")
         click(R.string.save)
         compose.waitUntil(10_000) { repo.sources.value.entries.any { it.name == "Edited B" } }
@@ -88,6 +106,7 @@ class SourcesUiTest {
         activate(action("B ·"))
         compose.waitUntil { repo.sources.value.scope == SourceScope.One(fixture.b.id) }
         compose.activityRule.scenario.recreate()
+        awaitInitialFocus()
         compose.waitUntil(10_000) { compose.onAllNodes(hasText("B") and hasClickAction()).fetchSemanticsNodes().isNotEmpty() }
         assertEquals(SourceScope.One(fixture.b.id), Repository(context).sources.value.scope)
         activate(hasText("B") and hasClickAction())
@@ -104,7 +123,7 @@ class SourcesUiTest {
         compose.waitUntil(10_000) { fixture.server.requests.size == 1 }
         val connections = context.getString(R.string.sources_connections, "1", "3")
         compose.waitUntil(10_000) { compose.onAllNodes(hasText(connections)).fetchSemanticsNodes().isNotEmpty() }
-        activate(action("Provider B"))
+        edit("Provider B")
         click(R.string.sources_check)
         compose.waitUntil(10_000) { fixture.server.requests.size == 2 }
         compose.waitUntil(10_000) { compose.onAllNodes(hasText(connections)).fetchSemanticsNodes().isNotEmpty() }
