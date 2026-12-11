@@ -1,0 +1,31 @@
+Fervo TV Proprietary License
+
+Copyright (c) 2026 Divarion-D. All rights reserved.
+
+This notice applies to original Fervo TV code and materials owned by
+Divarion-D, except where a file expressly states different terms.
+
+You may download, install and use unmodified official Fervo TV releases
+provided by Divarion-D or an authorized distributor, subject to any terms
+accompanying those releases.
+
+Except for the permitted use above, copying, modifying, redistributing,
+sublicensing, selling or incorporating original Fervo TV code or materials
+into other products requires prior written permission from Divarion-D.
+Publishing or monetizing original or modified Fervo TV builds, including
+publication in application stores, also requires that permission.
+
+Public access to the source code does not grant an open-source license.
+Viewing and forking a public repository as permitted by the hosting
+platform's terms are not restricted by this notice. Such a fork does not
+by itself grant permission to distribute application builds.
+
+Third-party components remain the property of their respective copyright
+holders and retain their own licenses. Their notices and license texts
+are recorded in core/src/main/assets/LICENSES.md. This notice does not
+restrict rights granted by those licenses, including rights to modify,
+replace or relink LGPL-covered components and to reverse engineer for
+debugging such modifications. Rights granted by applicable law are also
+unaffected.
+
+Requests for written permission: https://github.com/Divarion-D
