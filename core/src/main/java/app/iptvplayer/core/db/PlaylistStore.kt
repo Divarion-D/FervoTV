@@ -124,7 +124,7 @@ class PlaylistStore(private val db: AppDb, private val clock: () -> Long = Syste
             if (import.count == 0 && !emptyOk()) throw CoreException(ErrorCode.PLAYLIST_EMPTY)
             db.runInTransaction {
                 dao.complete(id, savedAt, import.headerEpgUrls.joinToString("\n"))
-                dao.otherSources(id).forEach(dao::deleteSource)
+                dao.snapshots(sourceKey).filter { it != id }.forEach(dao::deleteSource)
                 db.user().nameFavorites() // LIVE-008: favourites known by key only take their channel's name
             }
             return import.count
@@ -172,6 +172,11 @@ class PlaylistStore(private val db: AppDb, private val clock: () -> Long = Syste
             }
             batch.clear()
         }
+    }
+
+    /** Deletes only this source's snapshots and FTS; user data and shared guides stay. Imports are serialized by the caller. */
+    fun delete(sourceKey: String) = db.runInTransaction {
+        dao.snapshots(sourceKey).forEach(dao::deleteSource)
     }
 
     /** When the saved channels of this source were downloaded; null = nothing saved. */
