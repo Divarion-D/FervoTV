@@ -42,6 +42,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -57,6 +59,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import app.iptvplayer.R
+import app.iptvplayer.core.Repository
 import app.iptvplayer.core.input.Action
 import app.iptvplayer.core.model.Source
 import app.iptvplayer.core.model.SourceEntry
@@ -69,6 +72,85 @@ import app.iptvplayer.remoteKeys
 import java.net.URI
 import java.text.DateFormat
 import java.util.Date
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.Job
+import kotlin.coroutines.cancellation.CancellationException
+
+/** Real repository operations live here; the reusable forms only emit callbacks. */
+@Composable
+fun SourcesRoute(repo: Repository, onBack: () -> Unit, onDeleting: suspend (String) -> Unit, onLoadFile: () -> Unit) {
+    val state by repo.sources.collectAsState()
+    val summaries by remember(repo) { repo.sourceSummaries() }.collectAsState(emptyList())
+    val scope = rememberCoroutineScope()
+    var editing by remember { mutableStateOf(state.entries.isEmpty()) }
+    var entry by remember { mutableStateOf<SourceEntry?>(null) }
+    var saving by remember { mutableStateOf(false) }
+    var saveFailed by remember { mutableStateOf(false) }
+    var deleting by remember { mutableStateOf<String?>(null) }
+    var deleteFailed by remember { mutableStateOf(false) }
+    var accounts by remember { mutableStateOf<Map<String, SourceAccountState>>(emptyMap()) }
+    var draftAccount by remember { mutableStateOf(SourceAccountState()) }
+    var draftJob by remember { mutableStateOf<Job?>(null) }
+    fun check(id: String?, source: Source.Xtream? = null) {
+        if (id == null) draftJob?.cancel()
+        val job = scope.launch {
+            fun publish(value: SourceAccountState) {
+                if (id == null) draftAccount = value else accounts = accounts + (id to value)
+            }
+            publish(SourceAccountState(loading = true))
+            try { publish(SourceAccountState(info = if (id == null) repo.checkAccount(source!!) else repo.checkAccount(id))) }
+            catch (e: CancellationException) { throw e }
+            catch (_: Exception) { publish(SourceAccountState(failed = true)) }
+        }
+        if (id == null) draftJob = job
+    }
+    if (editing) SourceEditor(
+        entry, saving = saving, saveFailed = saveFailed, account = draftAccount,
+        onCheck = { check(null, it) },
+        onCancel = { draftJob?.cancel(); if (state.entries.isEmpty()) onBack() else editing = false },
+        onLoadFile = onLoadFile,
+        onSave = { draft -> scope.launch {
+            saving = true
+            saveFailed = false
+            try {
+                val connection = repo.recognize(draft.source)
+                val old = state.entries.find { it.id == draft.id }
+                val saved = if (old == null) repo.addSource(draft.name, draft.label, connection)
+                    else repo.updateSource(draft.id, draft.name, draft.label, connection)
+                // Retry a failed first import as an edit of the same identity, never add another entry.
+                entry = saved
+                if (old == null || old.source != saved.source || repo.savedAt(saved.id) == null) repo.loadSource(saved.id)
+                accounts = accounts - saved.id
+                editing = false
+                onBack()
+            } catch (e: CancellationException) { throw e }
+            catch (_: Exception) { saveFailed = true }
+            finally { saving = false }
+        } },
+    ) else SourcesScreen(
+        summaries, state.primaryId, isWideLayout(), accounts = accounts, deletingId = deleting, deleteFailed = deleteFailed, operationFailed = saveFailed,
+        onAdd = { draftJob?.cancel(); entry = null; draftAccount = SourceAccountState(); saveFailed = false; editing = true },
+        onEdit = { id -> draftJob?.cancel(); entry = state.entries.first { it.id == id }; draftAccount = SourceAccountState(); saveFailed = false; editing = true },
+        onCheck = { check(it) },
+        onPrimary = { id -> scope.launch {
+            try { repo.setPrimarySource(id) }
+            catch (e: CancellationException) { throw e }
+            catch (_: Exception) { saveFailed = true }
+        } },
+        onDelete = { id -> scope.launch {
+            deleting = id
+            deleteFailed = false
+            try {
+                onDeleting(id)
+                repo.deleteSource(id)
+                if (repo.sources.value.entries.isEmpty()) { entry = null; editing = true }
+            } catch (e: CancellationException) { throw e }
+            catch (_: Exception) { deleteFailed = true }
+            finally { deleting = null }
+        } },
+        onBack = onBack,
+    )
+}
 
 /** Errors are deliberately generic: provider exceptions can contain a password or a credential URL. */
 data class SourceAccountState(
@@ -93,6 +175,7 @@ fun SourcesScreen(
     accounts: Map<String, SourceAccountState> = emptyMap(),
     deletingId: String? = null,
     deleteFailed: Boolean = false,
+    operationFailed: Boolean = false,
 ) {
     var actions by remember { mutableStateOf<String?>(null) }
     var confirm by remember { mutableStateOf<SourceEntry?>(null) }
@@ -114,6 +197,7 @@ fun SourcesScreen(
         Button(onClick = onAdd, enabled = !busy, modifier = Modifier.padding(16.dp).initialFocus().focusRing(CircleShape)) {
             IconLabel(R.drawable.ic_playlist_add, stringResource(R.string.sources_add))
         }
+        if (operationFailed) Text(stringResource(R.string.sources_save_error), color = MaterialTheme.colorScheme.error)
         if (deleteFailed) Text(stringResource(R.string.sources_delete_error), color = MaterialTheme.colorScheme.error)
         LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             if (sources.isEmpty()) item { Text(stringResource(R.string.sources_empty), Modifier.padding(16.dp)) }
@@ -183,12 +267,12 @@ fun SourceEditor(
     account: SourceAccountState = SourceAccountState(),
     saving: Boolean = false,
     saveFailed: Boolean = false,
+    onLoadFile: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val original = initial?.source
     val x = original as? Source.Xtream
     var name by rememberSaveable(initial?.id) { mutableStateOf(initial?.name.orEmpty()) }
-    var label by rememberSaveable(initial?.id) { mutableStateOf(initial?.label.orEmpty()) }
     var type by rememberSaveable(initial?.id) { mutableStateOf(initial?.type ?: SourceType.M3U) }
     var url by rememberSaveable(initial?.id) { mutableStateOf((original as? Source.M3u)?.url.orEmpty()) }
     var server by rememberSaveable(initial?.id) { mutableStateOf(x?.server.orEmpty()) }
@@ -211,7 +295,8 @@ fun SourceEditor(
         SourceType.XTREAM -> if (user.isBlank() || user.any { it.isISOControl() } || password.any { it.isISOControl() }) null
             else Source.Xtream(address, user.trim(), password, hls, agent.trim().ifEmpty { null }, referer.trim().ifEmpty { null })
     }
-    val valid = name.isNotBlank() && label.isNotBlank() && connection != null
+    val label = initial?.label ?: name.trim()
+    val valid = name.isNotBlank() && connection != null
     BackHandler { if (!saving) onCancel() }
     Column(Modifier.fillMaxSize().safeDrawingPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
         TopAppBar(
@@ -222,8 +307,10 @@ fun SourceEditor(
             Modifier.widthIn(max = 560.dp).fillMaxWidth().verticalScroll(rememberScrollState()).padding(24.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
+            if (onLoadFile != null) OutlinedButton(onClick = onLoadFile, enabled = !saving, modifier = Modifier.focusRing(CircleShape)) {
+                Text(stringResource(R.string.settings_file_load))
+            }
             SourceField(name, { name = it }, stringResource(R.string.sources_name), R.drawable.ic_edit, !saving, Modifier.initialFocus())
-            SourceField(label, { label = it }, stringResource(R.string.sources_label), R.drawable.ic_edit, !saving)
             SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
                 SourceType.entries.forEachIndexed { index, value ->
                     val shape = SegmentedButtonDefaults.itemShape(index, SourceType.entries.size)
@@ -262,8 +349,8 @@ fun SourceEditor(
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(onClick = {
                     if (valid && !saving) connection?.let { source ->
-                        onSave(initial?.copy(name = name.trim(), label = label.trim(), source = source)
-                            ?: SourceEntry(name = name.trim(), label = label.trim(), source = source))
+                        onSave(initial?.copy(name = name.trim(), source = source)
+                            ?: SourceEntry(name = name.trim(), label = label, source = source))
                     }
                 }, enabled = valid && !saving, modifier = Modifier.focusRing(CircleShape)) { Text(stringResource(R.string.save)) }
                 TextButton(onClick = onCancel, enabled = !saving, modifier = Modifier.focusRing(CircleShape)) { Text(stringResource(R.string.cancel)) }

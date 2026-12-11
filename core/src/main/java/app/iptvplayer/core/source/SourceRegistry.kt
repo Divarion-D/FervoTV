@@ -46,6 +46,9 @@ class SourceRegistry internal constructor(context: Context, private val file: At
 
     fun select(scope: SourceScope): SourceRegistryState = change { it.copy(scope = scope) }
 
+    /** Restore IDs and selection through the same writer and lock as ordinary edits. */
+    fun restore(state: SourceRegistryState): SourceRegistryState = change { state }
+
     /** Removes the connection only; the caller owns confirmation and source-scoped catalogue cleanup. */
     fun remove(id: String): SourceRegistryState = change { old ->
         require(old.entries.any { it.id == id }) { "Unknown source ID" }

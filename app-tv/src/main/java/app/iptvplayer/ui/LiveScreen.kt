@@ -119,7 +119,6 @@ import app.iptvplayer.core.model.VodKind
 import app.iptvplayer.core.player.PlayItem
 import app.iptvplayer.core.player.playItem
 import app.iptvplayer.core.player.PlayerSession
-import app.iptvplayer.core.source.cacheKey
 import app.iptvplayer.isTv
 import app.iptvplayer.remoteKeys
 import kotlinx.coroutines.delay
@@ -187,6 +186,7 @@ fun LiveScreen(
     onBack: (() -> Unit)? = null,
     continueItem: ContinueItem? = null,
     onContinue: (ContinueItem) -> Unit = {},
+    onPlaybackSource: (String?) -> Unit = {},
 ) {
     fun currentTime() = repo.clock?.value ?: System.currentTimeMillis()
     val ctx = LocalContext.current
@@ -212,7 +212,7 @@ fun LiveScreen(
     var search by remember { mutableStateOf(query.trim()) } // query after the input delay
     var groupQuery by rememberSaveable { mutableStateOf("") }
     var showHidden by rememberSaveable { mutableStateOf(false) }
-    val groupsRaw by remember(source, showHidden) { repo.groups(source, showHidden) }.collectAsState(initial = null)
+    val groupsRaw by remember(source, showHidden) { repo.groups(showHidden) }.collectAsState(initial = null)
     val groupsAll = groupsRaw?.let { remember(it, ctx, conf) { it.named(ctx) } } // UI-022: the service lists named here
     val searchGroups = (groupsAll?.size ?: 0) >= Defaults.CATEGORY_SEARCH_MIN
     val groups = remember(groupsAll, groupQuery, searchGroups) {
@@ -239,7 +239,7 @@ fun LiveScreen(
     }
     // By source key and list, not row ids: the same filter keeps working when a refresh replaces the rows.
     fun filterFor(g: ChannelGroup, s: String = "") = ChannelFilter(
-        source.cacheKey(), g, s, settings.channelSort, if (showHidden) Visibility.ALL else Visibility.VISIBLE,
+        "", g, s, settings.channelSort, if (showHidden) Visibility.ALL else Visibility.VISIBLE,
         guideOnly = guide && !settings.guideEmpty,
     )
     val filter = filterFor(group, search)
@@ -291,7 +291,7 @@ fun LiveScreen(
     } else null
     val epgSources by remember { repo.epgSources() }.collectAsState(initial = null)
     var epgUrls by remember { mutableStateOf<List<String>>(emptyList()) }
-    LaunchedEffect(source) { epgUrls = runCatching { repo.playlistEpgUrls(source) }.getOrDefault(emptyList()) }
+    LaunchedEffect(repo.sources.collectAsState().value) { epgUrls = repo.sources.value.entries.filter { repo.sources.value.scope == app.iptvplayer.core.model.SourceScope.All || (repo.sources.value.scope as? app.iptvplayer.core.model.SourceScope.One)?.sourceId == it.id }.flatMap { runCatching { repo.playlistEpgUrls(it.id) }.getOrDefault(emptyList()) }.distinct() }
 
     // --- Panels over the full-screen video (LIVE-019/020) ---
     var panel by remember { mutableStateOf(VideoPanel.None) }
@@ -303,11 +303,14 @@ fun LiveScreen(
     var preview by remember { mutableStateOf<ChannelItem?>(null) } // the channel in the window
     var playingKey by remember { mutableStateOf<String?>(null) } // what the session plays for this screen
     var fullscreen by remember { mutableStateOf(false) }
+    var playbackSourceId by remember { mutableStateOf<String?>(null) }
     var jumpBack by remember { mutableStateOf(false) } // Back from the list goes back where the jump came from
     var jumpPlay by remember { mutableStateOf(false) } // and so does closing the player it started
     var playIndex by remember { mutableIntStateOf(0) }
-    val epgReviews by repo.epgMatchReviews.collectAsState()
-    val epgReview = epgReviews[source.cacheKey()]
+    val sourceState by repo.sources.collectAsState()
+    val activeSources = sourceState.entries.filter { sourceState.scope == app.iptvplayer.core.model.SourceScope.All || (sourceState.scope as? app.iptvplayer.core.model.SourceScope.One)?.sourceId == it.id }
+    val epgReviews by repo.sourceEpgMatchReviews.collectAsState()
+    val epgReview = activeSources.mapNotNull { epgReviews[it.id] }.firstOrNull { it.running || it.error != null || it.result != null }
     var bindingChannel by remember(source) { mutableStateOf<app.iptvplayer.core.model.Channel?>(null) }
     var bindingSuggestions by remember(source) { mutableStateOf<List<app.iptvplayer.core.epg.Suggestion>?>(null) }
     var schedule by remember { mutableStateOf<Pair<String, List<Programme>>?>(null) }
@@ -318,6 +321,7 @@ fun LiveScreen(
     var reorderSaving by remember { mutableStateOf(false) }
     var management by remember { mutableStateOf(false) }
     var managementCategory by remember { mutableStateOf<String?>(null) }
+    var managementSourceId by remember { mutableStateOf<String?>(null) }
     var dialog by remember { mutableStateOf<(@Composable () -> Unit)?>(null) }
     var toast by remember { mutableStateOf<Pair<String, Long>?>(null) }
     fun say(text: String) {
@@ -333,7 +337,10 @@ fun LiveScreen(
     val currentPlayback by player.currentItem.collectAsState()
     LaunchedEffect(source, currentPlayback?.key, currentPlayback?.live) {
         val playing = currentPlayback?.takeIf { it.live } ?: return@LaunchedEffect
-        player.observeProgramme(playing.key, repo.airing(source, playing.key).map { it.now })
+        repo.channelInSources(playing.key)?.channel?.sourceId?.let { id ->
+            playbackSourceId = id
+            player.observeProgramme(playing.key, repo.airing(id, playing.key).map { it.now })
+        }
     }
 
     LaunchedEffect(toast) {
@@ -372,6 +379,8 @@ fun LiveScreen(
             return
         }
         player.setMuted(!settings.previewSound)
+        playbackSourceId = item.channel.sourceId
+        onPlaybackSource(item.channel.sourceId)
         player.open(item.channel.playItem())
         playingKey = item.channel.key
     }
@@ -382,6 +391,7 @@ fun LiveScreen(
             playingKey = null
             return
         }
+        playbackSourceId = item.channel.sourceId
         returnKey = item.channel.key
         playIndex = index
         listTarget = index
@@ -417,7 +427,7 @@ fun LiveScreen(
         player.setMuted(!settings.previewSound)
         playingKey = key
         // Only if nothing else was picked meanwhile: a late answer must not bring back a channel tapped before.
-        scope.launch { repo.channel(source, key)?.let { if (playingKey == key && !fullscreen) preview = it } }
+        scope.launch { repo.channelInSources(key)?.let { if (playingKey == key && !fullscreen) preview = it } }
     }
 
     // TV: the focused channel starts in the window after a pause, so scrolling doesn't open every stream.
@@ -436,11 +446,11 @@ fun LiveScreen(
         val t = currentTime()
         val from = t - if (ch.archiveDays > 0) Defaults.EPG_PAST_MS else 0
         val to = t + Defaults.SCHEDULE_HOURS * 3_600_000L
-        val cached = repo.schedule(source, ch.key, from, to)
+        val cached = repo.schedule(requireNotNull(ch.sourceId), ch.key, from, to)
         if (selected?.channel?.key == ch.key) schedule = ch.key to cached
         try {
             repo.loadShortEpg(source, ch)
-            val loaded = repo.schedule(source, ch.key, from, to)
+            val loaded = repo.schedule(requireNotNull(ch.sourceId), ch.key, from, to)
             if (selected?.channel?.key == ch.key) schedule = ch.key to loaded
         } catch (e: CancellationException) {
             throw e
@@ -591,7 +601,7 @@ fun LiveScreen(
     LaunchedEffect(refocus, hasItems) {
         if (!refocus) return@LaunchedEffect
         if (!hasItems) return@LaunchedEffect
-        if (returnKey == null && settings.rememberLive) returnKey = repo.zapped.firstOrNull() ?: repo.recentKeys(source).firstOrNull()
+        if (returnKey == null && settings.rememberLive) returnKey = repo.recentFlow().first().firstOrNull()?.first?.channel?.key
         val at = returnKey?.let { repo.indexOf(currentFilter, it) } ?: listTarget
         focusRow(at)
         refocus = false
@@ -638,7 +648,7 @@ fun LiveScreen(
         refocus = true
         if (j.mode == JumpMode.PLAY) {
             snapshotFlow { refocus }.first { !it }
-            val item = repo.channel(source, j.key) ?: return@LaunchedEffect
+            val item = repo.channelInSources(j.key, j.sourceId) ?: return@LaunchedEffect
             jumpPlay = true
             watch(index, item)
         }
@@ -651,8 +661,8 @@ fun LiveScreen(
     // --- Number and previous channel from the player (LIVE-009, LIVE-018) ---
     suspend fun find(zap: Zap): Int? {
         val key = when (zap) {
-            is Zap.Number -> repo.channelByNumber(source, zap.n)?.key ?: run { say(str(R.string.no_channel_number, zap.n)); return null }
-            Zap.Previous -> repo.zapped.getOrNull(1) ?: run { say(str(R.string.no_previous_channel)); return null }
+            is Zap.Number -> repo.channelByNumber(zap.n)?.key ?: run { say(str(R.string.no_channel_number, zap.n)); return null }
+            Zap.Previous -> playbackSourceId?.let(repo::zapped)?.getOrNull(1) ?: run { say(str(R.string.no_previous_channel)); return null }
             is Zap.Pick -> zap.key
         }
         // Picked in another list over the video (LIVE-019): the section follows to that list.
@@ -715,7 +725,8 @@ fun LiveScreen(
                 groupsAll?.find { it.group == list }?.title ?: str(R.string.channel_order),
                 rows.distinctBy { it.channel.key }.map { ReorderEntry(it.channel.key, it.channel.name) }, item.channel.key,
                 save = { keys ->
-                    repo.reorder(source, list, keys)
+                    if (list == ChannelGroup.Favorites) rows.map { requireNotNull(it.channel.sourceId) }.distinct().forEach { repo.reorder(it, list, keys) }
+                    else repo.reorder(requireNotNull(item.channel.sourceId), list, keys)
                     if (settings.channelSort != ChannelSort.PROVIDER) onSettings(settings.copy(channelSort = ChannelSort.PROVIDER))
                 },
                 restore = {
@@ -743,7 +754,7 @@ fun LiveScreen(
                 str(R.string.collection_order), rows.map { ReorderEntry(it.id.toString(), it.name) }, collection.id.toString(),
                 save = { ids -> repo.reorderCollections(ids.map(String::toLong)) },
                 restore = {
-                    val ordered = repo.groups(source, showHidden).first()
+                    val ordered = repo.groups(showHidden).first()
                     kotlinx.coroutines.withTimeoutOrNull(5_000) {
                         snapshotFlow { currentGroupsAll == ordered.named(ctx) }.first { it }
                         focusCategory(currentGroups.indexOfFirst { it.group == gc.group })
@@ -756,12 +767,12 @@ fun LiveScreen(
     fun startCategoryOrder(gc: GroupCount) {
         val category = gc.group as? ChannelGroup.Category ?: return
         scope.launch {
-            val rows = repo.categories(source, withHidden = true).first()
+            val rows = repo.categories(withHidden = true).first().filter { it.sourceId == category.sourceId }
             reorder = ReorderSpec(
                 str(R.string.reset_category_order), rows.map { ReorderEntry(it.name, it.title) }, category.name,
-                save = { names -> repo.reorderCategories(source, names) },
+                save = { names -> repo.reorderCategories(requireNotNull(category.sourceId), names) },
                 restore = {
-                    val ordered = repo.groups(source, showHidden).first()
+                    val ordered = repo.groups(showHidden).first()
                     kotlinx.coroutines.withTimeoutOrNull(5_000) {
                         snapshotFlow { currentGroupsAll == ordered.named(ctx) }.first { it }
                         focusCategory(currentGroups.indexOfFirst { it.group == gc.group })
@@ -772,9 +783,12 @@ fun LiveScreen(
     }
 
     /** LIVE-015: what changes, then back as in the playlist; [category] null = all categories. */
-    fun resetEdits(category: String?, title: String?) {
+    fun resetEdits(category: String?, title: String?, sourceId: String? = null) {
         scope.launch {
-            val e = repo.edits(source, category)
+            val state = repo.sources.value
+            val owners = state.entries.filter { if (sourceId != null) it.id == sourceId else state.scope == app.iptvplayer.core.model.SourceScope.All || (state.scope as? app.iptvplayer.core.model.SourceScope.One)?.sourceId == it.id }
+            val edits = owners.map { repo.edits(it.id, category) }
+            val e = app.iptvplayer.core.db.Edits(edits.flatMap { it.renamed }, edits.flatMap { it.hidden }, edits.flatMap { it.reordered }, edits.any { it.categoryOrder })
             if (e.isEmpty) {
                 say(str(R.string.reset_none))
                 return@launch
@@ -787,7 +801,7 @@ fun LiveScreen(
                 ConfirmDialog(
                     if (title != null) str(R.string.reset_category_title, title) else str(R.string.reset_all_title),
                     text + "\n\n" + str(R.string.reset_keeps), str(R.string.reset),
-                    { scope.launch { repo.resetEdits(source, category) } },
+                    { scope.launch { owners.forEach { repo.resetEdits(it.id, category) } } },
                 ) { closeDialog() }
             }
         }
@@ -807,8 +821,8 @@ fun LiveScreen(
                 ),
                 str(R.string.menu_channel) to listOfNotNull(
                     if (scheduleFor(ch.key).isNotEmpty()) SheetItem(R.drawable.ic_schedule, str(R.string.hint_schedule), onClick = ::enterSchedule) else null,
-                    if (item.favorite) SheetItem(R.drawable.ic_favorite_fill, str(R.string.favorite_remove)) { scope.launch { repo.setFavorite(source, ch.key, false) } }
-                    else SheetItem(R.drawable.ic_favorite, str(R.string.favorite_add)) { scope.launch { repo.setFavorite(source, ch.key, true) } },
+                    if (item.favorite) SheetItem(R.drawable.ic_favorite_fill, str(R.string.favorite_remove)) { scope.launch { repo.setFavorite(ch, false) } }
+                    else SheetItem(R.drawable.ic_favorite, str(R.string.favorite_add)) { scope.launch { repo.setFavorite(ch, true) } },
                     SheetItem(R.drawable.ic_link, str(R.string.epg_binding_menu)) {
                         bindingSuggestions = null
                         bindingChannel = ch
@@ -840,12 +854,12 @@ fun LiveScreen(
                 lines += SheetItem(R.drawable.ic_swap_vert, str(R.string.fav_move)) { startCategoryOrder(gc) }
                 lines += SheetItem(R.drawable.ic_edit, str(R.string.rename)) {
                     dialog = {
-                        TextDialog(str(R.string.category_name), gc.title, str(R.string.name_reset_hint), { scope.launch { repo.renameCategory(source, g.name, it) } }) { closeDialog() }
+                        TextDialog(str(R.string.category_name), gc.title, str(R.string.name_reset_hint), { scope.launch { repo.renameCategory(requireNotNull(g.sourceId), g.name, it) } }) { closeDialog() }
                     }
                 }
-                lines += if (gc.hidden) SheetItem(R.drawable.ic_visibility, str(R.string.category_show)) { scope.launch { repo.setCategoriesHidden(source, listOf(g.name), false) } }
-                else SheetItem(R.drawable.ic_visibility_off, str(R.string.category_hide), danger = true) { scope.launch { repo.setCategoriesHidden(source, listOf(g.name), true) } }
-                lines += SheetItem(R.drawable.ic_replay, str(R.string.reset_category)) { resetEdits(g.name, gc.title) }
+                lines += if (gc.hidden) SheetItem(R.drawable.ic_visibility, str(R.string.category_show)) { scope.launch { repo.setCategoriesHidden(requireNotNull(g.sourceId), listOf(g.name), false) } }
+                else SheetItem(R.drawable.ic_visibility_off, str(R.string.category_hide), danger = true) { scope.launch { repo.setCategoriesHidden(requireNotNull(g.sourceId), listOf(g.name), true) } }
+                lines += SheetItem(R.drawable.ic_replay, str(R.string.reset_category)) { resetEdits(g.name, gc.title, g.sourceId) }
             }
             is ChannelGroup.Collection -> {
                 lines += SheetItem(R.drawable.ic_swap_vert, str(R.string.fav_move)) { startCollectionOrder(gc) }
@@ -865,6 +879,7 @@ fun LiveScreen(
         }
         lines += SheetItem(R.drawable.ic_category, str(R.string.manage_live)) {
             managementCategory = (g as? ChannelGroup.Category)?.name
+            managementSourceId = (g as? ChannelGroup.Category)?.sourceId
             management = true
         }
         lines += SheetItem(R.drawable.ic_new_label, str(R.string.collection_new)) { newCollection(null) }
@@ -890,8 +905,8 @@ fun LiveScreen(
             listOf(
                 (at + (p.description?.takeIf { it.isNotBlank() }?.let { " · $it" } ?: "")) to listOf(
                     SheetItem(R.drawable.ic_play_arrow, str(R.string.watch_channel)) { watch(index, item) },
-                    if (item.favorite) SheetItem(R.drawable.ic_favorite_fill, str(R.string.favorite_remove)) { scope.launch { repo.setFavorite(source, key, false) } }
-                    else SheetItem(R.drawable.ic_favorite, str(R.string.favorite_add)) { scope.launch { repo.setFavorite(source, key, true) } },
+                    if (item.favorite) SheetItem(R.drawable.ic_favorite_fill, str(R.string.favorite_remove)) { scope.launch { repo.setFavorite(item.channel, false) } }
+                    else SheetItem(R.drawable.ic_favorite, str(R.string.favorite_add)) { scope.launch { repo.setFavorite(item.channel, true) } },
                 ),
             ),
         )
@@ -1000,6 +1015,8 @@ fun LiveScreen(
             playingKey = null
         } else if (p != null) {
             player.setMuted(!settings.previewSound)
+            playbackSourceId = p.channel.sourceId
+            onPlaybackSource(p.channel.sourceId)
             player.open(p.channel.playItem())
             playingKey = p.channel.key
         }
@@ -1068,10 +1085,9 @@ fun LiveScreen(
     }
 
     fun autoMatch() {
-        if (repo.epgMatchReviews.value[source.cacheKey()]?.result?.unsure?.isNotEmpty() == true) repo.dismissEpgReview(source, dismissed = false)
-        else {
-            say(str(R.string.guide_matching))
-            repo.startEpgMatch(source)
+        activeSources.forEach { entry ->
+            if (repo.sourceEpgMatchReviews.value[entry.id]?.result?.unsure?.isNotEmpty() == true) repo.dismissEpgReview(entry.id, dismissed = false)
+            else repo.startEpgMatch(entry.id)
         }
     }
 
@@ -1210,7 +1226,7 @@ fun LiveScreen(
             }
             VideoPanel.Recent -> {
                 recent = null
-                recent = repo.recent(source)
+                recent = repo.recentFlow().first()
             }
             else -> {}
         }
@@ -1321,6 +1337,7 @@ fun LiveScreen(
                         top = if (compact) 8.dp else 24.dp, bottom = if (tv) 24.dp else if (compact) 8.dp else 16.dp,
                     ),
                 ) {
+                    LocalSourceControls.current()
                     // Top bar (4.6)
                     Row(
                         Modifier.fillMaxWidth().height(if (compact) 48.dp else 40.dp).testTag("live-toolbar")
@@ -1473,6 +1490,7 @@ fun LiveScreen(
             // Phone (6.7): «Эфир» or «Телегид» over the bottom navigation.
             Column(Modifier.fillMaxSize()) {
             Column(Modifier.weight(1f).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)).padding(horizontal = 16.dp)) {
+                LocalSourceControls.current()
                 if (guide) Row(
                     Modifier.padding(top = 8.dp).fillMaxWidth().horizontalScroll(rememberScrollState()),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -1549,14 +1567,16 @@ fun LiveScreen(
                 player, items.itemCount, playIndex, !online,
                 channelAt = { i -> repo.channelAt(currentFilter, i) },
                 onIndexChange = { i, ch ->
+                    playbackSourceId = ch.sourceId
+                    onPlaybackSource(ch.sourceId)
                     playIndex = i
                     returnKey = ch.key
-                    repo.zap(ch.key)
+                    ch.sourceId?.let { repo.zap(it, ch.key) }
                 },
                 find = { find(it) },
                 panelOpen = panel != VideoPanel.None,
                 onSide = { a -> openPanel(panel.next(a)) },
-                onFavorite = { ch -> scope.launch { repo.toggleFavorite(source, ch.key) } },
+                onFavorite = { ch -> scope.launch { repo.channelInSources(ch.key, ch.sourceId)?.let { repo.setFavorite(ch, !it.favorite) } } },
             ) { jump ->
                 val pick = { item: ChannelItem, g: ChannelGroup? ->
                     panel = VideoPanel.None
@@ -1601,7 +1621,7 @@ fun LiveScreen(
             onDismissRequest = { management = false; restoreFocus() },
             properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
         ) {
-            LiveManagementScreen(repo, source, managementCategory) {
+            LiveManagementScreen(repo, source, managementCategory, managementSourceId) {
                 management = false
                 restoreFocus()
             }
@@ -1642,12 +1662,12 @@ fun LiveScreen(
             }
         }
     }
-    if (bindingChannel == null) EpgPendingReview(repo, source) { ch, candidates ->
+    if (bindingChannel == null) activeSources.forEach { entry -> EpgPendingReview(repo, entry.id) { ch, candidates ->
         bindingSuggestions = candidates
         bindingChannel = ch
-    }
+    } }
     bindingChannel?.let { ch ->
-        EpgBindingDialog(repo, ch, bindingSuggestions, onBound = { repo.acceptEpgReview(source, ch.key) }) {
+        EpgBindingDialog(repo, ch, bindingSuggestions, onBound = { ch.sourceId?.let { repo.acceptEpgReview(it, ch.key) } }) {
             bindingChannel = null
             restoreFocus()
         }

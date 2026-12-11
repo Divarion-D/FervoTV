@@ -98,7 +98,6 @@ import app.iptvplayer.core.model.previousEpisode
 import app.iptvplayer.core.model.resumeChoice
 import app.iptvplayer.core.player.PlayerSession
 import app.iptvplayer.core.player.playbackHeaders
-import app.iptvplayer.core.source.cacheKey
 import app.iptvplayer.findActivity
 import app.iptvplayer.isTv
 import app.iptvplayer.remoteKeys
@@ -145,6 +144,7 @@ fun LibraryScreen(
     onBack: (() -> Unit)? = null,
     continueItem: ContinueItem? = null,
     onContinue: (ContinueItem) -> Unit = {},
+    onPlaybackSource: (String?) -> Unit = {},
 ) {
     val ctx = LocalContext.current
     val tv = remember { ctx.isTv() }
@@ -160,7 +160,7 @@ fun LibraryScreen(
     var query by rememberSaveable { mutableStateOf("") }
     var search by remember { mutableStateOf(query.trim()) }
     var showHidden by rememberSaveable { mutableStateOf(false) }
-    val groupsRaw by remember(source, kind, showHidden) { repo.vodGroups(source, kind, showHidden) }.collectAsState(initial = null)
+    val groupsRaw by remember(source, kind, showHidden) { repo.vodGroups(kind, showHidden) }.collectAsState(initial = null)
     val groups: List<GroupCount> = groupsRaw?.let { remember(it, ctx, conf) { it.named(ctx, kind) } }.orEmpty()
     val sectionTitle = stringResource(if (movies) R.string.section_movies else R.string.section_series)
     val groupTitle = groups.find { it.group == group.asChannelGroup() }?.title.orEmpty()
@@ -174,7 +174,7 @@ fun LibraryScreen(
     }
     val sort = if (movies) settings.movieSort else settings.seriesSort
     val asList = if (movies) settings.movieList else settings.seriesList
-    val filter = VodFilter(source.cacheKey(), kind, group, search, sort, if (showHidden) Visibility.ALL else Visibility.VISIBLE)
+    val filter = VodFilter("", kind, group, search, sort, if (showHidden) Visibility.ALL else Visibility.VISIBLE)
     val items = remember(filter) { repo.vod(filter) }.collectAsLazyPagingItems()
     val listNow by rememberUpdatedState(asList)
     val itemsNow by rememberUpdatedState(items)
@@ -219,13 +219,13 @@ fun LibraryScreen(
     }
     LaunchedEffect(pageKey, edits) {
         val k = pageKey
-        page = if (k == null) null else repo.vodItem(source, kind, k) ?: run { pageKey = null; null }
+        page = if (k == null) null else repo.vodInSources(kind, k) ?: run { pageKey = null; null }
     }
     LaunchedEffect(page?.key) {
         info = null
         val p = page ?: return@LaunchedEffect
         info = try {
-            repo.vodInfo(source, p)
+            repo.vodInfo(p)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -300,7 +300,8 @@ fun LibraryScreen(
     fun startPlayback(item: VodItem, episode: Episode?, episodes: List<Episode>, at: Long) {
         val play = VodPlay(item, episode, at, episodes)
         val external = if (item.kind == VodKind.MOVIE) settings.playerExternalMovies else settings.playerExternalSeries
-        if (external && openExternalPlayer(ctx, PlayItem(play.url, live = false), at, item.title)) return
+        if (external && openExternalPlayer(ctx, PlayItem(play.url, live = false, headers = repo.sourceFor(item.sourceId)?.playbackHeaders().orEmpty()), at, item.title)) return
+        onPlaybackSource(item.sourceId)
         playing = play
     }
 
@@ -327,7 +328,7 @@ fun LibraryScreen(
     fun watchSeries(item: VodItem) {
         scope.launch {
             val list = try {
-                repo.episodes(source, item)
+                repo.episodes(item)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -411,13 +412,13 @@ fun LibraryScreen(
             }
             JumpMode.PLAY -> {
                 // «Продолжить» goes on from where it stopped, without asking (HOME-002).
-                val item = repo.vodItem(source, kind, j.key) ?: run { say(str(R.string.jump_missing)); return@LaunchedEffect }
+                val item = repo.vodInSources(kind, j.key, j.sourceId) ?: run { say(str(R.string.jump_missing)); return@LaunchedEffect }
                 if (item.kind == VodKind.MOVIE) {
                     jumpReturn = true
                     startPlayback(item, null, emptyList(), item.progress?.takeIf { !it.watched }?.position ?: 0)
                 } else {
                     val list = try {
-                        repo.episodes(source, item)
+                        repo.episodes(item)
                     } catch (e: CancellationException) {
                         throw e
                     } catch (e: Exception) {
@@ -481,17 +482,17 @@ fun LibraryScreen(
             reorder = VodReorderSpec(
                 groups.find { it.group == list.asChannelGroup() }?.title ?: str(R.string.vod_order),
                 rows.distinctBy { it.key }.map { ReorderEntry(it.key, it.title) }, item.key,
-            ) { keys -> repo.reorderVod(source, kind, list, keys) }
+            ) { keys -> repo.reorderVod(requireNotNull(item.sourceId), kind, list, keys) }
         }
     }
 
     fun startCategoryOrder(gc: GroupCount) {
         val category = gc.group.asVodGroup() as? VodGroup.Category ?: return
         scope.launch {
-            val rows = repo.vodCategories(source, kind, withHidden = true).first()
+            val rows = repo.vodCategories(kind, withHidden = true).first().filter { it.sourceId == category.sourceId }
             reorder = VodReorderSpec(
                 str(R.string.reset_category_order), rows.map { ReorderEntry(it.name, it.title) }, category.name,
-            ) { names -> repo.reorderVodCategories(source, kind, names) }
+            ) { names -> repo.reorderVodCategories(requireNotNull(category.sourceId), kind, names) }
         }
     }
 
@@ -507,7 +508,7 @@ fun LibraryScreen(
     fun externalItem(item: VodItem) {
         scope.launch {
             try {
-                val episodes = if (item.kind == VodKind.SERIES) repo.episodes(source, item) else emptyList()
+                val episodes = if (item.kind == VodKind.SERIES) repo.episodes(item) else emptyList()
                 val episode = if (item.kind == VodKind.SERIES) continueEpisode(episodes) else null
                 if (item.kind == VodKind.SERIES && episode == null) {
                     say(str(R.string.vod_no_episodes))
@@ -516,7 +517,7 @@ fun LibraryScreen(
                 val progress = if (episode != null) episode.progress else item.progress
                 val at = progress?.takeIf { !it.watched }?.position ?: 0
                 val play = VodPlay(item, episode, at, episodes)
-                openExternalPlayer(ctx, PlayItem(play.url, live = false), at, item.title)
+                openExternalPlayer(ctx, PlayItem(play.url, live = false, headers = repo.sourceFor(item.sourceId)?.playbackHeaders().orEmpty()), at, item.title)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -567,9 +568,12 @@ fun LibraryScreen(
     }
 
     /** VOD-012 (as LIVE-015): what changes, then back as the provider has it; [category] null = the whole section. */
-    fun resetEdits(category: String?, title: String?) {
+    fun resetEdits(category: String?, title: String?, sourceId: String? = null) {
         scope.launch {
-            val e = repo.vodEdits(source, kind, category)
+            val state = repo.sources.value
+            val owners = state.entries.filter { if (sourceId != null) it.id == sourceId else state.scope == app.iptvplayer.core.model.SourceScope.All || (state.scope as? app.iptvplayer.core.model.SourceScope.One)?.sourceId == it.id }
+            val edits = owners.map { repo.vodEdits(it.id, kind, category) }
+            val e = app.iptvplayer.core.db.Edits(edits.flatMap { it.renamed }, edits.flatMap { it.hidden }, edits.flatMap { it.reordered }, edits.any { it.categoryOrder })
             if (e.isEmpty) {
                 say(str(R.string.vod_reset_none))
                 return@launch
@@ -582,7 +586,7 @@ fun LibraryScreen(
                 ConfirmDialog(
                     if (title != null) str(R.string.vod_reset_category_title, title) else str(R.string.vod_reset_all_title),
                     text + "\n\n" + str(R.string.vod_reset_keeps), str(R.string.reset),
-                    { scope.launch { repo.resetVodEdits(source, kind, category) } },
+                    { scope.launch { owners.forEach { repo.resetVodEdits(it.id, kind, category) } } },
                 ) { closeDialog() }
             }
         }
@@ -596,12 +600,12 @@ fun LibraryScreen(
                 lines += SheetItem(R.drawable.ic_swap_vert, str(R.string.fav_move)) { startCategoryOrder(gc) }
                 lines += SheetItem(R.drawable.ic_edit, str(R.string.rename)) {
                     dialog = {
-                        TextDialog(str(R.string.category_name), gc.title, str(R.string.vod_name_reset_hint), { scope.launch { repo.renameVodCategory(source, kind, g.name, it) } }) { closeDialog() }
+                        TextDialog(str(R.string.category_name), gc.title, str(R.string.vod_name_reset_hint), { scope.launch { repo.renameVodCategory(requireNotNull(g.sourceId), kind, g.name, it) } }) { closeDialog() }
                     }
                 }
-                lines += if (gc.hidden) SheetItem(R.drawable.ic_visibility, str(R.string.category_show)) { scope.launch { repo.setVodCategoriesHidden(source, kind, listOf(g.name), false) } }
-                else SheetItem(R.drawable.ic_visibility_off, str(R.string.category_hide), danger = true) { scope.launch { repo.setVodCategoriesHidden(source, kind, listOf(g.name), true) } }
-                lines += SheetItem(R.drawable.ic_replay, str(R.string.vod_reset_category)) { resetEdits(g.name, gc.title) }
+                lines += if (gc.hidden) SheetItem(R.drawable.ic_visibility, str(R.string.category_show)) { scope.launch { repo.setVodCategoriesHidden(requireNotNull(g.sourceId), kind, listOf(g.name), false) } }
+                else SheetItem(R.drawable.ic_visibility_off, str(R.string.category_hide), danger = true) { scope.launch { repo.setVodCategoriesHidden(requireNotNull(g.sourceId), kind, listOf(g.name), true) } }
+                lines += SheetItem(R.drawable.ic_replay, str(R.string.vod_reset_category)) { resetEdits(g.name, gc.title, g.sourceId) }
             }
             is VodGroup.Collection -> {
                 lines += SheetItem(R.drawable.ic_swap_vert, str(R.string.fav_move)) { startCollectionOrder(g.id) }
@@ -745,6 +749,7 @@ fun LibraryScreen(
                     top = if (compact) 8.dp else 24.dp, bottom = if (tv) 24.dp else if (compact) 8.dp else 16.dp,
                 ),
             ) {
+                LocalSourceControls.current()
                 // Top bar (4.6)
                 Row(
                     Modifier.fillMaxWidth().height(40.dp)
@@ -833,6 +838,7 @@ fun LibraryScreen(
     val phoneLayout: @Composable BoxScope.() -> Unit = {
         Column(Modifier.fillMaxSize()) {
             Column(Modifier.weight(1f).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)).padding(horizontal = 16.dp)) {
+                LocalSourceControls.current()
                 Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (!online) OfflineMark()
                     SearchField(query, { query = it }, searchHint, searchFocus, Modifier.weight(1f), height = 48.dp)
@@ -857,7 +863,7 @@ fun LibraryScreen(
                 val previous = remember(now) { now.episode?.let { previousEpisode(now.episodes, it) } }
                 VodPlayer(
                     player, now,
-                    headers = source.playbackHeaders(),
+                    headers = repo.sourceFor(now.item.sourceId)?.playbackHeaders().orEmpty(),
                     title = now.item.title,
                     subtitle = now.episode?.let { "${episodeCode(ctx, it)} · ${episodeName(ctx, it)}" },
                     offline = !online, autoNext = settings.autoNext, next = next, previous = previous,
@@ -870,20 +876,24 @@ fun LibraryScreen(
                     onFavorite = { scope.launch { repo.setVodFavorite(now.item.key, !now.item.favorite); changed() } },
                 )
             }
-            p != null && p.kind == VodKind.MOVIE -> FilmPage(
-                p, info, wide,
-                onWatch = { start -> play(p, null, emptyList(), start) },
-                onFavorite = { scope.launch { repo.setVodFavorite(p.key, !p.favorite); changed() } },
-                onMenu = { sheet = p.name to itemLines(p) },
-                onBack = ::closePage,
-            )
-            p != null -> SeriesPage(
-                repo, source, p, wide, lastEpisode,
-                itemMenu = { itemLines(p) },
-                onPlay = { e, list, start -> play(p, e, list, start) },
-                onFavorite = { scope.launch { repo.setVodFavorite(p.key, !p.favorite); changed() } },
-                onBack = ::closePage,
-            )
+            p != null -> Column(Modifier.fillMaxSize().safeDrawingPadding()) {
+                LocalSourceControls.current()
+                Box(Modifier.weight(1f)) {
+                    if (p.kind == VodKind.MOVIE) FilmPage(
+                        p, info, wide,
+                        onWatch = { start -> play(p, null, emptyList(), start) },
+                        onFavorite = { scope.launch { repo.setVodFavorite(p.key, !p.favorite); changed() } },
+                        onMenu = { sheet = p.name to itemLines(p) },
+                        onBack = ::closePage,
+                    ) else SeriesPage(
+                        repo, source, p, wide, lastEpisode,
+                        itemMenu = { itemLines(p) },
+                        onPlay = { e, list, start -> play(p, e, list, start) },
+                        onFavorite = { scope.launch { repo.setVodFavorite(p.key, !p.favorite); changed() } },
+                        onBack = ::closePage,
+                    )
+                }
+            }
             pageKey != null -> {} // the page's item is loading
             wide -> wideLayout()
             else -> phoneLayout()

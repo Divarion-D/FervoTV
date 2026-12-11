@@ -61,17 +61,17 @@ import app.iptvplayer.core.db.ChannelGroup
 import app.iptvplayer.core.db.Visibility
 import app.iptvplayer.core.model.ChannelItem
 import app.iptvplayer.core.model.Source
-import app.iptvplayer.core.source.cacheKey
 import kotlinx.coroutines.launch
 
 /** LIVE-012: one entry point for category/channel names and visibility, ready for the PROF-006 gate. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun LiveManagementScreen(repo: Repository, source: Source, initialCategory: String? = null, onClose: () -> Unit) {
+internal fun LiveManagementScreen(repo: Repository, source: Source, initialCategory: String? = null, initialSourceId: String? = null, onClose: () -> Unit) {
     val scope = rememberCoroutineScope()
-    val categoriesRaw by remember(source) { repo.groups(source, withHidden = true) }.collectAsState(initial = null)
+    val categoriesRaw by remember(source) { repo.groups(withHidden = true) }.collectAsState(initial = null)
     val categories = categoriesRaw.orEmpty().filter { it.group is ChannelGroup.Category }
     var category by rememberSaveable { mutableStateOf(initialCategory) }
+    var categorySourceId by rememberSaveable { mutableStateOf(initialSourceId) }
     var visibilityName by rememberSaveable { mutableStateOf(Visibility.ALL.name) }
     val visibility = Visibility.valueOf(visibilityName)
     var rangeStartKey by rememberSaveable(category, visibility) { mutableStateOf<String?>(null) }
@@ -84,7 +84,8 @@ internal fun LiveManagementScreen(repo: Repository, source: Source, initialCateg
     BackHandler(onBack = ::back)
 
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface).safeDrawingPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
-        val selectedCategory = categories.firstOrNull { (it.group as ChannelGroup.Category).name == category }
+        LocalSourceControls.current()
+        val selectedCategory = categories.firstOrNull { (it.group as ChannelGroup.Category).name == category && it.sourceId == categorySourceId }
         TopAppBar(
             title = { Text(selectedCategory?.title ?: stringResource(R.string.manage_live)) },
             navigationIcon = { ToolButton(R.drawable.ic_arrow_back, stringResource(R.string.back), Modifier.initialFocus(), onClick = ::back) },
@@ -111,30 +112,33 @@ internal fun LiveManagementScreen(repo: Repository, source: Source, initialCateg
                     Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
                     verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
-                    itemsIndexed(shown, key = { _, item -> (item.group as ChannelGroup.Category).name }) { index, item ->
+                    itemsIndexed(shown, key = { _, item -> "${item.sourceId}:${(item.group as ChannelGroup.Category).name}" }) { index, item ->
                         val name = (item.group as ChannelGroup.Category).name
+                        val identity = "${item.sourceId}:$name"
                         ManagementRow(
-                            title = item.title,
+                            title = sourceTitle(item.title, item.sourceId),
                             subtitle = stringResource(R.string.manage_channel_count, item.count),
                             hidden = item.hidden,
-                            selected = name == rangeStartKey,
+                            selected = identity == rangeStartKey,
                             leading = R.drawable.ic_category,
-                            onSelect = { rangeStartKey = name },
-                            onOpen = { category = name },
-                            onRename = { rename = RenameTarget.Category(name, item.title) },
+                            onSelect = { rangeStartKey = identity },
+                            onOpen = { category = name; categorySourceId = item.sourceId },
+                            onRename = { rename = RenameTarget.Category(name, item.title, requireNotNull(item.sourceId)) },
                             onVisibility = { long ->
-                                val keys = shown.map { (it.group as ChannelGroup.Category).name }
+                                val keys = shown.map { "${it.sourceId}:${(it.group as ChannelGroup.Category).name}" }
                                 val range = if (long) rangeBetween(rangeStartKey, keys, index) else index..index
-                                val names = shown.slice(range).map { (it.group as ChannelGroup.Category).name }
-                                scope.launch { repo.setCategoriesHidden(source, names, !item.hidden) }
+                                val targets = shown.slice(range)
+                                scope.launch { targets.groupBy { requireNotNull(it.sourceId) }.forEach { (id, rows) ->
+                                    repo.setCategoriesHidden(id, rows.map { (it.group as ChannelGroup.Category).name }, !item.hidden)
+                                } }
                                 rangeStartKey = null
                             },
                         )
                     }
                 }
             } else {
-                val filter = remember(source, category, visibility) {
-                    ChannelFilter(source.cacheKey(), ChannelGroup.Category(category!!), visibility = visibility)
+                val filter = remember(categorySourceId, category, visibility) {
+                    ChannelFilter("", ChannelGroup.Category(category!!, categorySourceId), visibility = visibility)
                 }
                 val items = remember(filter) { repo.items(filter) }.collectAsLazyPagingItems()
                 LazyColumn(
@@ -177,7 +181,7 @@ internal fun LiveManagementScreen(repo: Repository, source: Source, initialCateg
             { title ->
                 scope.launch {
                     when (target) {
-                        is RenameTarget.Category -> repo.renameCategory(source, target.key, title)
+                        is RenameTarget.Category -> repo.renameCategory(target.sourceId, target.key, title)
                         is RenameTarget.Channel -> repo.rename(target.key, title)
                     }
                 }
@@ -188,7 +192,7 @@ internal fun LiveManagementScreen(repo: Repository, source: Source, initialCateg
 }
 
 private sealed class RenameTarget(val key: String, val title: String) {
-    class Category(key: String, title: String) : RenameTarget(key, title)
+    class Category(key: String, title: String, val sourceId: String) : RenameTarget(key, title)
     class Channel(key: String, title: String) : RenameTarget(key, title)
 }
 

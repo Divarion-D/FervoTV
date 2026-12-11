@@ -83,7 +83,7 @@ class SourcesManagementUiTest {
         compose.setContent { AppTheme { SourceEditor(null, { saved += it }, { checks++ }, {}) } }
         button(R.string.save).assertIsNotEnabled()
         field(R.string.sources_name, " New source ")
-        field(R.string.sources_label, " NEW ")
+        compose.onNode(hasText(text(R.string.sources_label)) and hasSetTextAction()).assertDoesNotExist()
         for (invalid in listOf("https://bad host/list", "file:///tmp/list.m3u", "ftp://a.invalid/list", "http://a.invalid:70000/list")) {
             field(R.string.field_playlist_url, invalid)
             button(R.string.save).assertIsNotEnabled()
@@ -98,7 +98,7 @@ class SourcesManagementUiTest {
         click(R.string.save)
         assertEquals(1, saved.size)
         assertEquals("New source", saved.single().name)
-        assertEquals("NEW", saved.single().label)
+        assertEquals("New source", saved.single().label)
         assertEquals(Source.M3u("http://a.invalid/list.m3u", "Fixture agent", "https://ref.invalid/"), saved.single().source)
         assertNotEquals(first.id, saved.single().id)
         assertEquals(0, checks)
@@ -170,7 +170,6 @@ class SourcesManagementUiTest {
         val restoration = StateRestorationTester(compose)
         restoration.setContent { AppTheme { SourceEditor(null, { saved += it }, { checks++ }, {}) } }
         field(R.string.sources_name, "New draft")
-        field(R.string.sources_label, "NEW")
         field(R.string.field_playlist_url, "content://synthetic.provider/document/list")
         field(R.string.field_user_agent, "Draft agent")
         field(R.string.field_referer, "https://draft.invalid/")
@@ -180,7 +179,7 @@ class SourcesManagementUiTest {
         button(R.string.save).assertIsEnabled()
         click(R.string.save)
         assertEquals("New draft", saved.single().name)
-        assertEquals("NEW", saved.single().label)
+        assertEquals("New draft", saved.single().label)
         assertEquals(Source.M3u("content://synthetic.provider/document/list", "Draft agent", "https://draft.invalid/"), saved.single().source)
     }
 
@@ -190,7 +189,7 @@ class SourcesManagementUiTest {
         val restoration = StateRestorationTester(compose)
         restoration.setContent { AppTheme { SourceEditor(initial, { saved += it }, {}, {}) } }
         field(R.string.sources_name, "Edited draft")
-        field(R.string.sources_label, "EDIT")
+        compose.onNode(hasText(text(R.string.sources_label)) and hasSetTextAction()).assertDoesNotExist()
         field(R.string.field_server, "https://edited.invalid")
         field(R.string.field_login, "draft-user")
         field(R.string.field_password, " draft password ")
@@ -207,7 +206,7 @@ class SourcesManagementUiTest {
             .assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Password))
         assertTrue(saved.isEmpty())
         click(R.string.save)
-        assertEquals(second.copy(name = "Edited draft", label = "EDIT", source = Source.Xtream(
+        assertEquals(second.copy(name = "Edited draft", source = Source.Xtream(
             "https://edited.invalid", "draft-user", " draft password ", false, "Draft agent", "https://draft.invalid/",
         )), saved.single())
         compose.runOnIdle { initial = first }
@@ -400,7 +399,7 @@ class SourcesManagementUiTest {
         compose.setContent { AppTheme { SourceEditor(first, { saves++ }, {}, { cancelled++ }) } }
         compose.onNode(hasText(text(R.string.sources_name)) and hasSetTextAction()).assertIsFocused()
         key(Key.DirectionDown)
-        compose.onNode(hasText(text(R.string.sources_label)) and hasSetTextAction()).assertIsFocused()
+        compose.onNode(isFocused()).assert(hasText(text(R.string.sources_type_m3u)) or hasText(text(R.string.sources_type_xtream)))
         back()
         assertEquals(1, cancelled)
         assertEquals(0, saves)
