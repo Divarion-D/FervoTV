@@ -65,7 +65,7 @@ class XtreamAccountTest {
             "",
             """, "status":null,"exp_date":null,"is_trial":null,"active_cons":null,"max_connections":null""",
             """, "status":"","exp_date":"","is_trial":"","active_cons":"","max_connections":""""",
-            """, "status":{},"exp_date":"null","is_trial":2,"active_cons":-1,"max_connections":"2147483648""",
+            """, "status":{},"exp_date":"null","is_trial":2,"active_cons":-1,"max_connections":"2147483648"""",
             """, "status":[],"exp_date":"bad","is_trial":{},"active_cons":1.5,"max_connections":[]""",
         )) {
             val info = check("""{"user_info":{"auth":1$fields}}""")
