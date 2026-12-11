@@ -299,6 +299,67 @@ class MultiSourceRepositoryTest {
         }
     }
 
+    @Test fun unfinishedEpgMatchCannotPublishAfterLegacyConnectionChanges() = runBlocking {
+        val entered = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val armed = java.util.concurrent.atomic.AtomicBoolean(false)
+        var matching: Job? = null
+        db.close()
+        db = Room.databaseBuilder(ctx, AppDb::class.java, File(tmp.root, "epg-race.db").path)
+            .allowMainThreadQueries()
+            .setQueryCallback(androidx.room.RoomDatabase.QueryCallback { sql, _ ->
+                if (sql.contains("FROM channel ch JOIN category cat") && armed.compareAndSet(true, false)) {
+                    entered.countDown()
+                    check(release.await(5, TimeUnit.SECONDS)) { "EPG query was not released" }
+                }
+            }, java.util.concurrent.Executor { it.run() })
+            .build()
+        repo = Repository(ctx, db)
+        try {
+            FakeServer { path ->
+                val name = when (path) { "/BB" -> "Gamma"; "/Cc" -> "Beta"; else -> "Alpha" }
+                200 to "#EXTM3U\n#EXTINF:-1,$name\nhttp://stream/$name.ts\n"
+            }.use { server ->
+                val a = repo.addSource("A", "A", Source.M3u("${server.url}/Aa"))
+                val b = repo.addSource("B", "B", Source.M3u("${server.url}/Cc"))
+                repo.loadSource(a.id)
+                repo.loadSource(b.id)
+                val epg = EpgStore(db)
+                val id = epg.addSource("http://synthetic/guide").id
+                val xml = "<tv>" + listOf("Alpha", "Beta", "Gamma").joinToString("") { name ->
+                    """<channel id="$name-one"><display-name>$name One</display-name></channel>
+                        <channel id="$name-two"><display-name>$name Two</display-name></channel>"""
+                } + "</tv>"
+                epg.import(id, xml.byteInputStream(), days = 1)
+                repo.autoMatchEpg(a.source)
+                repo.autoMatchEpg(b.source)
+                val bReview = repo.sourceEpgMatchReviews.value.getValue(b.id)
+                armed.set(true)
+                val oldMatch = async(Dispatchers.IO) { repo.autoMatchEpg(a.source) }
+                matching = oldMatch
+                assertTrue(entered.await(5, TimeUnit.SECONDS))
+                val changed = (a.source as Source.M3u).copy(url = "${server.url}/BB")
+                assertEquals(a.source.cacheKey(), changed.cacheKey())
+                repo.source = changed
+                assertNull(repo.sourceEpgMatchReviews.value[a.id])
+                assertNull(repo.epgMatchReviews.value[changed.cacheKey()])
+                release.countDown()
+                withTimeout(5_000) { oldMatch.join() }
+                assertTrue(oldMatch.isCancelled)
+                assertNull(repo.sourceEpgMatchReviews.value[a.id])
+                assertNull(repo.epgMatchReviews.value[changed.cacheKey()])
+                assertEquals(bReview, repo.sourceEpgMatchReviews.value[b.id])
+                repo.loadSource(a.id)
+                val fresh = repo.autoMatchEpg(changed)
+                assertEquals(listOf("Gamma"), fresh.unsure.map { it.first.name })
+                assertEquals(bReview, repo.sourceEpgMatchReviews.value[b.id])
+            }
+        } finally {
+            release.countDown()
+            withContext(NonCancellable) { matching?.cancelAndJoin() }
+        }
+    }
+
     @Test fun favoriteMovesByNameOnlyAfterItsProviderIsDeleted() = runBlocking {
         var missing = false
         FakeServer { path ->

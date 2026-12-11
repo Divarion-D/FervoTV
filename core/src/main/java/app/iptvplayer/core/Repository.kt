@@ -174,19 +174,27 @@ class Repository(private val ctx: Context, private val db: AppDb = AppDb.get(ctx
             next
         }
 
+    private fun isCurrentEpgConnection(s: Source, key: String): Boolean {
+        val entries = sources.value.entries
+        return entries.any { it.id == key && it.source == s } || (entries.isEmpty() && key == s.cacheKey())
+    }
+
     fun startEpgMatch(s: Source) {
         val key = catalogueKey(s)
         synchronized(matchReviews) {
-            if (matchReviews.value[key]?.running == true) return
+            if (!isCurrentEpgConnection(s, key) || matchReviews.value[key]?.running == true) return
             updateMatchReviews { it + (key to EpgMatchReview(running = true)) }
         }
         background.launch {
-            try { sourceWork(key) { autoMatchEpg(s) } }
+            try { sourceWork(key) { autoMatchEpg(s, key) } }
             catch (e: CancellationException) { throw e }
             catch (e: Exception) {
-                updateMatchReviews { states -> states + (key to (states[key] ?: EpgMatchReview()).copy(
-                    running = false, error = e.message ?: e.javaClass.simpleName,
-                )) }
+                updateMatchReviews { states ->
+                    if (!isCurrentEpgConnection(s, key)) return@updateMatchReviews states
+                    states + (key to (states[key] ?: EpgMatchReview()).copy(
+                        running = false, error = e.message ?: e.javaClass.simpleName,
+                    ))
+                }
             }
         }
     }
@@ -1277,15 +1285,21 @@ class Repository(private val ctx: Context, private val db: AppDb = AppDb.get(ctx
      * EPG-005 "Сопоставить автоматически" for the channels of [s] without a guide: sure pairs are bound, the rest is
      * returned for review. Guides that now have to provide programmes for more channels are downloaded again.
      */
-    suspend fun autoMatchEpg(s: Source): AutoMatch {
-        val key = catalogueKey(s)
+    suspend fun autoMatchEpg(s: Source): AutoMatch = autoMatchEpg(s, catalogueKey(s))
+
+    private suspend fun autoMatchEpg(s: Source, key: String): AutoMatch {
         val (result, refetch) = withContext(Dispatchers.IO) { epgLock.withLock {
+            if (!isCurrentEpgConnection(s, key)) throw CancellationException("Source changed")
             epg.autoMatch(key).also { (result, _) ->
-                updateMatchReviews { it + (key to EpgMatchReview(running = true, result = result)) }
+                updateMatchReviews { states ->
+                    if (!isCurrentEpgConnection(s, key)) throw CancellationException("Source changed")
+                    states + (key to EpgMatchReview(running = true, result = result))
+                }
             }
         } }
         val errors = refreshBoundEpg(refetch)
         return withContext(Dispatchers.IO) { epgLock.withLock {
+            if (!isCurrentEpgConnection(s, key)) throw CancellationException("Source changed")
             val current = matchReviews.value[key] ?: return@withLock result
             val reviewed = current.result ?: AutoMatch(result.sure, result.unsure.mapNotNull { (channel, _) ->
                 if (channel.key in current.handled) return@mapNotNull null
@@ -1296,6 +1310,7 @@ class Repository(private val ctx: Context, private val db: AppDb = AppDb.get(ctx
                     .takeIf { it.isNotEmpty() }?.let { channel to it }
             })
             val published = updateMatchReviews { states ->
+                if (!isCurrentEpgConnection(s, key)) throw CancellationException("Source changed")
                 val state = states[key] ?: return@updateMatchReviews states
                 val remaining = if (state.handled.isEmpty()) reviewed
                     else AutoMatch(reviewed.sure, reviewed.unsure.filter { it.first.key !in state.handled })
