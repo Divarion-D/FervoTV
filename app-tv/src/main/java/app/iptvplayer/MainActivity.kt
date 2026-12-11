@@ -589,7 +589,7 @@ internal fun App(repo: Repository, onLanguage: (String) -> Unit, onPlayer: (Play
             if (cachedAt != null) {
                 ready = true
                 playlistStatus = Txt(R.string.playlist_saved_at, DateTime(cachedAt))
-                return@LaunchedEffect
+                if (!repo.refreshRequired(sourceId)) return@LaunchedEffect
             }
             // SRC-012: a new M3U link of an Xtream panel is kept as that account (with its films and series).
             val recognized = repo.recognize(s)
@@ -657,7 +657,7 @@ internal fun App(repo: Repository, onLanguage: (String) -> Unit, onPlayer: (Play
         if (refreshRequest > 0) {
             refreshing = true
             try {
-                val failures = repo.refreshSources()
+                val failures = repo.refreshSources(onImported = ::loadLogos)
                 task = BgTask(ctx.getString(if (failures.isEmpty()) R.string.task_playlist_done else R.string.task_playlist_failed), ok = failures.isEmpty())
             } finally { refreshing = false }
         }
@@ -703,7 +703,7 @@ internal fun App(repo: Repository, onLanguage: (String) -> Unit, onPlayer: (Play
                         if (!refreshing) {
                             refreshing = true
                             try {
-                                val failures = repo.refreshSources(selected)
+                                val failures = repo.refreshSources(selected, onImported = ::loadLogos)
                                 task = BgTask(ctx.getString(if (failures.isEmpty()) R.string.task_playlist_done else R.string.task_playlist_failed), ok = failures.isEmpty())
                             } finally { refreshing = false }
                         }

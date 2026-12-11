@@ -100,10 +100,16 @@ internal class SourceFixtures private constructor(val repo: Repository, val a: S
                         requests += path
                         val body = if (path == "/player_api.php") when (action) {
                             "" -> """{"user_info":{"auth":1,"status":"Active","exp_date":"2000000000","is_trial":"0","active_cons":"1","max_connections":"3"}}"""
-                            "get_live_categories" -> """[{"category_id":"1","category_name":"Imported"}]"""
+                            "get_live_categories", "get_vod_categories", "get_series_categories" -> """[{"category_id":"1","category_name":"Imported"}]"""
                             "get_live_streams" -> """[{"stream_id":101,"name":"Legacy channel","num":1,"category_id":"1","epg_channel_id":"fixture"}]"""
+                            "get_vod_streams" -> """[{"stream_id":201,"name":"Imported movie","category_id":"1","container_extension":"mp4"}]"""
+                            "get_series" -> """[{"series_id":301,"name":"Imported series","category_id":"1"}]"""
                             else -> "[]"
-                        } else "#EXTM3U\n#EXTINF:-1 group-title=\"Imported\",Added channel\n$url/shared-stream\n"
+                        } else when (path) {
+                            "/logos/logos.json" -> """[{"channel":"fixture","url":"$url/logo.png"}]"""
+                            "/logos/channels.json" -> """[{"id":"fixture","name":"Added channel","alt_names":["Legacy channel","Shared channel"]}]"""
+                            else -> "#EXTM3U\n#EXTINF:-1 group-title=\"Imported\",Added channel\n$url/shared-stream\n"
+                        }
                         val bytes = body.toByteArray()
                         connection.getOutputStream().apply {
                             write("HTTP/1.1 200 OK\r\nContent-Length: ${bytes.size}\r\nConnection: close\r\n\r\n".toByteArray())

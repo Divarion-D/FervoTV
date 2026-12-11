@@ -113,9 +113,10 @@ fun SourcesRoute(repo: Repository, onBack: () -> Unit, onDeleting: suspend (Stri
             saving = true
             saveFailed = false
             try {
+                val connection = repo.recognize(draft.source)
                 val old = state.entries.find { it.id == draft.id }
-                val saved = if (old == null) repo.addSource(draft.name, draft.label, draft.source)
-                    else repo.updateSource(draft.id, draft.name, draft.label, draft.source)
+                val saved = if (old == null) repo.addSource(draft.name, draft.label, connection)
+                    else repo.updateSource(draft.id, draft.name, draft.label, connection)
                 // Retry a failed first import as an edit of the same identity, never add another entry.
                 entry = saved
                 if (old == null || old.source != saved.source || repo.savedAt(saved.id) == null) repo.loadSource(saved.id)
@@ -272,7 +273,6 @@ fun SourceEditor(
     val original = initial?.source
     val x = original as? Source.Xtream
     var name by rememberSaveable(initial?.id) { mutableStateOf(initial?.name.orEmpty()) }
-    var label by rememberSaveable(initial?.id) { mutableStateOf(initial?.label.orEmpty()) }
     var type by rememberSaveable(initial?.id) { mutableStateOf(initial?.type ?: SourceType.M3U) }
     var url by rememberSaveable(initial?.id) { mutableStateOf((original as? Source.M3u)?.url.orEmpty()) }
     var server by rememberSaveable(initial?.id) { mutableStateOf(x?.server.orEmpty()) }
@@ -295,7 +295,8 @@ fun SourceEditor(
         SourceType.XTREAM -> if (user.isBlank() || user.any { it.isISOControl() } || password.any { it.isISOControl() }) null
             else Source.Xtream(address, user.trim(), password, hls, agent.trim().ifEmpty { null }, referer.trim().ifEmpty { null })
     }
-    val valid = name.isNotBlank() && label.isNotBlank() && connection != null
+    val label = initial?.label ?: name.trim()
+    val valid = name.isNotBlank() && connection != null
     BackHandler { if (!saving) onCancel() }
     Column(Modifier.fillMaxSize().safeDrawingPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
         TopAppBar(
@@ -310,7 +311,6 @@ fun SourceEditor(
                 Text(stringResource(R.string.settings_file_load))
             }
             SourceField(name, { name = it }, stringResource(R.string.sources_name), R.drawable.ic_edit, !saving, Modifier.initialFocus())
-            SourceField(label, { label = it }, stringResource(R.string.sources_label), R.drawable.ic_edit, !saving)
             SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
                 SourceType.entries.forEachIndexed { index, value ->
                     val shape = SegmentedButtonDefaults.itemShape(index, SourceType.entries.size)
@@ -349,8 +349,8 @@ fun SourceEditor(
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(onClick = {
                     if (valid && !saving) connection?.let { source ->
-                        onSave(initial?.copy(name = name.trim(), label = label.trim(), source = source)
-                            ?: SourceEntry(name = name.trim(), label = label.trim(), source = source))
+                        onSave(initial?.copy(name = name.trim(), source = source)
+                            ?: SourceEntry(name = name.trim(), label = label, source = source))
                     }
                 }, enabled = valid && !saving, modifier = Modifier.focusRing(CircleShape)) { Text(stringResource(R.string.save)) }
                 TextButton(onClick = onCancel, enabled = !saving, modifier = Modifier.focusRing(CircleShape)) { Text(stringResource(R.string.cancel)) }

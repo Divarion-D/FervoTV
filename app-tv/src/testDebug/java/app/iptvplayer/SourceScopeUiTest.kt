@@ -56,6 +56,82 @@ class SourceScopeUiTest {
         compose.waitUntil(10_000) { compose.onAllNodes(hasText(text, substring = true)).fetchSemanticsNodes().isNotEmpty() }
     }
 
+    private fun click(id: Int) {
+        val text = compose.activity.getString(id)
+        shown(text)
+        val node = compose.onNode(hasText(text) and hasClickAction())
+        runCatching { node.performScrollTo() }
+        node.performClick()
+    }
+
+    @Test fun getPhpFormRecognizesXtreamWithoutManualLabel() = fixture { f ->
+        compose.setContent { AppTheme { SourcesRoute(f.repo, {}, {}, {}) } }
+        fun field(id: Int, value: String) = compose.onNode(hasText(compose.activity.getString(id)) and hasSetTextAction()).performScrollTo().performTextReplacement(value)
+        try {
+            click(R.string.sources_add)
+            compose.onNode(hasText(compose.activity.getString(R.string.sources_label)) and hasSetTextAction()).assertDoesNotExist()
+            field(R.string.sources_name, "Provider C")
+            field(R.string.field_playlist_url, "${f.server.url}/get.php?username=fixture&password=synthetic&type=m3u_plus&output=ts")
+            field(R.string.field_user_agent, "Agent C")
+            field(R.string.field_referer, "https://c.invalid/")
+            click(R.string.save)
+            compose.waitUntil(10_000) { f.repo.sources.value.entries.any { it.name == "Provider C" } }
+            val saved = f.repo.sources.value.entries.last()
+            assertEquals("Provider C", saved.label)
+            assertEquals(Source.Xtream(f.server.url, "fixture", "synthetic", userAgent = "Agent C", referer = "https://c.invalid/"), saved.source)
+            compose.waitUntil(10_000) { runBlocking { f.repo.vodCount(VodFilter(saved.id, VodKind.MOVIE)) == 1 && f.repo.vodCount(VodFilter(saved.id, VodKind.SERIES)) == 1 } }
+            assertEquals(1, runBlocking { f.repo.channelCount(ChannelFilter(f.b.id)) })
+        } finally { dispose() }
+    }
+
+    @Test fun restoredPrimaryRefreshesItsConnectionDespiteCachedCatalogues() = fixture { f ->
+        runBlocking {
+            val backup = f.repo.backup()
+            val state = backup.registry!!
+            f.repo.restore(backup.copy(registry = state.copy(entries = state.entries.map {
+                if (it.id == f.a.id) it.copy(source = Source.M3u("${f.server.url}/changed.m3u")) else it
+            })))
+        }
+        f.repo.settings = f.repo.settings.copy(homeVisible = false)
+        try {
+            compose.setContent { AppTheme { App(f.repo, {}, connectivity = kotlinx.coroutines.flow.flowOf(false), automaticUpdateCheck = false) } }
+            shown("Shared channel")
+            compose.waitUntil(10_000) { runBlocking { f.repo.channelAt(ChannelFilter(f.a.id), 0)?.channel?.name == "Added channel" } }
+            assertFalse(f.repo.refreshRequired(f.a.id))
+            assertTrue(f.server.requests.contains("/changed.m3u"))
+            assertEquals(1, runBlocking { f.repo.channelCount(ChannelFilter(f.b.id)) })
+            assertEquals(listOf(f.a.id, f.b.id), f.repo.sources.value.entries.map { it.id })
+        } finally { dispose() }
+    }
+
+    @Test fun selectorRefreshRematchesEveryProvider() = fixture { manualRefreshRematches(it, settingsPage = false) }
+    @Test fun settingsRefreshRematchesEveryProvider() = fixture { manualRefreshRematches(it, settingsPage = true) }
+
+    private fun manualRefreshRematches(f: SourceFixtures, settingsPage: Boolean) {
+        val logos = "${f.server.url}/logos"
+        val expected = "${f.server.url}/logo.png"
+        f.repo.settings = f.repo.settings.copy(homeVisible = false, autoLogos = true, logoSource = logos)
+        runBlocking { f.repo.matchLogos(f.b.id, logos) }
+        fun logo(id: String) = runBlocking { f.repo.channelAt(ChannelFilter(id), 0)?.channel?.autoLogo }
+        try {
+            compose.setContent { AppTheme { App(f.repo, {}, connectivity = kotlinx.coroutines.flow.flowOf(false), automaticUpdateCheck = false) } }
+            compose.waitUntil(10_000) { logo(f.a.id) == expected }
+            if (settingsPage) {
+                click(R.string.section_more)
+                click(R.string.section_settings)
+                click(R.string.settings_playlist)
+                click(R.string.settings_refresh_now)
+            } else {
+                click(R.string.sources_all)
+                click(R.string.sources_refresh_all)
+            }
+            compose.waitUntil(10_000) { f.server.requests.contains("/list.m3u") && runBlocking { f.repo.channelAt(ChannelFilter(f.b.id), 0)?.channel?.name == "Legacy channel" } }
+            compose.waitUntil(10_000) { logo(f.a.id) == expected && logo(f.b.id) == expected }
+            assertEquals(1, runBlocking { f.repo.channelCount(ChannelFilter(f.a.id)) })
+            assertEquals(1, runBlocking { f.repo.channelCount(ChannelFilter(f.b.id)) })
+        } finally { dispose() }
+    }
+
     @Test fun allSectionsFollowAllOneWithoutHttp() = fixture { f ->
         val repo = f.repo
         val player = PlayerSession { Engine() }
@@ -240,14 +316,15 @@ class SourceScopeUiTest {
             shown("Edited B")
             compose.waitUntil(10_000) { repo.sources.value.entries.any { it.name == "Edited B" } }
             assertEquals(f.b.id, repo.sources.value.entries.first { it.name == "Edited B" }.id)
+            assertEquals("B", repo.sources.value.entries.first { it.id == f.b.id }.label)
             click(R.string.sources_add)
             field(R.string.sources_name, "Provider C")
-            field(R.string.sources_label, "C")
             field(R.string.field_playlist_url, "${f.server.url}/extra.m3u")
             click(R.string.save)
             shown("Provider C")
             compose.waitUntil(10_000) { compose.onAllNodes(hasContentDescription(compose.activity.getString(R.string.sources_actions, "Provider C"))).fetchSemanticsNodes().isNotEmpty() }
             assertEquals(3, repo.sources.value.entries.size)
+            assertEquals("Provider C", repo.sources.value.entries.last().label)
             delete("Provider C")
             compose.waitUntil(10_000) { repo.sources.value.entries.size == 2 }
             actions("Edited B")

@@ -415,11 +415,12 @@ class Repository(private val ctx: Context, private val db: AppDb = AppDb.get(ctx
     }
     suspend fun checkAccount(id: String): XtreamAccountInfo? = sourceWork(id) { checkAccount(entry(id).source) }
 
-    /** Selected/all sources refresh sequentially; one failure does not suppress the remaining sources. */
-    suspend fun refreshSources(scope: SourceScope = sources.value.scope): Map<String, Exception> {
+    /** Sequential refresh; onImported follows the live commit even if the later VOD import fails. */
+    suspend fun refreshSources(scope: SourceScope = sources.value.scope, onImported: suspend (String) -> Unit = {}): Map<String, Exception> {
         val errors = linkedMapOf<String, Exception>()
         for (id in selectedIds(scope)) try {
             loadSource(id)
+            onImported(id)
             libraryJobs[id]?.join()
             (libraryStates.value[id] as? LibraryState.Failed)?.let { errors[id] = it.error }
         } catch (e: CancellationException) { throw e }
@@ -584,9 +585,10 @@ class Repository(private val ctx: Context, private val db: AppDb = AppDb.get(ctx
      * The first call after an update from v0.1 moves its `playlist.tsv` into the database.
      */
     suspend fun savedAt(s: Source): Long? = savedAt(catalogueKey(s))
+    fun refreshRequired(sourceId: String): Boolean = prefs.getBoolean("refreshRequired:$sourceId", false)
     suspend fun savedAt(sourceId: String): Long? = withContext(Dispatchers.IO) {
         importLock.withLock { prepareSources() }
-        if (prefs.getBoolean("refreshRequired:$sourceId", false)) null else store.savedAt(sourceId)
+        if (refreshRequired(sourceId)) null else store.savedAt(sourceId)
     }
 
     /**
@@ -706,7 +708,7 @@ class Repository(private val ctx: Context, private val db: AppDb = AppDb.get(ctx
      * becomes that Xtream source; anything else (another link, rejected, no network) stays as it is, without an error.
      */
     suspend fun recognize(s: Source): Source = withContext(Dispatchers.IO) {
-        val x = (s as? Source.M3u)?.let { xtreamOfM3uUrl(it.url) }
+        val x = (s as? Source.M3u)?.let { xtreamOfM3uUrl(it.url)?.copy(userAgent = it.userAgent, referer = it.referer) }
         if (x != null && xtreamAccepted(x)) x else s
     }
 
@@ -1455,7 +1457,7 @@ class Repository(private val ctx: Context, private val db: AppDb = AppDb.get(ctx
                     b.settings?.let { settings = it }
                     if (b.channels != null) lastGroup = ChannelGroup.All
                     if (restored != null) {
-                        restoreRegistry(restored)
+                        registry.restore(restored)
                         val edit = prefs.edit().putBoolean("passwordMissing", b.passwordMissing && b.registry == null)
                         restored.entries.filter { next -> previous.entries.any { it.id == next.id && it.source != next.source } }
                             .forEach { edit.putBoolean("refreshRequired:${it.id}", true) }
@@ -1466,33 +1468,6 @@ class Repository(private val ctx: Context, private val db: AppDb = AppDb.get(ctx
                 } } }
             } finally { synchronized(sourceJobs) { unavailable.removeAll(oldIds.toSet()) } }
         }
-    }
-
-    /** Backup glue keeps the registry IDs, including the IDs referenced by edits and watch positions. */
-    private fun restoreRegistry(state: SourceRegistryState) {
-        val entries = state.entries.map { e ->
-            org.json.JSONObject().put("id", e.id).put("name", e.name).put("label", e.label)
-                .putOpt("legacyCacheKey", e.legacyCacheKey).putOpt("legacyUserKey", e.legacyUserKey).apply {
-                    when (val s = e.source) {
-                        is Source.M3u -> put("type", "m3u").put("url", s.url)
-                            .putOpt("userAgent", s.userAgent).putOpt("referer", s.referer)
-                        is Source.Xtream -> put("type", "xtream").put("server", s.server).put("user", s.user)
-                            .put("pass", s.pass).put("hls", s.hls)
-                            .putOpt("userAgent", s.userAgent).putOpt("referer", s.referer)
-                    }
-                }
-        }
-        val json = org.json.JSONObject().put("version", 1).put("entries", org.json.JSONArray(entries))
-            .put("primaryId", state.primaryId ?: org.json.JSONObject.NULL)
-            .put("scope", when (val s = state.scope) { SourceScope.All -> "all"; is SourceScope.One -> s.sourceId })
-        val file = android.util.AtomicFile(File(ctx.filesDir, "sources.json"))
-        val output = file.startWrite()
-        try {
-            output.write(json.toString().toByteArray(Charsets.UTF_8))
-            output.fd.sync()
-            file.finishWrite(output)
-        } catch (e: Exception) { file.failWrite(output); throw e }
-        check(registry.snapshot() == state) { "Cannot restore source registry" }
     }
 
     /**

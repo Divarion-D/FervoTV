@@ -75,16 +75,19 @@ class SourcesUiTest {
     @Test fun manageSourcesPreservesOtherProvider() {
         manager()
         edit("Provider B")
+        compose.onNode(hasText(text(R.string.sources_label)) and hasSetTextAction()).assertDoesNotExist()
         field(R.string.sources_name, "Edited B")
         click(R.string.save)
         compose.waitUntil(10_000) { repo.sources.value.entries.any { it.name == "Edited B" } }
+        assertEquals("B", repo.sources.value.entries.first { it.id == fixture.b.id }.label)
         manager()
         click(R.string.sources_add)
         field(R.string.sources_name, "Provider C")
-        field(R.string.sources_label, "C")
+        compose.onNode(hasText(text(R.string.sources_label)) and hasSetTextAction()).assertDoesNotExist()
         field(R.string.field_playlist_url, "${fixture.server.url}/extra.m3u")
         click(R.string.save)
         compose.waitUntil(10_000) { repo.sources.value.entries.size == 3 }
+        assertEquals("Provider C", repo.sources.value.entries.last().label)
         compose.waitUntil(10_000) { repo.sources.value.entries.lastOrNull()?.let { count(it.id) == 1 } == true }
         assertEquals(1, count(fixture.a.id))
         assertEquals(1, count(fixture.b.id))
