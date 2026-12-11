@@ -96,9 +96,9 @@ internal const val FAVORITES = "SELECT ckey, MIN(position) AS position FROM ($FA
 /** Favourites without a name get the one of their channel in the saved source (v3 → v4, an old settings file). */
 internal const val NAME_FAVORITES =
     """UPDATE channel_state SET
-    favoriteName = (SELECT c.name FROM channel c WHERE c.sourceId = (SELECT id FROM source WHERE savedAt IS NOT NULL)
+    favoriteName = (SELECT c.name FROM channel c WHERE c.sourceId IN (SELECT id FROM source WHERE savedAt IS NOT NULL)
         AND c.ckey = channel_state.ckey ORDER BY c.id LIMIT 1),
-    favoriteMatch = (SELECT NULLIF(c.matchName, '') FROM channel c WHERE c.sourceId = (SELECT id FROM source WHERE savedAt IS NOT NULL)
+    favoriteMatch = (SELECT NULLIF(c.matchName, '') FROM channel c WHERE c.sourceId IN (SELECT id FROM source WHERE savedAt IS NOT NULL)
         AND c.ckey = channel_state.ckey ORDER BY c.id LIMIT 1)
     WHERE favorite IS NOT NULL AND favoriteName IS NULL"""
 

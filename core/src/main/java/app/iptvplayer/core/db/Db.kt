@@ -27,7 +27,7 @@ import kotlinx.coroutines.flow.conflate
 
 /**
  * One row per import of a playlist source. [savedAt] is null while the import is still running: its channels are
- * written but not shown. Finishing an import sets [savedAt] and deletes every other row (one saved source, as before).
+ * written but not shown. Finishing an import replaces only the previous snapshot of the same [SourceRow.sourceKey].
  */
 @Entity(tableName = "source", indices = [Index("sourceKey")])
 data class SourceRow(
@@ -119,8 +119,8 @@ abstract class PlaylistDao {
     @Query("SELECT id FROM source WHERE sourceKey = :key AND savedAt IS NOT NULL")
     abstract fun activeSource(key: String): Long?
 
-    @Query("SELECT id FROM source WHERE id != :keep")
-    abstract fun otherSources(keep: Long): List<Long>
+    @Query("SELECT id FROM source WHERE sourceKey = :key")
+    abstract fun snapshots(key: String): List<Long>
 
     @Query("SELECT id FROM source WHERE savedAt IS NULL")
     abstract fun unfinishedSources(): List<Long>

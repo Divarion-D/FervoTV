@@ -42,7 +42,7 @@ import kotlinx.coroutines.withContext
  * library import never holds up or spoils the live channels.
  */
 
-/** One row per library import of a source; [savedAt] null while it runs. Finishing one deletes every other row. */
+/** One row per library import of a source; [savedAt] null while it runs. Finishing replaces only that source's snapshot. */
 @Entity(tableName = "library", indices = [Index("sourceKey")])
 data class LibraryRow(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
@@ -228,8 +228,8 @@ abstract class LibraryDao {
     @Query("SELECT DISTINCT kind FROM vod WHERE libraryId = $ACTIVE_LIBRARY")
     abstract fun kinds(sourceKey: String): List<VodKind>
 
-    @Query("SELECT id FROM library WHERE id != :keep")
-    abstract fun others(keep: Long): List<Long>
+    @Query("SELECT id FROM library WHERE sourceKey = :sourceKey")
+    abstract fun snapshots(sourceKey: String): List<Long>
 
     @Query("SELECT id FROM library WHERE savedAt IS NULL")
     abstract fun unfinished(): List<Long>
@@ -351,7 +351,7 @@ class LibraryStore(private val db: AppDb, private val clock: () -> Long = System
                     dao.removed(old, id)
                 }
                 dao.complete(id, savedAt)
-                dao.others(id).forEach(dao::deleteLibrary)
+                dao.snapshots(sourceKey).filter { it != id }.forEach(dao::deleteLibrary)
                 LibraryResult(import.movies, import.series, import.added, import.updated, removed)
             }
         } catch (e: Throwable) {
@@ -463,6 +463,11 @@ class LibraryStore(private val db: AppDb, private val clock: () -> Long = System
 
     private class Show(val key: String) {
         var count = 0
+    }
+
+    /** Deletes only this source's snapshots, episodes and FTS; user data stays. Imports are serialized by the caller. */
+    fun delete(sourceKey: String) = db.runInTransaction {
+        dao.snapshots(sourceKey).forEach(dao::deleteLibrary)
     }
 
     /** When the saved library of the source was imported; null = none yet. */
