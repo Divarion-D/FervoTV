@@ -12,7 +12,7 @@ CHECK_DEADLINE ?= 720
 DEVICE_DEADLINE ?= 300
 TEST_FILTER ?=
 DEVICE_MODE ?=
-SCOPED = tools/run-scoped-check.sh --deadline $(CHECK_DEADLINE)
+SCOPED = tools/run-scoped-check.py --deadline $(CHECK_DEADLINE)
 HOST = $(SCOPED) --filter all --
 TEST_ARGS ?=
 ADB       := $(ANDROID_HOME)/platform-tools/adb
@@ -29,7 +29,7 @@ APK_RELEASE := app-tv/build/outputs/apk/release/app-tv-release.apk
 APK_DEBUG   := app-tv/build/outputs/apk/debug/app-tv-debug.apk
 
 .DEFAULT_GOAL := help
-.PHONY: help version test test-fast test-ui test-ui-host test-ui-build test-ui-device test-media-fixtures lint check media-fixtures media-serve ffmpeg-audio debug release bundle dist ci-release \
+.PHONY: help version test test-fast test-ui test-ui-host test-ui-build test-ui-device test-media-fixtures lint check check-hardcoded-text media-fixtures media-serve ffmpeg-audio debug release bundle dist ci-release \
         verify install install-debug uninstall uninstall-debug run run-debug devices clean
 
 help: ## Список целей
@@ -60,13 +60,16 @@ test-ui-build: local.properties ## Собрать изолированное .ui
 
 test-ui-device: ## Один Class#method из TEST_FILTER, готовые APK; сначала test-ui-build
 	@test -n "$(strip $(ANDROID_SERIAL))" || { echo "Укажите устройство: make test-ui-device ANDROID_SERIAL=<serial>"; exit 2; }
-	ANDROID_SERIAL="$(ANDROID_SERIAL)" ADB="$(ADB)" tools/run-scoped-check.sh --kind device --deadline $(DEVICE_DEADLINE) --filter "$(TEST_FILTER)" $(if $(DEVICE_MODE),--mode $(DEVICE_MODE))
+	ANDROID_SERIAL="$(ANDROID_SERIAL)" ADB="$(ADB)" tools/run-scoped-check.py --kind device --deadline $(DEVICE_DEADLINE) --filter "$(TEST_FILTER)" $(if $(DEVICE_MODE),--mode $(DEVICE_MODE))
 
 lint: local.properties ## Lint всех модулей
 	$(HOST) $(GRADLE) lint
 
 check: local.properties ## То же, что CI на каждый коммит: тесты + lint + debug-сборка
 	$(HOST) $(GRADLE) testDebugUnitTest lintDebug assembleDebug
+
+check-hardcoded-text: ## Найти строки интерфейса, заданные прямо в коде и XML
+	python3 tools/check-hardcoded-text.py
 
 test-media-fixtures: ## Тесты медиастенда с реальным кодированием и HTTP (нужны ffmpeg и ffprobe)
 	$(SCOPED) --kind media --filter all -- python3 -m unittest discover -s tools/tests -p 'test_media*.py' -v

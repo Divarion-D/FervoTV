@@ -1,14 +1,16 @@
 # UI Interaction Tests Implementation Plan
 
+Исторический план реализации стенда. Для текущих команд и критериев используйте [ADB-чеклист](../../../ADB_TEST_CHECKLIST.md) и [QA-UI-001](../../spec/90-roadmap.md#qa-ui-001).
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** автоматически проверять дизайн в действии: сенсорные жесты, управление пультом на TV, фокус, раскладку и переходы между экранами Fervo TV.
 
 **Architecture:** расширить существующие Compose/Robolectric-тесты быстрыми проверками компонентов; сквозные сценарии запускать как instrumented-тесты настоящего приложения на телефонном и TV Android. Сенсорные события и клавиши проходят через UI, не через прямые вызовы обработчиков. Семантика и геометрия дают автоматические assertions, снимки до/после действия — материал для визуальной проверки.
 
-**Tech Stack:** Kotlin, JUnit4, существующие Compose UI Test/Robolectric; AndroidJUnitRunner и UI Automator для устройства/эмулятора; медиаданные из `tools/media-fixtures.sh`.
+**Tech Stack:** Kotlin, JUnit4, существующие Compose UI Test/Robolectric; AndroidJUnitRunner и UI Automator для устройства/эмулятора; медиаданные из `tools/media-fixtures.py`.
 
-**Spec:** [UI и навигация](../../spec/30-ui-navigation.md), [дизайн](../../spec/33-design.md), [плеер](../../spec/15-player.md), [текущая приёмка P3](../../P3_PLAYER_DEVICE_CHECKS.md).
+**Spec:** [UI и навигация](../../spec/30-ui-navigation.md), [дизайн](../../spec/33-design.md), [плеер](../../spec/15-player.md), [текущая приёмка P3](../../spec/91-verification.md#телефон-и-host).
 
 **Задача:** QA-UI-001. **Статус:** ⬜ запланировано, реализация этого плана не начата. Существующие 10 регрессий `VodControlsTest` — исходная база, а не выполнение всего плана. Это сквозная техническая задача P0–P3, не новая пользовательская функция из перечня 220 функций.
 
@@ -44,7 +46,7 @@
 
 ## Задача 1. Изолированный тестовый стенд
 
-**Files:** изменить `app-tv/build.gradle.kts`; создать `app-tv/src/sharedUiTest/java/app/iptvplayer/UiFixtures.kt`, `TestPlaybackEngine.kt`; создать `app-tv/src/androidTest/java/app/iptvplayer/UiHarnessTest.kt`; использовать `tools/media-fixtures.sh`. Релизный manifest и данные `core` не менять.
+**Files:** изменить `app-tv/build.gradle.kts`; создать `app-tv/src/sharedUiTest/java/app/iptvplayer/UiFixtures.kt`, `TestPlaybackEngine.kt`; создать `app-tv/src/androidTest/java/app/iptvplayer/UiHarnessTest.kt`; использовать `tools/media-fixtures.py`. Релизный manifest и данные `core` не менять.
 
 **Interfaces:** `UiFixtures.seed(context: Context, baseUrl: String)` наполняет только `.uitest` через существующие хранилища; `UiFixtures.reset(context: Context)` отказывает для любого другого package name. `TestPlaybackEngine : PlaybackEngine` извлекается из существующего `VodControlsTest` и остаётся только в test source sets.
 

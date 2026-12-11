@@ -1,11 +1,15 @@
 # Fervo TV
 
+[Живой roadmap](docs/spec/90-roadmap.md) · [Связи записей с требованиями](docs/spec/92-task-traceability.md)
+
+Исторические чекбоксы описывают рабочие записи плана. Статусы функций ведутся в roadmap.
+
 ## Сверить итог P0–P3 {#p0-p3-reconciliation}
 
 - [x] Сопоставить 128 ID с результатами четырёх эпик и сохранить непроверенные критерии {#p0-p3-f34-audit}
   by: codex
   from: FERVOTV-34
-  tech: база2a97740, 02.12.2026; docs/P0_P3_BACKLOG.md и docs/spec/90-roadmap.md. P0 функциональный phone scope закрыт; P1/P2/P3 частично. F20 последние28 phone/forced-TV PASS; F22 remote13 PASS/1 PiP FAIL; A1 host8 PASS/1 TV focus FAIL. Это разные наборы/heads, не новый общий PASS.
+  tech: база2a97740, 02.12.2026; [сводка проверок](docs/spec/91-verification.md) и docs/spec/90-roadmap.md. P0 функциональный phone scope закрыт; P1/P2/P3 частично. F20 последние28 phone/forced-TV PASS; F22 remote13 PASS/1 PiP FAIL; A1 host8 PASS/1 TV focus FAIL. Это разные наборы/heads, не новый общий PASS.
 - [ ] Доработать PLR-014 перед аппаратной приёмкой F32 {#p0-p3-plr014-development}
   tech: реализовать режим «Многоканальный», пользовательский Dolby/DTS passthrough и полный fallback по тишине/underrun. Auto/Stereo сейчас ограничивает выбор дорожки; downmix не гарантируется. Отдельную задачу разработки назначает арбитр по HUMAN.md; F32 manual следует после реализации.
 - [ ] Закрыть подтверждённые отказы и провести отсутствующую приёмку {#p0-p3-open-gates}
@@ -171,7 +175,7 @@ files: [core/src/main/java/app/iptvplayer/core/epg/**, core/src/main/java/app/ip
 - [x] Свести main с эфиром и провести единое время через Activity и телегид {#knowledge-f10-main-clock-step2}
   by: codex
   from: agent
-  tech: шаг 2 после F12; main 6bba669 интегрирована только в epic; compile core/app/uiTest/AndroidTest успешна; 2 core + 6 UI + Settings route + строгий Activity/Day/Now clock = 10 принятых host-методов; последний run-2ai7w2d2 exit0, cleanup чистый. docs/F10_MAIN_CLOCK.md сохраняет также все FAIL и единичный Compose-сбой. Device 7/20 остаётся FAIL; F15 первым, F16 ждёт телефон; ADB/acceptance не запускались
+  tech: шаг 2 после F12; main 6bba669 интегрирована только в epic; compile core/app/uiTest/AndroidTest успешна; 2 core + 6 UI + Settings route + строгий Activity/Day/Now clock = 10 принятых host-методов; последний run-2ai7w2d2 exit0, cleanup чистый. [раздел F10](docs/spec/91-verification.md#f10-общие-часы-эфира-и-телегида) сохраняет ранние FAIL и единичный Compose-сбой. Device 7/20 остаётся FAIL; F15 первым, F16 ждёт телефон; ADB/acceptance не запускались
 
 - [x] Исправить подтверждённые ошибки телефонной матрицы {#experience-f10-device-fixes}
   by: codex
@@ -448,7 +452,7 @@ files: [core/src/main/java/app/iptvplayer/core/Defaults.kt, core/src/main/java/a
 tech: Gradle includes only `core` and the universal `app-tv`; Make and GitHub Actions build, test, sign and verify that APK.
 needs: [playback, configuration]
 links: [media-lab, knowledge]
-files: [settings.gradle.kts, build.gradle.kts, core/build.gradle.kts, app-tv/build.gradle.kts, gradle.properties, gradle/**, gradlew, gradlew.bat, Makefile, tools/run-scoped-check.sh, tools/tests/test_scoped_check.py, .github/workflows/**, app-tv/src/main/AndroidManifest.xml]
+files: [settings.gradle.kts, build.gradle.kts, core/build.gradle.kts, app-tv/build.gradle.kts, gradle.properties, gradle/**, gradlew, gradlew.bat, Makefile, tools/run-scoped-check.py, tools/tests/test_scoped_check.py, .github/workflows/**, app-tv/src/main/AndroidManifest.xml]
 
 - [x] Объединить только задачи W2 и опубликовать epic/FERVOTV-17 {#delivery-f17-w2-merge}
   by: codex
@@ -525,7 +529,7 @@ files: [settings.gradle.kts, build.gradle.kts, core/build.gradle.kts, app-tv/bui
 tech: Python tools generate finite fixtures and launch on-demand FFmpeg processes for continuous HTTP streams with byte-range support.
 needs: [delivery]
 links: [ingestion, playback]
-files: [tools/catalog-fixtures.py, tools/tests/test_catalog_fixtures.py, tools/media-fixtures.py, tools/media-fixtures.sh, tools/media-test-server.py, tools/tests/test_media_fixtures.py, tools/tests/test_media_server.py]
+files: [tools/catalog-fixtures.py, tools/tests/test_catalog_fixtures.py, tools/media-fixtures.py, tools/media-test-server.py, tools/tests/test_media_fixtures.py, tools/tests/test_media_server.py]
 
 - [x] Generate and probe representative finite containers, manifests, tracks and subtitles {#media-lab-fixtures}
   tech: `tools/media-fixtures.py`; `tools/tests/test_media_fixtures.py`
@@ -547,7 +551,7 @@ files: [tools/catalog-fixtures.py, tools/tests/test_catalog_fixtures.py, tools/m
 - [x] Обновить описание сетки эпизодов и перемещения видеотеки {#knowledge-f17-vod-docs}
   by: codex
   from: agent
-  tech: A3; VOD-005/012/013 и P0_P3_BACKLOG описывают сетку/список, сохранение сезона, reorder категорий/подборок/элементов и предел2000; загрузки/отдельный экран/hardware остаются открытыми. A1 не закрыт.
+  tech: A3; VOD-005/012/013 описывают сетку/список, сохранение сезона, reorder категорий/подборок/элементов и предел2000; загрузки/отдельный экран/hardware остаются открытыми. A1 не закрыт.
 
 - [x] Закрыть оставшуюся компиляцию замеров каталога на объединённой эпике {#knowledge-f21-final-host}
   by: codex
@@ -643,7 +647,7 @@ files: [PLAN.md, AGENTS.md, CLAUDE.md, README.md, docs/**, .task/HUMAN.md, .task
   by: codex
   tech: `PLAN.md`; `settings.gradle.kts`; source paths cited above; Git commits `22a2151`, `0457282`, and `d74f44b`
 - [x] Record release and device-acceptance boundaries separately from implementation {#knowledge-acceptance-records}
-  tech: `docs/PRE_RELEASE.md`; `docs/P3_PLAYER_DEVICE_CHECKS.md`; `docs/P3_TV_DEVICE_CHECKS.md`
+  tech: `docs/PRE_RELEASE.md`; [телефон и host](docs/spec/91-verification.md#телефон-и-host); [физический TV](docs/spec/91-verification.md#физический-tv-03112026)
 
 - [x] Merge only W1 candidates into epic/FERVOTV-5 and publish the result {#knowledge-fervotv5-w1-merge}
   by: codex
@@ -653,7 +657,7 @@ files: [PLAN.md, AGENTS.md, CLAUDE.md, README.md, docs/**, .task/HUMAN.md, .task
 - [x] Сверить 128 функций P0–P3 с main и историческими worktree {#knowledge-p0p3-audit}
   by: codex
   from: roadmap
-  tech: docs/P0_P3_BACKLOG.md и спецификации; код и device acceptance не меняются
+  tech: [сводка проверок](docs/spec/91-verification.md) и спецификации; код и device acceptance не меняются
 
 - [x] Согласовать число модулей в архитектурной спецификации {#knowledge-p0p3-modules}
   by: codex

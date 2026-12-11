@@ -4,14 +4,14 @@
 `make check`, `make ci-release`, все instrumentation-тесты и локальные эмуляторы не являются
 проверками по умолчанию. Отсутствие устройства или завершённого результата означает BLOCKED /
 «не проверено», а не PASS. Начать тест и оставить его работающим перед завершением задачи нельзя.
+Подготовка, параметры ADB и сценарии по требованиям — в [ADB-чеклисте](../ADB_TEST_CHECKLIST.md).
 
 ## Память и время
 
 - Один Gradle/тестовый прогон на весь репозиторий, включая все worktree. Использовать общий
   `flock /tmp/fervotv-p0p3-host.lock`; не запускать проверки из разных задач одновременно.
 - Через Makefile либо `./gradlew --no-daemon --max-workers=1
-  -Pkotlin.compiler.execution.strategy=in-process --console=plain`; для Make переопределять
-  `GRADLE` этой командой до появления общего ограниченного runner. Сохранить лимит Gradle 1 ГБ,
+  -Pkotlin.compiler.execution.strategy=in-process --console=plain`; цели Make для проверок вызывают общий `tools/run-scoped-check.py`. Сохранить лимит Gradle 1 ГБ,
   тестовой JVM core 256 МБ, один test fork. Не увеличивать heap при OOM.
 - Фильтровать конкретный класс/метод: `:core:testDebugUnitTest --tests 'полное.ИмяТеста'`
   или `:app-tv:testDebugUnitTest --tests 'полное.ИмяТеста'`. Сборка APK — отдельная операция.
@@ -48,7 +48,7 @@
 проверенный контракт приложения; проверки конкретного TV фиксируются отдельно.
 Это не заменяет измерение заявленных кадров/памяти и не означает аппаратную TV-приёмку.
 
-Планируется override только в debug/uiTest через общую `Context.isTv()`. По умолчанию — auto;
+Override реализован только для debug/uiTest через общую `Context.isTv()`. По умолчанию — auto;
 для переключения допустим контролируемый перезапуск Activity/процесса, учитывающий `remember`.
 Release игнорирует override. Это меняет режим приложения, а не тип Android-устройства.
 

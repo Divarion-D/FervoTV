@@ -13,7 +13,7 @@ on:
       - gradle.properties
       - gradlew
       - Makefile
-      - tools/run-scoped-check.sh
+      - tools/run-scoped-check.py
       - tools/tests/test_scoped_check.py
   pull_request:
     paths:
@@ -26,7 +26,7 @@ on:
       - gradle.properties
       - gradlew
       - Makefile
-      - tools/run-scoped-check.sh
+      - tools/run-scoped-check.py
       - tools/tests/test_scoped_check.py
   workflow_dispatch:
 

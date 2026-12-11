@@ -9,7 +9,7 @@ import tempfile
 import time
 import unittest
 
-RUNNER = Path(__file__).resolve().parents[1] / 'run-scoped-check.sh'
+RUNNER = Path(__file__).resolve().parents[1] / 'run-scoped-check.py'
 
 
 class ScopedCheckTest(unittest.TestCase):

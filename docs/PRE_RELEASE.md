@@ -63,19 +63,9 @@ make ci-release     # release-тесты, lint, подписанный APK и п
 
 ## 5. Проверить на устройствах
 
-Подключите ТВ или телефон по USB/ADB over Wi‑Fi и выполните:
-
-```bash
-make devices
-make install run
-# для изолированного instrumentation-прогона:
-make test-ui-build
-make test-ui-device ANDROID_SERIAL=SERIAL DEVICE_MODE=phone TEST_FILTER=app.iptvplayer.NavigationUiTest#navigatesWithTheDeviceInputMode
-```
-
-Замените `SERIAL` на serial выбранного устройства из `make devices`. Команда запускает один
-метод из `TEST_FILTER` на готовых APK. Для Android TV укажите `DEVICE_MODE=tv`, для проверки
-TV-интерфейса на телефоне — `DEVICE_MODE=phone-forced-tv`; последний режим подтверждает только UI.
+Выберите тестовое устройство из списка `make devices`. Для установки release применяйте
+правила этой страницы и указывайте явный `ANDROID_SERIAL`. Инструментальные сценарии, подготовка
+данных и сбор артефактов описаны в [ADB-чеклисте](../ADB_TEST_CHECKLIST.md).
 
 Минимальный smoke-тест:
 

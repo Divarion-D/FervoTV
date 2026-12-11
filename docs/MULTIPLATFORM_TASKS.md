@@ -928,7 +928,7 @@ graph TD
 - **Проблема / техническое обоснование:** Нет TV = BLOCKED, не browser PASS. Перенос проверяется по reference поведению, не названию технологии.
 - **Цель / ожидаемый результат:** Принять функции и ресурсы на LG TV; законченный отчёт или один проверяемый срез по критериям ниже.
 - **Область изменений / владение:** docs/MULTIPLATFORM_DEVICE_CHECKS.md (только LG раздел). **Связанные компоненты:** owner gate, документация, выпуск.
-- **Существующие файлы / evidence:** [docs/P3_TV_DEVICE_CHECKS.md](../docs/P3_TV_DEVICE_CHECKS.md); [docs/MULTIPLATFORM_AUDIT.md](../docs/MULTIPLATFORM_AUDIT.md).
+- **Существующие файлы / evidence:** [проверка на физическом TV](spec/91-verification.md#физический-tv-03112026); [docs/MULTIPLATFORM_AUDIT.md](../docs/MULTIPLATFORM_AUDIT.md).
 - **Зависимости:** MP-048, MP-052, MP-040, MP-041, MP-042, MP-043, MP-044, MP-045. **Требования спецификации:** MPT-002, MPT-006, MPT-008, MPT-009, MPT-014 (это IDs требований, не задач).
 - **Критерии приёмки:** LG per-generation fw/model remote/pointer/IME/codec/DRM/100k/EPG/quota/update/preview/budgets; no Android #32 duplication.
 - **Проверки — обязательно:** Один bounded hardware сценарий, raw data/hash/audio human. Для запуска записать SHA/среду/filter/deadline/exit/report и cleanup; для документации только evidence/links/согласованность.
@@ -1084,7 +1084,7 @@ graph TD
 - **Проблема / техническое обоснование:** Нет TV = BLOCKED, не browser PASS. Перенос проверяется по reference поведению, не названию технологии.
 - **Цель / ожидаемый результат:** Принять функции и ресурсы на Samsung TV; законченный отчёт или один проверяемый срез по критериям ниже.
 - **Область изменений / владение:** docs/MULTIPLATFORM_DEVICE_CHECKS.md (только Samsung раздел). **Связанные компоненты:** owner gate, документация, выпуск.
-- **Существующие файлы / evidence:** [docs/P3_TV_DEVICE_CHECKS.md](../docs/P3_TV_DEVICE_CHECKS.md); [docs/MULTIPLATFORM_TIZEN.md](../docs/MULTIPLATFORM_TIZEN.md).
+- **Существующие файлы / evidence:** [проверка на физическом TV](spec/91-verification.md#физический-tv-03112026); [docs/MULTIPLATFORM_TIZEN.md](../docs/MULTIPLATFORM_TIZEN.md).
 - **Зависимости:** MP-049, MP-052, MP-040, MP-041, MP-042, MP-043, MP-044, MP-045. **Требования спецификации:** MPT-002, MPT-006, MPT-008, MPT-009, MPT-014 (это IDs требований, не задач).
 - **Критерии приёмки:** Samsung model/fw matrix remote/IME/codec/DRM/100k/EPG/quota/update/preview/budgets; LG и Android релизы не блокируются.
 - **Проверки — обязательно:** Один bounded hardware сценарий с raw data/hash/audio human. Для запуска записать SHA/среду/filter/deadline/exit/report и cleanup; для документации только evidence/links/согласованность.

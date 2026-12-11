@@ -4,7 +4,7 @@
 
 ## 1. Состав и границы проверки
 
-Проверены конфигурация обоих модулей, manifests, реализации входов/выходов и правил ядра, интерфейс воспроизведения и его потребители, хранение и миграции, парсеры, Android UI, Makefile, три workflow, тестовые сценарии и документация `docs/spec/`, `ARCHITECTURE.md`, `PRE_RELEASE.md`, `P0_P3_BACKLOG.md`. Вложенные `TASK/` — рабочие копии других задач, не дополнительные модули продукта; их изменения не переносились.
+Проверены конфигурация обоих модулей, manifests, реализации входов/выходов и правил ядра, интерфейс воспроизведения и его потребители, хранение и миграции, парсеры, Android UI, Makefile, три workflow, тестовые сценарии и документация `docs/spec/`, `ARCHITECTURE.md`, `PRE_RELEASE.md`, [архив реестра P0–P3](https://github.com/Divarion-D/FervoTV/blob/3e64295d1d7b4877bb97e4777a7712f56dbe0444/docs/P0_P3_BACKLOG.md). Вложенные `TASK/` — рабочие копии других задач, не дополнительные модули продукта; их изменения не переносились.
 
 Статический подсчёт `*.kt` под указанными каталогами:
 
@@ -160,7 +160,7 @@ M3U `parseM3uEntries` разбирает строка за строкой; `Stri
 
 В ходе этого аудита **реально проверены** SHA-256 AAR и ELF program headers четырёх `jni/*/libffmpegJNI.so`: SHA `e7c1feda07ae6ee3f00e881daceb5952a8a577e9a5cdddfa0e153aa42e72394a`; у arm64-v8a/armeabi-v7a/x86/x86_64 все PT_LOAD `p_align=16384`. Это совпадает с README. Не проверены APK ZIP alignment, AAB bundletool output, загрузка библиотек и воспроизведение на устройстве с 16 KiB pages; один ELF факт не доказывает полную Play compatibility. Rebuild в аудите не запускался.
 
-`Makefile` уже предоставляет `debug/release/bundle/dist/ci-release/verify/install/run`, host/core/UI/device tests, FFmpeg rebuild и media fixtures/server. **AAB цель `bundle` уже есть**; требуются channel-specific policy и release gates, а не повторное создание AAB поддержки с нуля. `gradle.properties` ограничивает Gradle 1 GiB/1 worker/no daemon; core JVM tests 256 MiB, app 512 MiB. `tools/run-scoped-check.sh` даёт фильтры/deadlines/locks и owned-process cleanup. Новые задачи должны использовать эти ограничения.
+`Makefile` уже предоставляет `debug/release/bundle/dist/ci-release/verify/install/run`, host/core/UI/device tests, FFmpeg rebuild и media fixtures/server. **AAB цель `bundle` уже есть**; требуются channel-specific policy и release gates, а не повторное создание AAB поддержки с нуля. `gradle.properties` ограничивает Gradle 1 GiB/1 worker/no daemon; core JVM tests 256 MiB, app 512 MiB. `tools/run-scoped-check.py` даёт фильтры/deadlines/locks и owned-process cleanup. Новые задачи должны использовать эти ограничения.
 
 Signing secrets читаются из FERVO_* env, Gradle properties или ignored `signing/signing.properties`; `.gitignore` исключает signing, *.jks, *.keystore, local.properties. Из существования ignore не следует проверка всей истории на утечки: такой секретный scanner в этом аудите не запускался.
 
@@ -183,7 +183,7 @@ CI `.github/workflows/ci.yml`: debug tests/lint/assemble; release.yml: tag/versi
 
 `BoundedDeviceRule` проверяет package/инструментацию/raw mode и применяет fixture с 240s cooperative deadline; внешняя обёртка задаёт hard deadline. Это не достаточная модель Smart TV tests, но полезный принцип: session owns fixture/process/cleanup. Нет основания объявлять remote/hardware/codec acceptance завершённой только потому, что test source существует.
 
-Документация `ARCHITECTURE.md` содержит исторические числа тестов/измерения; в текущем отчёте они не повторены как новый PASS. `P0_P3_BACKLOG.md`, `P3_*_DEVICE_CHECKS.md` и `PRE_RELEASE.md` сохраняют различие implementation / host / phone / physical-TV. Новая мультиплатформенная спецификация должна сохранить прежние ID/фазы/статусы и добавить applicability/capability, не перекрасить весь Android backlog в web-ready.
+Документация `ARCHITECTURE.md` содержит исторические числа тестов/измерения; в текущем отчёте они не повторены как новый PASS. [архив реестра P0–P3](https://github.com/Divarion-D/FervoTV/blob/3e64295d1d7b4877bb97e4777a7712f56dbe0444/docs/P0_P3_BACKLOG.md), [сводка P3](spec/91-verification.md#p3-плеер) и `PRE_RELEASE.md` сохраняют различие implementation / host / phone / physical-TV. Новая мультиплатформенная спецификация должна сохранить прежние ID/фазы/статусы и добавить applicability/capability, не перекрасить весь Android backlog в web-ready.
 
 ## 11. Минимальные границы общего ядра
 

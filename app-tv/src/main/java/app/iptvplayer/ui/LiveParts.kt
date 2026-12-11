@@ -652,7 +652,11 @@ fun VideoWindow(item: ChannelItem?, playing: Boolean, player: PlayerSession, off
             if (playing) {
                 Text(stringResource(R.string.live_badge), style = TvType.badge, color = Ext.onLive, modifier = Modifier.padding(8.dp).background(Ext.live, RoundedCornerShape(4.dp)).padding(horizontal = 6.dp, vertical = 2.dp))
                 if (state.height > 0) Text(
-                    "${state.height}p" + if (state.fps > 0) " · ${state.fps.roundToInt()}" else "",
+                    if (state.fps > 0) {
+                        stringResource(R.string.live_quality_with_fps, state.height, state.fps.roundToInt())
+                    } else {
+                        stringResource(R.string.live_quality, state.height)
+                    },
                     style = TvType.badge, color = Color.White,
                     modifier = Modifier.align(Alignment.TopEnd).padding(8.dp).background(Color.Black.copy(alpha = 0.6f), RoundedCornerShape(4.dp)).padding(horizontal = 6.dp, vertical = 2.dp),
                 )

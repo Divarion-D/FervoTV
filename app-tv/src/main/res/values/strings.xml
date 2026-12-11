@@ -32,6 +32,8 @@
 
     <!-- Preview window and programme (LIVE-006/007) -->
     <string name="live_badge">LIVE</string>
+    <string name="live_quality">%1$dp</string>
+    <string name="live_quality_with_fps">%1$dp · %2$d</string>
     <string name="preview_off">Preview is off in settings</string>
     <string name="preview_error_tv">Couldn\'t open · OK to retry</string>
     <string name="preview_error_touch">Couldn\'t open · tap to retry</string>

@@ -85,13 +85,12 @@ class MediaFixturesTest(unittest.TestCase):
             self.assertFalse(output.exists())
             self.assertEqual(sorted(p.name for p in folder.iterdir()), ["ffmpeg", "ffprobe"])
 
-    def test_legacy_shell_entry_uses_environment_base_url(self):
+    def test_environment_base_url(self):
         with tempfile.TemporaryDirectory() as temp:
             output = Path(temp) / "fixtures with spaces"
-            result = subprocess.run(
-                ["bash", str(SCRIPT.parent / "media-fixtures.sh"), str(output), "--duration", "2"],
-                env={**os.environ, "MEDIA_BASE_URL": "https://media-test.invalid/media/"},
-                capture_output=True, text=True, timeout=120,
+            result = self.cli(
+                output, "--duration", "2",
+                env={"MEDIA_BASE_URL": "https://media-test.invalid/media/"},
             )
             self.assertEqual(result.returncode, 0, result.stderr)
             self.assertIn("https://media-test.invalid/media/live/mp4\n", (output / "playlist-http.m3u").read_text())
