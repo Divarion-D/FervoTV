@@ -500,3 +500,87 @@ test('a non-advancing page fails once and releases the collection request', asyn
   assert.equal(f.live.collections.search.pending, null);
   assert.equal(f.live.collections.search.dirty, true);
 });
+
+test('a failed category change preserves the current list and its next offset', async () => {
+  const f = fixture(), all = Array.from({length: 300}, (_, i) => row('channel-' + i));
+  const first = f.live.load('all');
+  f.pending[0].resolve(page(all.slice(0, 100), 100)); f.pending[1].resolve(page([])); await first;
+  const second = f.live.more(); f.pending[2].resolve(page(all.slice(100, 200), 200)); await second;
+  const category = f.live.load('category:missing');
+  f.pending[3].reject(new Error('offline')); await assert.rejects(category, /offline/);
+  assert.equal(f.live.currentFilter, 'all');
+  assert.equal(f.live.items.length, 200);
+  const more = f.live.more();
+  assert.equal(f.pending[4].args.offset, 200);
+  assert.equal(f.pending[4].args.categoryRef, undefined);
+  f.pending[4].resolve(page(all.slice(200))); await more;
+  assert.deepEqual(f.live.items.map(item => item.ref), all.map(item => item.ref));
+});
+
+for (const enabled of [true, false]) {
+  test(`multi-page search keeps a confirmed favorite=${enabled} saved between its responses`, async () => {
+    const f = fixture();
+    const original = {...row('original'), favorite: !enabled};
+    const initial = f.live.collect('search', 'News');
+    f.pending[0].resolve(page([original], 100)); await initial;
+    const refresh = f.live.collect('search', 'News', false, true, undefined, 100);
+    f.pending[1].resolve(page([{...original, ref: 'new-ref'}], 100)); await tick();
+    assert.equal(f.pending[2].args.offset, 100);
+    const save = f.data.setFavorite('original', enabled, 'search');
+    f.pending[3].resolve(enabled); await save;
+    f.pending[2].resolve(page([{...original, ref: 'another-occurrence'}])); await refresh;
+    assert.deepEqual(f.live.collections.search.items.map(item => item.favorite), [enabled, enabled]);
+    assert.deepEqual(f.live.collections.search.items.map(item => item.ref), ['new-ref', 'another-occurrence']);
+    // A later read can observe changes made outside this UI; the overlay belongs only to older reads.
+    const fresh = f.live.collect('search', 'News', false, true);
+    f.pending[4].resolve(page([{...original, ref: 'fresh-ref'}])); await fresh;
+    assert.equal(f.live.collections.search.items[0].favorite, !enabled);
+  });
+}
+
+test('a live page cannot undo a favorite confirmed while it was pending', async () => {
+  const f = fixture();
+  const initial = f.live.load();
+  f.pending[0].resolve(page([row('original')], 100)); f.pending[1].resolve(page([])); await initial;
+  const more = f.live.more();
+  const save = f.data.setFavorite('original', true);
+  f.pending[3].resolve(true); await save;
+  f.pending[2].resolve(page([row('another-occurrence')])); await more;
+  assert.deepEqual(f.live.items.map(item => item.favorite), [true, true]);
+});
+
+test('failed writes and writes from an invalidated scope do not override returned favorites', async () => {
+  const f = fixture();
+  const initial = f.live.collect('search', 'News'); f.pending[0].resolve(page([row('old')])); await initial;
+  const failed = f.data.setFavorite('old', true, 'search');
+  f.pending[1].reject(new Error('offline')); await assert.rejects(failed, /offline/);
+  const save = f.data.setFavorite('old', true, 'search');
+  f.live.invalidate(); await tick(); f.pending[3].resolve({ref: null});
+  const fresh = f.live.collect('search', 'News');
+  f.pending[2].resolve(true); await save;
+  f.pending[4].resolve(page([row('fresh')])); await fresh;
+  assert.equal(f.live.collections.search.items[0].favorite, false);
+});
+
+test('catalog invalidation clears each shared guide trail only once', () => {
+  const fs = require('node:fs'), vm = require('node:vm');
+  const code = fs.readFileSync(require.resolve('../../app.js'), 'utf8');
+  const start = code.indexOf('      if (change && change.invalidated) {');
+  const end = code.indexOf('      if (change && change.collection)', start);
+  assert.ok(start >= 0 && end > start);
+  const entry = () => ({page: {screen: 'guide', channel: 'old', guideRows: [row('old')]}, layers: ['menu'], focus: 'old', scroll: 50});
+  const trail = [entry()], other = [entry()], historyFrames = {};
+  let visits = 0;
+  for (const list of [trail, other]) list.forEach = function (fn) { visits++; Array.prototype.forEach.call(this, fn); };
+  for (let i = 0; i < 100; i++) historyFrames[i] = {trail};
+  historyFrames.other = {trail: other};
+  vm.runInNewContext(code.slice(start, end), {change: {invalidated: true}, trail, historyFrames});
+  assert.equal(visits, 2);
+  for (const list of [trail, other]) {
+    assert.equal(list[0].page.guideRows, undefined);
+    assert.equal(list[0].page.channel, null);
+    assert.equal(list[0].layers.length, 0);
+    assert.equal(list[0].focus, null);
+    assert.equal(list[0].scroll, null);
+  }
+});

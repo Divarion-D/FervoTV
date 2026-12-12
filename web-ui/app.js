@@ -2101,8 +2101,9 @@
           entry.page.channel = null;
           entry.layers = []; entry.focus = null; entry.scroll = null;
         };
-        trail.forEach(clearGuide);
-        Object.keys(historyFrames).forEach(function (key) { historyFrames[key].trail.forEach(clearGuide); });
+        var trails = new Set([trail]);
+        Object.keys(historyFrames).forEach(function (key) { trails.add(historyFrames[key].trail); });
+        trails.forEach(function (savedTrail) { savedTrail.forEach(clearGuide); });
       }
       if (change && change.collection) {
         if (frame().page.screen !== change.collection) return;

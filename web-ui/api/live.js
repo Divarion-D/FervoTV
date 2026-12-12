@@ -9,6 +9,7 @@
     var categoryEpoch = 0, categoryRequest = null, categoriesLoaded = false;
     var playerQueue = Promise.resolve(), intent = 0, polling = false, state = {ref: null, generation: 0};
     var collections = {search: {items: [], query: null}, favorites: {items: [], query: null}};
+    var favoriteVersion = 0, favoriteChanges = Object.create(null);
     var originalItem = data.item;
     data.liveCategories = [];
     function request(offset, chosen) {
@@ -16,11 +17,12 @@
       if (chosen.indexOf('category:') === 0) args.categoryRef = chosen.slice(9);
       return api.call(chosen === 'favorites' ? 'favorite.list' : 'catalog.list', args);
     }
-    function rows(page) {
+    function rows(page, version) {
       return page.items.map(function (row) {
         var item = data.item('channels', row.ref) || {};
+        var change = favoriteChanges[row.favoriteGroup];
         var values = {id: row.ref, ref: row.ref, sourceId: row.sourceId, title: row.title,
-          number: row.number, category: row.category, favorite: row.favorite,
+          number: row.number, category: row.category, favorite: change && change.version > version ? change.enabled : row.favorite,
           favoriteGroup: row.favoriteGroup, logo: row.logo, programmes: [], tone: 'gold', source: {}};
         Object.keys(values).forEach(function (key) { item[key] = values[key]; });
         return item;
@@ -77,6 +79,7 @@
       if (more && (loading || next === null)) return Promise.resolve();
       var ticket = more ? epoch : ++epoch;
       var wanted = chosen || filter, offset = more ? next : 0;
+      var version = favoriteVersion;
       loading = true;
       return Promise.all([request(offset, wanted), refresh ? refreshCategories() : categories(false)]).then(function (values) {
         if (ticket !== epoch || (playerIntent !== undefined && playerIntent !== intent)) {
@@ -84,7 +87,7 @@
           return;
         }
         var page = values[0];
-        live.items = more ? live.items.concat(rows(page)) : rows(page);
+        live.items = more ? live.items.concat(rows(page, version)) : rows(page, version);
         if (wanted === 'all') data.catalogs.channels = live.items;
         filter = wanted;
         live.currentFilter = wanted;
@@ -97,7 +100,7 @@
         return page;
       }, function (error) {
         if (ticket === epoch) {
-          loading = false; dirty = dirty || !more; live.readError = true; notify({readError: true, stale: stale});
+          loading = false; dirty = dirty || (!more && wanted === filter); live.readError = true; notify({readError: true, stale: stale});
         }
         throw error;
       });
@@ -150,6 +153,7 @@
         if (!more && !refresh && cache.query === query) return cache.pending || Promise.resolve();
         if (more && (cache.pending || cache.nextOffset === null)) return cache.pending || Promise.resolve();
         var ticket = {}, offset = more ? cache.nextOffset : 0;
+        var version = favoriteVersion;
         var through = more ? offset : (refreshOffset || 0);
         cache.ticket = ticket;
         if (cache.query !== query) cache.items = [];
@@ -175,7 +179,7 @@
             if (latest()) { cache.pending = null; cache.dirty = true; }
             return;
           }
-          cache.items = more ? cache.items.concat(rows(page)) : rows(page);
+          cache.items = more ? cache.items.concat(rows(page, version)) : rows(page, version);
           cache.nextOffset = page.nextOffset;
           cache.dirty = false;
           cache.pending = null;
@@ -196,6 +200,7 @@
         live.items = []; live.currentFilter = filter = 'all'; live.nextCategory = null;
         data.liveCategories = []; data.catalogs.channels = []; data.catalogAvailable = false;
         Object.keys(collections).forEach(function (name) { collections[name] = {items: [], query: null}; });
+        favoriteVersion = 0; favoriteChanges = Object.create(null);
         live.close().catch(function () {});
         notify({stale: true, invalidated: true});
       },
@@ -224,8 +229,11 @@
     };
     data.setFavorite = function (ref, enabled, origin) {
       var owner = epoch, selected = selection(ref, origin), favoriteCache = collections.favorites;
+      var originalRow = data.item('channels', ref);
       return api.call('favorite.set', {ref: ref, enabled: enabled}).then(function () {
-        var row = data.item('channels', ref);
+        if (collections.favorites !== favoriteCache) return enabled;
+        var row = data.item('channels', ref) || originalRow;
+        if (row && row.favoriteGroup) favoriteChanges[row.favoriteGroup] = {version: ++favoriteVersion, enabled: enabled};
         [live.items, data.catalogs.channels, collections.search.items, collections.favorites.items].forEach(function (list) {
           list.forEach(function (item) {
             if (item.ref === ref || (row && row.favoriteGroup && row.favoriteGroup === item.favoriteGroup)) item.favorite = enabled;
