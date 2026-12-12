@@ -44,6 +44,8 @@ data class VodItem(
     /** Database row id; changes with every refresh, use [key] to refer to the item. */
     val id: Long = 0,
     val sourceId: String? = null,
+    /** Provider-order occurrence of this key within its source and kind, stable across identical imports. */
+    val occurrence: Int = 0,
 )
 
 /**

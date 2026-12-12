@@ -5,7 +5,7 @@
 }(this, function () {
   'use strict';
   function create(data, api) {
-    var cache = Object.create(null), positions = {}, notify = function () {}, generation = 0;
+    var cache = Object.create(null), positions = {}, notify = function () {}, generation = 0, opening = 0;
     var originalItem = data.item, originalFavorite = data.setFavorite;
     data.api = api;
     function section() { return {started: false, items: [], categories: [], filter: 'all', next: null, nextCategory: null}; }
@@ -90,7 +90,7 @@
           episode.number = value.episode;
           episode.seriesRef = ref;
           season.episodes.push(episode);
-          positions['episode:' + ref + ':' + value.season + ':' + value.episode] = saved(value.progress);
+          positions['episode:' + value.ref] = saved(value.progress);
         });
         item.nextEpisode = page.nextOffset; item.episodesLoaded = true; item.pending = null;
         notify('series');
@@ -122,16 +122,32 @@
       readPosition: function (ref) {
         var item = cache[ref], owner = generation;
         if (!item || (item.kind !== 'movie' && item.kind !== 'episode')) return Promise.resolve();
-        var key = item.kind === 'movie' ? 'movies:' + ref : 'episode:' + item.seriesRef + ':' + item.season + ':' + item.episode;
+        var key = item.kind === 'movie' ? 'movies:' + ref : 'episode:' + ref;
         return api.call('position.get', {ref: ref}).then(function (value) {
           if (owner === generation) positions[key] = saved(value);
         });
       },
       open: function (ref, bounds, muted) {
-        return data.live.open(ref, 'full', bounds, muted, 'library');
+        var item = cache[ref], name = item && item.kind === 'movie' ? 'movies' : 'series';
+        var state = sections[name], ticket = state.ticket, owner = generation, intent = ++opening;
+        return data.live.open(ref, 'full', bounds, muted, 'library').catch(function (error) {
+          if (error.code !== 'UNKNOWN_REF' || !item || owner !== generation || intent !== opening || ticket !== state.ticket) throw error;
+          var refresh;
+          if (item.kind === 'episode' && cache[item.seriesRef]) {
+            cache[item.seriesRef].episodesLoaded = false;
+            refresh = episodes(item.seriesRef, false);
+          } else refresh = load(name, state.filter);
+          return refresh.then(function (value) {
+            if (value && owner === generation && intent === opening) {
+              var rows = item.kind === 'episode' && cache[item.seriesRef] ? cache[item.seriesRef].seasons.reduce(function (all, season) { return all.concat(season.episodes); }, []) : state.items;
+              if (!rows.some(function (row) { return row.ref === ref; })) delete cache[ref];
+            }
+            throw error;
+          }, function () { throw error; });
+        });
       },
       invalidate: function () {
-        ++generation; cache = Object.create(null);
+        ++generation; ++opening; cache = Object.create(null);
         Object.keys(positions).forEach(function (key) { delete positions[key]; });
         Object.keys(sections).forEach(function (name) { sections[name] = section(); data.catalogs[name] = []; });
         notify({invalidated: true});

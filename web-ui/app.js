@@ -204,6 +204,7 @@
   };
 
   function contentKey(kind, id, season, number) {
+    if (library && kind === 'episode') return kind + ':' + id;
     return kind + ':' + id + (kind === 'episode' ? ':' + season + ':' + number : '');
   }
 
@@ -483,15 +484,15 @@
   }
 
   function episodeChoice(series, season, episode) {
-    var key = contentKey('episode', series.id, season.number, episode.number);
+    var key = contentKey('episode', library ? episode.ref : series.id, season.number, episode.number);
     var percent = positionPercent(key);
     var status = percent ? (positions[key].complete ? 'Просмотрено' : 'Просмотрено ' + percent + '%') : 'Не начато';
-    return control('episode-' + season.number + '-' + episode.number, 'episode',
+    return control('episode-' + (library ? episode.ref : season.number + '-' + episode.number), 'episode',
       '<span class="episode-count">' + two(episode.number) + '</span><span class="episode-copy"><strong>' +
       esc(episode.title) + '</strong><span>' + durationLabel(episode.minutes) + ' · ' + status + '</span>' +
       progress(percent, 'Прогресс просмотра') + '</span><span class="episode-play">' + icon('play') + '</span>',
       'episode-row', attr('data-id', series.id) + attr('data-season', season.number) +
-      attr('data-episode', episode.number) + attr('aria-label', 'Серия ' + episode.number + '. ' + episode.title + '. ' + status));
+      attr('data-episode', episode.number) + (library ? attr('data-ref', episode.ref) : '') + attr('aria-label', 'Серия ' + episode.number + '. ' + episode.title + '. ' + status));
   }
 
   function detailPage(page) {
@@ -1011,14 +1012,14 @@
     }
     var seasonIndex = item.seasons.map(function (s) { return s.number; }).indexOf(layer.season);
     var season = item.seasons[seasonIndex];
-    var index = season.episodes.map(function (episode) { return episode.number; }).indexOf(layer.episode);
+    var index = season.episodes.map(function (episode) { return library ? episode.ref : episode.number; }).indexOf(library ? layer.ref : layer.episode);
     var episode = season.episodes[index];
     var nextSeason = season.episodes[index + 1] ? season : item.seasons[seasonIndex + 1];
     var next = nextSeason === season ? season.episodes[index + 1] : (nextSeason && nextSeason.episodes[0]);
     return {
       title: episode.title, subtitle: item.title + ' · Сезон ' + season.number + ', серия ' + episode.number,
-      poster: item.still, source: episode.source, ref: episode.ref, key: contentKey('episode', item.id, season.number, episode.number),
-      next: next && { type: 'player', kind: 'episode', id: item.id, season: nextSeason.number, episode: next.number }
+      poster: item.still, source: episode.source, ref: episode.ref, key: contentKey('episode', library ? episode.ref : item.id, season.number, episode.number),
+      next: next && { type: 'player', kind: 'episode', id: item.id, season: nextSeason.number, episode: next.number, ref: next.ref }
     };
   }
 
@@ -1156,7 +1157,7 @@
         toggle: function () { data.live.pause(!data.live.state().paused).then(nativeState, liveError); },
         retry: function () { presentLive(playerLayer.id, true); },
         snapshot: function () { var state = data.live.state(); return {position: state.positionMs / 1000, duration: state.durationMs / 1000, paused: state.paused}; },
-        seek: function (seconds) { data.api.call('player.seek', {positionMs: Math.max(0, Math.floor(seconds * 1000))}).then(nativeState, liveError); },
+        seek: function (seconds) { data.live.seek(Math.max(0, Math.floor(seconds * 1000))).then(nativeState, liveError); },
         flush: function () { data.live.poll().then(nativeState, liveError); }
       } : window.FervoPlayback.create(video, positionStore, updatePlayer);
     }
@@ -1743,7 +1744,7 @@
       case 'movie': openLayer({ type: 'player', kind: 'movie', id: id }, from); break;
       case 'episode': openLayer({
         type: 'player', kind: 'episode', id: id, season: Number(button.getAttribute('data-season')),
-        episode: Number(button.getAttribute('data-episode'))
+        episode: Number(button.getAttribute('data-episode')), ref: button.getAttribute('data-ref')
       }, from); break;
       case 'play-toggle': playback.toggle(); break;
       case 'seek-step': playback.seek(playback.snapshot().position + Number(value)); break;

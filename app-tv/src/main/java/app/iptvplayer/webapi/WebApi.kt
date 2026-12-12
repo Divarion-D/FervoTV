@@ -28,11 +28,11 @@ class WebApi(
     extensions: (suspend (String) -> ChannelItem) -> Map<String, WebApiOperation> = { emptyMap() },
 ) {
     private data class Identity(val sourceId: String, val key: String, val occurrence: Int, val source: Source)
-    private val live = LiveCatalog(repo)
     private val library = LibraryOperations(repo)
+    private val live = LiveCatalog(repo)
+    fun logo(ref: String): ByteArray? = live.logo(ref)
     suspend fun libraryPlayItem(ref: String) = library.playItem(ref)
     suspend fun saveLibraryPlayback(ref: String, position: Long, duration: Long) = library.savePlayback(ref, position, duration)
-    fun logo(ref: String): ByteArray? = live.logo(ref)
 
     private val refs = LinkedHashMap<String, Identity>(16, .75f, true)
     private val commands = Mutex()
@@ -172,12 +172,9 @@ class WebApi(
         for (row in page.take(limit)) {
             currentCoroutineContext().ensureActive()
             val channel = row.channel
-            // Older saved M3U rows have no flag distinguishing the parser's URL-derived fallback name.
-            val title = if (channel.name.isBlank() ||
-                channel.name == channel.url.substringBefore('?').substringAfterLast('/')) "Без названия" else channel.name
             val ref = reference(row)
             rows.put(live.decorate(row, ref, JSONObject().put("ref", ref).put("kind", "live")
-                .put("sourceId", channel.sourceId).put("title", display(title))
+                .put("sourceId", channel.sourceId).put("title", displayTitle(channel.name, channel.url))
                 .put("category", display(channel.group)).put("number", row.number).put("favorite", row.favorite)))
         }
         val next = offset + rows.length()
@@ -215,6 +212,10 @@ class WebApi(
         }
 
         fun string(args: JSONObject, key: String): String = (args.opt(key) as? String) ?: throw IllegalArgumentException()
+
+        // Legacy imports have no flag distinguishing a URL-derived fallback from a provider title.
+        fun displayTitle(name: String, url: String?, title: String = name): String =
+            if (name.isBlank() || (url != null && name == url.substringBefore('?').substringAfterLast('/'))) "Без названия" else display(title)
 
         fun display(value: String) = value.replace(Regex("(?i)[a-z][a-z0-9+.-]*://\\S+"), "[address]").take(512)
     }

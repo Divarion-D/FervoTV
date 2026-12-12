@@ -191,10 +191,11 @@ data class VodListRow(
     val favorite: Boolean,
     val hidden: Boolean,
     @Embedded(prefix = "w_") val progress: Progress?,
+    val occurrence: Int,
 ) {
     fun item() = VodItem(
         key, kind, name, title, year, tags.split(' ').filter { it.isNotEmpty() }, category, poster, backdrop, rating, added,
-        plot, genre, url, favorite, hidden, progress, id, sourceId,
+        plot, genre, url, favorite, hidden, progress, id, sourceId, occurrence,
     )
 }
 
@@ -316,6 +317,11 @@ abstract class LibraryDao {
         WHERE e.libraryId IN $ACTIVE_LIBRARY AND e.seriesKey = :series ORDER BY e.season = 0, e.season, e.episode, e.position"""
     )
     abstract suspend fun episodes(sourceKey: String, series: String): List<EpisodeWithProgress>
+
+    @Query("""SELECT $EPISODE_COLUMNS FROM episode e LEFT JOIN watch w ON w.vkey = e.ckey
+        WHERE e.libraryId IN $ACTIVE_LIBRARY AND e.seriesKey = :series
+        ORDER BY e.season = 0, e.season, e.episode, e.position LIMIT :limit OFFSET :offset""")
+    abstract suspend fun episodeSlice(sourceKey: String, series: String, offset: Long, limit: Int): List<EpisodeWithProgress>
 
     @Query("SELECT $EPISODE_COLUMNS FROM episode e LEFT JOIN watch w ON w.vkey = e.ckey WHERE e.libraryId IN $ACTIVE_LIBRARY AND e.ckey = :key LIMIT 1")
     abstract suspend fun episode(sourceKey: String, key: String): EpisodeWithProgress?
@@ -536,9 +542,10 @@ class LibraryStore(private val db: AppDb, private val clock: () -> Long = System
     }
 
     /** A film or series of the saved library by key, hidden or not. */
-    suspend fun item(sourceKey: String, kind: VodKind, key: String): VodItem? = withContext(Dispatchers.IO) {
+    suspend fun item(sourceKey: String, kind: VodKind, key: String, occurrence: Int = 0): VodItem? = withContext(Dispatchers.IO) {
+        require(occurrence >= 0)
         val f = VodFilter(sourceKey, kind, visibility = Visibility.ALL)
-        dao.items(f.query(ITEM_COLUMNS, order = true, where = " AND v.ckey = ?", whereArgs = listOf(key), limit = " LIMIT 1", progress = true))
+        dao.items(f.query(ITEM_COLUMNS, order = true, where = " AND v.ckey = ?", whereArgs = listOf(key), limit = " LIMIT 1 OFFSET $occurrence", progress = true))
             .firstOrNull()?.item()
     }
 
@@ -552,6 +559,11 @@ class LibraryStore(private val db: AppDb, private val clock: () -> Long = System
 
     /** Episodes of a series of the saved library with their progress; specials (season 0) last. */
     suspend fun episodes(sourceKey: String, seriesKey: String): List<Episode> = dao.episodes(sourceKey, seriesKey).map { it.episode() }
+
+    suspend fun episodeSlice(sourceKey: String, series: String, offset: Long, n: Int): List<Episode> {
+        require(offset >= 0 && n in 1..101)
+        return dao.episodeSlice(sourceKey, series, offset, n).map { it.episode() }
+    }
 
     suspend fun episode(sourceKey: String, key: String): Episode? = dao.episode(sourceKey, key)?.episode()
 
@@ -583,7 +595,7 @@ private const val SQL_VARS = 500
 internal val LIBRARY_TABLES = arrayOf("library", "vod_category", "vod", "vod_state", "vod_category_state", "watch", "vod_collection_item")
 
 private const val ITEM_COLUMNS =
-    "(SELECT CASE WHEN sourceKey GLOB '????????-????-????-????-????????????' THEN sourceKey END FROM library WHERE id = v.libraryId) AS sourceId, v.id AS id, v.ckey AS `key`, v.kind AS kind, COALESCE(st.name, v.name) AS name, COALESCE(st.name, v.title) AS title, " +
+    "(SELECT CASE WHEN sourceKey GLOB '????????-????-????-????-????????????' THEN sourceKey END FROM library WHERE id = v.libraryId) AS sourceId, v.id AS id, (SELECT COUNT(*) FROM vod previous WHERE previous.libraryId = v.libraryId AND previous.kind = v.kind AND previous.ckey = v.ckey AND previous.position < v.position) AS occurrence, v.ckey AS `key`, v.kind AS kind, COALESCE(st.name, v.name) AS name, COALESCE(st.name, v.title) AS title, " +
         "v.year AS year, v.tags AS tags, cat.name AS category, v.poster AS poster, v.backdrop AS backdrop, v.rating AS rating, " +
         "v.added AS added, v.plot AS plot, v.genre AS genre, v.url AS url, st.favorite IS NOT NULL AS favorite, HIDDEN AS hidden, " +
         "w.position AS w_position, w.duration AS w_duration, w.watched AS w_watched, w.watchedAt AS w_at"

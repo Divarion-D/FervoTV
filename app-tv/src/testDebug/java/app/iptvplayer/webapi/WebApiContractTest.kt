@@ -4,6 +4,7 @@ import android.content.Context
 import android.view.View
 import androidx.room.Room
 import androidx.room.RoomDatabase
+import app.iptvplayer.webapi.live.LivePlayer
 import app.iptvplayer.core.Repository
 import app.iptvplayer.core.db.AppDb
 import app.iptvplayer.core.db.LibraryStore
@@ -42,6 +43,7 @@ class WebApiContractTest {
     private var sequence = 0
     private val ids = mutableListOf<String>()
     private val catalogueQueries = CopyOnWriteArrayList<String>()
+    private val episodeQueries = CopyOnWriteArrayList<String>()
 
     private fun clear() {
         for (name in listOf("iptv", "settings", "series")) context.getSharedPreferences(name, 0).edit().clear().commit()
@@ -53,6 +55,7 @@ class WebApiContractTest {
         db = Room.inMemoryDatabaseBuilder(context, AppDb::class.java).allowMainThreadQueries()
             .setQueryCallback(RoomDatabase.QueryCallback { sql, _ ->
                 if (sql.startsWith("SELECT ch.id AS id,")) catalogueQueries += sql
+                if (sql.contains("FROM episode e")) episodeQueries += sql
             }, Executor { it.run() }).build()
         repo = Repository(context, db)
         for (i in 1..2) {
@@ -227,7 +230,10 @@ class WebApiContractTest {
         assertEquals(ids[0], filtered.getJSONObject(0).getString("sourceId"))
         val series = call("catalog.list", JSONObject().put("kind", "series").put("sourceId", ids[0]))
             .getJSONObject("value").getJSONArray("items").getJSONObject(0).getString("ref")
+        episodeQueries.clear()
         val episodePage = call("catalog.episodes", JSONObject().put("ref", series).put("limit", 1)).getJSONObject("value")
+        assertEquals(1, episodeQueries.size)
+        assertTrue(episodeQueries.single().contains("LIMIT ? OFFSET ?"))
         val ep1 = episodePage.getJSONArray("items").getJSONObject(0).getString("ref")
         val ep2 = call("catalog.episodes", JSONObject().put("ref", series).put("offset", 1)).getJSONObject("value")
             .getJSONArray("items").getJSONObject(0).getString("ref")
@@ -248,6 +254,65 @@ class WebApiContractTest {
         assertEquals("INVALID", call("position.set", JSONObject().put("ref", ep2).put("positionMs", 1.5).put("durationMs", 600000)).getString("error"))
         assertFalse((first.toString() + second + episodePage).contains("SENTINEL"))
         assertEquals("UNKNOWN_REF", call("position.get", JSONObject().put("ref", "https://SENTINEL")).getString("error"))
+    }
+
+    @Test fun libraryRefsKeepDuplicateOccurrencesAndSurviveLargePagesWithoutLeakingFallbackTitles() = runBlocking {
+        val id = ids[0]
+        suspend fun seed() = withContext(Dispatchers.IO) {
+            LibraryStore(db).import(id, id) { sink ->
+                sink.item(VodEntry(VodKind.MOVIE, "$id|duplicate", "First", "Drama", url = "https://stream/SENTINEL-first"))
+                sink.item(VodEntry(VodKind.MOVIE, "$id|duplicate", "Second", "Drama", url = "https://stream/SENTINEL-second"))
+                sink.m3u(Channel("TOKEN-SECRET.mp4", "https://stream/TOKEN-SECRET.mp4?token=SECRET", "Drama", key = "$id|nameless"), VodKind.MOVIE)
+                sink.m3u(Channel("", "https://stream/SECRET-empty", "Drama", key = "$id|blank"), VodKind.MOVIE)
+                repeat(2050) { number -> sink.item(VodEntry(VodKind.MOVIE, "$id|film-$number", "Film $number", "Drama", url = "https://stream/SENTINEL-$number")) }
+            }
+        }
+        seed()
+        fun args(offset: Int, limit: Int = 100) = JSONObject().put("kind", "movie").put("sourceId", id).put("offset", offset).put("limit", limit)
+        val first = call("catalog.list", args(0, 4)).getJSONObject("value").getJSONArray("items")
+        val refs = (0..1).map { first.getJSONObject(it).getString("ref") }
+        assertNotEquals(refs[0], refs[1])
+        assertEquals("First", first.getJSONObject(0).getString("title"))
+        assertEquals("Second", first.getJSONObject(1).getString("title"))
+        assertEquals("Без названия", first.getJSONObject(2).getString("title"))
+        assertEquals("Без названия", first.getJSONObject(3).getString("title"))
+        assertFalse(first.toString().contains("SECRET"))
+        for (offset in 0 until 2054 step 100) call("catalog.list", args(offset)).getJSONObject("value")
+        for ((ref, suffix) in refs.zip(listOf("first", "second"))) {
+            assertTrue(call("player.open", JSONObject().put("ref", ref)).has("value"))
+            assertEquals("https://stream/SENTINEL-$suffix", engine.item!!.url)
+        }
+        seed()
+        val imported = call("catalog.list", args(0, 2)).getJSONObject("value").getJSONArray("items")
+        assertEquals(refs, (0..1).map { imported.getJSONObject(it).getString("ref") })
+    }
+
+    @Test fun nativeSeekValidatesMillisecondsAndUnchangedSnapshotsDoNotRewriteHistory() = runBlocking {
+        val saved = mutableListOf<Triple<String, Long, Long>>()
+        val adapter = LivePlayer(player, {}, libraryItem = { ref -> PlayItem("https://synthetic", live = false, key = ref) },
+            savePosition = { ref, position, duration -> saved += Triple(ref, position, duration) })
+        api = WebApi(repo, player, extensions = adapter::operations)
+        assertTrue(call("capabilities").getJSONObject("value").getJSONObject("operations").getBoolean("player.seek"))
+        call("player.open", JSONObject().put("ref", "film"))
+        engine.duration = 600000
+        engine.position = 20000
+        call("player.state")
+        call("player.setPaused", JSONObject().put("paused", true))
+        call("player.state")
+        assertEquals(listOf(Triple("film", 20000L, 600000L)), saved)
+        for (value in listOf(-1, 1.5, "1000", JSONObject.NULL, 9_007_199_254_740_992L)) {
+            assertEquals("INVALID", call("player.seek", JSONObject().put("positionMs", value)).getString("error"))
+        }
+        assertEquals("INVALID", call("player.seek").getString("error"))
+        val seek = call("player.seek", JSONObject().put("positionMs", 40000)).getJSONObject("value")
+        assertEquals(40000L, seek.getLong("positionMs"))
+        call("player.state")
+        call("player.state")
+        assertEquals(2, saved.size)
+        engine.duration++
+        call("player.state")
+        call("player.close")
+        assertEquals(3, saved.size)
     }
 
     @Test fun versionUnsupportedAndUnknownRefsAreExplicitAndSanitized() = runBlocking {
@@ -298,14 +363,14 @@ class WebApiContractTest {
     private class RecordingEngine : PlaybackEngine {
         var item: PlayItem? = null
         override val state = MutableStateFlow(PlaybackState())
-        override val position = 0L
-        override val duration = 0L
-        override fun play(item: PlayItem) { this.item = item }
+        override var position = 0L
+        override var duration = 0L
+        override fun play(item: PlayItem) { this.item = item; position = item.start }
         override fun retry() = Unit
         override fun pause() = Unit
         override fun resume() = Unit
         override fun setMuted(muted: Boolean) = Unit
-        override fun seekTo(ms: Long) = Unit
+        override fun seekTo(ms: Long) { position = ms }
         override fun stop() = Unit
         override fun setVideoView(view: View?) = Unit
         override fun release() = Unit

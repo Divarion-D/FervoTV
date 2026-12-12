@@ -231,6 +231,7 @@
           polling = false; return value;
         }, function (error) { polling = false; throw error; });
       },
+      seek: function (positionMs) { return command(function () { return api.call('player.seek', {positionMs: positionMs}).then(accept); }); },
       pause: function (paused) { return command(function () { return api.call('player.setPaused', {paused: paused}).then(accept); }); }
     };
     data.setFavorite = function (ref, enabled, origin) {

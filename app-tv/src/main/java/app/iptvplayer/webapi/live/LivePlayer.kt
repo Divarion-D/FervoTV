@@ -8,6 +8,8 @@ import app.iptvplayer.webapi.WebApi
 import app.iptvplayer.webapi.WebApiOperation
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import org.json.JSONObject
 
 /** Same PlayerSession and surface for preview/full; changing presentation never prepares media. */
@@ -19,6 +21,8 @@ internal class LivePlayer(
 ) {
     private var active: String? = null
     private var generation = 0
+    private val saves = Mutex()
+    private var lastSaved: Triple<String?, Long, Long>? = null
     private var previewBounds = JSONObject().put("x", 0).put("y", 0).put("width", 1).put("height", 0.4)
 
     fun operations(resolve: suspend (String) -> ChannelItem): Map<String, WebApiOperation> = mapOf(
@@ -62,6 +66,15 @@ internal class LivePlayer(
             require(paused is Boolean)
             withContext(Dispatchers.Main.immediate) { check(active != null); player.setPaused(paused); state() }
         },
+        "player.seek" to { args ->
+            require(args.has("positionMs"))
+            val position = WebApi.integer(args, "positionMs", 0, 0, 9_007_199_254_740_991L)
+            withContext(Dispatchers.Main.immediate) {
+                check(active != null)
+                player.seekTo(position)
+                state()
+            }
+        },
         "player.close" to {
             save()
             withContext(Dispatchers.Main.immediate) {
@@ -73,9 +86,13 @@ internal class LivePlayer(
         },
     )
 
-    suspend fun save() {
+    suspend fun save() = saves.withLock {
         val snapshot = withContext(Dispatchers.Main.immediate) { Triple(active, player.position, player.duration) }
-        snapshot.first?.let { savePosition(it, snapshot.second, snapshot.third) }
+        val ref = snapshot.first
+        if (ref != null && snapshot.third > 0 && snapshot != lastSaved) {
+            savePosition(ref, snapshot.second, snapshot.third)
+            lastSaved = snapshot
+        }
     }
 
     private fun state(): JSONObject {

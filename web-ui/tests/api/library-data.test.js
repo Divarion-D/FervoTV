@@ -41,7 +41,7 @@ test('two episodes have independent refs and progress; completion uses the core 
   const f = fixture((op, args) => {
     calls.push({op, args});
     if (op === 'catalog.list') return page([show]);
-    if (op === 'catalog.episodes') return args.offset ? page([episode('ep-2', 2, 2, 60000)]) : page([episode('ep-1', 2, 1, 20000)], 1);
+    if (op === 'catalog.episodes') return args.offset ? page([episode('ep-2', 2, 1, 60000)]) : page([episode('ep-1', 2, 1, 20000)], 1);
     if (op === 'position.get') { progress[args.ref] = args; return {positionMs: 0, durationMs: 600000, watched: true}; }
     if (op === 'favorite.set') return true;
   });
@@ -51,8 +51,8 @@ test('two episodes have independent refs and progress; completion uses the core 
   const series = f.data.item('series', show.ref);
   assert.deepEqual(series.seasons[0].episodes.map(r => r.ref), ['ep-1', 'ep-2']);
   await f.library.readPosition('ep-2');
-  assert.equal(f.library.positions['episode:show-ref:2:1'].position, 20);
-  assert.deepEqual(f.library.positions['episode:show-ref:2:2'], {position: 0, duration: 600, complete: true});
+  assert.equal(f.library.positions['episode:ep-1'].position, 20);
+  assert.deepEqual(f.library.positions['episode:ep-2'], {position: 0, duration: 600, complete: true});
   assert.equal(progress['ep-1'], undefined);
   assert.deepEqual(progress['ep-2'], {ref: 'ep-2'});
   await f.data.setFavorite(show.ref, true);
@@ -100,16 +100,52 @@ test('player receives the episode ref and UNKNOWN_REF never starts a replacement
   assert.deepEqual(calls, [{op: 'player.open', args: {ref: 'ep-2', muted: false}}, {op: 'player.close', args: undefined}]);
 });
 
+async function androidFiles() {
+  const host = await fs.readFile(path.resolve(__dirname, '../../../app-tv/src/main/java/app/iptvplayer/web/DesignActivity.kt'), 'utf8');
+  const list = /private val files by lazy\s*\{\s*setOf\(([\s\S]*?)\)\s*\+/.exec(host);
+  assert.ok(list, 'read the Android document allowlist');
+  return new Set([...list[1].matchAll(/"([^"\n]+)"/g)].map(match => match[1]));
+}
+
+test('Android WebView allows every local script referenced by index.html', async () => {
+  const allowed = await androidFiles();
+  const index = await fs.readFile(path.resolve(__dirname, '../../index.html'), 'utf8');
+  for (const match of index.matchAll(/<script src="([^"?]+)[^"]*"/g)) assert.ok(allowed.has(match[1]), 'WebView must serve ' + match[1]);
+});
+
+test('UNKNOWN_REF refreshes its catalogue and keeps playback closed until a new action', async () => {
+  const calls = [];
+  const data = {catalogs: {channels: [], movies: [], series: []}, item() {}};
+  let stale = false;
+  const api = {call: async (op, args) => {
+    calls.push({op, args});
+    if (op === 'catalog.list') return page([movie(stale ? 'replacement' : 'old')]);
+    if (op === 'player.open') { stale = true; throw Object.assign(new Error('gone'), {code: 'UNKNOWN_REF'}); }
+    if (op === 'player.close') return {ref: null, generation: 0};
+    assert.fail(op);
+  }};
+  liveCreate(data, api); const library = create(data, api);
+  await library.load('movies');
+  await assert.rejects(library.open('old', {}, false), {code: 'UNKNOWN_REF'});
+  assert.deepEqual(data.catalogs.movies.map(row => row.ref), ['replacement']);
+  assert.equal(data.item('movies', 'old'), undefined);
+  assert.equal(calls.filter(call => call.op === 'player.open').length, 1);
+  assert.equal(calls.filter(call => call.op === 'catalog.list').length, 2);
+});
+
 for (const mode of ['mobile', 'tv']) test('season → episode → Back restores season and row (' + mode + ')', async t => {
   const browser = await chromium.launch({headless: true,
     ...(process.env.CHROMIUM_EXECUTABLE ? {executablePath: process.env.CHROMIUM_EXECUTABLE} : {})});
   t.after(() => browser.close());
   const context = await browser.newContext({viewport: mode === 'tv' ? {width: 1280, height: 720} : {width: 390, height: 844}});
   const root = path.resolve(__dirname, '../..');
+  const allowed = await androidFiles();
   const mime = {'.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.jpg': 'image/jpeg', '.woff': 'font/woff'};
   await context.route('http://fervo.test/**', async route => {
     const url = new URL(route.request().url());
-    const file = path.join(root, decodeURIComponent(url.pathname));
+    const asset = decodeURIComponent(url.pathname).slice(1);
+    if (!allowed.has(asset) && !asset.startsWith('assets/')) { await route.fulfill({status: 403, body: ''}); return; }
+    const file = path.join(root, asset);
     assert.ok(file.startsWith(root + path.sep));
     await route.fulfill({body: await fs.readFile(file), contentType: mime[path.extname(file)] || 'application/octet-stream'});
   });
@@ -141,13 +177,21 @@ for (const mode of ['mobile', 'tv']) test('season → episode → Back restores 
       } else if (op === 'position.set') value = host.positions[args.ref] = {positionMs: args.positionMs, durationMs: args.durationMs, watched: false};
       else if (op === 'position.get') value = host.positions[args.ref] || {positionMs: 0, durationMs: 0, watched: false};
       else if (op === 'player.close') { save(); value = host.state = {...host.state, ref: null}; }
-      else if (op.startsWith('player.')) { if (op === 'player.state') save(); value = host.state; }
+      else if (op === 'player.state') { save(); value = host.state; }
+      else if (op === 'player.present') value = host.state;
+      else if (op === 'player.setPaused') value = host.state = {...host.state, paused: args.paused};
+      else if (op === 'player.seek') {
+        if (!Number.isSafeInteger(args.positionMs) || args.positionMs < 0 || !host.state.ref) {
+          port.port1.postMessage(JSON.stringify({v: 1, id: request.id, error: 'INVALID'})); return;
+        }
+        value = host.state = {...host.state, positionMs: args.positionMs};
+      }
       else if (op === 'favorite.set') value = args.enabled;
-      else throw new Error('Unexpected operation ' + op);
+      else { port.port1.postMessage(JSON.stringify({v: 1, id: request.id, error: 'UNSUPPORTED'})); return; }
       port.port1.postMessage(JSON.stringify({v: 1, id: request.id, value}));
     };
     window.postMessage('fervo-design-v1', '*', [port.port2]);
-  }, {movie: movie('film-ref'), show, episodes: [episode('ep-0', 1, 1, 0), episode('ep-1', 2, 1, 20000), episode('ep-2', 2, 2, 60000)]});
+  }, {movie: movie('film-ref'), show, episodes: [episode('ep-0', 1, 1, 0), episode('ep-1', 2, 1, 20000), episode('ep-2', 2, 1, 60000)]});
   await browserPage.locator('#nav-movies').click();
   await browserPage.locator('#card-movies-film-ref').waitFor();
   assert.equal(await browserPage.locator('.poster-card .meter').getAttribute('aria-valuenow'), '3');
@@ -157,24 +201,34 @@ for (const mode of ['mobile', 'tv']) test('season → episode → Back restores 
   await browserPage.locator('#nav-series').click();
   await browserPage.locator('#card-series-show-ref').click();
   await browserPage.locator('#season-2').click();
-  await browserPage.locator('#episode-2-2').focus();
+  await browserPage.locator('#episode-ep-2').focus();
   const scroll = await browserPage.locator('#main').evaluate(el => el.scrollTop);
-  assert.equal(await browserPage.locator('#episode-2-1 .meter').getAttribute('aria-valuenow'), '3');
-  assert.equal(await browserPage.locator('#episode-2-2 .meter').getAttribute('aria-valuenow'), '10');
-  await browserPage.locator('#episode-2-2').click();
+  assert.equal(await browserPage.locator('#episode-ep-1 .meter').getAttribute('aria-valuenow'), '3');
+  assert.equal(await browserPage.locator('#episode-ep-2 .meter').getAttribute('aria-valuenow'), '10');
+  await browserPage.locator('#episode-ep-2').click();
   await browserPage.waitForFunction(() => window.testHost.state.ref === 'ep-2');
   assert.equal(await browserPage.evaluate(() => window.testHost.calls.find(c => c.op === 'player.open').args.ref), 'ep-2');
+  await browserPage.locator('#player-forward').click();
+  await browserPage.waitForFunction(() => window.testHost.state.positionMs === 70000);
+  await browserPage.locator('#player-forward').click();
+  await browserPage.waitForFunction(() => window.testHost.state.positionMs === 80000);
+  assert.equal(await browserPage.evaluate(() => window.FervoData.api.call('player.tracks').then(() => 'accepted', error => error.code)), 'UNSUPPORTED');
   await browserPage.evaluate(() => { window.testHost.state.positionMs = 180000; });
   await browserPage.waitForFunction(() => window.testHost.positions['ep-2'].positionMs === 180000);
   await browserPage.locator('#player-back').click();
-  await browserPage.waitForFunction(() => document.getElementById('player').hidden && document.activeElement.id === 'episode-2-2');
+  await browserPage.waitForFunction(() => document.getElementById('player').hidden && document.activeElement.id === 'episode-ep-2');
   assert.ok((await browserPage.locator('#season-2').getAttribute('class')).includes('is-selected'));
   assert.equal(await browserPage.locator('#main').evaluate(el => el.scrollTop), scroll);
-  assert.equal(await browserPage.locator('#episode-2-1 .meter').getAttribute('aria-valuenow'), '3');
-  assert.equal(await browserPage.locator('#episode-2-2 .meter').getAttribute('aria-valuenow'), '30');
-  await browserPage.locator('#episode-2-2').click();
+  assert.equal(await browserPage.locator('#episode-ep-1 .meter').getAttribute('aria-valuenow'), '3');
+  assert.equal(await browserPage.locator('#episode-ep-2 .meter').getAttribute('aria-valuenow'), '30');
+  await browserPage.locator('#episode-ep-2').click();
   await browserPage.waitForFunction(() => window.testHost.calls.filter(c => c.op === 'player.open').length === 2);
   assert.equal(await browserPage.evaluate(() => window.testHost.state.positionMs), 180000);
+  await browserPage.locator('#player-back').click();
+  await browserPage.locator('#episode-ep-1').click();
+  await browserPage.waitForFunction(() => window.testHost.state.ref === 'ep-1');
+  await browserPage.locator('#player-next-episode').click();
+  await browserPage.waitForFunction(() => window.testHost.state.ref === 'ep-2');
   await browserPage.evaluate(() => window.FervoData.live.invalidate());
   await browserPage.waitForFunction(() => document.getElementById('player').hidden);
   await browserPage.keyboard.press('Escape');
