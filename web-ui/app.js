@@ -186,7 +186,7 @@
     return true;
   }
 
-  var favorites = data.connected ? {} : loadStore('favorites');
+  var favorites = data.connected ? (data.favorites || (data.favorites = {})) : loadStore('favorites');
   if (data.connected) catalogs.channels.forEach(function (row) {
     if (row.favorite) favorites[contentKey('channels', row.id)] = true;
   });
@@ -691,7 +691,7 @@
       control('playlist-back', 'back', icon('back') + 'Источники', 'button button-back') + '</div>' +
       header(sources && draft.sourceId ? 'Изменить источник' : 'Добавить плейлист', dateClock()) + '<div class="settings-detail-layout">' +
       '<form class="playlist-form" id="playlist-draft-form">' +
-      (sources ? '<p>' + esc(draft.type) + (draft.sourceId ? '. Пустые поля подключения сохранят прежние значения.' : '') + '</p>' :
+      (sources ? '<p>' + esc(draft.type) + (draft.sourceId ? (draft.type === 'XTREAM' ? '. Для другого сервера введите логин и пароль заново.' : '. Пустые поля подключения сохранят прежние значения.') : '') + '</p>' :
       '<div class="filter-strip" role="group" aria-label="Способ добавления">' +
       chip('playlist-link', 'playlist-method', 'link', 'По ссылке', !file, 'link') +
       chip('playlist-file', 'playlist-method', 'file', 'Из файла', file, 'file') + '</div>') +
@@ -927,7 +927,9 @@
     previewId = null;
     markNavigation();
     main.classList.toggle('is-live', page.screen === 'channels');
-    main.innerHTML = renderers[page.screen](page);
+    main.innerHTML = data.connected && data.catalogAvailable === false && page.screen !== 'settings' ?
+      empty('Каталог недоступен', 'Не удалось прочитать каналы. Повторите чтение в настройках источников.', 'retry') +
+      control('catalog-sources', 'settings-tab', 'Источники', 'button', attr('data-value', 'sources')) : renderers[page.screen](page);
     main.scrollTop = 0;
     if (page.screen === 'channels' && tv && page.preview) renderPreview(page.preview);
     if (page.screen === 'guide') {

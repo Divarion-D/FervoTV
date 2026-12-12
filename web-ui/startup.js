@@ -32,10 +32,19 @@
   }
   function setChannels(rows) {
     rows.forEach(function (row) { row.programmes = []; row.tone = 'gold'; });
-    window.FervoData.catalogs.channels = rows;
+    var data = window.FervoData;
+    var favorites = data.favorites || (data.favorites = {});
+    Object.keys(favorites).forEach(function (key) { delete favorites[key]; });
+    rows.forEach(function (row) { if (row.favorite) favorites['channels:' + row.id] = true; });
+    data.catalogs.channels = rows;
+    data.catalogAvailable = true;
   }
   function reloadCatalog() {
-    return call('catalog.channels').then(setChannels);
+    return call('catalog.channels').then(setChannels).catch(function (error) {
+      setChannels([]);
+      window.FervoData.catalogAvailable = false;
+      throw error;
+    });
   }
   window.fervoSources = window.FervoSources.create(call, reloadCatalog);
   function launch(rows) {

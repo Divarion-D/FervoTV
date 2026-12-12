@@ -8,6 +8,7 @@ import app.iptvplayer.core.db.ChannelFilter
 import app.iptvplayer.core.model.Source
 import app.iptvplayer.core.model.SourceScope
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.CopyOnWriteArrayList
 import java.io.File
 import java.net.ServerSocket
 import java.net.SocketException
@@ -35,16 +36,18 @@ class SourceImportTest {
         val server = ServerSocket(0)
         val base = "http://127.0.0.1:${server.localPort}"
         val failNext = AtomicBoolean(false)
+        val requests = CopyOnWriteArrayList<String>()
         val worker = thread {
             try {
                 while (!server.isClosed) server.accept().use { socket ->
                     val request = socket.getInputStream().bufferedReader().readLine().orEmpty()
                     val path = request.substringAfter("GET ").substringBefore(' ')
+                    requests += path
                     val body = when {
-                        path.startsWith("/player_api.php") && "action=" !in path -> """{"user_info":{"auth":1,"status":"Active","exp_date":"2000000000","is_trial":"0","active_cons":"1","max_connections":"2"}}"""
+                        path.substringBefore('?').endsWith("/player_api.php") && "action=" !in path -> """{"user_info":{"auth":1,"status":"Active","exp_date":"2000000000","is_trial":"0","active_cons":"1","max_connections":"2"}}"""
                         "get_live_categories" in path -> """[{"category_id":"1","category_name":"News"}]"""
                         "get_live_streams" in path -> """[{"stream_id":1,"name":"Xtream news","category_id":"1"}]"""
-                        path.startsWith("/player_api.php") -> "[]"
+                        path.substringBefore('?').endsWith("/player_api.php") -> "[]"
                         else -> "#EXTM3U\n#EXTINF:-1,${path.substringAfter('/')}\n$base/stream.ts\n"
                     }
                     val status = if (path == "/broken.m3u" || failNext.getAndSet(false)) "503 Unavailable" else "200 OK"
@@ -70,6 +73,8 @@ class SourceImportTest {
             val a = repo.sources.value.entries.single().id
             call("retry", JSONObject().put("sourceId", a))
             call("add", add("a.m3u"))
+            assertEquals(a, repo.sources.value.entries.single().id)
+            assertEquals(1, call("add", JSONObject().put("url", "$base/a.m3u")))
             assertEquals(a, repo.sources.value.entries.single().id)
             call("add", add("b.m3u"))
             val b = repo.sources.value.entries.last().id
@@ -107,6 +112,35 @@ class SourceImportTest {
             val wire = state().toString() + account.toString()
             assertFalse(wire.contains("http://"))
             assertFalse(wire.contains("SENTINEL"))
+            val current = repo.sourceFor(x.id) as Source.Xtream
+            repo.updateSource(x.id, "iptv", "tv", current.copy(user = "tv", pass = "private-pass"))
+            call("update", JSONObject().put("sourceId", x.id).put("connection",
+                JSONObject().put("type", "XTREAM").put("server", "$base/panel")))
+            assertEquals("iptv", repo.sources.value.entries.first { it.id == x.id }.name)
+            assertEquals("tv", repo.sources.value.entries.first { it.id == x.id }.label)
+            assertEquals("tv", (repo.sourceFor(x.id) as Source.Xtream).user)
+            assertTrue(repo.refreshSources(SourceScope.All).isEmpty())
+            val original = repo.sourceFor(x.id)
+            val sentBefore = requests.size
+            val otherServers = listOf(base.replace("http:", "https:"), base.replace("127.0.0.1", "localhost"),
+                "http://127.0.0.1:${server.localPort + 1}")
+            for (address in otherServers) for (provided in listOf("neither", "user", "pass")) {
+                val connection = JSONObject().put("type", "XTREAM").put("server", address)
+                if (provided == "user") connection.put("user", "replacement-user")
+                if (provided == "pass") connection.put("pass", "replacement-pass")
+                try {
+                    call("update", JSONObject().put("sourceId", x.id).put("connection", connection))
+                    fail("Changed server needs both credentials")
+                } catch (_: IllegalArgumentException) { }
+                assertEquals(original, repo.sourceFor(x.id))
+            }
+            assertEquals(sentBefore, requests.size)
+            call("update", JSONObject().put("sourceId", x.id).put("connection", JSONObject()
+                .put("type", "XTREAM").put("server", base.replace("127.0.0.1", "localhost"))
+                .put("user", "replacement-user").put("pass", "replacement-pass")))
+            assertTrue(requests.drop(sentBefore).isNotEmpty())
+            assertTrue(requests.drop(sentBefore).none { "username=tv" in it || "private-pass" in it })
+            assertTrue(repo.refreshSources(SourceScope.All).isEmpty())
             try {
                 call("remove", JSONObject().put("sourceId", a))
                 fail("Removal needs confirmation")

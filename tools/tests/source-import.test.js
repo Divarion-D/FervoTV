@@ -14,15 +14,20 @@ after(async () => { if (browser) await browser.close(); });
 function registry() {
   const entries = [], requests = [];
   let selected = null, primaryId = null, failed = false;
-  return {entries, requests, loading: false, dropAddReply: false, failNext() { failed = true; },
+  return {entries, requests, loading: false, dropAddReply: false, redact: null, catalogFailures: 0, failNext() { failed = true; },
     reply({op, args}) {
       requests.push({op, args});
       const entry = entries.find(e => e.sourceId === args.sourceId);
       if (op === 'source.state') return {configured: !!entries.length, cached: entries.some(e => e.savedAt),
         pending: entries.some(e => e.pending), pendingSourceId: entries.find(e => e.pending)?.sourceId || null,
-        loading: this.loading, items: entries, selected, primaryId};
-      if (op === 'catalog.channels') return entries.filter(e => !selected || e.sourceId === selected).filter(e => e.savedAt)
-        .map(e => ({id: 'channel-' + e.sourceId, title: e.title, number: 1, category: 'News', favorite: false}));
+        loading: this.loading, items: entries.map(e => ({...e,
+          title: this.redact ? e.title.replaceAll(this.redact, '[private]') : e.title,
+          label: this.redact ? e.label.replaceAll(this.redact, '[private]') : e.label})), selected, primaryId};
+      if (op === 'catalog.channels') {
+        if (this.catalogFailures > 0) { this.catalogFailures--; throw Error('UNAVAILABLE'); }
+        return entries.filter(e => !selected || e.sourceId === selected).filter(e => e.savedAt)
+        .map(e => ({id: 'channel-' + e.sourceId, title: e.title, number: 1, category: 'News', favorite: !!e.favorite}));
+      }
       if (op === 'source.add') {
         const e = {sourceId: 'source-' + entries.length, title: args.title || 'M3U', label: args.label || 'TV',
           type: args.connection?.type || args.type, channels: 1, movies: null, series: null, savedAt: null, pending: true};
@@ -31,7 +36,10 @@ function registry() {
         e.pending = false; e.savedAt = 123456789;
       } else if (op === 'source.retry' || op === 'source.refresh') {
         for (const e of entry ? [entry] : entries) { e.pending = false; e.savedAt = 123456790; }
-      } else if (op === 'source.update') { entry.title = args.title; entry.label = args.label; }
+      } else if (op === 'source.update') {
+        if ('title' in args) entry.title = args.title;
+        if ('label' in args) entry.label = args.label;
+      }
       else if (op === 'source.select') selected = args.sourceId;
       else if (op === 'source.primary') primaryId = args.sourceId;
       else if (op === 'source.remove') { assert.equal(args.confirmed, true); entries.splice(entries.indexOf(entry), 1); }
@@ -111,6 +119,9 @@ test('existing source rows: add Xtream, check account, edit one and restart with
   await page.locator('#source-username').fill('SENTINEL-user');
   await page.locator('#source-password').fill('SENTINEL-password');
   await page.locator('#playlist-save').click();
+  const added = fixture.requests.find(r => r.op === 'source.add' && r.args.connection.type === 'XTREAM');
+  assert.deepEqual({server: added.args.connection.server, user: added.args.connection.user, pass: added.args.connection.pass},
+    {server: 'https://fixture.invalid', user: 'SENTINEL-user', pass: 'SENTINEL-password'});
   await page.locator('#source-check-source-1').click();
   await page.getByText(/Подключения: 1\/2/).waitFor();
   await page.locator('#source-select-source-1').click();
@@ -175,4 +186,71 @@ test('lost import response polls loading and cannot queue a duplicate import', a
   await page.clock.fastForward(1001);
   await page.locator('#nav-settings').waitFor();
   assert.equal(fixture.requests.filter(r => r.op === 'source.add').length, 1);
+});
+
+
+test('editing a connection preserves redacted metadata unless the user changes it', async t => {
+  const fixture = registry();
+  fixture.reply({op: 'source.add', args: {type: 'XTREAM', title: 'iptv', label: 'tv'}});
+  fixture.redact = 'tv';
+  const {page} = await site(t, fixture);
+  await settings(page);
+  await page.locator('#source-edit-source-0').click();
+  assert.equal(await page.locator('#playlist-name').inputValue(), 'ip[private]');
+  await page.locator('#playlist-draft-url').fill('https://fixture.invalid/panel');
+  await page.locator('#playlist-save').click();
+  await page.locator('#source-edit-source-0').waitFor();
+  const update = fixture.requests.find(r => r.op === 'source.update');
+  assert.equal('title' in update.args, false);
+  assert.equal('label' in update.args, false);
+  await page.reload();
+  await page.locator('#source-edit-source-0').waitFor();
+  assert.equal(fixture.entries[0].title, 'iptv');
+  assert.equal(fixture.entries[0].label, 'tv');
+  await page.locator('#source-edit-source-0').click();
+  await page.locator('#playlist-name').fill('New name');
+  await page.locator('#playlist-save').click();
+  await page.locator('#source-edit-source-0').waitFor();
+  const renamed = fixture.requests.filter(r => r.op === 'source.update').at(-1);
+  assert.equal(renamed.args.title, 'New name');
+  assert.equal('label' in renamed.args, false);
+  assert.equal(fixture.entries[0].label, 'tv');
+});
+
+test('switching scope refreshes favorites and hides stale channels after a failed catalog read', async t => {
+  const fixture = registry();
+  for (const title of ['First provider', 'Second provider']) {
+    fixture.reply({op: 'source.add', args: {type: 'M3U', title}});
+    fixture.entries.at(-1).favorite = true;
+  }
+  fixture.reply({op: 'source.select', args: {sourceId: 'source-0'}});
+  const {page} = await site(t, fixture);
+  await page.locator('#nav-favorites').click();
+  await page.locator('#result-channels-channel-source-0').waitFor();
+  await settings(page);
+  await page.locator('#source-select-source-1').click();
+  await page.getByRole('button', {name: 'Выбран', exact: true}).waitFor();
+  await page.locator('#nav-favorites').click();
+  await page.locator('#result-channels-channel-source-1').waitFor();
+  assert.equal(await page.locator('#result-channels-channel-source-0').count(), 0);
+  await settings(page);
+  fixture.catalogFailures = 1;
+  await page.locator('#source-select-source-0').click();
+  await page.getByText('Не удалось прочитать состояние. Нажмите «Обновить состояние».', {exact: true}).waitFor();
+  assert.equal(await page.evaluate(() => window.FervoData.catalogAvailable), false);
+  assert.deepEqual(await page.evaluate(() => window.FervoData.catalogs.channels), []);
+  await page.locator('#nav-favorites').click();
+  await page.getByText('Каталог недоступен', {exact: true}).waitFor();
+  assert.equal(await page.locator('#result-channels-channel-source-1').count(), 0);
+  await page.locator('#catalog-sources').click();
+  await page.locator('#source-read').click();
+  await page.getByText('Готово', {exact: true}).waitFor();
+  await page.locator('#nav-favorites').click();
+  await page.locator('#result-channels-channel-source-0').waitFor();
+  await settings(page);
+  await page.locator('#source-all').click();
+  await page.getByRole('button', {name: 'Все источники (выбраны)', exact: true}).waitFor();
+  await page.locator('#nav-favorites').click();
+  await page.locator('#result-channels-channel-source-0').waitFor();
+  await page.locator('#result-channels-channel-source-1').waitFor();
 });

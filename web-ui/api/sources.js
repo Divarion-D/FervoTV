@@ -88,8 +88,11 @@
         },
         save: function (draft) {
           if (busy) return;
-          var args = {title: draft.name.trim(), label: draft.label.trim() || draft.name.trim().slice(0, 32)};
-          if (!args.title) { message = 'Введите название'; ui.updatePage(); return; }
+          var args = {}, title = draft.name.trim(), label = draft.label.trim() || title.slice(0, 32);
+          var original = state.items.filter(function (entry) { return entry.sourceId === draft.sourceId; })[0];
+          if (!original || draft.name !== original.title) args.title = title;
+          if (!original || draft.label !== original.label) args.label = label;
+          if (!title) { message = 'Введите название'; ui.updatePage(); return; }
           if (!draft.sourceId || draft.url.trim()) {
             args.connection = {type: draft.type};
             args.connection[draft.type === 'XTREAM' ? 'server' : 'url'] = draft.url.trim();

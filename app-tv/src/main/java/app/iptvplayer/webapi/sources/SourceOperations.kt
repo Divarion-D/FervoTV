@@ -94,8 +94,8 @@ class SourceOperations(private val repo: Repository) {
                         repo.updateSource(primary.id, title, label, source)
                     else repo.addSource(title, label, source)
                 }
-                repo.loadSource(entry.id)
-                return item(entry)
+                val count = repo.loadSource(entry.id)
+                return if (args.has("connection")) item(entry) else count
             }
             "update" -> {
                 val sourceId = id(args)
@@ -137,6 +137,12 @@ class SourceOperations(private val repo: Repository) {
             "M3U" -> Source.M3u(address, agent, referer)
             "XTREAM" -> {
                 val old = previous as? Source.Xtream
+                if (old != null) {
+                    val original = Uri.parse(old.server)
+                    val sameServer = uri.scheme == original.scheme && uri.host.equals(original.host, ignoreCase = true) &&
+                        port(uri) == port(original)
+                    require(sameServer || (args.has("user") && args.has("pass")))
+                }
                 val pass = if (args.has("pass")) args.opt("pass") as? String else old?.pass
                 require(pass != null && pass.length <= 4096 && pass.none(Char::isISOControl))
                 val hls = if (args.has("hls")) args.opt("hls") as? Boolean ?: throw IllegalArgumentException() else old?.hls ?: false
@@ -145,6 +151,8 @@ class SourceOperations(private val repo: Repository) {
             else -> throw IllegalArgumentException()
         }
     }
+
+    private fun port(uri: Uri) = if (uri.port != -1) uri.port else if (uri.scheme == "https") 443 else 80
 
     private fun display(value: String, source: Source): String {
         var safe = value.replace(Regex("(?i)[a-z][a-z0-9+.-]*://\\S+"), "[address]")
