@@ -69,55 +69,72 @@
   }
   // Bind to the existing data object; render functions keep consuming its catalogues.
   function connect(data, client) {
-    var locations = Object.create(null);
+    var locations = Object.create(null), selections = Object.create(null);
     data.connected = true;
     data.catalogs.channels = [];
     data.catalogs.movies = [];
     data.catalogs.series = [];
     data.home = {feature: null, picks: []};
     data.api = client;
-    function loadPage(args, refresh) {
+    function loadPage(args, owner) {
+      if (args !== undefined && (args === null || typeof args !== 'object' || Array.isArray(args))) {
+        return Promise.reject(failure('INVALID'));
+      }
       var request = {};
       Object.keys(args || {}).forEach(function (key) { request[key] = args[key]; });
+      var kind = request.kind || 'live';
+      var name = {live: 'channels', movie: 'movies', series: 'series'}[kind];
+      if (typeof name !== 'string') return Promise.reject(failure('UNSUPPORTED'));
+      var key;
+      try { key = JSON.stringify([kind, request.sourceId, request.query === undefined ? '' : request.query]); }
+      catch (error) { return Promise.reject(failure('INVALID')); }
+      var offset = request.offset || 0;
+      var selection = selections[name];
+      if (owner) {
+        if (selection !== owner) return Promise.reject(failure('CANCELLED'));
+      } else if (!selection || selection.key !== key || !offset) {
+        selection = selections[name] = {key: key, rows: Object.create(null)};
+      }
       return client.call('catalog.list', request).then(function (page) {
-        var kind = request.kind || 'live';
-        var name = {live: 'channels', movie: 'movies', series: 'series'}[kind];
-        if (!name) throw failure('UNSUPPORTED');
+        if (selections[name] !== selection) throw failure('CANCELLED');
         var rows = page.items.map(function (row) {
           return {id: row.ref, ref: row.ref, sourceId: row.sourceId, title: row.title,
             number: row.number, category: row.category, favorite: row.favorite, programmes: [], tone: 'gold'};
         });
-        var offset = request.offset || 0;
-        var catalog = data.catalogs[name];
-        if (!offset && !refresh) {
-          catalog.forEach(function (row) { delete locations[row.ref]; });
-          catalog = data.catalogs[name] = [];
-        }
+        data.catalogs[name].forEach(function (row) {
+          if (locations[row.ref] && locations[row.ref].selection !== selection) delete locations[row.ref];
+        });
         rows.forEach(function (row, index) {
-          if (catalog[offset + index]) delete locations[catalog[offset + index].ref];
-          catalog[offset + index] = row;
-          locations[row.ref] = request;
+          if (selection.rows[offset + index]) delete locations[selection.rows[offset + index].ref];
+          selection.rows[offset + index] = row;
+          locations[row.ref] = {request: request, selection: selection, name: name};
         });
         if (page.nextOffset === null) {
-          catalog.slice(offset + rows.length).forEach(function (row) { delete locations[row.ref]; });
-          catalog.length = Math.min(catalog.length, offset + rows.length);
+          Object.keys(selection.rows).forEach(function (position) {
+            if (Number(position) >= offset + rows.length) {
+              delete locations[selection.rows[position].ref];
+              delete selection.rows[position];
+            }
+          });
         }
+        data.catalogs[name] = Object.keys(selection.rows).sort(function (a, b) { return Number(a) - Number(b); })
+          .map(function (position) { return selection.rows[position]; });
         return page;
       });
     }
     function action(op, args) {
+      var location = locations[args.ref];
       var pending = client.call(op, args);
       var result = pending.catch(function (error) {
-        var page = locations[args.ref];
-        if (error.code !== 'UNKNOWN_REF' || !page) throw error;
+        if (error.code !== 'UNKNOWN_REF' || !location || selections[location.name] !== location.selection) throw error;
         // A changed catalogue may put another channel at this offset: refresh, then require a new user action.
-        return loadPage(page, true).then(function () { throw error; });
+        return loadPage(location.request, location.selection).then(function () { throw error; }, function () { throw error; });
       });
       result.id = pending.id;
       result.cancel = pending.cancel;
       return result;
     }
-    data.loadPage = function (args) { return loadPage(args, false); };
+    data.loadPage = function (args) { return loadPage(args); };
     data.setFavorite = function (ref, enabled) { return action('favorite.set', {ref: ref, enabled: enabled}); };
     data.openPlayer = function (ref) { return action('player.open', {ref: ref}); };
     return data;

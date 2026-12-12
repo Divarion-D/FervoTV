@@ -154,8 +154,8 @@ class WebApi(
             currentCoroutineContext().ensureActive()
             val channel = row.channel
             // Older saved M3U rows have no flag distinguishing the parser's URL-derived fallback name.
-            val title = if (channel.name.isBlank() || (repo.sourceFor(channel.sourceId) is Source.M3u &&
-                channel.name == channel.url.substringBefore('?').substringAfterLast('/'))) "Без названия" else channel.name
+            val title = if (channel.name.isBlank() ||
+                channel.name == channel.url.substringBefore('?').substringAfterLast('/')) "Без названия" else channel.name
             rows.put(JSONObject().put("ref", reference(row)).put("kind", "live")
                 .put("sourceId", channel.sourceId).put("title", display(title))
                 .put("category", display(channel.group)).put("number", row.number).put("favorite", row.favorite))

@@ -122,9 +122,11 @@ class WebApiContractTest {
         val first = call("catalog.list", JSONObject().put("limit", 3)).getJSONObject("value")
         assertEquals(3, first.getLong("nextOffset"))
         assertEquals(1, catalogueQueries.size)
+        assertTrue(catalogueQueries.single().endsWith(" LIMIT ? OFFSET ?"))
         val last = call("catalog.list", JSONObject().put("offset", first.getLong("nextOffset")).put("limit", 3)).getJSONObject("value")
         assertEquals(1, last.getJSONArray("items").length())
         assertTrue(last.isNull("nextOffset"))
+        assertEquals(catalogueQueries[0], catalogueQueries[1])
         assertEquals(0, call("catalog.list", JSONObject().put("offset", 1_000_001)).getJSONObject("value").getJSONArray("items").length())
         assertTrue(call("catalog.list", JSONObject().put("offset", 9_007_199_254_740_991L)).has("value"))
         assertEquals("INVALID", call("catalog.list", JSONObject().put("offset", 9_007_199_254_740_992L)).getString("error"))
@@ -153,6 +155,11 @@ class WebApiContractTest {
         assertEquals(listOf("Без названия", "Без названия", "News", "Named channel"),
             (0 until rows.length()).map { rows.getJSONObject(it).getString("title") })
         assertFalse(page.toString().contains("SECRET"))
+        repo.updateSource(ids[0], "Xtream", "X", Source.Xtream("https://synthetic", "SENTINEL-user", "SENTINEL-pass"))
+        val cached = call("catalog.list", JSONObject().put("sourceId", ids[0])).getJSONObject("value")
+        assertEquals("Без названия", cached.getJSONArray("items").getJSONObject(0).getString("title"))
+        assertEquals("Без названия", cached.getJSONArray("items").getJSONObject(1).getString("title"))
+        assertFalse(cached.toString().contains("SECRET"))
     }
 
     @Test fun playerExtensionResolvesCurrentDocumentRefsAndKeepsSourceIdentity() = runBlocking {

@@ -131,6 +131,102 @@ test('an evicted ref refreshes its page among 2049 rows before a new action with
   assert.equal(calls.filter(call => call.op === 'favorite.set').length, 1);
 });
 
+test('a first nonzero page and disjoint ranges give the renderer a dense array', async () => {
+  const f = fixture(), data = api.connect({catalogs: {}}, f.client);
+  const row = ref => ({ref, sourceId: 'source', title: ref, kind: 'live'});
+  for (const [offset, refs, nextOffset] of [[2, ['c'], 3], [5, ['f'], null], [3, ['d', 'e'], 5], [2, ['c-new'], 3]]) {
+    const loading = data.loadPage({offset, limit: 2});
+    f.respond(f.sent.at(-1), {items: refs.map(row), nextOffset});
+    await loading;
+    assert.equal(Object.keys(data.catalogs.channels).length, data.catalogs.channels.length);
+    assert.ok(data.catalogs.channels[0].id);
+  }
+  assert.deepEqual(data.catalogs.channels.map(item => item.ref), ['c-new', 'd', 'e', 'f']);
+  f.client.dispose();
+});
+
+test('invalid loadPage arguments do not issue a request or change the current catalogue', async () => {
+  const f = fixture(), data = api.connect({catalogs: {}}, f.client);
+  const loading = data.loadPage();
+  f.respond(f.sent[0], {items: [{ref: 'current', sourceId: 'source', title: 'Current'}], nextOffset: null});
+  await loading;
+  const current = data.catalogs.channels;
+  for (const invalid of [false, 0, '', null, [], 'invalid']) await assert.rejects(data.loadPage(invalid), {code: 'INVALID'});
+  assert.equal(f.sent.length, 1);
+  assert.equal(data.catalogs.channels, current);
+  f.client.dispose();
+});
+
+test('a late ordinary response cannot replace a newer source, query or fresh read of the same selection', async () => {
+  for (const [before, after] of [
+    [{sourceId: 'source-a'}, {sourceId: 'source-b'}],
+    [{sourceId: 'source-a', query: 'old'}, {sourceId: 'source-a', query: 'new'}],
+    [{sourceId: 'source-a'}, {sourceId: 'source-a'}]
+  ]) {
+    const f = fixture(), data = api.connect({catalogs: {}}, f.client);
+    const old = data.loadPage(before);
+    const rejected = assert.rejects(old, {code: 'CANCELLED'});
+    const next = data.loadPage(after);
+    f.respond(f.sent[1], {items: [{ref: 'b', sourceId: after.sourceId, title: 'B'}], nextOffset: null});
+    await next;
+    f.respond(f.sent[0], {items: [{ref: 'a', sourceId: before.sourceId, title: 'A'}], nextOffset: null});
+    await rejected;
+    assert.deepEqual(data.catalogs.channels.map(item => item.ref), ['b']);
+    f.client.dispose();
+  }
+});
+
+test('a late UNKNOWN_REF reread cannot restore a previous source', async () => {
+  const f = fixture(), data = api.connect({catalogs: {}}, f.client);
+  const initial = data.loadPage({sourceId: 'source-a', limit: 1});
+  f.respond(f.sent[0], {items: [{ref: 'a', sourceId: 'source-a', title: 'A'}], nextOffset: null});
+  await initial;
+  const action = data.openPlayer('a');
+  const rejected = assert.rejects(action, {code: 'UNKNOWN_REF'});
+  f.respond(f.sent[1], undefined, 'UNKNOWN_REF');
+  await Promise.resolve();
+  assert.equal(f.sent[2].args.sourceId, 'source-a');
+  const next = data.loadPage({sourceId: 'source-b', limit: 1});
+  f.respond(f.sent[3], {items: [{ref: 'b', sourceId: 'source-b', title: 'B'}], nextOffset: null});
+  await next;
+  f.respond(f.sent[2], {items: [{ref: 'a-new', sourceId: 'source-a', title: 'A'}], nextOffset: null});
+  await rejected;
+  assert.deepEqual(data.catalogs.channels.map(item => item.ref), ['b']);
+  f.client.dispose();
+});
+
+test('UNKNOWN_REF arriving after a new selection never starts an old-source reread', async () => {
+  const f = fixture(), data = api.connect({catalogs: {}}, f.client);
+  const initial = data.loadPage({sourceId: 'source-a'});
+  f.respond(f.sent[0], {items: [{ref: 'a', sourceId: 'source-a', title: 'A'}], nextOffset: null});
+  await initial;
+  const action = data.setFavorite('a', true);
+  const rejected = assert.rejects(action, {code: 'UNKNOWN_REF'});
+  const next = data.loadPage({sourceId: 'source-b'});
+  f.respond(f.sent[2], {items: [{ref: 'b', sourceId: 'source-b', title: 'B'}], nextOffset: null});
+  await next;
+  f.respond(f.sent[1], undefined, 'UNKNOWN_REF');
+  await rejected;
+  assert.equal(f.sent.length, 3);
+  assert.deepEqual(data.catalogs.channels.map(item => item.ref), ['b']);
+  f.client.dispose();
+});
+
+test('a failed reread preserves the original UNKNOWN_REF after source removal', async () => {
+  const f = fixture(), data = api.connect({catalogs: {}}, f.client);
+  const initial = data.loadPage({sourceId: 'removed'});
+  f.respond(f.sent[0], {items: [{ref: 'old', sourceId: 'removed', title: 'Old'}], nextOffset: null});
+  await initial;
+  const action = data.openPlayer('old');
+  const rejected = assert.rejects(action, {code: 'UNKNOWN_REF'});
+  f.respond(f.sent[1], undefined, 'UNKNOWN_REF');
+  await Promise.resolve();
+  f.respond(f.sent[2], undefined, 'INVALID');
+  await rejected;
+  assert.equal(f.sent.filter(request => request.op === 'player.open').length, 1);
+  f.client.dispose();
+});
+
 test('cancel correlates both responses, including an already completed target', async () => {
   const f = fixture();
   const data = api.connect({catalogs: {}}, f.client);
