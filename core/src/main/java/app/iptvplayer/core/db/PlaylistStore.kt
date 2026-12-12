@@ -257,8 +257,7 @@ class PlaylistStore(private val db: AppDb, private val clock: () -> Long = Syste
 
     suspend fun slice(f: ChannelFilter, offset: Long, n: Int): List<ChannelItem> = withContext(Dispatchers.IO) {
         require(offset >= 0 && n in 1..101)
-        val (sql, args) = f.sql(ITEM_COLUMNS, order = true, limit = " LIMIT ? OFFSET ?")
-        dao.items(SimpleSQLiteQuery(sql, (args + listOf(n, offset)).toTypedArray())).map { it.item(null, null) }
+        dao.items(f.query(ITEM_COLUMNS, order = true, limit = " LIMIT $n OFFSET $offset")).map { it.item(null, null) }
     }
 
     /** Stable keys of an inclusive block in the filtered list (LIVE-012 range actions). */
