@@ -51,7 +51,7 @@
     { id: 'guide', label: 'Телепрограмма', icon: 'calendar', meta: '3 параметра',
       description: 'Расписание, время и доступные дни', keywords: 'epg xmltv часовой пояс сейчас' },
     { id: 'sources', label: 'Источники', icon: 'layers', meta: '4 пункта',
-      description: 'Медиатека, плейлисты и подключения', keywords: 'm3u xtream xmltv каталог каналы фильмы сериалы' },
+      description: 'Медиатека, плейлисты и подключения', keywords: 'добавить плейлист m3u m3u8 ссылка файл xtream xmltv каталог каналы фильмы сериалы' },
     { id: 'about', label: 'О приложении', icon: 'info', meta: 'Fervo TV',
       description: 'Демоверсия и данные на устройстве', keywords: 'версия избранное просмотр хранение' }
   ];
@@ -59,6 +59,10 @@
   var months = ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'];
   var weekdays = ['Вс', 'Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб'];
   var icons = {
+    plus: '<path d="M12 5v14M5 12h14"/>',
+    link: '<path d="m9 15 6-6m-5.5-.5 3.8-3.8a4.2 4.2 0 0 1 6 6l-3.8 3.8m-7-5-3.8 3.8a4.2 4.2 0 0 0 6 6l3.8-3.8"/>',
+    file: '<path d="M5 4a2 2 0 0 1 2-2h7l5 5v13a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2ZM14 2v6h5M9 12h6m-6 4h4"/>',
+    playlist: '<path d="M4 5h16M4 11h8M4 17h5"/><path fill="currentColor" d="m15 12 6 4-6 4Z"/>',
     home: '<path d="m3 10 9-7 9 7v9a2 2 0 0 1-2 2h-4v-7H9v7H5a2 2 0 0 1-2-2Z"/>',
     screen: '<rect x="3" y="5" width="18" height="13" rx="3"/><path d="M8 22h8m-4-4v4"/>',
     calendar: '<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18m-13 5h2m4 0h2"/>',
@@ -174,7 +178,8 @@
 
   function writeStore(key, value) {
     try { localStorage.setItem((data.connected ? 'fervo-tv.playlist.' : 'fervo-tv.') + key, JSON.stringify(value)); }
-    catch (error) { /* The current session still retains its values in memory. */ }
+    catch (error) { return false; }
+    return true;
   }
 
   var favorites = data.connected ? {} : loadStore('favorites');
@@ -277,12 +282,12 @@
     document.documentElement.classList.toggle('rail-expanded', railExpanded);
   }
 
-  function closeRail() {
+  function closeRail(reveal) {
     setRailExpanded(false);
     var previous = el(railReturnFocus);
-    if (previous && main.contains(previous) && focusNode(previous, true)) return;
+    if (previous && main.contains(previous) && focusNode(previous, reveal !== false)) return;
     if (guide && focusGuideEntry()) return;
-    focusNode(mainFocus(), true);
+    focusNode(mainFocus(), reveal !== false);
     setRailExpanded(false);
   }
 
@@ -573,16 +578,18 @@
         settingValue('Доступные дни', '7 дней', 'Сегодня, три дня до и три дня после') +
         settingValue('Расписание', 'Демо', 'Всегда содержит текущие передачи');
     }
-    if (category === 'sources' && window.fervoClassic) {
+    if (category === 'sources' && data.connected && window.fervoClassic) {
       return settingValue('Каталог', data.connected ? 'Плейлист' : 'Демо', data.connected ? 'Первые 200 видимых каналов' : 'Встроенные примеры') +
         control('open-classic', 'classic', 'Управление источниками в приложении', 'button button-accent') +
         (data.connected ? control('open-demo', 'demo', 'Посмотреть демо', 'button') : '');
     }
     if (category === 'sources') {
       return settingValue('Демо-каталог', 'Активен', 'Локальные каналы, фильмы и сериалы Fervo TV') +
-        settingSource('m3u', 'M3U', 'Плейлист каналов') +
+        control('setting-source-m3u', 'add-playlist', settingText('Добавить плейлист', 'M3U или M3U8 по ссылке или из файла') +
+          icon('plus'), 'setting-row setting-control playlist-add') +
         settingSource('xtream', 'Xtream', 'Каталоги каналов, фильмов и сериалов') +
-        settingSource('xmltv', 'XMLTV', 'Расписание для каналов');
+        settingSource('xmltv', 'XMLTV', 'Расписание для каналов') +
+        (window.fervoClassic ? control('open-classic', 'classic', 'Управление источниками в приложении', 'button') : '');
     }
     return settingValue('Версия', 'HTML-прототип', 'Fervo TV для телефона и телевизора') +
       settingValue('Медиатека', 'Локальная', channelCount(catalogs.channels.length) +
@@ -649,15 +656,108 @@
     }
     if (category === 'sources' && data.connected) return '<h2>Подключённый плейлист</h2>';
     if (category === 'sources') {
-      return '<span class="settings-aside-icon">' + icon('layers') + '</span><h2>Демо-каталог</h2>' +
-        '<p>Каналы, постеры, видео и расписание доступны без внешних источников.</p>' +
-        '<p class="settings-note">Пункты M3U, Xtream и XMLTV демонстрируют будущие подключения.</p>';
+      var saved = loadStore('playlists');
+      var names = Object.keys(saved).filter(function (key) { return saved[key] && saved[key].name; });
+      return '<span class="settings-aside-icon">' + icon('playlist') + '</span><h2>Мои плейлисты</h2>' +
+        (names.length ? names.map(function (key) {
+          var entry = saved[key];
+          return '<p class="saved-playlist">' + icon(entry.file ? 'file' : 'link') +
+            '<strong>' + esc(entry.name) + '</strong></p>';
+        }).join('') : '<p>Здесь появятся добавленные плейлисты.</p>') +
+        '<p class="settings-note">В демоверсии эфир идёт из локального каталога Fervo TV.</p>';
     }
     return '<span class="settings-aside-icon">' + icon('screen') + '</span><h2>Fervo TV</h2>' +
       '<p>Эфир, фильмы и сериалы. На большом экране и в ладони.</p><span class="demo-tag">Демонстрационная версия</span>';
   }
 
+  function playlistField(key, label, placeholder, value, glyph) {
+    // The first-run form stays in the DOM while the demo is open.
+    var id = key === 'url' ? 'playlist-draft-url' : 'playlist-' + key;
+    return '<label class="playlist-field" for="' + id + '">' + label + '</label>' +
+      '<div class="search-field">' + icon(glyph) + '<input id="' + id + '" type="text"' +
+      attr('data-field', key) + attr('placeholder', placeholder) + attr('value', value) +
+      (key === 'name' ? ' maxlength="80"' : ' inputmode="url" autocapitalize="off" spellcheck="false"') +
+      ' autocomplete="off" aria-describedby="playlist-error"></div>';
+  }
+
+  function playlistPage(draft) {
+    var file = draft.method === 'file';
+    return '<section class="screen screen-settings screen-playlist"><div class="settings-breadcrumb">' +
+      control('playlist-back', 'back', icon('back') + 'Источники', 'button button-back') + '</div>' +
+      header('Добавить плейлист', dateClock()) + '<div class="settings-detail-layout">' +
+      '<form class="playlist-form" id="playlist-draft-form"><div class="filter-strip" role="group" aria-label="Способ добавления">' +
+      chip('playlist-link', 'playlist-method', 'link', 'По ссылке', !file, 'link') +
+      chip('playlist-file', 'playlist-method', 'file', 'Из файла', file, 'file') + '</div>' +
+      playlistField('name', 'Название', 'Например, Домашнее ТВ', draft.name, 'playlist') +
+      (file ? '<span class="playlist-field">Файл M3U или M3U8</span>' +
+        '<input type="file" id="playlist-picker" accept=".m3u,.m3u8" hidden>' +
+        control('playlist-browse', 'playlist-browse', icon('file') + '<span>' +
+          esc(draft.file ? draft.file.name : 'Выбрать файл') + '</span>', 'button playlist-browse') :
+        playlistField('url', 'Ссылка на плейлист', 'https://example.com/playlist.m3u', draft.url, 'link')) +
+      playlistField('epg', 'Телепрограмма XMLTV <small>необязательно</small>', 'https://example.com/guide.xml', draft.epg, 'calendar') +
+      '<p id="playlist-error" role="alert"></p><div class="playlist-actions">' +
+      '<button class="button button-accent" id="playlist-save" type="submit">' + icon('plus') + 'Добавить</button>' +
+      control('playlist-cancel', 'back', 'Отмена', 'button') + '</div></form>' +
+      '<aside class="settings-explainer playlist-sample"><div class="playlist-art" aria-hidden="true">' +
+      icon('playlist') + '</div><h2 id="playlist-title">' + esc(draft.name.trim() || 'Новый плейлист') + '</h2>' +
+      '<p>' + (file ? 'Файл на устройстве' : 'Ссылка на M3U или M3U8') + '</p>' +
+      '<p class="settings-note">Плейлист сохранится в этом браузере. В демоверсии каналы из него не загружаются.</p>' +
+      '</aside></div></section>';
+  }
+
+  function playlistError(id, message) {
+    var error = el('playlist-error');
+    var field = el(id);
+    var row = field.tagName === 'INPUT' ? field.parentNode : field;
+    row.parentNode.insertBefore(error, row.nextSibling);
+    error.textContent = message;
+    focusById(id, true);
+    ensureVisible(error);
+  }
+
+  function savePlaylist(draft) {
+    var entry = { name: draft.name.trim(), epg: draft.epg.trim() };
+    var key = 'playlist:' + normalize(entry.name);
+    function validLink(url) {
+      try { return /^https?:\/\/[^\s]+$/i.test(url) && !!new URL(url).hostname; }
+      catch (error) { return false; }
+    }
+    function storeEntry() {
+      var saved = loadStore('playlists');
+      if (saved[key]) return playlistError('playlist-name', 'Плейлист с таким названием уже есть.');
+      saved[key] = entry;
+      if (!writeStore('playlists', saved)) return playlistError('playlist-save', 'Не удалось сохранить плейлист. Проверьте доступное место в браузере.');
+      back();
+      tell('Плейлист «' + entry.name + '» добавлен');
+    }
+    if (!entry.name) return playlistError('playlist-name', 'Введите название плейлиста.');
+    if (draft.method === 'link') {
+      entry.url = draft.url.trim();
+      if (!validLink(entry.url)) return playlistError('playlist-draft-url', 'Введите ссылку на плейлист с http:// или https://.');
+    } else if (!draft.file || !/\.m3u8?$/i.test(draft.file.name)) {
+      return playlistError('playlist-browse', 'Выберите файл .m3u или .m3u8.');
+    }
+    if (entry.epg && !validLink(entry.epg)) return playlistError('playlist-epg', 'Проверьте ссылку на телепрограмму.');
+    if (entry.url) return storeEntry();
+    var form = el('playlist-draft-form');
+    var reader = new FileReader();
+    entry.file = draft.file.name;
+    form.setAttribute('aria-busy', 'true');
+    reader.onloadend = function () {
+      if (form !== el('playlist-draft-form')) return;
+      form.removeAttribute('aria-busy');
+      if (entry.name !== draft.name.trim() || entry.epg !== draft.epg.trim()) return;
+      if (reader.error || !/^\s*(#EXTM3U\b|https?:\/\/)/i.test(reader.result)) {
+        return playlistError('playlist-browse', 'Не удалось прочитать плейлист M3U. Проверьте файл.');
+      }
+      entry.content = reader.result;
+      storeEntry();
+    };
+    reader.readAsText(draft.file);
+  }
+
   function settingsPage(page) {
+    if (page.playlist) return playlistPage(page.playlist);
     var active = settingSections.filter(function (section) { return section.id === page.settingsTab; })[0];
     if (!active) {
       return '<section class="screen screen-settings">' + header('Настройки', dateClock()) +
@@ -1163,6 +1263,7 @@
     if (page.screen === 'movie') return el('detail-play');
     if (page.screen === 'show') return el('season-' + page.season);
     if (page.screen === 'search') return el('search-input');
+    if (page.playlist) return el('playlist-' + page.playlist.method);
     if (page.screen === 'settings') return page.settingsTab ?
       (main.querySelector('.settings-sheet button') || el('settings-open-guide') || el('settings-home')) :
       (main.querySelector('.settings-card') || el('settings-search'));
@@ -1403,6 +1504,14 @@
         updatePage(from, true);
         break;
       case 'setting-source': openLayer({ type: 'source', name: value }, from); break;
+      case 'add-playlist':
+        openPage('settings', { playlist: { method: 'link', name: '', url: '', epg: '' } }, from);
+        break;
+      case 'playlist-method':
+        page.playlist.method = value;
+        updatePage(from, true);
+        break;
+      case 'playlist-browse': el('playlist-picker').click(); break;
       case 'choose-theme': openLayer({ type: 'theme' }, from); break;
       case 'pick-theme':
         settings.theme = value;
@@ -1642,10 +1751,11 @@
     }
     if (!tv || !/^Arrow(Left|Right|Up|Down)$/.test(key) || event.altKey || event.ctrlKey || event.metaKey) return;
     var node = document.activeElement;
-    if (node && (node.id === 'search-input' || node.id === 'settings-search') && (key === 'ArrowLeft' || key === 'ArrowRight')) {
+    if (node && (node.id === 'search-input' || node.id === 'settings-search' || node.hasAttribute('data-field')) &&
+        (key === 'ArrowLeft' || key === 'ArrowRight')) {
       if (key === 'ArrowLeft' && node.selectionStart === 0 && node.selectionEnd === 0) {
         event.preventDefault();
-        focusById(node.id === 'settings-search' ? 'nav-settings' : 'nav-search', false);
+        focusById('nav-' + activeSection(), false);
       }
       return;
     }
@@ -1656,6 +1766,14 @@
     }
     if (layer && layer.type === 'player' && movePlayerControls(node, key)) return;
     if (!layer) {
+      if (node.id === 'playlist-epg' && key === 'ArrowDown') {
+        focusById('playlist-save', true);
+        return;
+      }
+      if (node.id === 'playlist-name' && key === 'ArrowUp') {
+        focusNode(mainFocus(), true);
+        return;
+      }
       if (node.id === 'settings-search' && key === 'ArrowDown') {
         focusNode(main.querySelector('.settings-card'), true);
         return;
@@ -1747,6 +1865,10 @@
     }
   });
 
+  navigation.parentNode.addEventListener('mouseleave', function () {
+    if (tv && railExpanded && !topLayer()) closeRail(false);
+  });
+
   document.addEventListener('mousemove', function (event) {
     if (!tv || topLayer()) return;
     var button = ancestorWith(event.target, 'data-action');
@@ -1758,8 +1880,26 @@
     }
   });
 
+  document.addEventListener('submit', function (event) {
+    if (event.target.id !== 'playlist-draft-form') return;
+    event.preventDefault();
+    if (!waitingBack && !event.target.hasAttribute('aria-busy')) savePlaylist(frame().page.playlist);
+  });
+
+  document.addEventListener('change', function (event) {
+    if (event.target.id !== 'playlist-picker' || !event.target.files.length) return;
+    frame().page.playlist.file = event.target.files[0];
+    updatePage('playlist-browse', true);
+  });
+
   document.addEventListener('input', function (event) {
     var node = event.target;
+    var field = node.getAttribute('data-field');
+    if (field) {
+      frame().page.playlist[field] = node.value;
+      if (field === 'name') el('playlist-title').textContent = node.value.trim() || 'Новый плейлист';
+      el('playlist-error').textContent = '';
+    }
     if (node.id === 'settings-search') {
       frame().page.settingsQuery = node.value;
       el('settings-grid').innerHTML = settingsCards(node.value);
