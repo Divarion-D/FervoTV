@@ -227,6 +227,59 @@ test('Back to an expired native entry shows Home and repairs that entry', async 
   assert.deepEqual(await page.evaluate(() => history.state.navigation.routes), [{ screen: 'home' }]);
 });
 
+test('pruned earliest duplicate does not block later screen Back', async t => {
+  const page = await site(t, 'mobile');
+  await page.locator('#nav-movies').tap();
+  await page.locator('#card-movies-neon').tap();
+  const boundary = await page.evaluate(() => {
+    const state = history.state;
+    for (let i = 1; i <= 80; i++) history.pushState({ ...state, index: state.index + i }, '');
+    return { length: history.length, firstIndex: history.state.index - history.length + 1 };
+  });
+  assert.ok(boundary.firstIndex > 0, 'Chromium actually pruned the original root');
+  await page.reload();
+  await page.locator('#detail-back').waitFor();
+  await page.evaluate(length => history.go(1 - length), boundary.length);
+  await page.waitForFunction(index => history.state.index === index, boundary.firstIndex);
+  await page.locator('#nav-settings').tap();
+  await page.locator('#settings-tab-interface').tap();
+  await page.locator('#settings-home').tap();
+  await page.locator('.settings-grid').waitFor();
+  t.diagnostic('Pruned history length: ' + boundary.length + '; earliest index: ' + boundary.firstIndex);
+});
+
+test('Forward skips the restored player duplicate before Settings', async t => {
+  const page = await site(t, 'mobile');
+  await page.locator('#nav-movies').tap();
+  await page.locator('#card-movies-neon').tap();
+  await page.locator('#detail-play').tap();
+  await page.locator('#player-toggle').waitFor();
+  await page.reload();
+  await page.locator('#detail-back').waitFor();
+  await page.locator('#nav-settings').tap();
+  await page.goBack();
+  await page.locator('#detail-back').waitFor();
+  await page.goBack();
+  await page.locator('.screen-catalog').waitFor();
+  await page.goForward();
+  await page.locator('#detail-back').waitFor();
+  await page.goForward();
+  await page.locator('.settings-grid').waitFor();
+});
+
+test('live search survives a day in Settings without reloading the document', async t => {
+  const page = await site(t, 'mobile');
+  await page.locator('#nav-search').tap();
+  const query = 'Последний трамвай';
+  await page.locator('#search-input').fill(query);
+  await page.locator('#nav-settings').tap();
+  await page.clock.setFixedTime(new Date('2026-12-13T09:00:00.001Z'));
+  await page.goBack();
+  await page.locator('#search-input').waitFor();
+  assert.equal(await page.locator('#search-input').inputValue(), query);
+  assert.equal(await page.evaluate(value => JSON.stringify(history.state).includes(value), query), false);
+});
+
 test('Back after reloading the Home player keeps later navigation usable', async t => {
   const page = await site(t, 'mobile');
   await page.locator('#home-watch').tap();

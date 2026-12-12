@@ -1330,7 +1330,7 @@
         if (!historyKey(state)) state = { fervo: session, index: 0 };
         activeHistory = { fervo: state.fervo, index: state.index, navigation: saved };
         history.replaceState(activeHistory, '');
-        historyFrames[historyKey(activeHistory)] = { trail: trail, cursor: cursor, restored: restoredFrame };
+        historyFrames[historyKey(activeHistory)] = { trail: trail, cursor: cursor, restored: restoredFrame, routes: routes };
       }
       catch (error) { nativeHistory = false; }
     }
@@ -1984,14 +1984,14 @@
     var state = event.state;
     var key = historyKey(state);
     if (!key) return;
-    var routes = readNavigation(state.navigation);
-    var cached = routes && historyFrames[key];
-    if (routes && activeHistory && state.index > 0 && state.index < activeHistory.index && restoredFrame &&
+    var cached = state.navigation && state.navigation.mode === navigationMode && historyFrames[key];
+    var routes = cached ? cached.routes : readNavigation(state.navigation);
+    if (routes && activeHistory && state.index > 0 && state.index !== activeHistory.index && restoredFrame &&
         (!cached || cached.restored) && JSON.stringify(routes) === JSON.stringify(activeHistory.navigation.routes)) {
-      // Reload discards modal layers; Back must pass their duplicate page entries.
+      // Discarded layers duplicate a page; a history boundary may produce no next popstate.
+      var direction = state.index < activeHistory.index ? -1 : 1;
       activeHistory = state;
-      waitingBack = true;
-      history.back();
+      history.go(direction);
       return;
     }
     var before = frame().page;
