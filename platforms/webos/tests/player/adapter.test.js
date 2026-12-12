@@ -95,6 +95,12 @@ test('seek clamps both film boundaries before checking seekable ranges', () => {
   f.video.duration = Infinity;
   f.adapter.seek(15);
   assert.equal(f.video.currentTime, 12);
+  f.video.duration = 30;
+  f.adapter.open({ source: { src: 'assets/live.mp4' } });
+  f.events.loadedmetadata();
+  f.video.currentTime = 6;
+  f.adapter.seek(0);
+  assert.equal(f.video.currentTime, 6, 'a finite live duration must not enable VOD seeking');
 });
 
 test('audio selection after a malformed open or stop does not throw or reload', () => {

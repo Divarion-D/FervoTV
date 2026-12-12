@@ -3,8 +3,8 @@
   "version": "0.1.0",
   "cli": "3.2.6",
   "ipk": "app.fervo.tv_0.1.0_all.ipk",
-  "ipkSha256": "6657879f201d2a8771995bbc7362628b85e8345d8f820f726a153a149ed9b987",
-  "bytes": 14870014,
+  "ipkSha256": "357672e298699bc79607715dc231c82f932427358d9c3567aad03d999f61dce6",
+  "bytes": 14870042,
   "contentVerification": "PASS: every extracted app file matches staging, no missing/extra files",
   "allowlistVerification": "PASS: shared and platform resources match tools/resources.json",
   "resources": [
@@ -254,7 +254,7 @@
       },
       {
         "file": "webos/adapter.js",
-        "bytes": 4256,
+        "bytes": 4284,
         "es5": "PASS"
       },
       {

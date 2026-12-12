@@ -79,7 +79,7 @@
       base.open(media);
     }
     function seek(position) {
-      if (failure || !isFinite(position) || !isFinite(video.duration)) return;
+      if (failure || !current || !current.key || !isFinite(position) || !isFinite(video.duration)) return;
       position = Math.min(video.duration, Math.max(0, position));
       for (var i = 0; i < video.seekable.length; i += 1) {
         if (position >= video.seekable.start(i) && position <= video.seekable.end(i)) {

@@ -69,8 +69,8 @@ There is no replacement menu, exit dialog or navigation stack.
 
 The adapter wraps the shared `FervoPlayback` rather than implementing a second
 player. `capabilities()` and each snapshot expose native MIME probes and explicit
-limits: HLS/MP4 depend on `canPlayType`, seek is limited to finite VOD and the
-reported seekable ranges; audio is source alternatives, subtitles external WebVTT.
+limits: HLS/MP4 depend on `canPlayType`, seek requires the shared VOD resume key,
+a finite duration and a reported seekable range; finite live clips cannot seek; audio is source alternatives, subtitles external WebVTT.
 DRM, arbitrary HTTP headers, subtitle offsets, PiP and multistream are unsupported.
 A successful MIME probe does **not** certify the stream's codec/model/firmware.
 DOM media error 4 becomes `UNSUPPORTED`; other media errors stay retryable.
