@@ -31,9 +31,10 @@
         </provider>
 
         <activity android:name=".web.DesignActivity" android:exported="false"
+            android:launchMode="singleTask"
             android:enableOnBackInvokedCallback="false"
             android:theme="@android:style/Theme.Material.NoActionBar.Fullscreen"
-            android:configChanges="orientation|screenSize|keyboardHidden|uiMode" />
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|navigation|uiMode|locale|layoutDirection" />
 
         <!-- configChanges: rotation and a language switch (UI-022) must not recreate the activity and restart the stream. -->
         <activity

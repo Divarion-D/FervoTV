@@ -4,11 +4,15 @@ import android.content.Intent
 import android.content.ActivityNotFoundException
 import android.net.Uri
 import android.os.Bundle
+import android.os.Build
+import android.view.ViewGroup
 import android.webkit.*
 import androidx.activity.ComponentActivity
+import androidx.activity.addCallback
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.lifecycle.lifecycleScope
 import app.iptvplayer.MainActivity
+import app.iptvplayer.BuildConfig
 import app.iptvplayer.core.Repository
 import app.iptvplayer.core.db.ChannelFilter
 import app.iptvplayer.core.model.Channel
@@ -21,7 +25,7 @@ import kotlinx.coroutines.sync.withLock
 import org.json.JSONArray
 import org.json.JSONObject
 
-/** Debug launcher for the complete packaged website. Only the local top document receives a port. */
+/** Host for the complete packaged website. Only the local top document receives a port. */
 class DesignActivity : ComponentActivity() {
     private lateinit var web: WebView
     private val repo by lazy { Repository(applicationContext) }
@@ -30,6 +34,11 @@ class DesignActivity : ComponentActivity() {
     private val channels = mutableMapOf<String, Channel>()
     private var port: WebMessagePort? = null
     private var fileChoice: ValueCallback<Array<Uri>>? = null
+    private var leaving = false
+    private var webReleased = false
+    private var backPending = false
+    private val startupTimeout = Runnable { returnToCompose() }
+    private val backTimeout = Runnable { backPending = false; returnToCompose() }
     private val pickFile = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         val callback = fileChoice
         fileChoice = null
@@ -43,6 +52,26 @@ class DesignActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (!shouldLaunch(intent)) {
+            returnToCompose()
+            return
+        }
+        withWeb { openWeb(savedInstanceState) }
+        onBackPressedDispatcher.addCallback(this) {
+            if (leaving || backPending) return@addCallback
+            backPending = true
+            web.postDelayed(backTimeout, 1000)
+            withWeb {
+                web.evaluateJavascript("window.fervoBack && window.fervoBack()") {
+                    web.removeCallbacks(backTimeout)
+                    backPending = false
+                    if (!leaving && it != "true") finish()
+                }
+            }
+        }
+    }
+
+    private fun openWeb(savedInstanceState: Bundle?) {
         web = WebView(this)
         web.settings.apply {
             javaScriptEnabled = true
@@ -89,19 +118,37 @@ class DesignActivity : ComponentActivity() {
                     "vtt" -> "text/vtt"
                     else -> "text/plain"
                 }
+                val stream = try { assets.open(path) } catch (_: java.io.IOException) {
+                    return WebResourceResponse("text/plain", "utf-8", 404, "Missing", emptyMap(), null)
+                }
                 return WebResourceResponse(mime, null, 200, "OK", mapOf("Content-Security-Policy" to
-                    "default-src 'self'; style-src 'self' 'unsafe-inline'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'"), assets.open(path))
+                    "default-src 'self'; style-src 'self' 'unsafe-inline'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'"), stream)
             }
 
-            override fun onPageStarted(view: WebView, url: String, favicon: android.graphics.Bitmap?) {
+            override fun onPageStarted(view: WebView, url: String, favicon: android.graphics.Bitmap?) = withWeb {
+                view.removeCallbacks(startupTimeout)
+                view.postDelayed(startupTimeout, 15000)
                 fileChoice?.onReceiveValue(null)
                 fileChoice = null
                 port?.close()
                 port = null
             }
 
-            override fun onPageFinished(view: WebView, url: String) {
-                if (url != index || view.url != index || port != null) return
+            override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
+                if (request.isForMainFrame) returnToCompose()
+            }
+
+            override fun onReceivedHttpError(view: WebView, request: WebResourceRequest, response: WebResourceResponse) {
+                if (request.isForMainFrame) returnToCompose()
+            }
+
+            override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
+                returnToCompose()
+                return true
+            }
+
+            override fun onPageFinished(view: WebView, url: String) = withWeb {
+                if (leaving || url != index || view.url != index || port != null) return@withWeb
                 val ends = view.createWebMessageChannel()
                 port = ends[0]
                 ends[0].setWebMessageCallback(object : WebMessagePort.WebMessageCallback() {
@@ -116,6 +163,7 @@ class DesignActivity : ComponentActivity() {
                             try {
                                 require(request.getInt("v") == 1)
                                 val op = request.getString("op")
+                                if (op == "source.state") web.removeCallbacks(startupTimeout)
                                 val value = if (op == "source.state") execute(request) else {
                                     val startsImport = op == "source.add" || op == "source.retry"
                                     check(!startsImport || !importing)
@@ -132,7 +180,7 @@ class DesignActivity : ComponentActivity() {
                             } catch (e: Exception) {
                                 reply.put("error", if (e is IllegalArgumentException) "INVALID" else "UNAVAILABLE")
                             }
-                            if (sender === port) sender.postMessage(WebMessage(reply.toString()))
+                            if (sender === port) withWeb { sender.postMessage(WebMessage(reply.toString())) }
                         }
                     }
                 })
@@ -140,7 +188,14 @@ class DesignActivity : ComponentActivity() {
             }
         }
         setContentView(web)
-        web.loadUrl(index)
+        web.postDelayed(startupTimeout, 15000)
+        // shortcut: restore browser history only; restore SPA routes when the site exposes a state contract.
+        val restored = savedInstanceState?.getBundle("web")?.let { web.restoreState(it) }
+        if (restored == null) web.loadUrl(index)
+        else if ((0 until restored.size).any { restored.getItemAtIndex(it).url != index }) {
+            returnToCompose()
+            return
+        }
         web.requestFocus()
     }
 
@@ -188,26 +243,72 @@ class DesignActivity : ComponentActivity() {
             enabled
         }
         "app.classic" -> {
-            startActivity(Intent(this, MainActivity::class.java).putExtra("compose", true))
-            finish()
+            returnToCompose()
             true
         }
         else -> throw IllegalArgumentException()
     }
 
-    @Deprecated("Web history handles nested pages before Activity exit")
-    override fun onBackPressed() {
-        web.evaluateJavascript("window.fervoBack && window.fervoBack()") { if (it != "true") finish() }
+    private inline fun withWeb(action: () -> Unit) {
+        try {
+            action()
+        } catch (_: RuntimeException) {
+            returnToCompose()
+        } catch (_: LinkageError) {
+            returnToCompose()
+        }
+    }
+
+    private fun returnToCompose() {
+        if (leaving || isFinishing || isDestroyed) return
+        leaving = true
+        releaseWeb()
+        startActivity(Intent(this, MainActivity::class.java).putExtra("compose", true)
+            .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP))
+        finish()
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        if (::web.isInitialized && !leaving) withWeb {
+            val state = Bundle()
+            if (web.saveState(state) != null) outState.putBundle("web", state)
+        }
+        super.onSaveInstanceState(outState)
+    }
+
+    override fun onPause() {
+        if (::web.isInitialized && !leaving) withWeb { web.onPause() }
+        super.onPause()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (::web.isInitialized && !leaving) withWeb { web.onResume() }
+    }
+
+    private fun releaseWeb() {
+        runCatching { fileChoice?.onReceiveValue(null) }
+        fileChoice = null
+        runCatching { port?.close() }
+        port = null
+        if (::web.isInitialized && !webReleased) {
+            webReleased = true
+            web.removeCallbacks(startupTimeout)
+            web.removeCallbacks(backTimeout)
+            (web.parent as? ViewGroup)?.removeView(web)
+            runCatching { web.destroy() }
+        }
     }
 
     override fun onDestroy() {
-        fileChoice?.onReceiveValue(null)
-        fileChoice = null
-        port?.close()
-        port = null
-        web.destroy()
+        releaseWeb()
         super.onDestroy()
     }
 
-    private companion object { const val ORIGIN = "https://appassets.androidplatform.net" }
+    companion object {
+        private const val ORIGIN = "https://appassets.androidplatform.net"
+
+        internal fun shouldLaunch(intent: Intent, enabled: Boolean = BuildConfig.ENABLE_WEB_UI) =
+            enabled && Build.VERSION.SDK_INT >= 23 && !intent.getBooleanExtra("compose", false)
+    }
 }

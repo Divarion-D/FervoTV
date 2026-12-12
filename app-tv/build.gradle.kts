@@ -15,21 +15,26 @@ android {
         targetSdk = 35
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("boolean", "ENABLE_AUTOMATIC_UPDATE_CHECK", "true")
+        buildConfigField("boolean", "ENABLE_WEB_UI", providers.gradleProperty("fervoWebUi").orElse("false").get().toBooleanStrict().toString())
     }
 
     buildTypes {
+        getByName("debug") {
+            buildConfigField("boolean", "ENABLE_WEB_UI", providers.gradleProperty("fervoWebUi").orElse("true").get().toBooleanStrict().toString())
+        }
         create("uiTest") {
             initWith(getByName("debug"))
             applicationIdSuffix = ".uitest"
             matchingFallbacks += listOf("debug")
             manifestPlaceholders["appLabel"] = "Fervo TV UI test"
             buildConfigField("boolean", "ENABLE_AUTOMATIC_UPDATE_CHECK", "false")
+            buildConfigField("boolean", "ENABLE_WEB_UI", "false")
         }
     }
     testBuildType = "uiTest"
 
     sourceSets {
-        getByName("debug").assets.srcDir(rootProject.file("web-ui"))
+        getByName("main").assets.srcDir(rootProject.file("web-ui"))
         getByName("testDebug").java.srcDir("src/sharedUiTest/java")
         getByName("androidTest").java.srcDir("src/sharedUiTest/java")
     }

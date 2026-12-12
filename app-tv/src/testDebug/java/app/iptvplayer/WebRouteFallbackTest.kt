@@ -1,0 +1,156 @@
+package app.iptvplayer
+
+import android.content.Intent
+import android.os.Bundle
+import android.webkit.RenderProcessGoneDetail
+import android.webkit.WebSettings
+import android.webkit.WebView
+import app.iptvplayer.web.DesignActivity
+import org.junit.Assert.*
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.Robolectric
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.Implementation
+import org.robolectric.annotation.Implements
+import org.robolectric.shadows.ShadowWebView
+import java.time.Duration
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
+class WebRouteFallbackTest {
+    @Test fun launcherOpensExactlyOneSiteHost() {
+        Robolectric.buildActivity(MainActivity::class.java).create().use { host ->
+            assertEquals(DesignActivity::class.java.name, shadowOf(host.get()).nextStartedActivity.component!!.className)
+            assertNull(shadowOf(host.get()).nextStartedActivity)
+            assertTrue(host.get().isFinishing)
+        }
+    }
+
+    @Test fun disabledBuildAndComposeOptOutDoNotLaunchWeb() {
+        assertTrue(DesignActivity.shouldLaunch(Intent(), enabled = true))
+        assertFalse(DesignActivity.shouldLaunch(Intent(), enabled = false))
+        val intent = Intent().putExtra("compose", true)
+        assertFalse(DesignActivity.shouldLaunch(intent, enabled = true))
+        Robolectric.buildActivity(MainActivity::class.java, intent).create().use { host ->
+            assertFalse(host.get().isFinishing)
+            assertNull(shadowOf(host.get()).nextStartedActivity)
+            host.newIntent(Intent(Intent.ACTION_MAIN))
+            assertTrue(host.get().intent.getBooleanExtra("compose", false))
+            host.saveInstanceState(Bundle()).recreate()
+            assertNull(shadowOf(host.get()).nextStartedActivity)
+        }
+    }
+
+    @Test @Config(sdk = [21, 22])
+    fun oldAndroidUsesComposeWithoutCreatingWebView() {
+        assertFalse(DesignActivity.shouldLaunch(Intent(), enabled = true))
+        Robolectric.buildActivity(MainActivity::class.java).create().use { host ->
+            assertNull(shadowOf(host.get()).nextStartedActivity)
+            assertFalse(host.get().isFinishing)
+        }
+        Robolectric.buildActivity(DesignActivity::class.java).create().use { host ->
+            assertComposeFallback(host.get())
+        }
+    }
+
+    @Test @Config(shadows = [BrokenWebView::class])
+    fun engineInitializationFailureReturnsToCompose() {
+        Robolectric.buildActivity(DesignActivity::class.java).create().use { host ->
+            assertComposeFallback(host.get())
+        }
+    }
+
+    @Test fun rendererDeathDestroysWebAndReturnsOnlyOnce() {
+        Robolectric.buildActivity(DesignActivity::class.java).setup().use { host ->
+            val web = web(host.get())
+            val client = shadowOf(web).webViewClient!!
+            val detail = object : RenderProcessGoneDetail() {
+                override fun didCrash() = true
+                override fun rendererPriorityAtExit() = 0
+            }
+            assertTrue(client.onRenderProcessGone(web, detail))
+            assertTrue(shadowOf(web).wasDestroyCalled())
+            assertNull(web.parent)
+            assertComposeFallback(host.get())
+            client.onRenderProcessGone(web, detail)
+            assertNull(shadowOf(host.get()).nextStartedActivity)
+        }
+    }
+
+    @Test fun missingBridgeReturnsToComposeAfterBoundedWait() {
+        Robolectric.buildActivity(DesignActivity::class.java).setup().use { host ->
+            shadowOf(android.os.Looper.getMainLooper()).idleFor(Duration.ofSeconds(15))
+            assertComposeFallback(host.get())
+        }
+    }
+
+    @Test fun backUsesSiteStackBeforeExitingAndDoesNotWaitForever() {
+        Robolectric.buildActivity(DesignActivity::class.java).setup().use { host ->
+            val activity = host.get()
+            val web = shadowOf(web(activity))
+            activity.onBackPressedDispatcher.onBackPressed()
+            assertEquals("window.fervoBack && window.fervoBack()", web.lastEvaluatedJavascript)
+            web.lastEvaluatedJavascriptCallback.onReceiveValue("true")
+            assertFalse(activity.isFinishing)
+            activity.onBackPressedDispatcher.onBackPressed()
+            web.lastEvaluatedJavascriptCallback.onReceiveValue("false")
+            assertTrue(activity.isFinishing)
+        }
+        Robolectric.buildActivity(DesignActivity::class.java).setup().use { host ->
+            host.get().onBackPressedDispatcher.onBackPressed()
+            shadowOf(android.os.Looper.getMainLooper()).idleFor(Duration.ofSeconds(1))
+            assertComposeFallback(host.get())
+        }
+    }
+
+    @Test fun localOriginAndHistorySurviveRecreationAndBackground() {
+        Robolectric.buildActivity(DesignActivity::class.java).setup().use { host ->
+            val first = web(host.get())
+            assertTrue(first.url!!.startsWith("https://appassets.androidplatform.net/index.html?host=android&mode="))
+            assertFalse(first.settings.allowFileAccess)
+            assertFalse(first.settings.allowContentAccess)
+            shadowOf(first).pushEntryToHistory(first.url)
+            host.pause().stop()
+            assertTrue(shadowOf(first).wasOnPauseCalled())
+            host.start().resume()
+            assertTrue(shadowOf(first).wasOnResumeCalled())
+            val url = first.url
+            host.recreate()
+            assertEquals(url, web(host.get()).url)
+            assertTrue(shadowOf(first).wasDestroyCalled())
+            assertFalse(host.get().isFinishing)
+        }
+    }
+
+    @Test fun foreignRestoredHistoryFallsBackToCompose() {
+        val state = Bundle()
+        Robolectric.buildActivity(DesignActivity::class.java).setup().use { host ->
+            shadowOf(web(host.get())).pushEntryToHistory("https://foreign.invalid/")
+            host.saveInstanceState(state)
+            assertNotNull(state.getBundle("web"))
+        }
+        Robolectric.buildActivity(DesignActivity::class.java).create(state).use { host ->
+            assertComposeFallback(host.get())
+        }
+    }
+
+    private fun web(activity: DesignActivity) =
+        activity.findViewById<android.view.ViewGroup>(android.R.id.content).getChildAt(0) as WebView
+
+    private fun assertComposeFallback(activity: DesignActivity) {
+        val intent = shadowOf(activity).nextStartedActivity
+        assertNotNull("Expected a Compose fallback intent", intent)
+        assertEquals(MainActivity::class.java.name, intent.component!!.className)
+        assertTrue(intent.getBooleanExtra("compose", false))
+        assertFalse(DesignActivity.shouldLaunch(intent, enabled = true))
+        assertTrue(activity.isFinishing)
+    }
+
+    @Implements(WebView::class)
+    class BrokenWebView : ShadowWebView() {
+        @Implementation override fun getSettings(): WebSettings = throw IllegalStateException("No WebView provider")
+    }
+}
