@@ -1590,5 +1590,5 @@ html[data-theme]:not([data-theme="graphite"]) {
 #setup { max-width: 40rem; margin: auto; overflow: auto; height: 100%; }
 #playlist-form { display: flex; flex-direction: column; padding: 2rem; }
 #playlist-form > * { margin-bottom: 1rem; }
-#playlist-url { font: inherit; padding: .8em; width: 100%; color: inherit; background: #302925; border: 1px solid #aa998b; border-radius: .6em; }
+#setup input, #setup select { font: inherit; padding: .8em; width: 100%; color: inherit; background: #302925; border: 1px solid #aa998b; border-radius: .6em; }
 #setup :focus { outline: 3px solid #ffa640; }

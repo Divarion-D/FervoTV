@@ -50,14 +50,16 @@ test('a rejected autoplay attempt can open the same channel again', async () => 
 
 function startup(reply) {
   const timers = clock(), events = {}, requests = [], nodes = {};
-  for (const id of ['shell', 'setup', 'playlist-form', 'playlist-url', 'setup-status', 'import-playlist', 'demo-mode', 'classic-mode']) {
+  for (const id of ['shell', 'setup', 'playlist-form', 'playlist-url', 'setup-status', 'import-playlist', 'demo-mode', 'classic-mode', 'startup-type', 'startup-user', 'startup-password', 'startup-account']) {
     nodes[id] = {value: '', disabled: false, focus() {}};
   }
   const window = {FervoData: {catalogs: {}}, addEventListener: (name, fn) => events[name] = fn};
+  load('web-ui/api/sources.js', Object.assign(window, {...timers}));
   load('web-ui/startup.js', {window, ...timers, location: {search: '?host=android'},
     sessionStorage: {getItem: () => null}, document: {getElementById: id => nodes[id],
       createElement: () => ({}), body: {appendChild() {}}}});
   const port = {postMessage(raw) {
+    if (raw === 'fervo-design-ready-v1') return;
     const request = JSON.parse(raw);
     requests.push(request);
     const response = reply(request, requests.length);

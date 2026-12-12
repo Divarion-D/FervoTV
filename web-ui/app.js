@@ -2,6 +2,10 @@
   'use strict';
 
   var data = window.FervoData;
+  var sources = data.connected && window.fervoSources;
+  if (sources) sources.bind({esc: esc, attr: attr, control: control, settingText: settingText,
+    header: header, openPage: openPage, openLayer: openLayer, updatePage: updatePage, back: back,
+    isEditing: function (draft) { return frame().page.playlist === draft; }});
   var catalogs = data.catalogs;
   var minute = data.minute;
   var shell = document.getElementById('shell');
@@ -182,7 +186,7 @@
     return true;
   }
 
-  var favorites = data.connected ? {} : loadStore('favorites');
+  var favorites = data.connected ? (data.favorites || (data.favorites = {})) : loadStore('favorites');
   if (data.connected) catalogs.channels.forEach(function (row) {
     if (row.favorite) favorites[contentKey('channels', row.id)] = true;
   });
@@ -578,6 +582,7 @@
         settingValue('Доступные дни', '7 дней', 'Сегодня, три дня до и три дня после') +
         settingValue('Расписание', 'Демо', 'Всегда содержит текущие передачи');
     }
+    if (category === 'sources' && sources) return sources.rows();
     if (category === 'sources' && data.connected && window.fervoClassic) {
       return settingValue('Каталог', data.connected ? 'Плейлист' : 'Демо', data.connected ? 'Первые 200 видимых каналов' : 'Встроенные примеры') +
         control('open-classic', 'classic', 'Управление источниками в приложении', 'button button-accent') +
@@ -684,24 +689,28 @@
     var file = draft.method === 'file';
     return '<section class="screen screen-settings screen-playlist"><div class="settings-breadcrumb">' +
       control('playlist-back', 'back', icon('back') + 'Источники', 'button button-back') + '</div>' +
-      header('Добавить плейлист', dateClock()) + '<div class="settings-detail-layout">' +
-      '<form class="playlist-form" id="playlist-draft-form"><div class="filter-strip" role="group" aria-label="Способ добавления">' +
+      header(sources && draft.sourceId ? 'Изменить источник' : 'Добавить плейлист', dateClock()) + '<div class="settings-detail-layout">' +
+      '<form class="playlist-form" id="playlist-draft-form">' +
+      (sources ? '<p>' + esc(draft.type) + (draft.sourceId ? (draft.type === 'XTREAM' ? '. Для другого сервера введите логин и пароль заново.' : '. Пустые поля подключения сохранят прежние значения.') : '') + '</p>' :
+      '<div class="filter-strip" role="group" aria-label="Способ добавления">' +
       chip('playlist-link', 'playlist-method', 'link', 'По ссылке', !file, 'link') +
-      chip('playlist-file', 'playlist-method', 'file', 'Из файла', file, 'file') + '</div>' +
+      chip('playlist-file', 'playlist-method', 'file', 'Из файла', file, 'file') + '</div>') +
       playlistField('name', 'Название', 'Например, Домашнее ТВ', draft.name, 'playlist') +
       (file ? '<span class="playlist-field">Файл M3U или M3U8</span>' +
         '<input type="file" id="playlist-picker" accept=".m3u,.m3u8" hidden>' +
         control('playlist-browse', 'playlist-browse', icon('file') + '<span>' +
           esc(draft.file ? draft.file.name : 'Выбрать файл') + '</span>', 'button playlist-browse') :
-        playlistField('url', 'Ссылка на плейлист', 'https://example.com/playlist.m3u', draft.url, 'link')) +
-      playlistField('epg', 'Телепрограмма XMLTV <small>необязательно</small>', 'https://example.com/guide.xml', draft.epg, 'calendar') +
-      '<p id="playlist-error" role="alert"></p><div class="playlist-actions">' +
-      '<button class="button button-accent" id="playlist-save" type="submit">' + icon('plus') + 'Добавить</button>' +
+        playlistField('url', sources && draft.type === 'XTREAM' ? 'Адрес сервера' : 'Ссылка на плейлист', 'https://example.com/playlist.m3u', draft.url, 'link')) +
+      (sources ? sources.fields(draft) : playlistField('epg', 'Телепрограмма XMLTV <small>необязательно</small>', 'https://example.com/guide.xml', draft.epg, 'calendar')) +
+      '<p id="playlist-error" role="alert">' + (sources ? esc(sources.message()) : '') + '</p><div class="playlist-actions">' +
+      '<button class="button button-accent" id="playlist-save" type="submit"' + (sources && sources.isBusy() ? ' disabled' : '') + '>' +
+      icon('plus') + (sources ? 'Сохранить' : 'Добавить') + '</button>' +
       control('playlist-cancel', 'back', 'Отмена', 'button') + '</div></form>' +
       '<aside class="settings-explainer playlist-sample"><div class="playlist-art" aria-hidden="true">' +
       icon('playlist') + '</div><h2 id="playlist-title">' + esc(draft.name.trim() || 'Новый плейлист') + '</h2>' +
-      '<p>' + (file ? 'Файл на устройстве' : 'Ссылка на M3U или M3U8') + '</p>' +
-      '<p class="settings-note">Плейлист сохранится в этом браузере. В демоверсии каналы из него не загружаются.</p>' +
+      '<p>' + (sources && draft.type === 'XTREAM' ? 'Сервер Xtream' : file ? 'Файл на устройстве' : 'Ссылка на M3U или M3U8') + '</p>' +
+      '<p class="settings-note">' + (sources ? 'Подключение хранится в приложении. Каталоги других источников сохраняются.' :
+        'Плейлист сохранится в этом браузере. В демоверсии каналы из него не загружаются.') + '</p>' +
       '</aside></div></section>';
   }
 
@@ -716,6 +725,7 @@
   }
 
   function savePlaylist(draft) {
+    if (sources) return sources.save(draft);
     var entry = { name: draft.name.trim(), epg: draft.epg.trim() };
     var key = 'playlist:' + normalize(entry.name);
     function validLink(url) {
@@ -917,7 +927,11 @@
     previewId = null;
     markNavigation();
     main.classList.toggle('is-live', page.screen === 'channels');
-    main.innerHTML = renderers[page.screen](page);
+    var catalogLoading = sources && sources.isLoadingCatalog();
+    main.innerHTML = data.connected && (catalogLoading || data.catalogAvailable === false) && page.screen !== 'settings' ?
+      empty(catalogLoading ? 'Обновляем каталог…' : 'Каталог недоступен', catalogLoading ?
+        'Дождитесь завершения загрузки.' : 'Не удалось прочитать каналы. Повторите чтение в настройках источников.', 'retry') +
+      control('catalog-sources', 'settings-tab', 'Источники', 'button', attr('data-value', 'sources')) : renderers[page.screen](page);
     main.scrollTop = 0;
     if (page.screen === 'channels' && tv && page.preview) renderPreview(page.preview);
     if (page.screen === 'guide') {
@@ -1127,6 +1141,7 @@
   }
 
   function modalContent(layer) {
+    if (sources && layer.type === 'source-remove') return sources.modal(layer);
     if (layer.type === 'theme') {
       return { label: 'Тема оформления', body: Object.keys(themes).map(function (key) {
         return dialogOption('theme-' + key, 'pick-theme', key, '<i aria-hidden="true" class="theme-swatch swatch-' +
@@ -1266,7 +1281,7 @@
     if (page.screen === 'movie') return el('detail-play');
     if (page.screen === 'show') return el('season-' + page.season);
     if (page.screen === 'search') return el('search-input');
-    if (page.playlist) return el('playlist-' + page.playlist.method);
+    if (page.playlist) return sources ? el('playlist-name') : el('playlist-' + page.playlist.method);
     if (page.screen === 'settings') return page.settingsTab ?
       (main.querySelector('.settings-sheet button') || el('settings-open-guide') || el('settings-home')) :
       (main.querySelector('.settings-card') || el('settings-search'));
@@ -1557,6 +1572,7 @@
     var page = frame().page;
     var from = button.id;
 
+    if (sources && sources.action(action, value, from)) return;
     switch (action) {
       case 'navigate':
         setRailExpanded(false);
@@ -1957,9 +1973,10 @@
     var field = node.getAttribute('data-field');
     if (field || node.id === 'settings-search' || node.id === 'search-input') frame().modified = true;
     if (field) {
-      frame().page.playlist[field] = node.value;
-      if (field === 'name') el('playlist-title').textContent = node.value.trim() || 'Новый плейлист';
+      frame().page.playlist[field] = node.type === 'checkbox' ? node.checked : node.value;
+      if (field === 'name' && el('playlist-title')) el('playlist-title').textContent = node.value.trim() || 'Новый плейлист';
       el('playlist-error').textContent = '';
+      if (field === 'emptyPassword') updatePage('source-empty-password', true);
     }
     if (node.id === 'settings-search') {
       frame().page.settingsQuery = node.value;

@@ -7,6 +7,10 @@
   var url = document.getElementById('playlist-url');
   var status = document.getElementById('setup-status');
   var submit = document.getElementById('import-playlist');
+  var type = document.getElementById('startup-type');
+  var user = document.getElementById('startup-user');
+  var password = document.getElementById('startup-password');
+  var pendingSourceId, liveFilter = null;
   var retry = false, checking = false, started = false, port, sequence = 0, pending = {};
   function call(op, args) {
     return new Promise(function (resolve, reject) {
@@ -15,8 +19,8 @@
       var message = JSON.stringify({v: 1, id: id, op: op, args: args || {}});
       if (message.length > 8192) { reject(new Error('TOO_LARGE')); return; }
       var timer = setTimeout(function () {
-        pending[id]({error: 'TIMEOUT'});
-      }, op === 'source.add' || op === 'source.retry' ? 120000 : 15000);
+        if (pending[id]) pending[id]({error: 'TIMEOUT'});
+      }, /^source\.(add|update|retry|refresh)$/.test(op) ? 120000 : 15000);
       pending[id] = function (r) {
         clearTimeout(timer);
         delete pending[id];
@@ -26,13 +30,43 @@
       catch (error) { pending[id]({error: 'UNAVAILABLE'}); }
     });
   }
+  function setChannels(rows) {
+    rows.forEach(function (row) { row.programmes = []; row.tone = 'gold'; });
+    var data = window.FervoData;
+    var favorites = data.favorites || (data.favorites = {});
+    Object.keys(favorites).forEach(function (key) { delete favorites[key]; });
+    rows.forEach(function (row) { if (row.favorite) favorites['channels:' + row.id] = true; });
+    data.catalogs.channels = rows;
+    data.catalogAvailable = true;
+  }
+  function invalidateCatalog() {
+    var data = window.FervoData;
+    if (data.live) {
+      if (liveFilter === null) liveFilter = data.live.currentFilter === 'favorites' ? 'favorites' : 'all';
+      data.live.invalidate();
+    }
+    setChannels([]);
+    window.FervoData.catalogAvailable = false;
+  }
+  function reloadCatalog() {
+    var data = window.FervoData;
+    // Discard reads started while the source command was pending.
+    if (data.live) data.live.invalidate();
+    var loading = data.live ? data.live.load('all').then(function () {
+      if (liveFilter === 'favorites') return data.live.load('favorites');
+    }).then(function () { return data.catalogs.channels; }) : call('catalog.channels');
+    return loading.then(setChannels).then(function () { liveFilter = null; }).catch(function (error) {
+      invalidateCatalog();
+      throw error;
+    });
+  }
+  window.fervoSources = window.FervoSources.create(call, reloadCatalog, invalidateCatalog);
   function launch(rows) {
     if (started) return;
     started = true;
     if (rows) {
       var data = window.FervoData;
-      rows.forEach(function (row) { row.programmes = []; row.tone = 'gold'; });
-      data.catalogs.channels = rows;
+      setChannels(rows);
       data.catalogs.movies = [];
       data.catalogs.series = [];
       data.home = {feature: null, picks: []};
@@ -53,6 +87,7 @@
   window.fervoClassic = function () { return call('app.classic'); };
   document.getElementById('demo-mode').onclick = function () { launch(); };
   document.getElementById('classic-mode').onclick = window.fervoClassic;
+  type.onchange = function () { document.getElementById('startup-account').hidden = type.value !== 'XTREAM'; };
   var timeout = setTimeout(function () { status.textContent = 'Нет связи с приложением. Доступен просмотр демо.'; }, 8000);
   function showForm(state) {
     if (started) return;
@@ -67,7 +102,8 @@
       return;
     }
     retry = state.pending;
-    if (state.configured && !retry) return call('catalog.channels').then(launch);
+    pendingSourceId = state.pendingSourceId;
+    if (state.cached || (state.configured && !retry)) return window.fervoSources.read().then(function () { return call('catalog.channels'); }).then(launch);
     checking = false;
     url.required = !retry;
     submit.formNoValidate = false;
@@ -120,8 +156,13 @@
     }
     submit.disabled = true;
     status.textContent = 'Загрузка плейлиста…';
-    call(retry && !address ? 'source.retry' : 'source.add', {url: address}).then(function () {
-      url.value = '';
+    var args = retry && !address ? (pendingSourceId ? {sourceId: pendingSourceId} : {}) :
+      {startup: true, connection: type.value === 'XTREAM' ?
+        {type: 'XTREAM', server: address, user: user.value, pass: password.value} : {type: 'M3U', url: address}};
+    call(retry && !address ? 'source.retry' : 'source.add', args).then(function () {
+      url.value = user.value = password.value = '';
+      return window.fervoSources.read();
+    }).then(function () {
       return call('catalog.channels');
     }).then(launch).catch(function () { readState(true); });
   };
