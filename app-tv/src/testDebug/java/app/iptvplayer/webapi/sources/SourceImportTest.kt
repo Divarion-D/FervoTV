@@ -72,7 +72,10 @@ class SourceImportTest {
             assertTrue(state().getBoolean("pending"))
             val a = repo.sources.value.entries.single().id
             call("retry", JSONObject().put("sourceId", a))
-            call("add", add("a.m3u"))
+            val modern = call("add", add("a.m3u")) as JSONObject
+            assertEquals(a, modern.getString("sourceId"))
+            assertEquals("M3U", modern.getString("type"))
+            assertFalse(modern.has("connection"))
             assertEquals(a, repo.sources.value.entries.single().id)
             assertEquals(1, call("add", JSONObject().put("url", "$base/a.m3u")))
             assertEquals(a, repo.sources.value.entries.single().id)

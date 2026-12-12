@@ -26,12 +26,15 @@
   правка подключения импортирует только выбранный источник. При ошибке старый
   снимок доступен, запись помечена как требующая импорта. Неизменённые название
   и метка не отправляются обратно: замаскированный DTO не заменяет исходный текст.
+  Исходные отображаемые поля фиксируются в черновике при открытии; перечитывание
+  реестра во время редактирования не меняет этот базовый снимок.
 - **SRC-014:** All/One и основной источник сохраняются Repository. Выбор не
   импортирует и не удаляет каталоги. Обновление одного/всех использует существующие
   операции ядра; обновление всех продолжает обработку после ошибки одного.
   При каждой замене каталога избранное пересобирается из row.favorite.
-  Ошибка чтения каналов очищает устаревшие строки и помечает каталог недоступным
-  до успешного повторного чтения; настройки источников остаются доступны.
+  Перед изменением каталога или выбора старые строки сразу помечаются недоступными.
+  Отказ source.state или catalog.channels сохраняет этот статус до успешного
+  повторного чтения; настройки источников остаются доступны.
 - **SRC-015:** проверка сохранённого Xtream возвращает только nullable active,
   trial, expiry, active/max connections. Результат живёт в памяти документа.
   Каталог при проверке аккаунта не импортируется.
@@ -75,6 +78,16 @@ docs/spec/90-roadmap.md и сводный WEBVIEW_PILOT_API.md остаются 
 
 ## Проверки и evidence
 
+После уточнения арбитра: **6/6 PASS** source-import.test.js, **8/8 PASS**
+webview-rework.test.cjs, **1/1 PASS** SourceImportTest (Robolectric SDK 34,
+8.440 с внутри JUnit). Scoped run: exit 0, 91.326 с;
+`.gradle/scoped-check/run-1i33gwzn/result.json`. Проверены оба формата ответа add,
+сбой source.state после смены выбора и обновление реестра при открытом редакторе.
+Kotlin compile — UP-TO-DATE для неизменённого Android-кода, изменённый тест
+скомпилирован; синтаксис изменённого JS и git diff --check — PASS.
+Логи: `.gradle/f65/arbiter-source-import.log`,
+`.gradle/f65/arbiter-webview-rework.log`, `.gradle/f65/arbiter-native.log`.
+
 После замечаний обоих ревью, 12.12.2026: **6/6 PASS** в source-import.test.js
 (headless Chromium), **1/1 PASS** в SourceImportTest (Robolectric SDK 34,
 8.978 с внутри JUnit). Scoped Android-прогон: exit 0, 168.271 с, Kotlin compile PASS.
@@ -106,6 +119,7 @@ Repository/Room и loopback HTTP; пересоздание Repository/адапт
 NODE_PATH=/home/divarion_d/.npm/_npx/9833c18b2d85bc59/node_modules \
 CHROMIUM_EXECUTABLE=/home/divarion_d/.cache/ms-playwright/chromium-1194/chrome-linux/chrome \
 node --test tools/tests/source-import.test.js
+node --test tools/tests/webview-rework.test.cjs
 make test-ui-host TEST_FILTER=app.iptvplayer.webapi.sources.SourceImportTest
 ```
 

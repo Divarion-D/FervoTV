@@ -39,14 +39,17 @@
     data.catalogs.channels = rows;
     data.catalogAvailable = true;
   }
+  function invalidateCatalog() {
+    setChannels([]);
+    window.FervoData.catalogAvailable = false;
+  }
   function reloadCatalog() {
     return call('catalog.channels').then(setChannels).catch(function (error) {
-      setChannels([]);
-      window.FervoData.catalogAvailable = false;
+      invalidateCatalog();
       throw error;
     });
   }
-  window.fervoSources = window.FervoSources.create(call, reloadCatalog);
+  window.fervoSources = window.FervoSources.create(call, reloadCatalog, invalidateCatalog);
   function launch(rows) {
     if (started) return;
     started = true;

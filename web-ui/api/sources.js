@@ -1,7 +1,7 @@
 (function (root) {
   'use strict';
   root.FervoSources = {
-    create: function (call, reloadCatalog) {
+    create: function (call, reloadCatalog, invalidateCatalog) {
       var state = {items: []}, busy = false, message = '', accounts = {}, ui;
       function read() {
         return call('source.state').then(function (value) {
@@ -14,6 +14,7 @@
         if (busy) return;
         busy = true;
         if (/^source\.(update|remove|check)$/.test(op)) delete accounts[args.sourceId];
+        if (op !== 'source.check' && op !== 'source.primary') invalidateCatalog();
         message = 'Выполняется…';
         ui.updatePage();
         var failed = false;
@@ -46,6 +47,7 @@
       function editor(type, entry, from) {
         ui.openPage('settings', {playlist: {method: 'link', sourceId: entry && entry.sourceId,
           name: entry ? entry.title : '', label: entry ? entry.label : '', type: type,
+          originalTitle: entry && entry.title, originalLabel: entry && entry.label,
           url: '', username: '', password: '', userAgent: '', referer: ''}}, from);
       }
       return {
@@ -89,9 +91,8 @@
         save: function (draft) {
           if (busy) return;
           var args = {}, title = draft.name.trim(), label = draft.label.trim() || title.slice(0, 32);
-          var original = state.items.filter(function (entry) { return entry.sourceId === draft.sourceId; })[0];
-          if (!original || draft.name !== original.title) args.title = title;
-          if (!original || draft.label !== original.label) args.label = label;
+          if (!draft.sourceId || draft.name !== draft.originalTitle) args.title = title;
+          if (!draft.sourceId || draft.label !== draft.originalLabel) args.label = label;
           if (!title) { message = 'Введите название'; ui.updatePage(); return; }
           if (!draft.sourceId || draft.url.trim()) {
             args.connection = {type: draft.type};

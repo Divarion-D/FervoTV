@@ -14,10 +14,11 @@ after(async () => { if (browser) await browser.close(); });
 function registry() {
   const entries = [], requests = [];
   let selected = null, primaryId = null, failed = false;
-  return {entries, requests, loading: false, dropAddReply: false, redact: null, catalogFailures: 0, failNext() { failed = true; },
+  return {entries, requests, loading: false, dropAddReply: false, redact: null, catalogFailures: 0, stateFailures: 0, failNext() { failed = true; },
     reply({op, args}) {
       requests.push({op, args});
       const entry = entries.find(e => e.sourceId === args.sourceId);
+      if (op === 'source.state' && this.stateFailures > 0) { this.stateFailures--; throw Error('UNAVAILABLE'); }
       if (op === 'source.state') return {configured: !!entries.length, cached: entries.some(e => e.savedAt),
         pending: entries.some(e => e.pending), pendingSourceId: entries.find(e => e.pending)?.sourceId || null,
         loading: this.loading, items: entries.map(e => ({...e,
@@ -119,6 +120,7 @@ test('existing source rows: add Xtream, check account, edit one and restart with
   await page.locator('#source-username').fill('SENTINEL-user');
   await page.locator('#source-password').fill('SENTINEL-password');
   await page.locator('#playlist-save').click();
+  await page.locator('#source-check-source-1').waitFor();
   const added = fixture.requests.find(r => r.op === 'source.add' && r.args.connection.type === 'XTREAM');
   assert.deepEqual({server: added.args.connection.server, user: added.args.connection.user, pass: added.args.connection.pass},
     {server: 'https://fixture.invalid', user: 'SENTINEL-user', pass: 'SENTINEL-password'});
@@ -215,6 +217,16 @@ test('editing a connection preserves redacted metadata unless the user changes i
   assert.equal(renamed.args.title, 'New name');
   assert.equal('label' in renamed.args, false);
   assert.equal(fixture.entries[0].label, 'tv');
+  await page.locator('#source-edit-source-0').click();
+  fixture.entries[0].title = 'Changed elsewhere';
+  await page.evaluate(() => window.fervoSources.read());
+  await page.locator('#playlist-draft-url').fill('https://fixture.invalid/another-path');
+  await page.locator('#playlist-save').click();
+  await page.locator('#source-edit-source-0').waitFor();
+  const refreshed = fixture.requests.filter(r => r.op === 'source.update').at(-1);
+  assert.equal('title' in refreshed.args, false);
+  assert.equal('label' in refreshed.args, false);
+  assert.equal(fixture.entries[0].title, 'Changed elsewhere');
 });
 
 test('switching scope refreshes favorites and hides stale channels after a failed catalog read', async t => {
@@ -247,6 +259,19 @@ test('switching scope refreshes favorites and hides stale channels after a faile
   await page.getByText('Готово', {exact: true}).waitFor();
   await page.locator('#nav-favorites').click();
   await page.locator('#result-channels-channel-source-0').waitFor();
+  await settings(page);
+  fixture.stateFailures = 1;
+  await page.locator('#source-select-source-1').click();
+  await page.getByText('Не удалось прочитать состояние. Нажмите «Обновить состояние».', {exact: true}).waitFor();
+  assert.equal(await page.evaluate(() => window.FervoData.catalogAvailable), false);
+  assert.deepEqual(await page.evaluate(() => window.FervoData.catalogs.channels), []);
+  await page.locator('#nav-channels').click();
+  await page.getByText('Каталог недоступен', {exact: true}).waitFor();
+  await page.locator('#catalog-sources').click();
+  await page.locator('#source-read').click();
+  await page.getByText('Готово', {exact: true}).waitFor();
+  await page.locator('#nav-favorites').click();
+  await page.locator('#result-channels-channel-source-1').waitFor();
   await settings(page);
   await page.locator('#source-all').click();
   await page.getByRole('button', {name: 'Все источники (выбраны)', exact: true}).waitFor();
