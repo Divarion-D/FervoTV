@@ -30,9 +30,12 @@ SHA и команды первой версии дополнения FERVOTV-62:
 SHA и результаты предыдущей доработки истории:
 [history-review-check.json](../../tools/web-design-check/navigation/history-review-check.json),
 [history-review-results.txt](../../tools/web-design-check/navigation/history-review-results.txt).
-Актуальные SHA и результаты доработки записей:
+SHA и результаты исправления записей:
 [entry-review-check.json](../../tools/web-design-check/navigation/entry-review-check.json),
 [entry-review-results.txt](../../tools/web-design-check/navigation/entry-review-results.txt).
+Актуальные SHA и проверка обоих направлений смены режима:
+[mode-roundtrip-check.json](../../tools/web-design-check/navigation/mode-roundtrip-check.json),
+[mode-roundtrip-results.txt](../../tools/web-design-check/navigation/mode-roundtrip-results.txt).
 SHA-256 манифеста вычислен по JSON с сортировкой ключей без пробелов;
 это digest набора файлов, не Git commit исходника:
 
@@ -265,6 +268,28 @@ roadmap и общая спецификация не изменены.
 Новые команды, SHA и результаты — `entry-review-check.json` и
 `entry-review-results.txt`. Прежнее evidence, Android host/API и roadmap
 не изменены. Пакетная сверка и полный suite не повторялись.
+
+### Уточнённая проверка возврата в playlist и состояния поиска
+
+Четыре Fix остаются в `24d80b2`; runtime в этом дополнении не менялся.
+Сценарий режима расширен до **playlist → demo → playlist**. После клика
+«Посмотреть демо» восстанавливается demo-фильм; после возврата через
+тестовый `fervoClassic` восстанавливаются подключённые Настройки источников.
+Проверены `FervoData.connected`, режим native-снимка и оба ключа localStorage:
+возврат в playlist сохраняет его собственный маршрут и не перезаписывает
+маршрут demo. Заглушка `fervoClassic` эмулирует повторный запуск подключённого
+документа, а не Android-переход; host/API по-прежнему не проверены этим тестом.
+
+Начальное demo-состояние фикстура теперь записывает только при отсутствии
+ключа: reload не должен искусственно восстанавливать seed поверх результата
+проверяемого приложения. Поисковый сценарий дополнен непустой прокруткой и
+фокусом на нижней строке результатов: два Back и два Forward через старую
+запись возвращают точные query, ID фокуса и scrollTop. Сериализованный
+`history.state` по-прежнему не содержит запрос.
+
+Синтаксис изменённого JS-теста проверен; адресный прогон — **24/24**, код 0.
+Команды, актуальные SHA и границы фикстуры — в `mode-roundtrip-check.json`.
+Прежнее evidence сохранено; пакетная сверка и полный suite не повторялись.
 
 **Android process death: не проверено.** Ветка этой задачи основана на W1 и
 не содержит host FERVOTV-62. По передаче арбитра финализатор **FERVOTV-59**

@@ -33,13 +33,15 @@ async function site(t, mode, favorites = {}, options = {}) {
       body = Buffer.concat([body, Buffer.from('\nwindow.FervoData.catalogs.channels = [];')]);
     }
     if (options.connected && path.basename(file) === 'app.js') {
-      body = Buffer.concat([Buffer.from("if (sessionStorage.getItem('fervo.openDemo') !== '1') { window.FervoData.connected = true; window.fervoClassic = function () {}; }\n"), body]);
+      body = Buffer.concat([Buffer.from("if (sessionStorage.getItem('fervo.openDemo') !== '1') window.FervoData.connected = true; window.fervoClassic = function () { sessionStorage.removeItem('fervo.openDemo'); location.reload(); };\n"), body]);
     }
     await route.fulfill({ body, contentType: mime[path.extname(file)] || 'application/octet-stream' });
   });
   await context.addInitScript(({ favorites, navigation, blockStorage }) => {
     localStorage.setItem('fervo-tv.favorites', JSON.stringify(favorites));
-    if (navigation !== undefined) localStorage.setItem('fervo-tv.navigation', navigation);
+    if (navigation !== undefined && localStorage.getItem('fervo-tv.navigation') === null) {
+      localStorage.setItem('fervo-tv.navigation', navigation);
+    }
     if (blockStorage) {
       Storage.prototype.getItem = Storage.prototype.setItem = () => { throw new DOMException('Unavailable', 'SecurityError'); };
     }
@@ -163,18 +165,28 @@ test('saving twenty routes bounds catalog lookups in a long session', async t =>
   t.diagnostic('Catalog lookups for the final transition: ' + result.lookups);
 });
 
-test('switching playlist → demo restores the demo route instead of playlist history', async t => {
+test('switching playlist → demo → playlist keeps both mode routes isolated', async t => {
   const navigation = JSON.stringify({ v: 1, mode: 'demo', at: Date.parse('2026-12-12T09:00:00Z'),
     routes: [{ screen: 'home' }, { screen: 'movies' }, { screen: 'movie', id: 'neon' }] });
   const page = await site(t, 'mobile', {}, { navigation, connected: true });
   await page.locator('#nav-settings').tap();
   await page.locator('#settings-tab-sources').tap();
+  const playlist = await page.evaluate(() => JSON.parse(localStorage.getItem('fervo-tv.playlist.navigation')));
   await page.locator('#open-demo').tap();
   await page.locator('#detail-back').waitFor();
   assert.equal(await page.locator('#detail-favorite').getAttribute('data-id'), 'neon');
   const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('fervo-tv.navigation')));
   assert.equal(saved.mode, 'demo');
   assert.deepEqual(saved.routes.at(-1), { screen: 'movie', id: 'neon' });
+  await page.locator('#nav-settings').tap();
+  await page.locator('#settings-tab-sources').tap();
+  const demo = await page.evaluate(() => JSON.parse(localStorage.getItem('fervo-tv.navigation')));
+  await page.locator('#open-classic').tap();
+  await page.locator('#open-demo').waitFor();
+  assert.equal(await page.evaluate(() => window.FervoData.connected), true);
+  assert.equal(await page.evaluate(() => history.state.navigation.mode), 'playlist');
+  assert.deepEqual(await page.evaluate(() => JSON.parse(localStorage.getItem('fervo-tv.playlist.navigation'))), playlist);
+  assert.deepEqual(await page.evaluate(() => JSON.parse(localStorage.getItem('fervo-tv.navigation'))), demo);
 });
 
 test('popstate rejects a history snapshot from another catalog mode', async t => {
@@ -229,14 +241,22 @@ test('Back after reloading the Home player keeps later navigation usable', async
   await page.locator('.screen-catalog').waitFor();
 });
 
-test('visited search retains its live query across older entries after reload', async t => {
+test('visited search retains its live query, focus and scroll across older entries after reload', async t => {
   const page = await site(t, 'mobile');
   await page.locator('#nav-movies').tap();
   await page.reload();
   await page.locator('.screen-catalog').waitFor();
   await page.locator('#nav-search').tap();
-  const query = 'Последний трамвай';
+  const query = 'и';
   await page.locator('#search-input').fill(query);
+  const target = page.locator('#results .result-open').last();
+  await target.evaluate(node => {
+    node.scrollIntoView({ block: 'center' });
+    node.focus({ preventScroll: true });
+  });
+  const focusId = await target.getAttribute('id');
+  const beforeScroll = await scroll(page);
+  assert.ok(beforeScroll > 0);
   await page.goBack();
   await page.locator('.screen-catalog').waitFor();
   await page.goBack();
@@ -246,6 +266,8 @@ test('visited search retains its live query across older entries after reload', 
   await page.goForward();
   await page.locator('#search-input').waitFor();
   assert.equal(await page.locator('#search-input').inputValue(), query);
+  await focused(page, focusId);
+  assert.equal(await scroll(page), beforeScroll);
   assert.equal(await page.evaluate(value => JSON.stringify(history.state).includes(value), query), false);
 });
 
