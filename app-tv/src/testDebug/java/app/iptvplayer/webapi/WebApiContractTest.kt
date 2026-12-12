@@ -6,6 +6,9 @@ import androidx.room.Room
 import androidx.room.RoomDatabase
 import app.iptvplayer.core.Repository
 import app.iptvplayer.core.db.AppDb
+import app.iptvplayer.core.db.LibraryStore
+import app.iptvplayer.core.model.VodEntry
+import app.iptvplayer.core.model.VodKind
 import app.iptvplayer.core.db.PlaylistStore
 import app.iptvplayer.core.model.Channel
 import app.iptvplayer.core.model.Source
@@ -202,10 +205,55 @@ class WebApiContractTest {
         assertEquals("UNKNOWN_REF", call("epg.window", args.put("ref", "missing")).getString("error"))
     }
 
+    @Test fun libraryPagesFilterAndTwoEpisodePositionsKeepStablePrivateRefs() = runBlocking {
+        suspend fun importLibrary() = withContext(Dispatchers.IO) {
+            for (id in ids) LibraryStore(db).import(id, id) { sink ->
+                sink.item(VodEntry(VodKind.MOVIE, "$id|movie", "Film", "Drama", url = "https://stream/SENTINEL-film"))
+                for (number in 1..2) sink.m3u(Channel("Series S02E0$number", "https://stream/SENTINEL-$number", "Shows",
+                    key = "$id|episode-$number"), VodKind.SERIES)
+            }
+        }
+        importLibrary()
+        val first = call("catalog.list", JSONObject().put("kind", "movie").put("limit", 1)).getJSONObject("value")
+        val movie = first.getJSONArray("items").getJSONObject(0)
+        assertEquals(1, first.getInt("nextOffset"))
+        val second = call("catalog.list", JSONObject().put("kind", "movie").put("offset", 1)).getJSONObject("value")
+        assertNotEquals(movie.getString("ref"), second.getJSONArray("items").getJSONObject(0).getString("ref"))
+        val category = call("catalog.categories", JSONObject().put("kind", "movie").put("sourceId", ids[0]))
+            .getJSONObject("value").getJSONArray("items").getJSONObject(0)
+        val filtered = call("catalog.list", JSONObject().put("kind", "movie").put("categoryRef", category.getString("ref")))
+            .getJSONObject("value").getJSONArray("items")
+        assertEquals(1, filtered.length())
+        assertEquals(ids[0], filtered.getJSONObject(0).getString("sourceId"))
+        val series = call("catalog.list", JSONObject().put("kind", "series").put("sourceId", ids[0]))
+            .getJSONObject("value").getJSONArray("items").getJSONObject(0).getString("ref")
+        val episodePage = call("catalog.episodes", JSONObject().put("ref", series).put("limit", 1)).getJSONObject("value")
+        val ep1 = episodePage.getJSONArray("items").getJSONObject(0).getString("ref")
+        val ep2 = call("catalog.episodes", JSONObject().put("ref", series).put("offset", 1)).getJSONObject("value")
+            .getJSONArray("items").getJSONObject(0).getString("ref")
+        assertNotEquals(ep1, ep2)
+        for ((ref, position) in listOf(ep1 to 20000L, ep2 to 60000L)) {
+            val saved = call("position.set", JSONObject().put("ref", ref).put("positionMs", position).put("durationMs", 600000))
+                .getJSONObject("value")
+            assertEquals(position, saved.getLong("positionMs"))
+        }
+        call("player.open", JSONObject().put("ref", ep2))
+        assertEquals(60000L, engine.item!!.start)
+        assertFalse(engine.item!!.live)
+        assertEquals(PlaybackContent.SERIES, engine.item!!.content)
+        importLibrary()
+        assertEquals(movie.getString("ref"), call("catalog.list", JSONObject().put("kind", "movie"))
+            .getJSONObject("value").getJSONArray("items").getJSONObject(0).getString("ref"))
+        assertEquals(20000L, call("position.get", JSONObject().put("ref", ep1)).getJSONObject("value").getLong("positionMs"))
+        assertEquals("INVALID", call("position.set", JSONObject().put("ref", ep2).put("positionMs", 1.5).put("durationMs", 600000)).getString("error"))
+        assertFalse((first.toString() + second + episodePage).contains("SENTINEL"))
+        assertEquals("UNKNOWN_REF", call("position.get", JSONObject().put("ref", "https://SENTINEL")).getString("error"))
+    }
+
     @Test fun versionUnsupportedAndUnknownRefsAreExplicitAndSanitized() = runBlocking {
         assertEquals("VERSION", JSONObject(api.reply(request("hello", v = 0))!!).getString("error"))
-        assertEquals("UNSUPPORTED", call("catalog.episodes").getString("error"))
-        assertEquals("UNSUPPORTED", call("catalog.list", JSONObject().put("kind", "movie")).getString("error"))
+        assertEquals("INVALID", call("catalog.episodes").getString("error"))
+        assertEquals(0, call("catalog.list", JSONObject().put("kind", "movie")).getJSONObject("value").getJSONArray("items").length())
         assertEquals("UNSUPPORTED", call("unknown").getString("error"))
         assertEquals("UNKNOWN_REF", call("player.open", JSONObject().put("ref", "https://SENTINEL")).getString("error"))
         assertNull(api.reply("{}"))

@@ -1,6 +1,7 @@
 package app.iptvplayer.webapi.live
 
 import app.iptvplayer.core.model.ChannelItem
+import app.iptvplayer.core.player.PlayItem
 import app.iptvplayer.core.player.PlayerSession
 import app.iptvplayer.core.player.playItem
 import app.iptvplayer.webapi.WebApi
@@ -10,7 +11,12 @@ import kotlinx.coroutines.withContext
 import org.json.JSONObject
 
 /** Same PlayerSession and surface for preview/full; changing presentation never prepares media. */
-internal class LivePlayer(private val player: PlayerSession, private val present: (JSONObject?) -> Unit) {
+internal class LivePlayer(
+    private val player: PlayerSession,
+    private val present: (JSONObject?) -> Unit,
+    private val libraryItem: suspend (String) -> PlayItem? = { null },
+    private val savePosition: suspend (String, Long, Long) -> Unit = { _, _, _ -> },
+) {
     private var active: String? = null
     private var generation = 0
     private var previewBounds = JSONObject().put("x", 0).put("y", 0).put("width", 1).put("height", 0.4)
@@ -19,18 +25,19 @@ internal class LivePlayer(private val player: PlayerSession, private val present
         "player.open" to { args ->
             val ref = WebApi.string(args, "ref")
             require(!args.has("muted") || args.opt("muted") is Boolean)
-            val row = resolve(ref)
+            save()
+            val item = libraryItem(ref) ?: resolve(ref).channel.playItem()
             withContext(Dispatchers.Main.immediate) {
                 if (args.has("muted")) player.setMuted(args.getBoolean("muted"))
                 if (active != ref || player.state.value.error != null) {
-                    player.open(row.channel.playItem())
+                    player.open(item)
                     active = ref
                     generation++
                 }
                 state().put("accepted", true)
             }
         },
-        "player.state" to { withContext(Dispatchers.Main.immediate) { state() } },
+        "player.state" to { save(); withContext(Dispatchers.Main.immediate) { state() } },
         "player.present" to { args ->
             val mode = WebApi.string(args, "mode")
             require(mode == "preview" || mode == "full")
@@ -56,6 +63,7 @@ internal class LivePlayer(private val player: PlayerSession, private val present
             withContext(Dispatchers.Main.immediate) { check(active != null); player.setPaused(paused); state() }
         },
         "player.close" to {
+            save()
             withContext(Dispatchers.Main.immediate) {
                 player.close()
                 active = null
@@ -64,6 +72,11 @@ internal class LivePlayer(private val player: PlayerSession, private val present
             }
         },
     )
+
+    suspend fun save() {
+        val snapshot = withContext(Dispatchers.Main.immediate) { Triple(active, player.position, player.duration) }
+        snapshot.first?.let { savePosition(it, snapshot.second, snapshot.third) }
+    }
 
     private fun state(): JSONObject {
         val state = player.state.value

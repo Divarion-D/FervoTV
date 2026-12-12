@@ -1,0 +1,148 @@
+(function (root, factory) {
+  'use strict';
+  if (typeof module === 'object' && module.exports) module.exports = factory();
+  else root.FervoLibrary = factory();
+}(this, function () {
+  'use strict';
+  function create(data, api) {
+    var cache = Object.create(null), positions = {}, notify = function () {}, generation = 0;
+    var originalItem = data.item, originalFavorite = data.setFavorite;
+    data.api = api;
+    function section() { return {started: false, items: [], categories: [], filter: 'all', next: null, nextCategory: null}; }
+    var sections = {movies: section(), series: section()};
+    function kind(name) { return name === 'movies' ? 'movie' : 'series'; }
+    function saved(value) {
+      value = value || {};
+      return {position: (value.positionMs || 0) / 1000, duration: (value.durationMs || 0) / 1000, complete: !!value.watched};
+    }
+    function row(value) {
+      var item = cache[value.ref] || {id: value.ref, ref: value.ref, seasons: [], source: {}, tone: 'gold'};
+      Object.keys(value).forEach(function (key) { item[key] = value[key]; });
+      item.genre = value.genre || value.category || '';
+      item.year = value.year || '';
+      item.description = value.description || '';
+      item.minutes = value.durationMs ? Math.round(value.durationMs / 60000) : 0;
+      cache[item.ref] = item;
+      if (value.kind === 'movie') positions['movies:' + item.ref] = saved(value.progress);
+      return item;
+    }
+    function valid(page, offset) {
+      if (!page || !Array.isArray(page.items) || (page.nextOffset !== null &&
+          (typeof page.nextOffset !== 'number' || Math.floor(page.nextOffset) !== page.nextOffset ||
+            page.nextOffset <= offset || page.nextOffset > 9007199254740991))) throw new Error('INVALID_PAGE');
+      return page;
+    }
+    function categories(name, more) {
+      var state = sections[name], owner = generation;
+      if (state.categoryPending) return state.categoryPending;
+      if (more && state.nextCategory === null) return Promise.resolve();
+      var offset = more ? state.nextCategory : 0;
+      state.categoryPending = api.call('catalog.categories', {kind: kind(name), offset: offset, limit: 100}).then(function (page) {
+        if (owner !== generation) return;
+        valid(page, offset);
+        state.categories = more ? state.categories.concat(page.items) : page.items;
+        state.nextCategory = page.nextOffset;
+        state.categoryPending = null;
+        notify(name);
+      }).catch(function (error) {
+        state.categoryPending = null;
+        if (owner === generation) { state.error = true; notify(name); }
+        throw error;
+      });
+      return state.categoryPending;
+    }
+    function load(name, filter, more) {
+      var state = sections[name];
+      if (more && (state.pending || state.next === null)) return state.pending || Promise.resolve();
+      var ticket = {}, owner = generation, offset = more ? state.next : 0;
+      var chosen = filter || 'all', args = {kind: kind(name), offset: offset, limit: 100};
+      if (chosen.indexOf('category:') === 0) args.categoryRef = chosen.slice(9);
+      state.ticket = ticket; state.started = true; state.error = false;
+      state.pending = api.call('catalog.list', args).then(function (page) {
+        if (owner !== generation || ticket !== state.ticket) return;
+        valid(page, offset);
+        state.items = more ? state.items.concat(page.items.map(row)) : page.items.map(row);
+        state.filter = chosen; state.next = page.nextOffset; state.pending = null;
+        data.catalogs[name] = state.items;
+        notify(name);
+        return page;
+      }).catch(function (error) {
+        if (owner === generation && ticket === state.ticket) { state.pending = null; state.error = true; notify(name); }
+        throw error;
+      });
+      return state.pending;
+    }
+    function episodes(ref, more) {
+      var item = cache[ref];
+      if (!item) return Promise.reject(new Error('UNKNOWN_REF'));
+      if (item.pending) return item.pending;
+      if (more ? item.nextEpisode === null : item.episodesLoaded) return Promise.resolve(item);
+      var owner = generation, offset = more ? item.nextEpisode : 0;
+      item.episodeError = false;
+      item.pending = api.call('catalog.episodes', {ref: ref, offset: offset, limit: 100}).then(function (page) {
+        if (owner !== generation) return;
+        valid(page, offset);
+        if (!more) item.seasons = [];
+        page.items.forEach(function (value) {
+          var season = item.seasons.filter(function (s) { return s.number === value.season; })[0];
+          if (!season) { season = {number: value.season, episodes: []}; item.seasons.push(season); }
+          var episode = row(value);
+          episode.number = value.episode;
+          episode.seriesRef = ref;
+          season.episodes.push(episode);
+          positions['episode:' + ref + ':' + value.season + ':' + value.episode] = saved(value.progress);
+        });
+        item.nextEpisode = page.nextOffset; item.episodesLoaded = true; item.pending = null;
+        notify('series');
+        return item;
+      }).catch(function (error) {
+        item.pending = null; item.episodeError = true; notify('series'); throw error;
+      });
+      return item.pending;
+    }
+    data.item = function (name, ref) { return (name === 'movies' || name === 'series') ? cache[ref] : originalItem.call(data, name, ref); };
+    data.setFavorite = function (ref, enabled, origin) {
+      if (!cache[ref]) return originalFavorite.call(data, ref, enabled, origin);
+      var owner = generation;
+      return api.call('favorite.set', {ref: ref, enabled: enabled}).then(function () {
+        if (owner === generation && cache[ref]) cache[ref].favorite = enabled;
+        return enabled;
+      });
+    };
+    var library = {
+      sections: sections, positions: positions,
+      onChange: function (fn) { notify = fn; },
+      ensure: function (name) {
+        var state = sections[name];
+        if (state.started) return state.pending || Promise.resolve();
+        return Promise.all([load(name, 'all'), categories(name, false)]);
+      },
+      load: load, categories: categories, episodes: episodes,
+      more: function (name) { return load(name, sections[name].filter, true); },
+      readPosition: function (ref) {
+        var item = cache[ref], owner = generation;
+        if (!item || (item.kind !== 'movie' && item.kind !== 'episode')) return Promise.resolve();
+        var key = item.kind === 'movie' ? 'movies:' + ref : 'episode:' + item.seriesRef + ':' + item.season + ':' + item.episode;
+        return api.call('position.get', {ref: ref}).then(function (value) {
+          if (owner === generation) positions[key] = saved(value);
+        });
+      },
+      open: function (ref, bounds, muted) {
+        return data.live.open(ref, 'full', bounds, muted, 'library');
+      },
+      invalidate: function () {
+        ++generation; cache = Object.create(null);
+        Object.keys(positions).forEach(function (key) { delete positions[key]; });
+        Object.keys(sections).forEach(function (name) { sections[name] = section(); data.catalogs[name] = []; });
+        notify({invalidated: true});
+      }
+    };
+    if (data.live) {
+      var invalidateLive = data.live.invalidate;
+      data.live.invalidate = function () { library.invalidate(); invalidateLive(); };
+    }
+    data.library = library;
+    return library;
+  }
+  return {create: create};
+}));

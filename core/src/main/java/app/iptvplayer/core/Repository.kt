@@ -1090,6 +1090,10 @@ class Repository(private val ctx: Context, private val db: AppDb = AppDb.get(ctx
     /** The first [n] items of a list (HOME-007: up to 500 of each kind). */
     suspend fun firstVod(f: VodFilter, n: Int): List<VodItem> = withContext(Dispatchers.IO) { prepareSources(); library.first(scoped(f), n) }
 
+    suspend fun vodPage(f: VodFilter, offset: Long, n: Int): List<VodItem> = withContext(Dispatchers.IO) {
+        prepareSources(); library.slice(scoped(f), offset, n)
+    }
+
     suspend fun vodItem(s: Source, kind: VodKind, key: String): VodItem? = withContext(Dispatchers.IO) { prepareSources(); library.item(catalogueKey(s), kind, key) }
 
     suspend fun vodIndexOf(f: VodFilter, key: String): Int? = withContext(Dispatchers.IO) { prepareSources(); library.indexOf(scoped(f), key) }

@@ -1,0 +1,182 @@
+'use strict';
+const {test} = require('node:test');
+const assert = require('node:assert/strict');
+const {create} = require('../../api/library.js');
+const {create: liveCreate} = require('../../api/live.js');
+const fs = require('node:fs/promises');
+const path = require('node:path');
+const {chromium} = require('playwright');
+const page = (items, nextOffset = null) => ({items, nextOffset});
+const movie = ref => ({ref, kind: 'movie', sourceId: 'source', title: 'Same title', category: 'Drama', favorite: false,
+  progress: {positionMs: 20000, durationMs: 600000, watched: false}});
+const show = {ref: 'show-ref', kind: 'series', sourceId: 'source', title: 'Series', favorite: false};
+const episode = (ref, season, number, positionMs) => ({ref, kind: 'episode', sourceId: 'source', title: 'Episode ' + number,
+  season, episode: number, durationMs: 600000, progress: {positionMs, durationMs: 600000, watched: false}});
+function fixture(call) {
+  const data = {catalogs: {movies: [], series: [], channels: []}, item() {}, setFavorite() { throw new Error('live only'); }};
+  const library = create(data, {call: async (op, args) => call(op, args)});
+  return {data, library};
+}
+
+test('filter and paging preserve exact refs and empty results', async () => {
+  const calls = [];
+  const f = fixture((op, args) => {
+    calls.push({op, args});
+    if (op === 'catalog.categories') return page([{ref: 'category-ref', title: 'Drama'}]);
+    if (args.categoryRef) return page([]);
+    return args.offset ? page([movie('second')]) : page([movie('first')], 1);
+  });
+  await f.library.ensure('movies');
+  await f.library.more('movies');
+  assert.deepEqual(f.data.catalogs.movies.map(r => r.ref), ['first', 'second']);
+  assert.equal(f.library.positions['movies:first'].position, 20);
+  await f.library.load('movies', 'category:category-ref');
+  assert.deepEqual(calls.at(-1), {op: 'catalog.list', args: {kind: 'movie', offset: 0, limit: 100, categoryRef: 'category-ref'}});
+  assert.deepEqual(f.data.catalogs.movies, []);
+  assert.equal(f.library.sections.movies.next, null);
+});
+
+test('two episodes have independent refs and progress; completion uses the core response', async () => {
+  const calls = [], progress = {};
+  const f = fixture((op, args) => {
+    calls.push({op, args});
+    if (op === 'catalog.list') return page([show]);
+    if (op === 'catalog.episodes') return args.offset ? page([episode('ep-2', 2, 2, 60000)]) : page([episode('ep-1', 2, 1, 20000)], 1);
+    if (op === 'position.get') { progress[args.ref] = args; return {positionMs: 0, durationMs: 600000, watched: true}; }
+    if (op === 'favorite.set') return true;
+  });
+  await f.library.load('series');
+  await f.library.episodes(show.ref);
+  await f.library.episodes(show.ref, true);
+  const series = f.data.item('series', show.ref);
+  assert.deepEqual(series.seasons[0].episodes.map(r => r.ref), ['ep-1', 'ep-2']);
+  await f.library.readPosition('ep-2');
+  assert.equal(f.library.positions['episode:show-ref:2:1'].position, 20);
+  assert.deepEqual(f.library.positions['episode:show-ref:2:2'], {position: 0, duration: 600, complete: true});
+  assert.equal(progress['ep-1'], undefined);
+  assert.deepEqual(progress['ep-2'], {ref: 'ep-2'});
+  await f.data.setFavorite(show.ref, true);
+  assert.equal(series.favorite, true);
+});
+
+test('late pages cannot replace a new filter or reintroduce a removed source', async () => {
+  const pending = [];
+  const f = fixture((op, args) => new Promise((resolve, reject) => pending.push({op, args, resolve, reject})));
+  const first = f.library.load('movies'); pending[0].resolve(page([movie('old')], 1)); await first;
+  const late = f.library.more('movies');
+  const filtered = f.library.load('movies', 'category:new');
+  pending[2].resolve(page([movie('filtered')])); await filtered;
+  pending[1].resolve(page([movie('late')])); await late;
+  assert.deepEqual(f.data.catalogs.movies.map(r => r.ref), ['filtered']);
+  const failed = f.library.load('movies', 'category:offline');
+  pending[3].reject(new Error('offline')); await assert.rejects(failed, /offline/);
+  assert.deepEqual(f.data.catalogs.movies.map(r => r.ref), ['filtered']);
+  assert.equal(f.library.sections.movies.filter, 'category:new');
+  const removed = f.library.load('movies'); f.library.invalidate();
+  pending[4].resolve(page([movie('removed')])); await removed;
+  assert.deepEqual(f.data.catalogs.movies, []);
+  assert.equal(f.data.item('movies', 'removed'), undefined);
+});
+
+test('malformed pagination is retryable without losing cached rows', async () => {
+  let bad = false;
+  const f = fixture(() => bad ? page([movie('bad')], 0) : page([movie('good')]));
+  await f.library.load('movies'); bad = true;
+  await assert.rejects(f.library.load('movies'), /INVALID_PAGE/);
+  assert.equal(f.library.sections.movies.pending, null);
+  assert.equal(f.data.catalogs.movies[0].ref, 'good');
+});
+
+test('player receives the episode ref and UNKNOWN_REF never starts a replacement or loads live data', async () => {
+  const calls = [];
+  const data = {catalogs: {channels: []}, item() {}};
+  const api = {call: async (op, args) => {
+    calls.push({op, args});
+    throw Object.assign(new Error('gone'), {code: 'UNKNOWN_REF'});
+  }};
+  liveCreate(data, api);
+  const library = create(data, api);
+  await assert.rejects(library.open('ep-2', {x: 0, y: 0, width: 1, height: 1}, false), {code: 'UNKNOWN_REF'});
+  assert.deepEqual(calls, [{op: 'player.open', args: {ref: 'ep-2', muted: false}}, {op: 'player.close', args: undefined}]);
+});
+
+for (const mode of ['mobile', 'tv']) test('season → episode → Back restores season and row (' + mode + ')', async t => {
+  const browser = await chromium.launch({headless: true,
+    ...(process.env.CHROMIUM_EXECUTABLE ? {executablePath: process.env.CHROMIUM_EXECUTABLE} : {})});
+  t.after(() => browser.close());
+  const context = await browser.newContext({viewport: mode === 'tv' ? {width: 1280, height: 720} : {width: 390, height: 844}});
+  const root = path.resolve(__dirname, '../..');
+  const mime = {'.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.jpg': 'image/jpeg', '.woff': 'font/woff'};
+  await context.route('http://fervo.test/**', async route => {
+    const url = new URL(route.request().url());
+    const file = path.join(root, decodeURIComponent(url.pathname));
+    assert.ok(file.startsWith(root + path.sep));
+    await route.fulfill({body: await fs.readFile(file), contentType: mime[path.extname(file)] || 'application/octet-stream'});
+  });
+  const browserPage = await context.newPage();
+  browserPage.setDefaultTimeout(5000);
+  const errors = []; browserPage.on('pageerror', error => errors.push(error.message));
+  await browserPage.goto('http://fervo.test/index.html?host=android&mode=' + mode);
+  await browserPage.evaluate(({movie, show, episodes}) => {
+    const port = new MessageChannel();
+    const host = window.testHost = {calls: [], positions: Object.fromEntries(episodes.map(e => [e.ref, e.progress])), state: {ref: null, generation: 0}};
+    function save() {
+      if (host.state.ref && host.positions[host.state.ref]) host.positions[host.state.ref] = {
+        positionMs: host.state.positionMs, durationMs: host.state.durationMs, watched: false};
+    }
+    port.port1.onmessage = event => {
+      if (event.data === 'fervo-design-ready-v1') return;
+      const request = JSON.parse(event.data), {op, args} = request;
+      host.calls.push(request);
+      let value;
+      const page = items => ({items, nextOffset: null});
+      if (op === 'source.state') value = {configured: true, cached: true, pending: false, items: [], selected: null};
+      else if (op === 'catalog.categories') value = page(args.kind === 'movie' ? [{ref: 'cat', title: 'Drama'}] : []);
+      else if (op === 'catalog.list') value = page(args.kind === 'movie' ? (args.categoryRef ? [] : [movie]) : args.kind === 'series' ? [show] : []);
+      else if (op === 'catalog.episodes') value = page(episodes);
+      else if (op === 'player.open') {
+        save();
+        const saved = host.positions[args.ref] || {};
+        value = host.state = {ref: args.ref, generation: host.state.generation + 1, positionMs: saved.positionMs || 0, durationMs: 600000, paused: false};
+      } else if (op === 'position.set') value = host.positions[args.ref] = {positionMs: args.positionMs, durationMs: args.durationMs, watched: false};
+      else if (op === 'position.get') value = host.positions[args.ref] || {positionMs: 0, durationMs: 0, watched: false};
+      else if (op === 'player.close') { save(); value = host.state = {...host.state, ref: null}; }
+      else if (op.startsWith('player.')) { if (op === 'player.state') save(); value = host.state; }
+      else if (op === 'favorite.set') value = args.enabled;
+      else throw new Error('Unexpected operation ' + op);
+      port.port1.postMessage(JSON.stringify({v: 1, id: request.id, value}));
+    };
+    window.postMessage('fervo-design-v1', '*', [port.port2]);
+  }, {movie: movie('film-ref'), show, episodes: [episode('ep-0', 1, 1, 0), episode('ep-1', 2, 1, 20000), episode('ep-2', 2, 2, 60000)]});
+  await browserPage.locator('#nav-movies').click();
+  await browserPage.locator('#card-movies-film-ref').waitFor();
+  assert.equal(await browserPage.locator('.poster-card .meter').getAttribute('aria-valuenow'), '3');
+  await browserPage.locator('#genre-filter-1').click();
+  await browserPage.getByText('Каталог пуст', {exact: true}).waitFor();
+  assert.equal(await browserPage.locator('.poster-card').count(), 0);
+  await browserPage.locator('#nav-series').click();
+  await browserPage.locator('#card-series-show-ref').click();
+  await browserPage.locator('#season-2').click();
+  await browserPage.locator('#episode-2-2').focus();
+  const scroll = await browserPage.locator('#main').evaluate(el => el.scrollTop);
+  assert.equal(await browserPage.locator('#episode-2-1 .meter').getAttribute('aria-valuenow'), '3');
+  assert.equal(await browserPage.locator('#episode-2-2 .meter').getAttribute('aria-valuenow'), '10');
+  await browserPage.locator('#episode-2-2').click();
+  await browserPage.waitForFunction(() => window.testHost.state.ref === 'ep-2');
+  assert.equal(await browserPage.evaluate(() => window.testHost.calls.find(c => c.op === 'player.open').args.ref), 'ep-2');
+  await browserPage.evaluate(() => { window.testHost.state.positionMs = 180000; });
+  await browserPage.waitForFunction(() => window.testHost.positions['ep-2'].positionMs === 180000);
+  await browserPage.locator('#player-back').click();
+  await browserPage.waitForFunction(() => document.getElementById('player').hidden && document.activeElement.id === 'episode-2-2');
+  assert.ok((await browserPage.locator('#season-2').getAttribute('class')).includes('is-selected'));
+  assert.equal(await browserPage.locator('#main').evaluate(el => el.scrollTop), scroll);
+  assert.equal(await browserPage.locator('#episode-2-1 .meter').getAttribute('aria-valuenow'), '3');
+  assert.equal(await browserPage.locator('#episode-2-2 .meter').getAttribute('aria-valuenow'), '30');
+  await browserPage.locator('#episode-2-2').click();
+  await browserPage.waitForFunction(() => window.testHost.calls.filter(c => c.op === 'player.open').length === 2);
+  assert.equal(await browserPage.evaluate(() => window.testHost.state.positionMs), 180000);
+  await browserPage.evaluate(() => window.FervoData.live.invalidate());
+  await browserPage.waitForFunction(() => document.getElementById('player').hidden);
+  await browserPage.keyboard.press('Escape');
+  assert.deepEqual(errors, []);
+});

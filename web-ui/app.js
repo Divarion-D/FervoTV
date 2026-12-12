@@ -6,6 +6,7 @@
   if (sources) sources.bind({esc: esc, attr: attr, control: control, settingText: settingText,
     header: header, openPage: openPage, openLayer: openLayer, updatePage: updatePage, back: back,
     isEditing: function (draft) { return frame().page.playlist === draft; }});
+  var library = data.library;
   var catalogs = data.catalogs;
   var minute = data.minute;
   var shell = document.getElementById('shell');
@@ -158,6 +159,7 @@
   }
 
   function durationLabel(minutes) {
+    if (!minutes) return 'Длительность неизвестна';
     var hours = Math.floor(minutes / 60);
     return (hours ? hours + ' ч ' : '') + (minutes % 60) + ' мин';
   }
@@ -191,7 +193,7 @@
   if (data.connected) catalogs.channels.forEach(function (row) {
     if (row.favorite) favorites[contentKey('channels', row.id)] = true;
   });
-  var positions = loadStore('positions');
+  var positions = library ? library.positions : loadStore('positions');
   var settings = loadStore('settings');
   var positionStore = {
     get: function (key) { return positions[key]; },
@@ -207,6 +209,7 @@
 
   function positionPercent(key) {
     var saved = positionStore.get(key);
+    if (saved && saved.complete) return 100;
     return saved && saved.duration > 0 ? clamp(Math.round(100 * saved.position / saved.duration), 0, 100) : 0;
   }
 
@@ -216,7 +219,7 @@
   }
 
   function isFavorite(kind, id) {
-    if (data.live && kind === 'channels') { var row = data.item(kind, id); return !!(row && row.favorite); }
+    if ((data.live && kind === 'channels') || (library && kind !== 'channels')) { var row = data.item(kind, id); return !!(row && row.favorite); }
     return !!favorites[contentKey(kind, id)];
   }
 
@@ -460,15 +463,23 @@
   function catalogPage(page) {
     var kind = page.screen;
     var items = catalogs[kind];
-    var genres = ['all'];
-    items.forEach(function (item) { if (genres.indexOf(item.genre) < 0) genres.push(item.genre); });
+    var state = library && library.sections[kind];
+    var genres = ['all'], names = ['Все жанры'];
+    if (state) {
+      state.categories.forEach(function (category) { genres.push('category:' + category.ref); names.push(category.title); });
+    } else items.forEach(function (item) { if (genres.indexOf(item.genre) < 0) { genres.push(item.genre); names.push(item.genre); } });
     return '<section class="screen screen-catalog">' + header(labels[kind], dateClock()) +
       '<div class="filter-strip" id="genre-filters" data-scroll="filters" aria-label="Жанры">' +
       genres.map(function (genre, i) {
-        return chip('genre-filter-' + i, 'filter', genre, genre === 'all' ? 'Все жанры' : genre, page.filter === genre);
-      }).join('') + '</div><div class="poster-grid">' +
-      items.filter(function (item) { return page.filter === 'all' || item.genre === page.filter; })
-        .map(function (item) { return posterItem(item, kind); }).join('') + '</div></section>';
+        return chip('genre-filter-' + i, 'filter', genre, names[i], (state ? state.filter : page.filter) === genre);
+      }).join('') + (state && state.nextCategory !== null ? control('library-categories-more', 'library-categories-more', 'Ещё категории', 'button chip') : '') +
+      '</div>' + (state && state.error ? '<p role="status">Не удалось загрузить каталог.</p>' +
+        control('library-retry', 'library-retry', 'Повторить', 'button') : '') +
+      (state && !items.length ? empty(state.pending ? 'Загрузка…' : 'Каталог пуст', 'Выберите другую категорию или источник.', 'film') : '') +
+      '<div class="poster-grid">' +
+      items.filter(function (item) { return state || page.filter === 'all' || item.genre === page.filter; })
+        .map(function (item) { return posterItem(item, kind); }).join('') + '</div>' +
+      (state && state.next !== null ? control('library-more', 'library-more', 'Загрузить ещё', 'button') : '') + '</section>';
   }
 
   function episodeChoice(series, season, episode) {
@@ -486,6 +497,7 @@
   function detailPage(page) {
     var kind = page.screen === 'movie' ? 'movies' : 'series';
     var item = data.item(kind, page.id);
+    if (!item) return empty('Карточка недоступна', 'Откройте каталог заново.', 'film');
     var movie = kind === 'movies';
     var resume = hasResume(contentKey(kind, item.id));
     var meta = item.year + ' · ' + item.genre + ' · ' + (movie ? durationLabel(item.minutes) :
@@ -505,6 +517,9 @@
           return chip('season-' + entry.number, 'season', entry.number, 'Сезон ' + entry.number, entry === season);
         }).join('') + '</div><div class="episode-list">' +
         season.episodes.map(function (entry) { return episodeChoice(item, season, entry); }).join('') + '</div></section>' : '') +
+      (library && !movie && item.episodesLoaded && !item.seasons.length ? empty('Эпизодов пока нет', '', 'layers') : '') +
+      (library && !movie && item.nextEpisode != null ? control('episodes-more', 'episodes-more', 'Ещё эпизоды', 'button', attr('data-id', item.id)) : '') +
+      (library && !movie && item.episodeError ? control('episodes-retry', 'episodes-retry', 'Повторить загрузку эпизодов', 'button', attr('data-id', item.id)) : '') +
       '</section>';
   }
 
@@ -954,6 +969,7 @@
     main.classList.toggle('is-live', page.screen === 'channels');
     if (data.live) document.documentElement.classList.toggle('native-preview', page.screen === 'channels' && tv);
     var catalogLoading = sources && sources.isLoadingCatalog();
+    if (library && !catalogLoading && data.catalogAvailable !== false && (page.screen === 'movies' || page.screen === 'series')) library.ensure(page.screen).catch(liveError);
     if (data.live && !catalogLoading && data.catalogAvailable !== false && (page.screen === 'search' || page.screen === 'favorites')) data.live.collect(page.screen, page.query).catch(liveError);
     main.innerHTML = data.connected && (catalogLoading || data.catalogAvailable === false) && page.screen !== 'settings' ?
       empty(catalogLoading ? 'Обновляем каталог…' : 'Каталог недоступен', catalogLoading ?
@@ -991,7 +1007,7 @@
   function vodMedia(layer) {
     var item = data.item(layer.kind === 'movie' ? 'movies' : 'series', layer.id);
     if (layer.kind === 'movie') {
-      return { title: item.title, subtitle: 'Фильм', poster: item.still, source: item.source, key: contentKey('movies', item.id) };
+      return { title: item.title, subtitle: 'Фильм', poster: item.still, source: item.source, ref: item.ref, key: contentKey('movies', item.id) };
     }
     var seasonIndex = item.seasons.map(function (s) { return s.number; }).indexOf(layer.season);
     var season = item.seasons[seasonIndex];
@@ -1001,7 +1017,7 @@
     var next = nextSeason === season ? season.episodes[index + 1] : (nextSeason && nextSeason.episodes[0]);
     return {
       title: episode.title, subtitle: item.title + ' · Сезон ' + season.number + ', серия ' + episode.number,
-      poster: item.still, source: episode.source, key: contentKey('episode', item.id, season.number, episode.number),
+      poster: item.still, source: episode.source, ref: episode.ref, key: contentKey('episode', item.id, season.number, episode.number),
       next: next && { type: 'player', kind: 'episode', id: item.id, season: nextSeason.number, episode: next.number }
     };
   }
@@ -1131,11 +1147,17 @@
       video = el('media');
       playback = data.live ? {
         open: function () { presentLive(playerLayer.id, true); },
-        stop: function () { if (!tv || frame().page.screen !== 'channels') data.live.close().catch(liveError); },
+        stop: function () {
+          var ref = data.live.state().ref;
+          if (!tv || frame().page.screen !== 'channels') data.live.close().then(function () {
+            return library && library.readPosition(ref);
+          }).then(function () { if (!playerLayer) updatePage(frame().focus, true); }, liveError);
+        },
         toggle: function () { data.live.pause(!data.live.state().paused).then(nativeState, liveError); },
         retry: function () { presentLive(playerLayer.id, true); },
-        snapshot: function () { return data.live.state(); },
-        flush: function () {}
+        snapshot: function () { var state = data.live.state(); return {position: state.positionMs / 1000, duration: state.durationMs / 1000, paused: state.paused}; },
+        seek: function (seconds) { data.api.call('player.seek', {positionMs: Math.max(0, Math.floor(seconds * 1000))}).then(nativeState, liveError); },
+        flush: function () { data.live.poll().then(nativeState, liveError); }
       } : window.FervoPlayback.create(video, positionStore, updatePlayer);
     }
     if (layer === playerLayer) return;
@@ -1155,6 +1177,7 @@
   function liveError() { tell('Не удалось выполнить действие. Обновите список и повторите.'); }
 
   function nativeState(state) {
+    if (library) library.readPosition(state.ref).catch(liveError);
     if (playerLayer) updatePlayer({state: state.error ? 'error' : state.buffering ? 'loading' : 'playing',
       position: state.positionMs / 1000, duration: state.durationMs / 1000, paused: state.paused, muted: false, subtitle: -1});
   }
@@ -1169,9 +1192,12 @@
       var left = Math.max(0, rect.left), top = Math.max(0, rect.top);
       var width = Math.min(innerWidth, rect.right) - left, height = Math.min(innerHeight, rect.bottom) - top;
       if (width <= 0 || height <= 0) return;
-      data.live.open(id, full ? 'full' : 'preview', {x: left / innerWidth, y: top / innerHeight,
+      var bounds = {x: left / innerWidth, y: top / innerHeight,
         width: width / innerWidth, height: height / innerHeight,
-        background: getComputedStyle(document.documentElement).getPropertyValue('--bg').trim()}, settings.muted === true, frame().page.screen).then(nativeState, liveError);
+        background: getComputedStyle(document.documentElement).getPropertyValue('--bg').trim()};
+      var opening = library && playerMedia && playerMedia.ref && full ? library.open(playerMedia.ref, bounds, settings.muted === true) :
+        data.live.open(id, full ? 'full' : 'preview', bounds, settings.muted === true, frame().page.screen);
+      opening.then(nativeState, liveError);
     });
   }
 
@@ -1339,7 +1365,7 @@
     if (page.screen === 'channels') return page.preview ? el('ch-' + page.preview) : el('channel-filter-1');
     if (page.screen === 'guide') return el('epg-now');
     if (page.screen === 'movie') return el('detail-play');
-    if (page.screen === 'show') return el('season-' + page.season);
+    if (page.screen === 'show') return el('season-' + page.season) || el('detail-favorite');
     if (page.screen === 'search') return el('search-input');
     if (page.playlist) return sources ? el('playlist-name') : el('playlist-' + page.playlist.method);
     if (page.screen === 'settings') return page.settingsTab ?
@@ -1668,9 +1694,21 @@
         break;
       case 'collection-more': data.live.collect(page.screen, page.query, true).catch(liveError); break;
       case 'live-categories-more': data.live.moreCategories().catch(liveError); break;
+      case 'library-more': library.more(page.screen).catch(liveError); break;
+      case 'library-retry': Promise.all([library.load(page.screen, library.sections[page.screen].filter), library.categories(page.screen, false)]).catch(liveError); break;
+      case 'library-categories-more': library.categories(page.screen, true).catch(liveError); break;
+      case 'episodes-more': library.episodes(id, true).catch(liveError); break;
+      case 'episodes-retry': library.episodes(id, !!data.item('series', id).episodesLoaded).catch(liveError); break;
       case 'live-more': data.live.more().catch(liveError); break;
       case 'live-refresh': data.live.load(page.filter).catch(liveError); break;
       case 'filter':
+        if (library && (page.screen === 'movies' || page.screen === 'series')) {
+          library.load(page.screen, value).then(function () {
+            page.filter = value;
+            if (page === frame().page) updatePage(from, false);
+          }, liveError);
+          break;
+        }
         if (data.live && page.screen === 'channels') {
           data.live.load(value).then(function () { page.filter = value; updatePage(from, false); }, liveError);
           break;
@@ -1682,7 +1720,13 @@
         page.season = Number(value);
         updatePage(from, true);
         break;
-      case 'details': openPage(kind === 'movies' ? 'movie' : 'show', { id: id }, from); break;
+      case 'details':
+        if (library && kind === 'series') {
+          library.episodes(id).then(function (item) {
+            if (page === frame().page && item) openPage('show', {id: id, season: item.seasons.length ? item.seasons[0].number : 1}, from);
+          }, liveError);
+        } else openPage(kind === 'movies' ? 'movie' : 'show', { id: id }, from);
+        break;
       case 'favorite': toggleFavorite(kind, id, from); break;
       case 'guide-for': openPage('guide', { channel: id, guideRows: data.live ? data.live.items.slice() : null }, from); break;
       case 'guide-now': jumpToNow(); break;
@@ -2106,6 +2150,19 @@
       refreshOnBack = true;
     }
     applyFrame(cursor, true);
+  });
+
+  if (library) library.onChange(function (change) {
+    catalogs = data.catalogs;
+    if (change && change.invalidated) {
+      var trails = new Set([trail]);
+      Object.keys(historyFrames).forEach(function (key) { trails.add(historyFrames[key].trail); });
+      trails.forEach(function (savedTrail) { savedTrail.forEach(function (entry) {
+        entry.layers = entry.layers.filter(function (layer) { return layer.type !== 'player' || layer.kind === 'live'; });
+      }); });
+      if (playerLayer && playerLayer.kind !== 'live') showPlayer(null);
+    }
+    if (!playerLayer) updatePage(document.activeElement.id, true);
   });
 
   if (data.live) {

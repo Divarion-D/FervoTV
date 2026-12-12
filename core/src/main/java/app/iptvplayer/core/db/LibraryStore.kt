@@ -529,6 +529,12 @@ class LibraryStore(private val db: AppDb, private val clock: () -> Long = System
         dao.items(f.query(ITEM_COLUMNS, order = true, limit = " LIMIT $n", progress = true)).map { it.item() }
     }
 
+    /** A bounded page for API consumers, using the same filter and order as the native catalogue. */
+    suspend fun slice(f: VodFilter, offset: Long, n: Int): List<VodItem> = withContext(Dispatchers.IO) {
+        require(offset >= 0 && n in 1..101)
+        dao.items(f.query(ITEM_COLUMNS, order = true, limit = " LIMIT $n OFFSET $offset", progress = true)).map { it.item() }
+    }
+
     /** A film or series of the saved library by key, hidden or not. */
     suspend fun item(sourceKey: String, kind: VodKind, key: String): VodItem? = withContext(Dispatchers.IO) {
         val f = VodFilter(sourceKey, kind, visibility = Visibility.ALL)

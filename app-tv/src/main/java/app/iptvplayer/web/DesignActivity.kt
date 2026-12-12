@@ -39,6 +39,7 @@ class DesignActivity : ComponentActivity() {
     private val sourceApi by lazy { SourceOperations(repo) }
     private val session by lazy { PlayerSession(repo.playerMemory) { ExoEngine(this, window = window) } }
     private var api: WebApi? = null
+    private var nativePlayer: LivePlayer? = null
     private lateinit var frame: FrameLayout
     private lateinit var surface: TextureView
     private var bounds: JSONObject? = null
@@ -176,7 +177,11 @@ class DesignActivity : ComponentActivity() {
                 port = null
                 session.close()
                 present(null)
-                api = WebApi(repo, session, extensions = LivePlayer(session, ::present)::operations)
+                val adapter = LivePlayer(session, ::present,
+                    libraryItem = { api?.libraryPlayItem(it) },
+                    savePosition = { ref, position, duration -> api?.saveLibraryPlayback(ref, position, duration); Unit })
+                nativePlayer = adapter
+                api = WebApi(repo, session, extensions = adapter::operations)
             }
 
             override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
@@ -283,6 +288,7 @@ class DesignActivity : ComponentActivity() {
     }
 
     override fun onPause() {
+        lifecycleScope.launch { runCatching { nativePlayer?.save() } }
         if (::web.isInitialized && !leaving) withWeb { web.onPause() }
         session.background()
         super.onPause()
