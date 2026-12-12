@@ -1,7 +1,6 @@
 package app.iptvplayer.webapi
 
 import app.iptvplayer.webapi.live.LiveCatalog
-import app.iptvplayer.webapi.guide.GuideOperations
 import app.iptvplayer.core.Repository
 import app.iptvplayer.core.db.ChannelGroup
 import app.iptvplayer.core.db.ChannelFilter
@@ -10,6 +9,7 @@ import app.iptvplayer.core.model.Source
 import app.iptvplayer.core.model.SourceScope
 import app.iptvplayer.core.player.PlayerSession
 import app.iptvplayer.core.player.playItem
+import app.iptvplayer.webapi.guide.GuideOperations
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.*
@@ -29,13 +29,13 @@ class WebApi(
 ) {
     private data class Identity(val sourceId: String, val key: String, val occurrence: Int, val source: Source)
     private val live = LiveCatalog(repo)
-    private val guide = GuideOperations(repo)
     fun logo(ref: String): ByteArray? = live.logo(ref)
 
     private val refs = LinkedHashMap<String, Identity>(16, .75f, true)
     private val commands = Mutex()
     private val running = ConcurrentHashMap<String, Deferred<Any>>()
     private val registeredExtensions = extensions(::resolve)
+    private val guide = GuideOperations(repo)
     // The only registration point. Later waves supply exact reserved operations, without replacing core handlers.
     private val adapters: Map<String, WebApiOperation> = buildMap {
         put("source.list") { sources() }

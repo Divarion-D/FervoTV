@@ -86,11 +86,11 @@
       realData = {};
       Object.keys(window.FervoData).forEach(function (key) { realData[key] = window.FervoData[key]; });
       realData.connected = true;
+      window.FervoGuide.create(realData, apiClient);
       realData.catalogs = {channels: [], movies: [], series: []};
       realData.home = {feature: null, picks: []};
       realData.item = function (kind, id) { return realData.catalogs[kind].filter(function (row) { return row.id === id; })[0]; };
       window.FervoLive.create(realData, apiClient);
-      window.FervoGuide.create(realData, apiClient);
     }
     return realData.live.load('all').then(function () { launch(realData); });
   }

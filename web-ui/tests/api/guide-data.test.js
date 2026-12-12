@@ -131,55 +131,64 @@ test('malformed transport dates are rejected before publishing the response', as
   assert.ok(f.data.schedule(channel(), date.start, date.end).every(row => row.gap));
 });
 
+async function site(t, mode) {
+  const fs = require('node:fs/promises'), path = require('node:path');
+  const {chromium} = require('playwright');
+  const browser = await chromium.launch({headless: true,
+    ...(process.env.CHROMIUM_EXECUTABLE ? {executablePath: process.env.CHROMIUM_EXECUTABLE} : {})});
+  t.after(() => browser.close());
+  const context = await browser.newContext({viewport: mode === 'tv' ? {width: 1280, height: 720} : {width: 360, height: 800},
+    timezoneId: 'Europe/Berlin', locale: 'ru-RU', reducedMotion: 'reduce'});
+  const root = path.resolve(__dirname, '../..');
+  await context.route('http://fervo.test/**', async route => {
+    const file = path.join(root, new URL(route.request().url()).pathname);
+    const mime = {'.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.woff': 'font/woff'};
+    await route.fulfill({body: await fs.readFile(file), contentType: mime[path.extname(file)] || 'application/octet-stream'});
+  });
+  const page = await context.newPage();
+  page.setDefaultTimeout(5000);
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  t.after(() => assert.deepEqual(errors, [], 'no page errors'));
+  await page.clock.setFixedTime(new Date('2026-10-25T11:00:00Z'));
+  await page.goto('http://fervo.test/index.html?host=android&mode=' + mode);
+  await page.evaluate(() => {
+    window.requests = []; window.epgReplies = [];
+    let state = {ref: null, generation: 0, positionMs: 0, durationMs: 0, paused: false, buffering: false, error: null};
+    const ports = new MessageChannel();
+    ports.port1.onmessage = event => {
+      if (event.data === 'fervo-design-ready-v1') return;
+      const request = JSON.parse(event.data), {op, args} = request;
+      window.requests.push({op, args});
+      let value;
+      if (op === 'source.state') value = {configured: true, cached: true, items: [], selected: null};
+      else if (op === 'catalog.list') value = {items: (window.catalogRefs || ['one', 'two']).map((ref, i) => ({ref, sourceId: 's' + i,
+        title: 'Same channel', number: i + 1, favoriteGroup: ref, favorite: false})), nextOffset: null};
+      else if (op === 'catalog.categories') value = {items: [], nextOffset: null};
+      else if (op === 'epg.window') {
+        const now = Date.now(), m = 60000;
+        value = (window.epgRows && window.epgRows[args.ref]) || (args.ref === 'one' ? [] : [
+          {fromMs: now - 60 * m, toMs: now + 30 * m, title: 'Real programme', description: 'Real description'},
+          {fromMs: now + 60 * m, toMs: now + 90 * m, title: 'Following', description: ''}
+        ]).filter(row => row.toMs > args.fromMs && row.fromMs < args.toMs);
+      } else if (op === 'player.open') {
+        state = {...state, ref: args.ref, generation: state.generation + (state.ref === args.ref ? 0 : 1)}; value = state;
+      } else if (op === 'player.close') { state = {...state, ref: null}; value = state; }
+      else if (op === 'player.present' || op === 'player.state') value = state;
+      else throw new Error('Unexpected API ' + op);
+      const reply = () => ports.port1.postMessage(JSON.stringify(window.unknownRefs && window.unknownRefs.includes(args.ref) && op === 'epg.window' ?
+        {v: 1, id: request.id, error: 'UNKNOWN_REF'} : {v: 1, id: request.id, value}));
+      if (op === 'epg.window' && window.holdEpg) window.epgReplies.push({ref: args.ref, reply}); else reply();
+    };
+    window.postMessage('fervo-design-v1', '*', [ports.port2]);
+  });
+  await page.locator('#nav-guide').waitFor();
+  return page;
+}
+
 for (const mode of ['mobile', 'tv']) {
   test(`${mode}: date → Now → live → Back retains channel, cell and scroll`, {timeout: 30000}, async t => {
-    const fs = require('node:fs/promises'), path = require('node:path');
-    const {chromium} = require('playwright');
-    const browser = await chromium.launch({headless: true,
-      ...(process.env.CHROMIUM_EXECUTABLE ? {executablePath: process.env.CHROMIUM_EXECUTABLE} : {})});
-    t.after(() => browser.close());
-    const context = await browser.newContext({viewport: mode === 'tv' ? {width: 1280, height: 720} : {width: 360, height: 800},
-      timezoneId: 'Europe/Berlin', locale: 'ru-RU', reducedMotion: 'reduce'});
-    const root = path.resolve(__dirname, '../..');
-    await context.route('http://fervo.test/**', async route => {
-      const file = path.join(root, new URL(route.request().url()).pathname);
-      const mime = {'.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.woff': 'font/woff'};
-      await route.fulfill({body: await fs.readFile(file), contentType: mime[path.extname(file)] || 'application/octet-stream'});
-    });
-    const page = await context.newPage();
-    page.setDefaultTimeout(5000);
-    const errors = [];
-    page.on('pageerror', error => errors.push(error.message));
-    await page.clock.setFixedTime(new Date('2026-10-25T11:00:00Z'));
-    await page.goto('http://fervo.test/index.html?host=android&mode=' + mode);
-    await page.evaluate(() => {
-      window.requests = [];
-      let state = {ref: null, generation: 0, positionMs: 0, durationMs: 0, paused: false, buffering: false, error: null};
-      const ports = new MessageChannel();
-      ports.port1.onmessage = event => {
-        if (event.data === 'fervo-design-ready-v1') return;
-        const request = JSON.parse(event.data), {op, args} = request;
-        window.requests.push({op, args});
-        let value;
-        if (op === 'source.state') value = {configured: true, cached: true, items: [], selected: null};
-        else if (op === 'catalog.list') value = {items: ['one', 'two'].map((ref, i) => ({ref, sourceId: 's' + i,
-          title: 'Same channel', number: i + 1, favoriteGroup: ref, favorite: false})), nextOffset: null};
-        else if (op === 'catalog.categories') value = {items: [], nextOffset: null};
-        else if (op === 'epg.window') {
-          const now = Date.now(), m = 60000;
-          value = args.ref === 'one' ? [] : [
-            {fromMs: now - 60 * m, toMs: now + 30 * m, title: 'Real programme', description: 'Real description'},
-            {fromMs: now + 60 * m, toMs: now + 90 * m, title: 'Following', description: ''}
-          ].filter(row => row.toMs > args.fromMs && row.fromMs < args.toMs);
-        } else if (op === 'player.open') {
-          state = {...state, ref: args.ref, generation: state.generation + (state.ref === args.ref ? 0 : 1)}; value = state;
-        } else if (op === 'player.close') { state = {...state, ref: null}; value = state; }
-        else if (op === 'player.present' || op === 'player.state') value = state;
-        else throw new Error('Unexpected API ' + op);
-        ports.port1.postMessage(JSON.stringify({v: 1, id: request.id, value}));
-      };
-      window.postMessage('fervo-design-v1', '*', [ports.port2]);
-    });
+    const page = await site(t, mode);
     await page.locator('#nav-guide').click();
     if (mode === 'mobile') {
       await page.locator('#epg-channel').click();
@@ -218,7 +227,161 @@ for (const mode of ['mobile', 'tv']) {
       const start = await page.locator(':focus').getAttribute('data-programme');
       await page.keyboard.press('ArrowRight');
       assert.notEqual(await page.locator(':focus').getAttribute('data-programme'), start);
+      await page.keyboard.press('Escape');
+      await page.keyboard.press('Enter');
+      await page.waitForFunction(() => window.requests.filter(r => r.op === 'player.open').at(-1).args.ref === 'one');
+      await page.locator('#player-back').click();
+      await page.waitForFunction(() => document.activeElement.id === 'guide-channel-one');
     }
-    assert.deepEqual(errors, []);
   });
 }
+
+test('night programme lookup uses the selected day after refresh, and unscoped lookup uses the newest response', async () => {
+  const date = day(0, Date.now()), tomorrow = day(1, Date.now());
+  let title = 'Old';
+  const f = fixture(() => [programme(date.end - 30 * minute, date.end + 30 * minute, title)]);
+  await f.guide.load([channel()], date.start, date.end);
+  await f.guide.load([channel()], tomorrow.start, tomorrow.end);
+  const id = f.data.schedule(channel(), date.start, date.end).find(row => !row.gap).id;
+  title = 'Refreshed';
+  await f.guide.load([channel()], date.start, date.end, true);
+  assert.equal(f.data.programme(id, channel(), date.start, date.end).title, 'Refreshed');
+  assert.equal(f.data.programme(id, channel(), tomorrow.start, tomorrow.end).title, 'Old');
+  assert.equal(f.data.programme(id).title, 'Refreshed');
+  assert.equal(f.data.programme(id, null, date.start, date.end), null);
+});
+
+test('UNKNOWN_REF cannot retry an expired reference; invalidation allows a newly selected channel', async () => {
+  const date = day(0, Date.now()), unknown = Object.assign(new Error('UNKNOWN_REF'), {code: 'UNKNOWN_REF'});
+  const f = fixture(args => { if (args.ref === 'one') throw unknown; return []; });
+  const changes = [];
+  f.guide.onChange(change => changes.push(change));
+  await assert.rejects(f.guide.load([channel()], date.start, date.end), {code: 'UNKNOWN_REF'});
+  await assert.rejects(f.guide.load([channel()], date.start, date.end, true), {code: 'UNKNOWN_REF'});
+  assert.equal(f.calls.length, 1);
+  assert.deepEqual(changes[0], {channelId: 'one', sourceId: 'source-a', from: date.start, to: date.end, unknown: true});
+  f.guide.invalidate();
+  await f.guide.load([channel('fresh')], date.start, date.end);
+  assert.equal(f.calls[1].args.ref, 'fresh');
+});
+
+const fixedNow = Date.parse('2026-10-25T11:00:00Z');
+async function selectTwo(page) {
+  await page.locator('#nav-guide').click();
+  await page.locator('#epg-channel').click();
+  await page.locator('#guide-option-two').click();
+  await page.locator('#epg-two_' + (fixedNow - 60 * minute)).waitFor();
+}
+async function refresh(page, ref = 'two', offset = 0) {
+  return page.evaluate(async ({ref, offset}) => {
+    const data = window.FervoData, date = data.day(offset, Date.now());
+    await data.guide.load([data.item('channels', ref)], date.start, date.end, true);
+  }, {ref, offset});
+}
+
+test('mobile refresh during date dialog removes disappeared row; stale click never opens a null programme', {timeout: 30000}, async t => {
+  const page = await site(t, 'mobile');
+  await selectTwo(page);
+  await page.evaluate(() => { window.staleRow = document.querySelector('.agenda-row').cloneNode(true); window.epgRows = {two: []}; });
+  await page.locator('#epg-date').click();
+  await refresh(page);
+  await page.keyboard.press('Escape');
+  await page.locator('#agenda-watch').waitFor();
+  assert.equal(await page.locator('.agenda-row').count(), 0);
+  // Exercise the guard too: a row already rendered by an older snapshot must be harmless.
+  await page.evaluate(() => { document.getElementById('agenda').appendChild(window.staleRow); window.staleRow.click(); });
+  assert.equal(await page.locator('#programme-watch').count(), 0);
+  assert.equal(await page.locator('.agenda-row').count(), 0);
+  assert.match(await page.locator('#notice').textContent(), /Расписание изменилось/);
+});
+
+test('mobile night card opens the refreshed record of the visible day, while its neighbour is still cached', {timeout: 30000}, async t => {
+  const page = await site(t, 'mobile');
+  await selectTwo(page);
+  const id = await page.evaluate(async () => {
+    const data = window.FervoData, date = data.day(0, Date.now()), tomorrow = data.day(1, Date.now());
+    const row = {fromMs: date.start - 30 * 60000, toMs: date.end + 30 * 60000, title: 'Old night', description: 'Old details'};
+    window.epgRows = {two: [row]};
+    await data.guide.load([data.item('channels', 'two')], date.start, date.end, true);
+    await data.guide.load([data.item('channels', 'two')], tomorrow.start, tomorrow.end, true);
+    window.epgRows.two = [{...row, title: 'Fresh night', description: 'Fresh details'}];
+    return 'epg-two_' + row.fromMs;
+  });
+  await refresh(page);
+  assert.match(await page.locator('#' + id).textContent(), /Fresh night/);
+  await page.locator('#' + id).click();
+  assert.match(await page.locator('#overlay').textContent(), /Fresh night/);
+  assert.match(await page.locator('#overlay').textContent(), /Fresh details/);
+  assert.doesNotMatch(await page.locator('#overlay').textContent(), /Old night|Old details/);
+});
+
+test('settings now-on-air updates after the first delayed EPG response without rebuilding the form', {timeout: 30000}, async t => {
+  const page = await site(t, 'tv');
+  await page.evaluate(() => {
+    window.FervoData.guide.invalidate();
+    window.holdEpg = true;
+    window.epgRows = {one: [{fromMs: Date.now() - 60000, toMs: Date.now() + 60000, title: 'Settings programme', description: ''}]};
+  });
+  await page.locator('#nav-settings').click();
+  await page.locator('#settings-tab-guide').click();
+  await page.waitForFunction(() => window.epgReplies.some(reply => reply.ref === 'one'));
+  assert.match(await page.locator('.settings-explainer').textContent(), /Нет программы/);
+  await page.evaluate(() => {
+    window.settingsForm = document.querySelector('#main .settings-sheet');
+    window.holdEpg = false;
+    window.epgReplies.splice(0).forEach(reply => reply.reply());
+  });
+  await page.waitForFunction(() => document.querySelector('.settings-explainer').textContent.includes('Settings programme'));
+  assert.equal(await page.evaluate(() => window.settingsForm === document.querySelector('#main .settings-sheet')), true);
+  assert.doesNotMatch(await page.locator('#main .settings-sheet').textContent(), /Демо/);
+});
+
+test('100 TV channel replies update only their rows, keeping the grid and other rows intact', {timeout: 30000}, async t => {
+  const page = await site(t, 'tv');
+  await page.locator('#nav-settings').click();
+  await page.evaluate(async () => {
+    window.catalogRefs = Array.from({length: 100}, (_, i) => 'channel-' + i);
+    window.holdEpg = true;
+    window.epgRows = Object.fromEntries(window.catalogRefs.map(ref => [ref,
+      [{fromMs: Date.now() - 60000, toMs: Date.now() + 60000, title: ref + ' loaded', description: ''}]]));
+    await window.FervoData.live.load('all');
+    window.FervoData.guide.invalidate();
+  });
+  await page.locator('#nav-guide').click();
+  await page.waitForFunction(() => window.epgReplies.length === 200); // The DST day has two transport windows per channel.
+  await page.evaluate(() => {
+    window.grid = document.querySelector('.guide-grid');
+    window.otherRow = document.getElementById('guide-row-channel-1');
+    const replies = window.epgReplies.filter(reply => reply.ref === 'channel-0');
+    window.epgReplies = window.epgReplies.filter(reply => reply.ref !== 'channel-0');
+    replies.forEach(reply => reply.reply());
+  });
+  await page.waitForFunction(() => document.getElementById('guide-row-channel-0').textContent.includes('channel-0 loaded'));
+  assert.equal(await page.evaluate(() => window.otherRow === document.getElementById('guide-row-channel-1')), true);
+  await page.evaluate(() => { window.holdEpg = false; window.epgReplies.splice(0).forEach(reply => reply.reply()); });
+  await page.waitForFunction(() => [...document.querySelectorAll('.guide-row')].every(row => row.textContent.includes('loaded')));
+  assert.equal(await page.evaluate(() => window.grid === document.querySelector('.guide-grid')), true);
+});
+
+test('expired EPG ref reloads catalog and asks for a fresh channel selection instead of retrying the old ref', {timeout: 30000}, async t => {
+  const page = await site(t, 'mobile');
+  await selectTwo(page);
+  const opens = await page.evaluate(() => window.requests.filter(r => r.op === 'player.open').length);
+  await page.evaluate(async () => {
+    window.unknownRefs = ['two'];
+    window.catalogRefs = ['new-one', 'new-two'];
+    const data = window.FervoData, date = data.day(0, Date.now());
+    await data.guide.load([data.item('channels', 'two')], date.start, date.end, true).catch(error => {
+      if (error.code !== 'UNKNOWN_REF') throw error;
+    });
+  });
+  await page.waitForFunction(() => window.FervoData.catalogs.channels.some(row => row.id === 'new-two'));
+  const expiredCalls = await page.evaluate(() => window.requests.filter(r => r.op === 'epg.window' && r.args.ref === 'two').length);
+  assert.equal(await page.evaluate(() => window.requests.filter(r => r.op === 'player.open').length), opens);
+  assert.match(await page.locator('#notice').textContent(), /Выберите канал ещё раз/);
+  await page.locator('#epg-channel').click();
+  assert.equal(await page.locator('#guide-option-two').count(), 0);
+  await page.locator('#guide-option-new-two').click();
+  await page.waitForFunction(() => window.requests.some(r => r.op === 'epg.window' && r.args.ref === 'new-two'));
+  assert.equal(await page.evaluate(() => window.requests.filter(r => r.op === 'epg.window' && r.args.ref === 'two').length), expiredCalls);
+});

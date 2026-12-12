@@ -11,7 +11,7 @@
       end: +new Date(date.getFullYear(), date.getMonth(), date.getDate() + offset + 1)};
   }
   function create(data, api) {
-    var windows = new Map(), days = [], notify = function () {};
+    var windows = new Map(), days = [], revision = 0, notify = function () {};
     function key(channel, from, to) { return JSON.stringify([channel.sourceId, channel.ref || channel.id, from, to]); }
     function read(channel, from, to) {
       var parts = [];
@@ -41,6 +41,7 @@
       if (!channel) return Promise.resolve();
       var id = key(channel, from, to), cached = windows.get(id);
       if (cached && cached.pending) return cached.pending;
+      if (cached && cached.unknown) return Promise.reject(cached.unknown);
       if (cached && !force && Date.now() - cached.at < 60000) return Promise.resolve();
       if (!cached) {
         var date = JSON.stringify([from, to]);
@@ -57,10 +58,14 @@
       cached.at = Date.now();
       cached.pending = read(channel, from, to).then(function (rows) {
         if (windows.get(id) !== cached) return;
-        cached.rows = rows; cached.pending = null; cached.error = false;
-        notify();
+        cached.rows = rows; cached.pending = null; cached.error = false; cached.revision = ++revision;
+        notify({channelId: channel.id, sourceId: channel.sourceId, from: from, to: to});
       }, function (error) {
-        if (windows.get(id) === cached) { cached.pending = null; cached.error = true; notify(); }
+        if (windows.get(id) === cached) {
+          cached.pending = null; cached.error = true;
+          if (error.code === 'UNKNOWN_REF') cached.unknown = error;
+          notify({channelId: channel.id, sourceId: channel.sourceId, from: from, to: to, unknown: !!cached.unknown});
+        }
         throw error;
       });
       return cached.pending;
@@ -102,10 +107,17 @@
       return {current: rows.filter(function (row) { return row.start <= time && time < row.end; })[0] || null,
         next: next || null};
     };
-    data.programme = function (id) {
-      var found = null;
+    data.programme = function (id, channel, from, to) {
+      if (arguments.length > 1) {
+        if (!channel) return null;
+        var cached = windows.get(key(channel, from, to));
+        return cached ? gaps(channel, cached.rows, from, to).filter(function (row) { return row.id === id; })[0] || null : null;
+      }
+      var found = null, version = 0;
       windows.forEach(function (cached) {
-        cached.rows.forEach(function (row) { if (row.id === id) found = row; });
+        cached.rows.forEach(function (row) {
+          if (row.id === id && cached.revision > version) { found = row; version = cached.revision; }
+        });
       });
       return found;
     };
