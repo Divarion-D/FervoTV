@@ -10,7 +10,7 @@
   var type = document.getElementById('startup-type');
   var user = document.getElementById('startup-user');
   var password = document.getElementById('startup-password');
-  var pendingSourceId;
+  var pendingSourceId, liveFilter = null;
   var retry = false, checking = false, started = false, port, sequence = 0, pending = {};
   function call(op, args) {
     return new Promise(function (resolve, reject) {
@@ -40,14 +40,20 @@
     data.catalogAvailable = true;
   }
   function invalidateCatalog() {
+    var data = window.FervoData;
+    if (data.live) {
+      if (liveFilter === null) liveFilter = data.live.currentFilter === 'favorites' ? 'favorites' : 'all';
+    }
     setChannels([]);
     window.FervoData.catalogAvailable = false;
   }
   function reloadCatalog() {
     var data = window.FervoData;
-    var filter = data.live && data.live.currentFilter === 'favorites' ? 'favorites' : 'all';
-    var loading = data.live ? data.live.load(filter).then(function () { return data.catalogs.channels; }) : call('catalog.channels');
-    return loading.then(setChannels).catch(function (error) {
+    if (data.live) data.live.invalidate();
+    var loading = data.live ? data.live.load('all').then(function () {
+      if (liveFilter === 'favorites') return data.live.load('favorites');
+    }).then(function () { return data.catalogs.channels; }) : call('catalog.channels');
+    return loading.then(setChannels).then(function () { liveFilter = null; }).catch(function (error) {
       invalidateCatalog();
       throw error;
     });

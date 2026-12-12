@@ -927,8 +927,8 @@
     previewId = null;
     markNavigation();
     main.classList.toggle('is-live', page.screen === 'channels');
-    var catalogLoading = sources && sources.isBusy();
-    main.innerHTML = data.connected && data.catalogAvailable === false && page.screen !== 'settings' ?
+    var catalogLoading = sources && sources.isLoadingCatalog();
+    main.innerHTML = data.connected && (catalogLoading || data.catalogAvailable === false) && page.screen !== 'settings' ?
       empty(catalogLoading ? 'Обновляем каталог…' : 'Каталог недоступен', catalogLoading ?
         'Дождитесь завершения загрузки.' : 'Не удалось прочитать каналы. Повторите чтение в настройках источников.', 'retry') +
       control('catalog-sources', 'settings-tab', 'Источники', 'button', attr('data-value', 'sources')) : renderers[page.screen](page);

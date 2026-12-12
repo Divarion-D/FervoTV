@@ -24,7 +24,9 @@ function registry() {
         loading: this.loading, items: entries.map(e => ({...e,
           title: this.redact ? e.title.replaceAll(this.redact, '[private]') : e.title,
           label: this.redact ? e.label.replaceAll(this.redact, '[private]') : e.label})), selected, primaryId};
+      if (op === 'player.close') return {ref: null, generation: 0};
       if (op === 'catalog.categories') return {items: [{ref: 'category-' + selected, title: 'News'}], nextOffset: null};
+      if (op === this.failLive) { this.failLive = null; throw Error('UNAVAILABLE'); }
       if (op === 'catalog.list' || op === 'favorite.list') {
         assert.ok(!args.categoryRef || args.categoryRef === 'category-' + selected, 'category must belong to selected source');
         return {items: entries.filter(e => !selected || e.sourceId === selected).filter(e => e.savedAt && (op !== 'favorite.list' || e.favorite))
@@ -317,7 +319,7 @@ test('editing Xtream can explicitly choose an empty password for a new server', 
     user: 'empty-password-user', pass: ''});
 });
 
-test('opening channels during a pending source change shows progress until the reply', async t => {
+test('opening channels during a pending source change shows progress until the reply', {timeout: 15000}, async t => {
   const fixture = registry();
   for (const title of ['First', 'Second']) fixture.reply({op: 'source.add', args: {type: 'M3U', title}});
   let finish, entered;
@@ -345,7 +347,7 @@ test('a connected live adapter reloads with its active filter instead of the leg
   const legacyReads = fixture.requests.filter(r => r.op === 'catalog.channels').length;
   await page.evaluate(() => {
     window.liveLoads = [];
-    window.FervoData.live = {currentFilter: 'favorites', load: function (filter) {
+    window.FervoData.live = {currentFilter: 'favorites', invalidate: function () { window.FervoData.catalogs.channels = []; this.currentFilter = 'all'; }, load: function (filter) {
       window.liveLoads.push(filter);
       window.FervoData.catalogs.channels = [{id: 'live-ref', title: 'Live selected', category: 'News', number: 1, favorite: true}];
       return Promise.resolve();
@@ -353,37 +355,89 @@ test('a connected live adapter reloads with its active filter instead of the leg
   });
   await page.locator('#source-select-source-1').click();
   await page.getByText('Готово', {exact: true}).waitFor();
-  assert.deepEqual(await page.evaluate(() => window.liveLoads), ['favorites']);
+  assert.deepEqual(await page.evaluate(() => window.liveLoads), ['all', 'favorites']);
   assert.equal(fixture.requests.filter(r => r.op === 'catalog.channels').length, legacyReads);
   await page.locator('#nav-favorites').click();
   await page.locator('#result-channels-live-ref').waitFor();
 });
 
 
-test('W3 sources use the actual peer live adapter and discard category refs from the previous source',
-  {skip: !process.env.FERVO_W3_ROOT}, async t => {
+test('W3 source actions preserve filters and rebuild all live caches for the new scope',
+  {skip: !process.env.FERVO_W3_ROOT, timeout: 20000}, async t => {
     const fixture = registry();
-    for (const title of ['First', 'Second']) {
-      fixture.reply({op: 'source.add', args: {type: 'M3U', title}});
-      fixture.entries.at(-1).favorite = true;
+    for (const [type, title, favorite] of [['XTREAM', 'First', true], ['M3U', 'Second', false]]) {
+      fixture.reply({op: 'source.add', args: {type, title}});
+      fixture.entries.at(-1).favorite = favorite;
     }
     fixture.reply({op: 'source.select', args: {sourceId: 'source-0'}});
     const {page} = await site(t, fixture, {w3: true});
     await settings(page);
     await page.evaluate(() => window.FervoData.live.load('category:category-source-0'));
+    const reads = () => fixture.requests.filter(r => /^(catalog|favorite)\./.test(r.op)).length;
+    const before = reads();
+    await page.locator('#source-check-source-0').click();
+    await page.getByText(/Подключения: 1\/2/).waitFor();
+    assert.equal(await page.evaluate(() => window.FervoData.live.currentFilter), 'category:category-source-0');
+    assert.equal(reads(), before);
+    await page.locator('#source-primary-source-1').click();
+    await page.locator('#source-primary-source-1').waitFor({state: 'detached'});
+    assert.equal(await page.evaluate(() => window.FervoData.live.currentFilter), 'category:category-source-0');
+    assert.equal(reads(), before);
+    await page.evaluate(() => window.FervoData.live.collect('favorites', ''));
     const legacy = fixture.requests.filter(r => r.op === 'catalog.channels').length;
     await page.locator('#source-select-source-1').click();
     await page.getByText('Готово', {exact: true}).waitFor();
     assert.equal(await page.evaluate(() => window.FervoData.live.currentFilter), 'all');
     assert.deepEqual(await page.evaluate(() => window.FervoData.catalogs.channels.map(row => row.sourceId)), ['source-1']);
+    assert.deepEqual(await page.evaluate(() => window.FervoData.liveCategories.map(row => row.ref)), ['category-source-1']);
+    assert.deepEqual(await page.evaluate(() => window.FervoData.live.collections.favorites.items), []);
     const list = fixture.requests.filter(r => r.op === 'catalog.list').at(-1);
     assert.equal('categoryRef' in list.args, false);
-    await page.evaluate(() => window.FervoData.live.load('favorites'));
+    await page.locator('#nav-favorites').click();
+    await page.getByText('В избранном пока пусто', {exact: true}).waitFor();
+    assert.equal(await page.locator('#result-channels-channel-source-0').count(), 0);
+    await settings(page);
     await page.locator('#source-select-source-0').click();
     await page.getByText('Готово', {exact: true}).waitFor();
+    await page.evaluate(() => window.FervoData.live.load('favorites'));
+    await page.evaluate(() => window.FervoData.live.collect('favorites', ''));
+    let release, enter;
+    fixture.holdOp = 'favorite.list';
+    fixture.gate = new Promise(resolve => { release = resolve; });
+    const waiting = new Promise(resolve => { enter = resolve; });
+    fixture.onHold = enter;
+    const start = fixture.requests.length;
+    await page.locator('#source-select-source-1').click();
+    await waiting;
+    const steps = fixture.requests.slice(start).filter(r => /^(catalog|favorite)\./.test(r.op));
+    assert.equal(steps[0].op, 'catalog.list');
+    assert.equal(steps.at(-1).op, 'favorite.list');
+    await page.locator('#nav-channels').click();
+    await page.getByText('Обновляем каталог…', {exact: true}).waitFor();
+    release();
+    fixture.holdOp = null;
+    await page.getByText('Обновляем каталог…', {exact: true}).waitFor({state: 'detached'});
     assert.equal(await page.evaluate(() => window.FervoData.live.currentFilter), 'favorites');
+    assert.deepEqual(await page.evaluate(() => window.FervoData.live.items), []);
+    assert.deepEqual(await page.evaluate(() => window.FervoData.catalogs.channels.map(row => row.sourceId)), ['source-1']);
+    assert.deepEqual(await page.evaluate(() => window.FervoData.liveCategories.map(row => row.ref)), ['category-source-1']);
     assert.equal(fixture.requests.filter(r => r.op === 'catalog.channels').length, legacy);
+    await page.locator('#nav-guide').click();
+    assert.equal(await page.getByText('Нет каналов', {exact: true}).count(), 0);
     await page.locator('#nav-favorites').click();
-    await page.locator('#result-channels-channel-source-0').waitFor();
-    assert.equal(await page.locator('#result-channels-channel-source-1').count(), 0);
+    await page.getByText('В избранном пока пусто', {exact: true}).waitFor();
+    assert.equal(await page.locator('#result-channels-channel-source-0').count(), 0);
+    await settings(page);
+    fixture.failLive = 'favorite.list';
+    await page.locator('#source-select-source-0').click();
+    await page.getByText('Не удалось прочитать состояние. Нажмите «Обновить состояние».', {exact: true}).waitFor();
+    assert.equal(await page.evaluate(() => window.FervoData.catalogAvailable), false);
+    await page.locator('#nav-channels').click();
+    await page.getByText('Каталог недоступен', {exact: true}).waitFor();
+    await page.locator('#catalog-sources').click();
+    await page.locator('#source-read').click();
+    await page.getByText('Готово', {exact: true}).waitFor();
+    assert.equal(await page.evaluate(() => window.FervoData.live.currentFilter), 'favorites');
+    assert.deepEqual(await page.evaluate(() => window.FervoData.catalogs.channels.map(row => row.sourceId)), ['source-0']);
+    assert.deepEqual(await page.evaluate(() => window.FervoData.live.items.map(row => row.sourceId)), ['source-0']);
   });

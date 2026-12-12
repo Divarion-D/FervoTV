@@ -2,7 +2,7 @@
   'use strict';
   root.FervoSources = {
     create: function (call, reloadCatalog, invalidateCatalog) {
-      var state = {items: []}, busy = false, message = '', accounts = {}, ui;
+      var state = {items: []}, busy = false, loadingCatalog = false, message = '', accounts = {}, ui;
       function read() {
         return call('source.state').then(function (value) {
           if (value.loading) return new Promise(function (resolve) { setTimeout(resolve, 1000); }).then(read);
@@ -13,8 +13,9 @@
       function run(op, args, done) {
         if (busy) return;
         busy = true;
+        loadingCatalog = op !== 'source.check' && op !== 'source.primary';
         if (/^source\.(update|remove|check)$/.test(op)) delete accounts[args.sourceId];
-        if (op !== 'source.check' && op !== 'source.primary') invalidateCatalog();
+        if (loadingCatalog) invalidateCatalog();
         message = 'Выполняется…';
         ui.updatePage();
         var failed = false;
@@ -24,14 +25,14 @@
           failed = true;
           message = 'Не удалось выполнить операцию. Проверьте подключение и повторите.';
         }).then(read).then(function () {
-          return reloadCatalog();
+          if (loadingCatalog) return reloadCatalog();
         }).then(function () {
           if (!failed) message = 'Готово';
         }).catch(function () {
           failed = true;
           message = 'Не удалось прочитать состояние. Нажмите «Обновить состояние».';
         }).then(function () {
-          busy = false;
+          busy = loadingCatalog = false;
           if (!failed && done) done();
           ui.updatePage();
         });
@@ -82,6 +83,7 @@
             ui.control('open-demo', 'demo', 'Посмотреть демо', 'button');
         },
         isBusy: function () { return busy; },
+        isLoadingCatalog: function () { return loadingCatalog; },
         message: function () { return message; },
         fields: function (draft) {
           return field('label', 'Короткая метка', draft.label) +

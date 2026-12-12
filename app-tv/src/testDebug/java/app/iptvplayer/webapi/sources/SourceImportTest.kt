@@ -177,6 +177,17 @@ class SourceImportTest {
             assertEquals("", (repo.sourceFor(x.id) as Source.Xtream).pass)
             assertEquals("empty-password-user", (repo.sourceFor(x.id) as Source.Xtream).user)
             assertTrue(repo.refreshSources(SourceScope.All).isEmpty())
+            repo.updateSource(x.id, "iptv", "tv", (repo.sourceFor(x.id) as Source.Xtream)
+                .copy(server = "http://${"a".repeat(64)}.invalid"))
+            call("update", JSONObject().put("sourceId", x.id).put("connection", JSONObject()
+                .put("type", "XTREAM").put("server", base)
+                .put("user", "recovered-user").put("pass", "recovered-pass")))
+            val repaired = repo.sourceFor(x.id) as Source.Xtream
+            assertEquals(base, repaired.server)
+            assertEquals("recovered-user", repaired.user)
+            assertEquals("recovered-pass", repaired.pass)
+            assertEquals(repaired, Repository(context, db).sourceFor(x.id))
+            assertTrue(repo.refreshSources(SourceScope.All).isEmpty())
             try {
                 call("remove", JSONObject().put("sourceId", a))
                 fail("Removal needs confirmation")

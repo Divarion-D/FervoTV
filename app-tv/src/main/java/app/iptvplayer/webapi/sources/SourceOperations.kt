@@ -140,7 +140,7 @@ class SourceOperations(private val repo: Repository) {
             "XTREAM" -> {
                 val old = previous as? Source.Xtream
                 if (old != null) {
-                    require(sameOrigin(uri, Uri.parse(old.server)) || (args.has("user") && args.has("pass")))
+                    require((args.has("user") && args.has("pass")) || sameOrigin(uri, Uri.parse(old.server)))
                 }
                 val pass = if (args.has("pass")) args.opt("pass") as? String else old?.pass
                 require(pass != null && pass.length <= 4096 && pass.none(Char::isISOControl))
