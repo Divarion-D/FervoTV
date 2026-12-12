@@ -7,6 +7,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const os = require('node:os');
 const {execFileSync} = require('node:child_process');
+const {createHash} = require('node:crypto');
 const {chromium} = require('../../tools/node_modules/playwright');
 const acorn = require('../../tools/node_modules/acorn');
 const repo = path.resolve(__dirname, '../../../..');
@@ -89,7 +90,7 @@ before(async () => {
   server = await listen((req, res) => {
     const file = new URL(req.url, 'http://fixture.invalid').pathname.slice(1);
     if (file === 'bridge.html') {
-      res.setHeader('Content-Type', 'text/html');
+      res.setHeader('Content-Type', 'text/html; charset=utf-8');
       res.end('<div id="shell"></div><div id="setup"><form id="playlist-form">' +
         '<select id="startup-type"><option value="M3U">M3U</option></select><div id="startup-account">' +
         '<input id="startup-user"><input id="startup-password"></div><input id="playlist-url">' +
@@ -100,12 +101,12 @@ before(async () => {
     }
     if (file === 'app.js') { res.end('window.FervoAppStarted = true;'); return; }
     if (!file) {
-      res.setHeader('Content-Type', 'text/html');
+      res.setHeader('Content-Type', 'text/html; charset=utf-8');
       res.end(scripts.map(name => `<script src="/${name}"></script>`).join('')); return;
     }
     if (scripts.includes(file) || ['platforms/webos/data/bootstrap.js', 'web-ui/api/client.js', 'web-ui/api/live.js',
       'web-ui/api/sources.js', 'web-ui/demo-data.js', 'web-ui/startup.js'].includes(file)) {
-      res.setHeader('Content-Type', 'text/javascript'); res.end(fs.readFileSync(path.join(repo, file))); return;
+      res.setHeader('Content-Type', 'text/javascript; charset=utf-8'); res.end(fs.readFileSync(path.join(repo, file))); return;
     }
     res.writeHead(404); res.end();
   });
@@ -654,26 +655,30 @@ test('episode snapshots contain no credentials and disappear when both history a
 });
 
 test('legacy user records migrate once without dropping episode progress or retaining snapshot credentials', async t => {
-  const f = await fixture(t), oldPass = 'legacy-synthetic-pass';
+  const f = await fixture(t), oldPass = 'legacy/old:Secret';
+  const variants = [oldPass, encodeURIComponent(oldPass), encodeURIComponent(oldPass).replace(/%[0-9a-f]{2}/gi, text => text.toLowerCase()),
+    encodeURIComponent(oldPass).replace('%2F', '%2f')];
   const conn = {type: 'XTREAM', server: remote, user: 'synthetic-user', pass: oldPass};
   const s = await f.call('source.add', {connection: conn});
   const series = (await f.call('catalog.list', {kind: 'series'})).items[0];
   await f.call('catalog.episodes', {ref: series.ref});
-  await f.page.evaluate(async ({id, conn}) => {
+  await f.page.evaluate(async ({id, conn, variants}) => {
     const saved = await store.get('sources', id);
     const row = await store.get('rows', [id, saved.generation, 'episode', '7', 0]);
     delete row.providerId; delete row.extension;
+    row.title = variants.join(' '); row.category = variants.join(' ');
     await store.put('users', {key: [id, 'episode:7'], sourceId: id, identity: 'episode:7', kind: 'episode',
       position: {positionMs: 15000, durationMs: 120000, watched: false}, atMs: 1, snapshot: row,
       snapshotConnection: JSON.stringify([conn.type, conn.server + '/', conn.user, conn.pass])});
-    await store.transaction(['meta'], 'readwrite', tx => tx.objectStore('meta').delete('user-account-v1'));
-  }, {id: s.sourceId, conn});
+    await store.transaction(['meta'], 'readwrite', tx => tx.objectStore('meta').delete('user-account-v2'));
+  }, {id: s.sourceId, conn, variants});
   await f.reopen();
   assert.equal((await f.call('history.list')).items[0].positionMs, 15000);
   await f.call('source.update', {sourceId: s.sourceId, connection: {...conn, pass: 'new-legacy-synthetic-pass'}});
   await f.reopen();
   const history = (await f.call('history.list')).items;
   assert.equal(history.length, 1); assert.equal(history[0].positionMs, 15000);
+  for (const variant of variants) assert.ok(!JSON.stringify(history).includes(variant));
   const serialized = await f.page.evaluate(() => store.transaction(['users'], 'readonly', (tx, done) => {
     const rows = [];
     tx.objectStore('users').openCursor().onsuccess = e => {
@@ -681,7 +686,8 @@ test('legacy user records migrate once without dropping episode progress or reta
       if (cursor) { rows.push(cursor.value); cursor.continue(); } else done(JSON.stringify(rows));
     };
   }));
-  assert.ok(!serialized.includes(oldPass)); assert.ok(!serialized.includes('snapshotConnection'));
+  for (const variant of variants) assert.ok(!serialized.includes(variant));
+  assert.ok(!serialized.includes('snapshotConnection'));
 });
 
 test('unattributed legacy user records stay unbound instead of inheriting the active account', async t => {
@@ -698,7 +704,7 @@ test('unattributed legacy user records stay unbound instead of inheriting the ac
   await f.page.evaluate(async ({id, row}) => {
     await store.put('users', {key: [id, 'episode:7'], sourceId: id, identity: 'episode:7', kind: 'episode',
       favorite: true, favoriteIndex: 1, position: {positionMs: 15000, durationMs: 120000, watched: false}, atMs: 1, snapshot: row});
-    await store.transaction(['meta'], 'readwrite', tx => tx.objectStore('meta').delete('user-account-v1'));
+    await store.transaction(['meta'], 'readwrite', tx => tx.objectStore('meta').delete('user-account-v2'));
   }, {id: s.sourceId, row});
   await f.reopen();
   const show = (await f.call('catalog.list', {kind: 'series'})).items[0];
@@ -713,4 +719,138 @@ test('unattributed legacy user records stay unbound instead of inheriting the ac
   assert.equal(legacy.favorite, true); assert.ok(!JSON.stringify(legacy).includes(oldPass));
   await f.reopen();
   assert.equal((await f.call('history.list')).items[0].positionMs, 30000);
+});
+
+test('legacy episode URLs longer than the network limit do not block migration or history', async t => {
+  const f = await fixture(t);
+  const conn = {type: 'XTREAM', server: remote, user: 'synthetic-user', pass: sentinel};
+  const s = await f.call('source.add', {connection: conn});
+  const series = (await f.call('catalog.list', {kind: 'series'})).items[0];
+  await f.call('catalog.episodes', {ref: series.ref});
+  await f.page.evaluate(async ({id, conn}) => {
+    const saved = await store.get('sources', id);
+    const row = await store.get('rows', [id, saved.generation, 'episode', '7', 0]);
+    delete row.extension; delete row.providerId;
+    row.url = 'https://legacy.invalid/' + 'x'.repeat(5000) + '/7.mp4?token=synthetic';
+    await store.put('users', {key: [id, 'episode:7'], sourceId: id, identity: 'episode:7', kind: 'episode', atMs: 1,
+      position: {positionMs: 15000, durationMs: 120000, watched: false}, snapshot: row,
+      snapshotConnection: JSON.stringify([conn.type, conn.server, conn.user, conn.pass])});
+    await store.transaction(['meta'], 'readwrite', tx => tx.objectStore('meta').delete('user-account-v2'));
+  }, {id: s.sourceId, conn});
+  await f.reopen();
+  assert.equal((await f.call('source.state')).cached, true);
+  assert.equal((await f.call('catalog.list')).items.length, 1);
+  await f.call('source.refresh', {sourceId: s.sourceId});
+  await f.reopen();
+  const history = (await f.call('history.list')).items;
+  assert.equal(history.length, 1); assert.equal(history[0].positionMs, 15000);
+  const media = await f.page.evaluate(ref => api.media(ref), history[0].ref);
+  assert.equal(media.source.src, remote + '/series/synthetic-user/' + sentinel + '/7.mp4');
+});
+
+test('position.get rejects a ref if the account changes after resolve and before the second source read', async t => {
+  const f = await fixture(t);
+  const a = {type: 'XTREAM', server: remote, user: 'account-a', pass: sentinel};
+  const b = {...a, user: 'account-b'};
+  const s = await f.call('source.add', {connection: a});
+  let movie = (await f.call('catalog.list', {kind: 'movie'})).items[0];
+  await f.call('position.set', {ref: movie.ref, positionMs: 12000, durationMs: 120000});
+  await f.call('source.update', {sourceId: s.sourceId, connection: b});
+  movie = (await f.call('catalog.list', {kind: 'movie'})).items[0];
+  await f.call('position.set', {ref: movie.ref, positionMs: 30000, durationMs: 120000});
+  await f.call('source.update', {sourceId: s.sourceId, connection: a});
+  movie = (await f.call('catalog.list', {kind: 'movie'})).items[0];
+  await f.page.evaluate(({id, ref}) => {
+    const get = store.get.bind(store); let reads = 0;
+    window.restoreGet = () => { store.get = get; };
+    store.get = function (name, key) {
+      if (name === 'sources' && key === id && ++reads === 2) {
+        window.sourceReadPaused = true;
+        return new Promise(resolve => { window.resumeRead = () => resolve(get(name, key)); });
+      }
+      return get(name, key);
+    };
+    window.positionReply = api.call('position.get', {ref}).then(value => ({value}), e => ({error: e.code}));
+  }, {id: s.sourceId, ref: movie.ref});
+  await f.page.waitForFunction(() => window.sourceReadPaused);
+  await f.call('source.update', {sourceId: s.sourceId, connection: b});
+  assert.equal((await f.call('catalog.list', {kind: 'movie'})).items[0].progress.positionMs, 30000);
+  const reply = await f.page.evaluate(async () => { restoreGet(); resumeRead(); return positionReply; });
+  assert.deepEqual(reply, {error: 'UNKNOWN_REF'});
+});
+
+test('M3U account binding uses SHA-256 of the full URL at padding boundaries and for Unicode URLs', async t => {
+  const f = await fixture(t), prefix = remote + '/allowed?token=';
+  const urls = [55, 56, 63, 64, 1000, 4096].map(length => prefix + 'p'.repeat(length - prefix.length));
+  urls.push(prefix + encodeURIComponent('синтетический/ключ'));
+  for (const url of urls) {
+    const s = await f.add(url);
+    const row = (await f.call('catalog.list', {sourceId: s.sourceId})).items[0];
+    await f.call('favorite.set', {ref: row.ref, enabled: true});
+    const account = await f.page.evaluate(id => store.transaction(['users'], 'readonly', (tx, done) => {
+      tx.objectStore('users').openCursor(IDBKeyRange.bound([id], [id, []])).onsuccess = e => done(e.target.result.value.account);
+    }), s.sourceId);
+    assert.deepEqual(JSON.parse(account), ['M3U', 'sha256:' + createHash('sha256').update(new URL(url).href).digest('hex')]);
+  }
+});
+
+test('M3U v1 account keys migrate without retaining playlist tokens or losing user state', async t => {
+  const f = await fixture(t), token = 'obsolete-playlist-synthetic-token';
+  const url = remote + '/allowed?token=' + token;
+  const s = await f.add(url);
+  const account = JSON.stringify(['M3U', url]);
+  await f.page.evaluate(async ({id, account}) => {
+    const saved = await store.get('sources', id);
+    const row = await store.get('rows', [id, saved.generation, 'live', 0]);
+    await store.put('users', {key: [id, account, row.identity], account, sourceId: id, identity: row.identity,
+      kind: 'live', favorite: true, favoriteIndex: 1, position: {positionMs: 12000, durationMs: 120000, watched: false}, atMs: 1});
+    await store.transaction(['meta'], 'readwrite', tx => {
+      tx.objectStore('meta').put(true, 'user-account-v1'); tx.objectStore('meta').delete('user-account-v2');
+    });
+  }, {id: s.sourceId, account});
+  await f.reopen();
+  const row = (await f.call('catalog.list')).items[0];
+  assert.equal(row.favorite, true); assert.equal(row.progress.positionMs, 12000);
+  await f.call('source.update', {sourceId: s.sourceId, connection: {type: 'M3U', url: remote + '/allowed?token=new-synthetic-token'}});
+  await f.reopen();
+  const serialized = await f.page.evaluate(() => store.transaction(['users'], 'readonly', (tx, done) => {
+    const users = [];
+    tx.objectStore('users').openCursor().onsuccess = e => {
+      const cursor = e.target.result;
+      if (cursor) { users.push(cursor.value); cursor.continue(); } else done(JSON.stringify(users));
+    };
+  }));
+  assert.ok(!serialized.includes(token));
+  await f.call('source.update', {sourceId: s.sourceId, connection: {type: 'M3U', url}});
+  assert.equal((await f.call('favorite.list')).items.length, 1);
+});
+
+test('v1 snapshots with discarded credentials never expose unverifiable old labels after password rotation', async t => {
+  const f = await fixture(t), oldPass = 'discarded/old:Secret';
+  const conn = {type: 'XTREAM', server: remote, user: 'synthetic-user', pass: 'new-synthetic-pass'};
+  const s = await f.call('source.add', {connection: conn});
+  const series = (await f.call('catalog.list', {kind: 'series'})).items[0];
+  await f.call('catalog.episodes', {ref: series.ref});
+  const legacy = await f.page.evaluate(async ({id, oldPass}) => {
+    const saved = await store.get('sources', id);
+    const row = await store.get('rows', [id, saved.generation, 'episode', '7', 0]);
+    const account = JSON.stringify(['XTREAM', new URL(saved.connection.server).origin, saved.connection.user]);
+    const label = oldPass + ' ' + encodeURIComponent(oldPass).replace(/%[0-9a-f]{2}/gi, text => text.toLowerCase());
+    return {key: [id, account, 'episode:7'], account, sourceId: id, identity: 'episode:7', kind: 'episode',
+      position: {positionMs: 15000, durationMs: 120000, watched: false}, atMs: 1,
+      snapshot: {kind: 'episode', identity: row.identity, providerId: '7', extension: 'mp4', title: label,
+        category: label, parentId: '7', order: 0, season: 1, episode: 1}};
+  }, {id: s.sourceId, oldPass});
+  await f.call('source.refresh', {sourceId: s.sourceId});
+  await f.page.evaluate(async user => {
+    await store.put('users', user);
+    await store.transaction(['meta'], 'readwrite', tx => {
+      tx.objectStore('meta').put(true, 'user-account-v1'); tx.objectStore('meta').delete('user-account-v2');
+    });
+  }, legacy);
+  await f.reopen();
+  const history = (await f.call('history.list')).items;
+  assert.equal(history.length, 1); assert.equal(history[0].positionMs, 15000);
+  assert.equal(history[0].title, 'Без названия'); assert.equal(history[0].category, '');
+  assert.ok(!JSON.stringify(history).includes(oldPass)); assert.ok(!JSON.stringify(history).includes('%2f'));
 });

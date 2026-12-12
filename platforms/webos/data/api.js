@@ -36,15 +36,57 @@
     return value.slice(0, 512);
   }
   function connectionKey(c) { return JSON.stringify([c.type, c.url || c.server, c.user || '', c.pass || '']); }
+  // FIPS 180-4 SHA-256 for URL identities; synchronous to keep IDB cursor transactions active on older runtimes.
+  function sha256(value) {
+    var constants = [
+      0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
+      0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
+      0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
+      0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,
+      0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85,
+      0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
+      0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
+      0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2
+    ];
+    var hash = [0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19];
+    var encoded = encodeURIComponent(value), bytes = [], words = [], i, j;
+    for (i = 0; i < encoded.length; i++) {
+      if (encoded[i] === '%') { bytes.push(parseInt(encoded.slice(i + 1, i + 3), 16)); i += 2; }
+      else bytes.push(encoded.charCodeAt(i));
+    }
+    var bits = bytes.length * 8, high = Math.floor(bits / 4294967296);
+    bytes.push(128);
+    while (bytes.length % 64 !== 56) bytes.push(0);
+    for (i = 3; i >= 0; i--) bytes.push((high >>> (i * 8)) & 255);
+    for (i = 3; i >= 0; i--) bytes.push((bits >>> (i * 8)) & 255);
+    function rotate(x, n) { return (x >>> n) | (x << (32 - n)); }
+    for (i = 0; i < bytes.length; i += 64) {
+      for (j = 0; j < 16; j++) words[j] = (bytes[i + 4 * j] << 24) | (bytes[i + 4 * j + 1] << 16) | (bytes[i + 4 * j + 2] << 8) | bytes[i + 4 * j + 3];
+      for (j = 16; j < 64; j++) {
+        var x = words[j - 15], y = words[j - 2];
+        words[j] = (words[j - 16] + (rotate(x, 7) ^ rotate(x, 18) ^ (x >>> 3)) + words[j - 7] + (rotate(y, 17) ^ rotate(y, 19) ^ (y >>> 10))) | 0;
+      }
+      var a = hash[0], b = hash[1], c = hash[2], d = hash[3], e = hash[4], f = hash[5], g = hash[6], h = hash[7];
+      for (j = 0; j < 64; j++) {
+        var t1 = (h + (rotate(e, 6) ^ rotate(e, 11) ^ rotate(e, 25)) + ((e & f) ^ (~e & g)) + constants[j] + words[j]) | 0;
+        var t2 = ((rotate(a, 2) ^ rotate(a, 13) ^ rotate(a, 22)) + ((a & b) ^ (a & c) ^ (b & c))) | 0;
+        h = g; g = f; f = e; e = (d + t1) | 0; d = c; c = b; b = a; a = (t1 + t2) | 0;
+      }
+      var block = [a, b, c, d, e, f, g, h];
+      for (j = 0; j < 8; j++) hash[j] = (hash[j] + block[j]) | 0;
+    }
+    return hash.map(function (word) { return ('00000000' + (word >>> 0).toString(16)).slice(-8); }).join('');
+  }
   function accountKey(c) {
-    if (c.type === 'M3U') return JSON.stringify([c.type, c.url]);
+    if (c.type === 'M3U') return JSON.stringify([c.type, 'sha256:' + (c.urlHash || (c.urlHash = sha256(c.url)))]);
     var url = data.address(c.server);
     return JSON.stringify([c.type, url.origin + url.pathname.replace(/\/$/, ''), c.user]);
   }
   function snapshot(row) {
     var id = row.providerId || row.identity.slice(8);
-    var extension = row.extension || data.address(row.url).pathname.split('.').pop();
-    if (!/^[0-9]{1,20}$/.test(id) || !/^[a-z0-9]{1,10}$/i.test(extension)) throw data.error('INVALID');
+    var suffix = typeof row.url === 'string' && /\.([a-z0-9]{1,10})$/i.exec(row.url.split(/[?#]/)[0]);
+    var extension = row.extension || suffix && suffix[1];
+    if (!/^[0-9]{1,20}$/.test(id) || typeof extension !== 'string' || !/^[a-z0-9]{1,10}$/i.test(extension)) throw data.error('INVALID');
     return {kind: 'episode', identity: row.identity, providerId: id, extension: extension, title: row.title,
       category: row.category || '', parentId: row.parentId, order: row.order, season: row.season, episode: row.episode};
   }
@@ -98,24 +140,36 @@
     function migrateUsers() {
       return store.transaction(['sources', 'users', 'meta'], 'readwrite', function (tx) {
         var sources = Object.create(null), users = tx.objectStore('users');
-        tx.objectStore('meta').get('user-account-v1').onsuccess = function (version) {
+        tx.objectStore('meta').get('user-account-v2').onsuccess = function (version) {
           if (version.target.result) return;
           tx.objectStore('sources').openCursor().onsuccess = function (e) {
             var cursor = e.target.result;
             if (cursor) { sources[cursor.key] = cursor.value; cursor.continue(); return; }
             users.openCursor().onsuccess = function (event) {
               var entry = event.target.result;
-              if (!entry) { tx.objectStore('meta').put(true, 'user-account-v1'); return; }
+              if (!entry) { tx.objectStore('meta').put(true, 'user-account-v2'); return; }
               var user = entry.value, s = sources[user.sourceId];
-              if (!user.account && s && s.connection) {
+              if (s) {
+                var previous = user.snapshotConnection && JSON.parse(user.snapshotConnection);
+                var c = previous && {type: previous[0], user: previous[2], pass: previous[3]};
+                if (c) c[previous[0] === 'M3U' ? 'url' : 'server'] = previous[1];
+                if (user.snapshot && c) {
+                  user.snapshot.title = display(user.snapshot.title, c);
+                  user.snapshot.category = display(user.snapshot.category, c);
+                } else if (user.snapshot) {
+                  // Older migrations discarded the credentials needed to prove these cached labels safe.
+                  user.snapshot.title = 'Без названия'; user.snapshot.category = '';
+                }
                 if (user.snapshot && (user.position || user.favorite)) user.snapshot = snapshot(user.snapshot);
                 else delete user.snapshot;
-                if (user.snapshotConnection) {
-                  var previous = JSON.parse(user.snapshotConnection);
-                  var c = {type: previous[0], user: previous[2]};
-                  c[previous[0] === 'M3U' ? 'url' : 'server'] = previous[1];
-                  user.account = accountKey(c); user.key = [user.sourceId, user.account, user.identity];
-                  delete user.snapshotConnection;
+                if (!user.account && c) user.account = accountKey(c);
+                if (user.account) {
+                  var account = JSON.parse(user.account);
+                  if (account[0] === 'M3U' && account[1].indexOf('sha256:') !== 0) user.account = accountKey({type: 'M3U', url: account[1]});
+                  user.key = [user.sourceId, user.account, user.identity];
+                }
+                delete user.snapshotConnection;
+                if (JSON.stringify(user.key) !== JSON.stringify(entry.key)) {
                   entry.delete(); users.put(user);
                 } else {
                   // No ownership evidence: retain the legacy record without exposing it through an active account.
@@ -135,6 +189,12 @@
     function source(id) {
       string(id);
       return store.get('sources', id).then(function (value) { if (!value) throw data.error('INVALID'); return value; });
+    }
+    function currentSource(row) {
+      return store.get('sources', row.sourceId).then(function (s) {
+        if (!s || s.generation !== row.generation) throw data.error('UNKNOWN_REF');
+        return s;
+      });
     }
     function publicText(value, s) { return display(display(value, s.connection, s.epgUrl), s.pendingConnection); }
     function publicSource(s) {
@@ -391,7 +451,7 @@
     }
     function editUser(args, edit) {
       return resolve(args.ref).then(function (row) {
-        return source(row.sourceId).then(function (s) {
+        return currentSource(row).then(function (s) {
           return store.transaction(['users'], 'readwrite', function (tx, done) {
             var users = tx.objectStore('users');
             users.get(userKey(row, s.connection)).onsuccess = function (event) {
@@ -412,7 +472,7 @@
     function epg(args) {
       var from = integer(args.fromMs, undefined, 0, 8640000000000000), to = integer(args.toMs, undefined, from + 1, from + 86400000);
       return resolve(args.ref).then(function (row) {
-        return source(row.sourceId).then(function (s) {
+        return currentSource(row).then(function (s) {
           if (!s.epgGeneration || !row.epgId) return [];
           return store.transaction(['rows'], 'readonly', function (tx, done) {
             var items = [], prefix = [s.id, s.epgGeneration, row.epgId];
@@ -444,7 +504,7 @@
     function episodes(args, task) {
       return resolve(args.ref).then(function (parent) {
         if (parent.kind !== 'series') throw data.error('INVALID');
-        return source(parent.sourceId).then(function (s) {
+        return currentSource(parent).then(function (s) {
           if (s.connection.type !== 'XTREAM') throw data.error('UNSUPPORTED');
           var key = ['episodes', s.id, s.generation, parent.providerId];
           return store.get('meta', key).then(function (ready) {
@@ -490,7 +550,7 @@
         return editUser(args, function (user) { user.favorite = args.enabled; return user.favorite; });
       }
       if (op === 'position.get') return resolve(args.ref).then(function (row) {
-        return source(row.sourceId).then(function (s) { return store.get('users', userKey(row, s.connection)).then(progress); });
+        return currentSource(row).then(function (s) { return store.get('users', userKey(row, s.connection)).then(progress); });
       });
       if (op === 'position.set') {
         var duration = integer(args.durationMs, undefined, 0, 9007199254740991);
