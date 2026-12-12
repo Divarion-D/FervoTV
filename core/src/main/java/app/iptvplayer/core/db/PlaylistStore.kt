@@ -255,6 +255,11 @@ class PlaylistStore(private val db: AppDb, private val clock: () -> Long = Syste
     /** The first [n] channels of the list, without their programmes (search results). */
     suspend fun first(f: ChannelFilter, n: Int): List<ChannelItem> = withContext(Dispatchers.IO) { rows(f, n, 0).map { it.item(null, null) } }
 
+    suspend fun slice(f: ChannelFilter, offset: Long, n: Int): List<ChannelItem> = withContext(Dispatchers.IO) {
+        require(offset >= 0 && n in 1..101)
+        dao.items(f.query(ITEM_COLUMNS, order = true, limit = " LIMIT $n OFFSET $offset")).map { it.item(null, null) }
+    }
+
     /** Stable keys of an inclusive block in the filtered list (LIVE-012 range actions). */
     suspend fun keys(f: ChannelFilter, range: IntRange): List<String> = withContext(Dispatchers.IO) { keysNow(f, range) }
 
