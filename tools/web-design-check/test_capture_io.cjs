@@ -8,7 +8,7 @@ const path = require('node:path');
 const { spawn } = require('node:child_process');
 
 const [original, output] = process.argv.slice(2);
-assert(original && output, 'Usage: test_capture_io.cjs ORIGINAL NEW_OUTPUT_DIRECTORY');
+assert(original && output, 'Usage: test_capture_io.cjs ORIGINAL NEW_OUTPUT_DIRECTORY [--paths-only]');
 const capture = path.join(__dirname, 'capture.cjs');
 const temporary = fs.mkdtempSync(path.join(os.tmpdir(), 'fervo-capture-io-'));
 
@@ -36,7 +36,7 @@ function readReport(out) {
 
 async function main() {
   try {
-    const shared = path.resolve(output, 'concurrent');
+    const shared = path.resolve(output, 'concurrent') + path.sep + '.';
     const attempts = await Promise.all([run([capture, original, original, shared]),
       run([capture, original, original, shared])]);
     assert.deepEqual(attempts.map(r => r.code).sort(), [0, 2]);
@@ -59,6 +59,23 @@ async function main() {
     assert.equal(refused.stderr.trim(), 'OUTPUT_EXISTS');
     assert.deepEqual(fs.readdirSync(empty), []);
 
+    const parentFile = path.resolve(output, 'parent-file');
+    fs.writeFileSync(parentFile, 'occupied');
+    const blocked = await run([capture, original, original, path.join(parentFile, 'nested', 'result')]);
+    assert.equal(blocked.code, 2);
+    assert.equal(blocked.stderr.trim(), 'OUTPUT_CREATE_FAILED');
+    assert.equal(fs.readFileSync(parentFile, 'utf8'), 'occupied');
+    const summary = { status: 'passed', packageParity: 'not_checked', browser: positive.browser,
+      concurrent: { outputSuffix: path.sep + '.', exitCodes: attempts.map(r => r.code).sort(), reportStatus: positive.status,
+        cases: positive.cases.map(c => ({ viewport: c.viewport, states: c.reference.states.length, differences: c.differences })) },
+      existingEmptyOutput: { exitCode: refused.code, error: refused.stderr.trim(), untouched: true },
+      blockedParent: { exitCode: blocked.code, error: blocked.stderr.trim(), filePreserved: true }
+    };
+    if (process.argv.includes('--paths-only')) {
+      console.log(JSON.stringify(summary, null, 2));
+      return;
+    }
+
     const preload = path.join(temporary, 'write-fault.cjs');
     fs.writeFileSync(preload, `const fs = require('node:fs/promises');
       const path = require('node:path');
@@ -79,13 +96,9 @@ async function main() {
       assert.deepEqual(c.reference.errors, []);
       assert(c.target.errors.some(error => error.code === 'ARTIFACT_WRITE_FAILED' && error.state === 'home'));
     }
-    console.log(JSON.stringify({ status: 'passed', packageParity: 'not_checked', browser: positive.browser,
-      concurrent: { exitCodes: attempts.map(r => r.code).sort(), reportStatus: positive.status,
-        cases: positive.cases.map(c => ({ viewport: c.viewport, states: c.reference.states.length, differences: c.differences })) },
-      existingEmptyOutput: { exitCode: refused.code, error: refused.stderr.trim(), untouched: true },
-      writeFailure: { exitCode: failed.code, reportStatus: io.status,
-        cases: io.cases.map(c => ({ viewport: c.viewport, targetErrors: c.target.errors })) }
-    }, null, 2));
+    summary.writeFailure = { exitCode: failed.code, reportStatus: io.status,
+      cases: io.cases.map(c => ({ viewport: c.viewport, targetErrors: c.target.errors })) };
+    console.log(JSON.stringify(summary, null, 2));
   } finally {
     fs.rmSync(temporary, { recursive: true, force: true });
   }

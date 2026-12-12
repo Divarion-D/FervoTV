@@ -134,9 +134,14 @@ async function capture(browser, root, out, width, height) {
 }
 
 async function main() {
-  const [original, packaged, output] = process.argv.slice(2);
-  if (!original || !packaged || !output) throw new Error('Usage: capture.cjs ORIGINAL PACKAGED OUTPUT');
-  await fs.mkdir(path.dirname(path.resolve(output)), { recursive: true });
+  const [original, packaged, outputArgument] = process.argv.slice(2);
+  if (!original || !packaged || !outputArgument) throw new Error('Usage: capture.cjs ORIGINAL PACKAGED OUTPUT');
+  const output = path.resolve(outputArgument);
+  try {
+    await fs.mkdir(path.dirname(output), { recursive: true });
+  } catch {
+    throw new Error('OUTPUT_CREATE_FAILED');
+  }
   try {
     await fs.mkdir(output);
   } catch (error) {
