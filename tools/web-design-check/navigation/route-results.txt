@@ -1,0 +1,23 @@
+✔ new document restores menu → card and Back without the old JS context (2216.203922ms)
+✔ reload restores native history and browser Back (1432.460301ms)
+✔ corrupt, expired, unknown and missing-content routes reset safely (4655.487543ms)
+✔ unavailable storage preserves current navigation and Back (687.251158ms)
+✔ guide route resets safely after its channel catalog becomes empty (428.234164ms)
+✔ saved routes exclude search, playlist credentials and modal layers (1149.416074ms)
+✔ focus visibility rejects clipping inside vertical and horizontal scrollers (771.199246ms)
+✔ touch: menu → scrolled movie card → Back restores focus and scroll (759.913767ms)
+✔ D-pad: rail → movies → card → Escape, host Back and browser history (1442.166451ms)
+✔ dialog: D-pad stays in overlay, Back restores initiating control (997.752883ms)
+✔ mobile: remove favorite directly in list keeps remaining film focused (816.331878ms)
+✔ mobile: remove selected favorite and final entry, keep usable focus (1022.560546ms)
+✔ mobile: Back after removing the initiating favorite has a visible fallback (829.366282ms)
+✔ tv: remove selected favorite and final entry, keep usable focus (699.914775ms)
+✔ tv: Back after removing the initiating favorite has a visible fallback (902.897449ms)
+ℹ tests 15
+ℹ suites 0
+ℹ pass 15
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 19856.22563

@@ -16,9 +16,10 @@ before(async () => {
 });
 after(async () => { if (browser) await browser.close(); });
 
-async function site(t, mode, favorites = {}) {
+async function site(t, mode, favorites = {}, options = {}) {
   const context = await browser.newContext({ viewport: mode === 'mobile' ?
     { width: 360, height: 800 } : { width: 1280, height: 720 }, hasTouch: true,
+    ...(options.storageState ? { storageState: options.storageState } : {}),
     locale: 'ru-RU', timezoneId: 'Europe/Moscow', reducedMotion: 'reduce' });
   t.after(() => context.close());
   await context.route('**/*', async route => {
@@ -26,9 +27,19 @@ async function site(t, mode, favorites = {}) {
     assert.equal(url.origin, 'http://fervo.test');
     const file = await fs.realpath(path.join(root, decodeURIComponent(url.pathname)));
     assert.ok(file.startsWith(root + path.sep));
-    await route.fulfill({ body: await fs.readFile(file), contentType: mime[path.extname(file)] || 'application/octet-stream' });
+    let body = await fs.readFile(file);
+    if (options.emptyChannels && path.basename(file) === 'demo-data.js') {
+      body = Buffer.concat([body, Buffer.from('\nwindow.FervoData.catalogs.channels = [];')]);
+    }
+    await route.fulfill({ body, contentType: mime[path.extname(file)] || 'application/octet-stream' });
   });
-  await context.addInitScript(value => localStorage.setItem('fervo-tv.favorites', JSON.stringify(value)), favorites);
+  await context.addInitScript(({ favorites, navigation, blockStorage }) => {
+    localStorage.setItem('fervo-tv.favorites', JSON.stringify(favorites));
+    if (navigation !== undefined) localStorage.setItem('fervo-tv.navigation', navigation);
+    if (blockStorage) {
+      Storage.prototype.getItem = Storage.prototype.setItem = () => { throw new DOMException('Unavailable', 'SecurityError'); };
+    }
+  }, { favorites, navigation: options.navigation, blockStorage: options.blockStorage });
   const page = await context.newPage();
   page.setDefaultTimeout(5000);
   const errors = [];
@@ -62,6 +73,90 @@ async function focused(page, id) {
 }
 
 const scroll = page => page.locator('#main').evaluate(node => node.scrollTop);
+
+test('new document restores menu → card and Back without the old JS context', async t => {
+  const page = await site(t, 'mobile');
+  await page.locator('#nav-movies').tap();
+  await page.locator('#card-movies-neon').tap();
+  const storageState = await page.context().storageState();
+  await page.context().close();
+  const restored = await site(t, 'mobile', {}, { storageState });
+  await restored.locator('#detail-back').waitFor();
+  assert.equal(await restored.locator('#detail-favorite').getAttribute('data-id'), 'neon');
+  await restored.locator('#detail-back').tap();
+  await restored.locator('.screen-catalog').waitFor();
+  await focused(restored, 'card-movies-pesok');
+  await restored.keyboard.press('Escape');
+  await restored.locator('.screen-home').waitFor();
+  assert.equal(await restored.evaluate(() => window.fervoBack()), false);
+});
+
+test('reload restores native history and browser Back', async t => {
+  const page = await site(t, 'tv');
+  await page.locator('#nav-movies').tap();
+  await page.locator('#card-movies-neon').tap();
+  await page.reload();
+  await focused(page, 'detail-play');
+  await page.goBack();
+  await page.locator('.screen-catalog').waitFor();
+  await focused(page, 'card-movies-pesok');
+  await page.keyboard.press('Escape');
+  await focused(page, 'home-watch');
+});
+
+test('corrupt, expired, unknown and missing-content routes reset safely', async t => {
+  const valid = { v: 1, at: Date.parse('2026-12-12T09:00:00Z'), routes: [{ screen: 'home' }, { screen: 'movies' }] };
+  for (const navigation of ['{', 'null', '[]', JSON.stringify({ ...valid, v: 0 }),
+    JSON.stringify({ ...valid, at: valid.at - 86400001 }),
+    JSON.stringify({ ...valid, at: valid.at + 1 }),
+    JSON.stringify({ ...valid, routes: [{ screen: 'unknown' }] }),
+    JSON.stringify({ ...valid, routes: [{ screen: 'movie', id: 'removed' }] }),
+    JSON.stringify({ ...valid, routes: [{ screen: 'settings', settingsTab: 'unknown' }] }),
+    JSON.stringify({ ...valid, routes: Array(21).fill({ screen: 'home' }) })]) {
+    const page = await site(t, 'mobile', {}, { navigation });
+    await page.locator('.screen-home').waitFor();
+    assert.equal(await page.evaluate(() => window.fervoBack()), false);
+    const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('fervo-tv.navigation')));
+    assert.deepEqual(saved.routes, [{ screen: 'home' }]);
+    await page.context().close();
+  }
+});
+
+test('unavailable storage preserves current navigation and Back', async t => {
+  const page = await site(t, 'mobile', {}, { blockStorage: true });
+  await page.locator('#nav-movies').tap();
+  await page.locator('#card-movies-neon').tap();
+  await page.locator('#detail-back').tap();
+  await page.locator('.screen-catalog').waitFor();
+});
+
+test('guide route resets safely after its channel catalog becomes empty', async t => {
+  const navigation = JSON.stringify({ v: 1, at: Date.parse('2026-12-12T09:00:00Z'),
+    routes: [{ screen: 'home' }, { screen: 'guide' }] });
+  const page = await site(t, 'mobile', {}, { navigation, emptyChannels: true });
+  await page.locator('.screen-home').waitFor();
+  assert.equal(await page.evaluate(() => window.fervoBack()), false);
+});
+
+test('saved routes exclude search, playlist credentials and modal layers', async t => {
+  const page = await site(t, 'mobile');
+  const secret = 'https://private-user:private-password@provider.test/list?token=private-token';
+  await page.locator('#nav-search').tap();
+  await page.locator('#search-input').fill(secret);
+  await page.locator('#nav-settings').tap();
+  await page.locator('#settings-tab-sources').tap();
+  await page.locator('#setting-source-m3u').tap();
+  await page.locator('input[data-field="url"]').fill(secret);
+  await page.locator('#nav-movies').tap();
+  await page.locator('#nav-settings').tap();
+  await page.locator('#settings-tab-interface').tap();
+  await page.locator('#setting-theme').tap();
+  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('fervo-tv.navigation')));
+  assert.ok(saved.routes.length <= 20);
+  assert.equal(JSON.stringify(saved).includes('private-'), false);
+  assert.deepEqual(saved.routes.at(-1), { screen: 'settings', settingsTab: 'interface' });
+  assert.ok(saved.routes.every(route => Object.keys(route).every(key => ['screen', 'id', 'settingsTab'].includes(key))));
+});
 
 test('focus visibility rejects clipping inside vertical and horizontal scrollers', async t => {
   const page = await site(t, 'mobile');

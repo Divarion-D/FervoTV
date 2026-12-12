@@ -1288,6 +1288,46 @@
   var waitingBack = false;
   var refreshOnBack = false;
 
+  function navigationRoute(page) {
+    if (!page || typeof page !== 'object' || Array.isArray(page)) return null;
+    if (!sections.some(function (section) { return section.id === page.screen; }) &&
+        page.screen !== 'movie' && page.screen !== 'show') return null;
+    if (page.screen === 'guide' && !catalogs.channels.length) return null;
+    var route = { screen: page.screen };
+    if (page.screen === 'movie' || page.screen === 'show') {
+      if (typeof page.id !== 'string' || !/^[a-zA-Z0-9_-]{1,128}$/.test(page.id) ||
+          !data.item(page.screen === 'movie' ? 'movies' : 'series', page.id)) return null;
+      route.id = page.id;
+    }
+    if (page.screen === 'settings' && page.settingsTab != null) {
+      if (!settingSections.some(function (section) { return section.id === page.settingsTab; })) return null;
+      route.settingsTab = page.settingsTab;
+    }
+    return route;
+  }
+
+  function saveNavigation() {
+    var routes = [];
+    trail.slice(0, cursor + 1).forEach(function (entry) {
+      var route = navigationRoute(entry.page);
+      if (route && JSON.stringify(route) !== JSON.stringify(routes[routes.length - 1])) routes.push(route);
+    });
+    // Keep only routes: forms, searches, API data and playback layers can contain secrets.
+    writeStore('navigation', { v: 1, at: Date.now(), routes: routes.slice(-20) });
+  }
+
+  function restoreNavigation() {
+    var saved = loadStore('navigation');
+    if (saved.v !== 1 || typeof saved.at !== 'number' || !isFinite(saved.at) ||
+        saved.at > Date.now() || Date.now() - saved.at > 86400000 ||
+        !Array.isArray(saved.routes) || !saved.routes.length || saved.routes.length > 20) return false;
+    var routes = saved.routes.map(navigationRoute);
+    if (routes.some(function (route) { return !route; })) return false;
+    trail = routes.map(function (route) { return { page: makePage(route.screen, route), layers: [] }; });
+    cursor = trail.length - 1;
+    return true;
+  }
+
   function frame() { return trail[cursor]; }
 
   function topLayer() {
@@ -1325,11 +1365,12 @@
     if (restore && guide && current.page.anchor != null) guide.pendingAnchor = current.page.anchor;
     if (restore && current.focus && scope().contains(el(current.focus)) && focusById(current.focus, !current.scroll)) {
       restoreScroll(current.scroll);
-    } else if ((restore && current.focus) || tv || modal || nextPlayer || current.page.screen === 'search') {
+    } else if (restore || tv || modal || nextPlayer || current.page.screen === 'search') {
       if (restore) restoreScroll(current.scroll);
       focusNode(defaultFocus(), true);
     }
     if (guide) guide.pendingAnchor = null;
+    saveNavigation();
   }
 
   function push(next, from) {
@@ -1945,14 +1986,19 @@
     else if (!document.hidden) updateClock();
   });
 
+  var restoredNavigation = restoreNavigation();
   try {
     history.replaceState({ fervo: session, index: 0 }, '');
+    for (var restoredIndex = 1; restoredIndex <= cursor; restoredIndex++) {
+      history.pushState({ fervo: session, index: restoredIndex }, '');
+    }
     nativeHistory = true;
   } catch (error) { /* Local playback still works in browsers without history state. */ }
 
   setMode();
   renderNavigation();
   renderPage();
-  if (tv) focusNode(mainFocus(), true);
+  if (tv || restoredNavigation) focusNode(mainFocus(), true);
+  saveNavigation();
   setInterval(updateClock, 15000);
 }());
