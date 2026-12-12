@@ -1,0 +1,13 @@
+{
+  "id": "app.fervo.tv",
+  "version": "0.1.0",
+  "vendor": "Fervo TV",
+  "type": "web",
+  "main": "index.html",
+  "title": "Fervo TV",
+  "appDescription": "Fervo TV — offline synthetic demo",
+  "icon": "icon.png",
+  "resolution": "1920x1080",
+  "disableBackHistoryAPI": true,
+  "requiredACG": []
+}
