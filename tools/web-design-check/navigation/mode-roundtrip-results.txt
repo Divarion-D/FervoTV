@@ -1,0 +1,33 @@
+✔ new document restores menu → card and Back without the old JS context (2292.632462ms)
+✔ reload restores native history and browser Back (1021.919065ms)
+✔ reload after Back preserves browser Forward and history length (1098.188109ms)
+✔ reload keeps the current tab route despite another tab changing localStorage (1292.755879ms)
+✔ saving twenty routes bounds catalog lookups in a long session (888.843592ms)
+ℹ Catalog lookups for the final transition: 10
+✔ switching playlist → demo → playlist keeps both mode routes isolated (1132.707973ms)
+✔ popstate rejects a history snapshot from another catalog mode (654.668611ms)
+✔ Back after reloading a player skips its discarded layer entry (1136.837164ms)
+✔ Back to an expired native entry shows Home and repairs that entry (935.625338ms)
+✔ Back after reloading the Home player keeps later navigation usable (1438.437119ms)
+✔ visited search retains its live query, focus and scroll across older entries after reload (1254.792521ms)
+✔ corrupt, expired, unknown and missing-content routes reset safely (4990.703766ms)
+✔ unavailable storage preserves current navigation and Back (680.725131ms)
+✔ guide route resets safely after its channel catalog becomes empty (409.448396ms)
+✔ saved routes exclude search, playlist credentials and modal layers (1081.122456ms)
+✔ focus visibility rejects clipping inside vertical and horizontal scrollers (763.240987ms)
+✔ touch: menu → scrolled movie card → Back restores focus and scroll (780.122378ms)
+✔ D-pad: rail → movies → card → Escape, host Back and browser history (1406.730138ms)
+✔ dialog: D-pad stays in overlay, Back restores initiating control (972.873143ms)
+✔ mobile: remove favorite directly in list keeps remaining film focused (803.727249ms)
+✔ mobile: remove selected favorite and final entry, keep usable focus (1127.193031ms)
+✔ mobile: Back after removing the initiating favorite has a visible fallback (758.725106ms)
+✔ tv: remove selected favorite and final entry, keep usable focus (623.889949ms)
+✔ tv: Back after removing the initiating favorite has a visible fallback (869.674687ms)
+ℹ tests 24
+ℹ suites 0
+ℹ pass 24
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 29518.400018

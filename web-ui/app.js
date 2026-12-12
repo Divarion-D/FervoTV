@@ -1287,6 +1287,62 @@
   var nativeHistory = false;
   var waitingBack = false;
   var refreshOnBack = false;
+  var navigationMode = data.connected ? 'playlist' : 'demo';
+  var historyFrames = {};
+  var activeHistory = null;
+  var restoredFrame = false;
+
+  function historyKey(state) {
+    return state && typeof state.fervo === 'string' && typeof state.index === 'number' &&
+      state.index >= 0 && state.index % 1 === 0 ? state.fervo + ':' + state.index : null;
+  }
+
+  function navigationRoute(page) {
+    if (!page || typeof page !== 'object' || Array.isArray(page)) return null;
+    if (!sections.some(function (section) { return section.id === page.screen; }) &&
+        page.screen !== 'movie' && page.screen !== 'show') return null;
+    if (page.screen === 'guide' && !catalogs.channels.length) return null;
+    var route = { screen: page.screen };
+    if (page.screen === 'movie' || page.screen === 'show') {
+      if (typeof page.id !== 'string' || !/^[a-zA-Z0-9_-]{1,128}$/.test(page.id) ||
+          !data.item(page.screen === 'movie' ? 'movies' : 'series', page.id)) return null;
+      route.id = page.id;
+    }
+    if (page.screen === 'settings' && page.settingsTab != null) {
+      if (!settingSections.some(function (section) { return section.id === page.settingsTab; })) return null;
+      route.settingsTab = page.settingsTab;
+    }
+    return route;
+  }
+
+  function saveNavigation() {
+    var routes = [];
+    for (var index = cursor; index >= 0 && routes.length < 20; index--) {
+      var route = navigationRoute(trail[index].page);
+      if (route && JSON.stringify(route) !== JSON.stringify(routes[0])) routes.unshift(route);
+    }
+    // Keep only routes: forms, searches, API data and playback layers can contain secrets.
+    var saved = { v: 1, mode: navigationMode, at: Date.now(), routes: routes };
+    writeStore('navigation', saved);
+    if (nativeHistory) {
+      try {
+        var state = history.state;
+        if (!historyKey(state)) state = { fervo: session, index: 0 };
+        activeHistory = { fervo: state.fervo, index: state.index, navigation: saved };
+        history.replaceState(activeHistory, '');
+        historyFrames[historyKey(activeHistory)] = { trail: trail, cursor: cursor, restored: restoredFrame, routes: routes };
+      }
+      catch (error) { nativeHistory = false; }
+    }
+  }
+
+  function readNavigation(saved) {
+    if (!saved || saved.v !== 1 || saved.mode !== navigationMode || typeof saved.at !== 'number' || !isFinite(saved.at) ||
+        saved.at > Date.now() || Date.now() - saved.at > 86400000 ||
+        !Array.isArray(saved.routes) || !saved.routes.length || saved.routes.length > 20) return null;
+    var routes = saved.routes.map(navigationRoute);
+    return routes.some(function (route) { return !route; }) ? null : routes;
+  }
 
   function frame() { return trail[cursor]; }
 
@@ -1325,11 +1381,12 @@
     if (restore && guide && current.page.anchor != null) guide.pendingAnchor = current.page.anchor;
     if (restore && current.focus && scope().contains(el(current.focus)) && focusById(current.focus, !current.scroll)) {
       restoreScroll(current.scroll);
-    } else if (tv || modal || nextPlayer || current.page.screen === 'search') {
-      focusNode(defaultFocus(), true);
+    } else if (restore || tv || modal || nextPlayer || current.page.screen === 'search') {
       if (restore) restoreScroll(current.scroll);
+      focusNode(defaultFocus(), true);
     }
     if (guide) guide.pendingAnchor = null;
+    saveNavigation();
   }
 
   function push(next, from) {
@@ -1337,9 +1394,11 @@
     var index = cursor + 1;
     trail.splice(index, trail.length - index, next);
     if (nativeHistory) {
-      try { history.pushState({ fervo: session, index: index }, ''); }
+      try { history.pushState({ fervo: activeHistory ? activeHistory.fervo : session,
+        index: activeHistory ? activeHistory.index + 1 : index }, ''); }
       catch (error) { nativeHistory = false; }
     }
+    restoredFrame = false;
     applyFrame(index, false);
   }
 
@@ -1383,7 +1442,7 @@
     var saved = keepScroll ? scrollSnapshot() : null;
     renderPage();
     if (saved) restoreScroll(saved);
-    if (!topLayer() && !focusById(focusId, true) && tv) focusNode(mainFocus(), true);
+    if (!topLayer() && !focusById(focusId, true)) focusNode(mainFocus(), true);
   }
 
   function replacePlaying(layer) {
@@ -1896,6 +1955,7 @@
   document.addEventListener('input', function (event) {
     var node = event.target;
     var field = node.getAttribute('data-field');
+    if (field || node.id === 'settings-search' || node.id === 'search-input') frame().modified = true;
     if (field) {
       frame().page.playlist[field] = node.value;
       if (field === 'name') el('playlist-title').textContent = node.value.trim() || 'Новый плейлист';
@@ -1923,9 +1983,38 @@
   document.addEventListener('keydown', keydown);
   window.addEventListener('popstate', function (event) {
     waitingBack = false;
-    if (!event.state || event.state.fervo !== session || !trail[event.state.index]) return;
+    var state = event.state;
+    var key = historyKey(state);
+    if (!key) return;
+    var before = frame().page;
     remember();
-    applyFrame(event.state.index, true);
+    var cached = state.navigation && state.navigation.mode === navigationMode && historyFrames[key];
+    var routes = cached ? cached.routes : readNavigation(state.navigation);
+    if (routes && activeHistory && state.fervo === activeHistory.fervo &&
+        state.index > 0 && state.index !== activeHistory.index && restoredFrame &&
+        (!cached || cached.trail[cached.cursor] === frame() ||
+          (cached.restored && !cached.trail[cached.cursor].modified)) &&
+        JSON.stringify(routes) === JSON.stringify(activeHistory.navigation.routes)) {
+      // Discarded layers duplicate a page; a history boundary may produce no next popstate.
+      var direction = state.index < activeHistory.index ? -1 : 1;
+      activeHistory = state;
+      history.go(direction);
+      return;
+    }
+    if (cached) {
+      trail = cached.trail;
+      cursor = cached.cursor;
+      restoredFrame = cached.restored;
+      refreshOnBack = refreshOnBack || before !== frame().page;
+    } else {
+      trail = (routes || [{ screen: 'home' }]).map(function (route) {
+        return { page: makePage(route.screen, route), layers: [] };
+      });
+      cursor = trail.length - 1;
+      restoredFrame = true;
+      refreshOnBack = true;
+    }
+    applyFrame(cursor, true);
   });
 
   window.addEventListener('resize', function () {
@@ -1945,14 +2034,35 @@
     else if (!document.hidden) updateClock();
   });
 
+  var restoredRoutes = null;
   try {
-    history.replaceState({ fervo: session, index: 0 }, '');
+    var existingState = history.state;
+    if (historyKey(existingState)) restoredRoutes = readNavigation(existingState.navigation);
+  } catch (error) { /* Fall back to the stored routes if browser history is unavailable. */ }
+  var restoredNative = !!restoredRoutes;
+  restoredRoutes = restoredRoutes || readNavigation(loadStore('navigation'));
+  restoredFrame = !!restoredRoutes;
+  if (restoredRoutes) {
+    trail = restoredRoutes.map(function (route) { return { page: makePage(route.screen, route), layers: [] }; });
+    cursor = trail.length - 1;
+  }
+  try {
+    if (!restoredNative) {
+      restoredRoutes = trail.map(function (entry) { return navigationRoute(entry.page); });
+      for (var restoredIndex = 0; restoredIndex <= cursor; restoredIndex++) {
+        var state = { fervo: session, index: restoredIndex,
+          navigation: { v: 1, mode: navigationMode, at: Date.now(), routes: restoredRoutes.slice(0, restoredIndex + 1) } };
+        if (restoredIndex) history.pushState(state, '');
+        else history.replaceState(state, '');
+      }
+    }
     nativeHistory = true;
   } catch (error) { /* Local playback still works in browsers without history state. */ }
 
   setMode();
   renderNavigation();
   renderPage();
-  if (tv) focusNode(mainFocus(), true);
+  if (tv || restoredFrame) focusNode(mainFocus(), true);
+  saveNavigation();
   setInterval(updateClock, 15000);
 }());

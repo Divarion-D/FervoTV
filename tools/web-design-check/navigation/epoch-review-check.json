@@ -1,0 +1,44 @@
+{
+  "baselineCommit": "d1edaa9830b16353b5a03af3d833169735901310",
+  "runtimeSha256": "ba31d66b4b5f0270ff858c981deabe159424c15d0cff96d5291c4c24b4fb709c",
+  "testSha256": "6b6d46b40c35cd724c96bbbfb29e0c98a73dba2ce63cef743742a103361e2b71",
+  "checks": [
+    {
+      "command": "node --check web-ui/app.js",
+      "exitCode": 0
+    },
+    {
+      "command": "node --check tools/web-design-check/navigation/navigation.test.js",
+      "exitCode": 0
+    },
+    {
+      "command": "NODE_PATH=/home/divarion_d/.npm/_npx/9833c18b2d85bc59/node_modules CHROMIUM_EXECUTABLE=/home/divarion_d/.cache/ms-playwright/chromium-1194/chrome-linux/chrome node --test tools/web-design-check/navigation/navigation.test.js",
+      "exitCode": 0,
+      "tests": 29,
+      "passed": 29,
+      "failed": 0
+    }
+  ],
+  "beforeFix": {
+    "command": "NODE_PATH=/home/divarion_d/.npm/_npx/9833c18b2d85bc59/node_modules CHROMIUM_EXECUTABLE=/home/divarion_d/.cache/ms-playwright/chromium-1194/chrome-linux/chrome node --test --test-name-pattern='editing restored channel|expired-history reset' tools/web-design-check/navigation/navigation.test.js",
+    "exitCode": 1,
+    "tests": 2,
+    "failed": 2,
+    "failures": [
+      "Reloading a channel player then editing search loses the new query after Back and two Forward traversals.",
+      "After expired-card reload, Back, Home reload, Forward, Back returns to replacement root index 0 rather than original sequence index 1."
+    ]
+  },
+  "fixes": [
+    "Input marks a frame modified only in RAM; modified restored target frames cannot be auto-skipped. Current focus/scroll are remembered before skip handling.",
+    "Push continues the active fervo numbering sequence. Duplicate traversal compares indices only when target and active entries share fervo; reset bootstrap starts a new sequence."
+  ],
+  "searchEvidence": "Search Грань света → live channel player → reload → enter Кадр 24 → Back to Home → Forward twice retains Кадр 24 and its channel result. Serialized history.state excludes the query.",
+  "sequenceEvidence": "Advance fixed time by 86400001ms, reload expired movie card, Back, reload Home, Forward, Back. After two animation frames the entry matches original fervo/index 1, then another Back reaches original fervo/index 0.",
+  "preservedCases": "All previous 27 cases pass, including pruned history length 50 / earliest index 33, both directions through discarded layers, tab isolation, mode roundtrip, live TTL and input focus/scroll.",
+  "androidProcessDeath": {
+    "status": "not_checked",
+    "owner": "FERVOTV-59 finalizer after W2 with FERVOTV-62 host"
+  },
+  "scope": "Only app.js navigation/history, navigation tests/evidence and assigned QA changed. Earlier reports/images unchanged; no package comparison/full suite/host/API/roadmap changes."
+}

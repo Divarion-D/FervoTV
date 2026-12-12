@@ -1,0 +1,57 @@
+{
+  "baselineCommit": "e649bfa0e233f68dbaebdc7d86848f265cb6323f",
+  "runtimeSha256": "c561a545a4bee3a6a188794f386b54089a6a20c4ffbea348dedbc3cb6e0309de",
+  "testSha256": "bf8b1165a955f1f530cc79edbcadfd896b0f22cb2cc2192860bc1bd3dcd6e7fb",
+  "checks": [
+    {
+      "command": "node --check web-ui/app.js",
+      "exitCode": 0
+    },
+    {
+      "command": "node --check tools/web-design-check/navigation/navigation.test.js",
+      "exitCode": 0
+    },
+    {
+      "command": "NODE_PATH=/home/divarion_d/.npm/_npx/9833c18b2d85bc59/node_modules CHROMIUM_EXECUTABLE=/home/divarion_d/.cache/ms-playwright/chromium-1194/chrome-linux/chrome node --test tools/web-design-check/navigation/navigation.test.js",
+      "exitCode": 0,
+      "tests": 15,
+      "passed": 15,
+      "failed": 0
+    }
+  ],
+  "beforeFix": {
+    "command": "NODE_PATH=/home/divarion_d/.npm/_npx/9833c18b2d85bc59/node_modules CHROMIUM_EXECUTABLE=/home/divarion_d/.cache/ms-playwright/chromium-1194/chrome-linux/chrome node --test --test-name-pattern='new document restores' tools/web-design-check/navigation/navigation.test.js",
+    "exitCode": 1,
+    "failure": "New independent context opened Home instead of the saved movie card; #detail-back wait timed out."
+  },
+  "storage": {
+    "version": 1,
+    "ttlMs": 86400000,
+    "maxRoutes": 20,
+    "keys": [
+      "fervo-tv.navigation",
+      "fervo-tv.playlist.navigation"
+    ],
+    "allowedRouteFields": [
+      "screen",
+      "id",
+      "settingsTab"
+    ],
+    "excluded": [
+      "search text",
+      "playlist forms and credentials",
+      "API responses",
+      "catalogs",
+      "focus and scroll",
+      "modal and playback layers"
+    ]
+  },
+  "browserEvidence": "Headless Chromium: close initial browser context, create another context/document with retained localStorage, restore movie card, Back to catalog and Home. Reload/native Back, invalid/expired/missing-content state, empty guide catalog, unavailable storage, secret exclusion and previous nine touch/D-pad cases also pass.",
+  "androidProcessDeath": {
+    "status": "not_checked",
+    "owner": "FERVOTV-59 finalizer after W2 with FERVOTV-62 host",
+    "scenario": "Phone without deleting data: menu → card → background → kill process → launch from recents → Back",
+    "limitation": "Independent browser documents and reload do not prove Android process death."
+  },
+  "preserved": "Previous comparison manifests, PNGs, verification.json and navigation results.txt unchanged. No repeated package comparison or full suite. No host/API changes."
+}
