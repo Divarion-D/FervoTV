@@ -61,6 +61,7 @@ async function site(t, fixture = registry()) {
   await context.exposeBinding('nativeRequest', async (_, request) => {
     try {
       const value = fixture.reply(request);
+      if (request.op === fixture.holdOp) { fixture.onHold(); await fixture.gate; }
       if (request.op === 'source.add' && fixture.dropAddReply) return new Promise(() => {});
       return {value};
     } catch (_) { return {error: 'UNAVAILABLE'}; }
@@ -205,6 +206,7 @@ test('editing a connection preserves redacted metadata unless the user changes i
   const update = fixture.requests.find(r => r.op === 'source.update');
   assert.equal('title' in update.args, false);
   assert.equal('label' in update.args, false);
+  assert.equal('pass' in update.args.connection, false);
   await page.reload();
   await page.locator('#source-edit-source-0').waitFor();
   assert.equal(fixture.entries[0].title, 'iptv');
@@ -278,4 +280,64 @@ test('switching scope refreshes favorites and hides stale channels after a faile
   await page.locator('#nav-favorites').click();
   await page.locator('#result-channels-channel-source-0').waitFor();
   await page.locator('#result-channels-channel-source-1').waitFor();
+});
+
+
+test('editing Xtream can explicitly choose an empty password for a new server', async t => {
+  const fixture = registry();
+  fixture.reply({op: 'source.add', args: {type: 'XTREAM', title: 'Provider'}});
+  const {page} = await site(t, fixture);
+  await settings(page);
+  await page.locator('#source-edit-source-0').click();
+  await page.locator('#playlist-draft-url').fill('https://new.fixture.invalid');
+  await page.locator('#source-username').fill('empty-password-user');
+  await page.locator('#source-empty-password').check();
+  assert.equal(await page.locator('#source-password').isDisabled(), true);
+  await page.locator('#playlist-save').click();
+  await page.locator('#source-edit-source-0').waitFor();
+  const update = fixture.requests.find(r => r.op === 'source.update');
+  assert.deepEqual(update.args.connection, {type: 'XTREAM', server: 'https://new.fixture.invalid',
+    user: 'empty-password-user', pass: ''});
+});
+
+test('opening channels during a pending source change shows progress until the reply', async t => {
+  const fixture = registry();
+  for (const title of ['First', 'Second']) fixture.reply({op: 'source.add', args: {type: 'M3U', title}});
+  let finish, entered;
+  fixture.holdOp = 'source.select';
+  fixture.gate = new Promise(resolve => { finish = resolve; });
+  const waiting = new Promise(resolve => { entered = resolve; });
+  fixture.onHold = entered;
+  const {page} = await site(t, fixture);
+  await settings(page);
+  await page.locator('#source-select-source-1').click();
+  await waiting;
+  await page.locator('#nav-channels').click();
+  await page.getByText('Обновляем каталог…', {exact: true}).waitFor();
+  assert.equal(await page.getByText('Каталог недоступен', {exact: true}).count(), 0);
+  finish();
+  await page.waitForFunction(() => window.FervoData.catalogAvailable === true);
+  assert.equal(await page.getByText('Обновляем каталог…', {exact: true}).count(), 0);
+});
+
+test('a connected live adapter reloads with its active filter instead of the legacy channel operation', async t => {
+  const fixture = registry();
+  for (const title of ['First', 'Second']) fixture.reply({op: 'source.add', args: {type: 'M3U', title}});
+  const {page} = await site(t, fixture);
+  await settings(page);
+  const legacyReads = fixture.requests.filter(r => r.op === 'catalog.channels').length;
+  await page.evaluate(() => {
+    window.liveLoads = [];
+    window.FervoData.live = {currentFilter: 'favorites', load: function (filter) {
+      window.liveLoads.push(filter);
+      window.FervoData.catalogs.channels = [{id: 'live-ref', title: 'Live selected', category: 'News', number: 1, favorite: true}];
+      return Promise.resolve();
+    }};
+  });
+  await page.locator('#source-select-source-1').click();
+  await page.getByText('Готово', {exact: true}).waitFor();
+  assert.deepEqual(await page.evaluate(() => window.liveLoads), ['favorites']);
+  assert.equal(fixture.requests.filter(r => r.op === 'catalog.channels').length, legacyReads);
+  await page.locator('#nav-favorites').click();
+  await page.locator('#result-channels-live-ref').waitFor();
 });

@@ -138,11 +138,31 @@ class SourceImportTest {
                 assertEquals(original, repo.sourceFor(x.id))
             }
             assertEquals(sentBefore, requests.size)
+            for (host in listOf("ı.invalid", "İ.invalid")) {
+                val ascii = (original as Source.Xtream).copy(server = "http://i.invalid")
+                repo.updateSource(x.id, "iptv", "tv", ascii)
+                try {
+                    call("update", JSONObject().put("sourceId", x.id).put("connection", JSONObject()
+                        .put("type", "XTREAM").put("server", "http://$host")))
+                    fail("Different IDN host needs explicit credentials")
+                } catch (_: IllegalArgumentException) { }
+                assertEquals(ascii, repo.sourceFor(x.id))
+            }
+            assertEquals(sentBefore, requests.size)
+            repo.updateSource(x.id, "iptv", "tv", original as Source.Xtream)
             call("update", JSONObject().put("sourceId", x.id).put("connection", JSONObject()
                 .put("type", "XTREAM").put("server", base.replace("127.0.0.1", "localhost"))
                 .put("user", "replacement-user").put("pass", "replacement-pass")))
+            call("update", JSONObject().put("sourceId", x.id).put("connection", JSONObject()
+                .put("type", "XTREAM").put("server", base.replace("127.0.0.1", "LOCALHOST"))))
+            assertEquals("replacement-pass", (repo.sourceFor(x.id) as Source.Xtream).pass)
             assertTrue(requests.drop(sentBefore).isNotEmpty())
             assertTrue(requests.drop(sentBefore).none { "username=tv" in it || "private-pass" in it })
+            call("update", JSONObject().put("sourceId", x.id).put("connection", JSONObject()
+                .put("type", "XTREAM").put("server", base)
+                .put("user", "empty-password-user").put("pass", "")))
+            assertEquals("", (repo.sourceFor(x.id) as Source.Xtream).pass)
+            assertEquals("empty-password-user", (repo.sourceFor(x.id) as Source.Xtream).user)
             assertTrue(repo.refreshSources(SourceScope.All).isEmpty())
             try {
                 call("remove", JSONObject().put("sourceId", a))

@@ -1,6 +1,8 @@
 package app.iptvplayer.webapi.sources
 
 import android.net.Uri
+import java.net.IDN
+import java.util.Locale
 import app.iptvplayer.core.Repository
 import app.iptvplayer.core.model.Source
 import app.iptvplayer.core.model.SourceScope
@@ -139,7 +141,7 @@ class SourceOperations(private val repo: Repository) {
                 val old = previous as? Source.Xtream
                 if (old != null) {
                     val original = Uri.parse(old.server)
-                    val sameServer = uri.scheme == original.scheme && uri.host.equals(original.host, ignoreCase = true) &&
+                    val sameServer = uri.scheme == original.scheme && asciiHost(uri) == asciiHost(original) &&
                         port(uri) == port(original)
                     require(sameServer || (args.has("user") && args.has("pass")))
                 }
@@ -151,6 +153,8 @@ class SourceOperations(private val repo: Repository) {
             else -> throw IllegalArgumentException()
         }
     }
+
+    private fun asciiHost(uri: Uri) = IDN.toASCII(requireNotNull(uri.host)).lowercase(Locale.US)
 
     private fun port(uri: Uri) = if (uri.port != -1) uri.port else if (uri.scheme == "https") 443 else 80
 

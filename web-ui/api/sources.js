@@ -39,16 +39,16 @@
       function button(id, action, title, value) {
         return ui.control(id, action, title, 'button', ui.attr('data-value', value || '') + (busy ? ' disabled' : ''));
       }
-      function field(key, label, value, type) {
+      function field(key, label, value, type, disabled) {
         return '<label class="playlist-field" for="source-' + key + '">' + label + '</label>' +
           '<div class="search-field"><input id="source-' + key + '" data-field="' + key + '" type="' + (type || 'text') +
-          '" autocomplete="off" spellcheck="false"' + ui.attr('value', value || '') + (busy ? ' disabled' : '') + '></div>';
+          '" autocomplete="off" spellcheck="false"' + ui.attr('value', value || '') + (busy || disabled ? ' disabled' : '') + '></div>';
       }
       function editor(type, entry, from) {
         ui.openPage('settings', {playlist: {method: 'link', sourceId: entry && entry.sourceId,
           name: entry ? entry.title : '', label: entry ? entry.label : '', type: type,
           originalTitle: entry && entry.title, originalLabel: entry && entry.label,
-          url: '', username: '', password: '', userAgent: '', referer: ''}}, from);
+          url: '', username: '', password: '', emptyPassword: false, userAgent: '', referer: ''}}, from);
       }
       return {
         read: read,
@@ -85,7 +85,9 @@
         message: function () { return message; },
         fields: function (draft) {
           return field('label', 'Короткая метка', draft.label) +
-            (draft.type === 'XTREAM' ? field('username', 'Логин', draft.username) + field('password', 'Пароль', draft.password, 'password') : '') +
+            (draft.type === 'XTREAM' ? field('username', 'Логин', draft.username) + field('password', 'Пароль', draft.password, 'password', draft.emptyPassword) +
+              '<label class="button" for="source-empty-password"><input id="source-empty-password" type="checkbox" data-field="emptyPassword"' +
+              (draft.emptyPassword ? ' checked' : '') + (busy ? ' disabled' : '') + '>Использовать пустой пароль</label>' : '') +
             field('userAgent', 'User-Agent (необязательно)', draft.userAgent) + field('referer', 'Referer (необязательно)', draft.referer);
         },
         save: function (draft) {
@@ -98,8 +100,8 @@
             args.connection = {type: draft.type};
             args.connection[draft.type === 'XTREAM' ? 'server' : 'url'] = draft.url.trim();
             if (draft.username || !draft.sourceId) args.connection.user = draft.username;
-            if (draft.password || !draft.sourceId) args.connection.pass = draft.password;
-          } else if (draft.username || draft.password || draft.userAgent || draft.referer) {
+            if (draft.emptyPassword || draft.password || !draft.sourceId) args.connection.pass = draft.emptyPassword ? '' : draft.password;
+          } else if (draft.username || draft.password || draft.emptyPassword || draft.userAgent || draft.referer) {
             message = 'Для изменения подключения введите адрес.'; ui.updatePage(); return;
           }
           if (args.connection && (!draft.sourceId || draft.userAgent)) args.connection.userAgent = draft.userAgent;
@@ -107,6 +109,7 @@
           if (draft.sourceId) args.sourceId = draft.sourceId;
           run(draft.sourceId ? 'source.update' : 'source.add', args, function () {
             draft.url = draft.username = draft.password = draft.userAgent = draft.referer = '';
+            draft.emptyPassword = false;
             if (ui.isEditing(draft)) ui.back();
           });
         },

@@ -44,7 +44,9 @@
     window.FervoData.catalogAvailable = false;
   }
   function reloadCatalog() {
-    return call('catalog.channels').then(setChannels).catch(function (error) {
+    var data = window.FervoData;
+    var loading = data.live ? data.live.load(data.live.currentFilter).then(function () { return data.catalogs.channels; }) : call('catalog.channels');
+    return loading.then(setChannels).catch(function (error) {
       invalidateCatalog();
       throw error;
     });
