@@ -6,10 +6,11 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { spawn } = require('node:child_process');
+const { isUtf8 } = require('node:buffer');
 
 const [original, outputArgument] = process.argv.slice(2);
 let output = outputArgument;
-assert(original && output, 'Usage: test_capture_io.cjs ORIGINAL NEW_OUTPUT_DIRECTORY [--paths-only]');
+assert(original && output, 'Usage: test_capture_io.cjs ORIGINAL NEW_OUTPUT_DIRECTORY [--paths-only|--create-parent-only]');
 const capture = path.join(__dirname, 'capture.cjs');
 const temporary = fs.mkdtempSync(path.join(os.tmpdir(), 'fervo-capture-io-'));
 
@@ -39,17 +40,43 @@ function readReport(out) {
 async function main() {
   try {
     fs.mkdirSync(output, { recursive: true });
-    output = fs.realpathSync.native(output);
+    const physical = fs.realpathSync.native(output, { encoding: 'buffer' });
+    assert(isUtf8(physical), 'Test output path must be valid UTF-8');
+    output = physical.toString('utf8');
     const parentFile = path.resolve(output, 'parent-file');
     fs.writeFileSync(parentFile, 'occupied', { flag: 'wx' });
+    if (process.argv.includes('--create-parent-only')) return;
+
+    const childOutput = path.join(temporary, 'child-output');
+    const childCreated = await run([__filename, original, childOutput, '--create-parent-only']);
+    assert.equal(childCreated.code, 0);
+    assert.equal(fs.readFileSync(path.join(childOutput, 'parent-file'), 'utf8'), 'occupied');
+    assert.deepEqual(fs.readdirSync(childOutput), ['parent-file']);
 
     const reused = path.join(temporary, 'reused-output');
     fs.mkdirSync(reused);
     const protectedFile = path.join(reused, 'parent-file');
     fs.writeFileSync(protectedFile, 'USER_DATA_SENTINEL', { flag: 'wx' });
-    const replay = await run([__filename, original, reused, '--paths-only']);
+    const replay = await run([__filename, original, reused, '--create-parent-only']);
     assert.equal(replay.code, 1);
     assert.equal(fs.readFileSync(protectedFile, 'utf8'), 'USER_DATA_SENTINEL');
+
+    const invalidDirectory = Buffer.concat([Buffer.from(temporary + path.sep), Buffer.from([0xff])]);
+    fs.mkdirSync(invalidDirectory);
+    const invalidResult = Buffer.concat([invalidDirectory, Buffer.from(path.sep + 'result')]);
+    const utf8Neighbor = path.join(temporary, '\ufffd', 'result');
+    fs.mkdirSync(utf8Neighbor, { recursive: true });
+    const neighborReport = path.join(utf8Neighbor, 'visual.json');
+    fs.writeFileSync(neighborReport, 'USER_REPORT_SENTINEL', { flag: 'wx' });
+    const byteLink = path.join(temporary, 'byte-link');
+    fs.symlinkSync(invalidDirectory, byteLink, 'dir');
+    const invalid = await run([capture, original, original, byteLink + path.sep + 'result']);
+    assert.equal(invalid.code, 2);
+    assert.equal(invalid.stderr.trim(), 'OUTPUT_CREATE_FAILED');
+    assert.equal(fs.readFileSync(neighborReport, 'utf8'), 'USER_REPORT_SENTINEL');
+    assert.deepEqual(fs.readdirSync(invalidResult), []);
+    fs.rmdirSync(invalidResult);
+    fs.rmdirSync(invalidDirectory);
 
     const sub = path.resolve(output, 'sub');
     fs.mkdirSync(sub);
@@ -100,6 +127,9 @@ async function main() {
       existingEmptyOutput: { exitCode: refused.code, error: refused.stderr.trim(), untouched: true },
       blockedParent: { exitCode: blocked.code, error: blocked.stderr.trim(), filePreserved: true },
       reusedHarnessOutput: { exitCode: replay.code, filePreserved: true },
+      boundedChildMode: { freshExitCode: childCreated.code, existingExitCode: replay.code, onlyParentFileCreated: true },
+      invalidUtf8Output: { exitCode: invalid.code, error: invalid.stderr.trim(), neighborReportPreserved: true,
+        reservedDirectoryEmpty: true },
       symbolicParent: { existingExitCode: collision.code, error: collision.stderr.trim(),
         existingFilePreserved: true, newOutputInPhysicalParent: true, noLexicalOutputCreated: true }
     };

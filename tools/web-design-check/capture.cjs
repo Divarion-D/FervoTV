@@ -4,6 +4,7 @@
 const fs = require('node:fs/promises');
 const path = require('node:path');
 const { createHash } = require('node:crypto');
+const { isUtf8 } = require('node:buffer');
 const { chromium } = require('playwright');
 
 const sizes = [[360, 800], [844, 390], [1280, 720], [1920, 1080]];
@@ -148,7 +149,9 @@ async function main() {
   }
   try {
     await fs.mkdir(output);
-    output = await fs.realpath(output);
+    const physical = await fs.realpath(output, { encoding: 'buffer' });
+    if (!isUtf8(physical)) throw new Error('OUTPUT_CREATE_FAILED');
+    output = physical.toString('utf8');
   } catch (error) {
     throw new Error(error.code === 'EEXIST' ? 'OUTPUT_EXISTS' : 'OUTPUT_CREATE_FAILED');
   }
