@@ -8,7 +8,8 @@ const { chromium } = require('playwright');
 
 const root = path.resolve(__dirname, '../../../web-ui');
 const mime = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript',
-  '.svg': 'image/svg+xml', '.jpg': 'image/jpeg', '.woff': 'font/woff' };
+  '.svg': 'image/svg+xml', '.jpg': 'image/jpeg', '.woff': 'font/woff',
+  '.mp4': 'video/mp4', '.vtt': 'text/vtt' };
 let browser;
 before(async () => {
   browser = await chromium.launch({ headless: true,
@@ -30,6 +31,9 @@ async function site(t, mode, favorites = {}, options = {}) {
     let body = await fs.readFile(file);
     if (options.emptyChannels && path.basename(file) === 'demo-data.js') {
       body = Buffer.concat([body, Buffer.from('\nwindow.FervoData.catalogs.channels = [];')]);
+    }
+    if (options.connected && path.basename(file) === 'app.js') {
+      body = Buffer.concat([Buffer.from("if (sessionStorage.getItem('fervo.openDemo') !== '1') { window.FervoData.connected = true; window.fervoClassic = function () {}; }\n"), body]);
     }
     await route.fulfill({ body, contentType: mime[path.extname(file)] || 'application/octet-stream' });
   });
@@ -159,8 +163,94 @@ test('saving twenty routes bounds catalog lookups in a long session', async t =>
   t.diagnostic('Catalog lookups for the final transition: ' + result.lookups);
 });
 
+test('switching playlist → demo restores the demo route instead of playlist history', async t => {
+  const navigation = JSON.stringify({ v: 1, mode: 'demo', at: Date.parse('2026-12-12T09:00:00Z'),
+    routes: [{ screen: 'home' }, { screen: 'movies' }, { screen: 'movie', id: 'neon' }] });
+  const page = await site(t, 'mobile', {}, { navigation, connected: true });
+  await page.locator('#nav-settings').tap();
+  await page.locator('#settings-tab-sources').tap();
+  await page.locator('#open-demo').tap();
+  await page.locator('#detail-back').waitFor();
+  assert.equal(await page.locator('#detail-favorite').getAttribute('data-id'), 'neon');
+  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('fervo-tv.navigation')));
+  assert.equal(saved.mode, 'demo');
+  assert.deepEqual(saved.routes.at(-1), { screen: 'movie', id: 'neon' });
+});
+
+test('popstate rejects a history snapshot from another catalog mode', async t => {
+  const page = await site(t, 'mobile');
+  await page.evaluate(() => history.pushState({ fervo: 'foreign-mode', index: 1,
+    navigation: { v: 1, mode: 'playlist', at: Date.now(), routes: [{ screen: 'settings' }] } }, ''));
+  await page.locator('#nav-movies').tap();
+  await page.goBack();
+  await page.locator('.screen-home').waitFor();
+  assert.equal(await page.evaluate(() => history.state.navigation.mode), 'demo');
+});
+
+test('Back after reloading a player skips its discarded layer entry', async t => {
+  const page = await site(t, 'mobile');
+  await page.locator('#nav-movies').tap();
+  await page.locator('#card-movies-neon').tap();
+  await page.locator('#detail-play').tap();
+  await page.locator('#player-toggle').waitFor();
+  await page.reload();
+  await page.locator('#detail-back').waitFor();
+  assert.equal(await page.locator('#player').isHidden(), true);
+  await page.goBack();
+  await page.locator('.screen-catalog').waitFor();
+  await page.goForward();
+  await page.locator('#detail-back').waitFor();
+  assert.equal(await page.locator('#detail-favorite').getAttribute('data-id'), 'neon');
+});
+
+test('Back to an expired native entry shows Home and repairs that entry', async t => {
+  const page = await site(t, 'mobile');
+  await page.locator('#nav-movies').tap();
+  await page.clock.setFixedTime(new Date('2026-12-13T09:00:00.001Z'));
+  await page.locator('#nav-settings').tap();
+  await page.reload();
+  await page.locator('.settings-grid').waitFor();
+  await page.goBack();
+  await page.locator('.screen-home').waitFor();
+  assert.deepEqual(await page.evaluate(() => history.state.navigation.routes), [{ screen: 'home' }]);
+});
+
+test('Back after reloading the Home player keeps later navigation usable', async t => {
+  const page = await site(t, 'mobile');
+  await page.locator('#home-watch').tap();
+  await page.locator('#player-toggle').waitFor();
+  await page.reload();
+  await page.locator('.screen-home').waitFor();
+  await page.goBack();
+  await page.waitForFunction(() => history.state.index === 0);
+  await page.locator('#nav-movies').tap();
+  await page.locator('#card-movies-neon').tap();
+  await page.locator('#detail-back').tap();
+  await page.locator('.screen-catalog').waitFor();
+});
+
+test('visited search retains its live query across older entries after reload', async t => {
+  const page = await site(t, 'mobile');
+  await page.locator('#nav-movies').tap();
+  await page.reload();
+  await page.locator('.screen-catalog').waitFor();
+  await page.locator('#nav-search').tap();
+  const query = 'Последний трамвай';
+  await page.locator('#search-input').fill(query);
+  await page.goBack();
+  await page.locator('.screen-catalog').waitFor();
+  await page.goBack();
+  await page.locator('.screen-home').waitFor();
+  await page.goForward();
+  await page.locator('.screen-catalog').waitFor();
+  await page.goForward();
+  await page.locator('#search-input').waitFor();
+  assert.equal(await page.locator('#search-input').inputValue(), query);
+  assert.equal(await page.evaluate(value => JSON.stringify(history.state).includes(value), query), false);
+});
+
 test('corrupt, expired, unknown and missing-content routes reset safely', async t => {
-  const valid = { v: 1, at: Date.parse('2026-12-12T09:00:00Z'), routes: [{ screen: 'home' }, { screen: 'movies' }] };
+  const valid = { v: 1, mode: 'demo', at: Date.parse('2026-12-12T09:00:00Z'), routes: [{ screen: 'home' }, { screen: 'movies' }] };
   for (const navigation of ['{', 'null', '[]', JSON.stringify({ ...valid, v: 0 }),
     JSON.stringify({ ...valid, at: valid.at - 86400001 }),
     JSON.stringify({ ...valid, at: valid.at + 1 }),
@@ -186,7 +276,7 @@ test('unavailable storage preserves current navigation and Back', async t => {
 });
 
 test('guide route resets safely after its channel catalog becomes empty', async t => {
-  const navigation = JSON.stringify({ v: 1, at: Date.parse('2026-12-12T09:00:00Z'),
+  const navigation = JSON.stringify({ v: 1, mode: 'demo', at: Date.parse('2026-12-12T09:00:00Z'),
     routes: [{ screen: 'home' }, { screen: 'guide' }] });
   const page = await site(t, 'mobile', {}, { navigation, emptyChannels: true });
   await page.locator('.screen-home').waitFor();

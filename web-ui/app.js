@@ -1287,6 +1287,15 @@
   var nativeHistory = false;
   var waitingBack = false;
   var refreshOnBack = false;
+  var navigationMode = data.connected ? 'playlist' : 'demo';
+  var historyFrames = {};
+  var activeHistory = null;
+  var restoredFrame = false;
+
+  function historyKey(state) {
+    return state && typeof state.fervo === 'string' && typeof state.index === 'number' &&
+      state.index >= 0 && state.index % 1 === 0 ? state.fervo + ':' + state.index : null;
+  }
 
   function navigationRoute(page) {
     if (!page || typeof page !== 'object' || Array.isArray(page)) return null;
@@ -1313,23 +1322,26 @@
       if (route && JSON.stringify(route) !== JSON.stringify(routes[0])) routes.unshift(route);
     }
     // Keep only routes: forms, searches, API data and playback layers can contain secrets.
-    var saved = { v: 1, at: Date.now(), routes: routes };
+    var saved = { v: 1, mode: navigationMode, at: Date.now(), routes: routes };
     writeStore('navigation', saved);
     if (nativeHistory) {
-      try { history.replaceState({ fervo: session, index: cursor, navigation: saved }, ''); }
+      try {
+        var state = history.state;
+        if (!historyKey(state)) state = { fervo: session, index: 0 };
+        activeHistory = { fervo: state.fervo, index: state.index, navigation: saved };
+        history.replaceState(activeHistory, '');
+        historyFrames[historyKey(activeHistory)] = { trail: trail, cursor: cursor, restored: restoredFrame };
+      }
       catch (error) { nativeHistory = false; }
     }
   }
 
-  function restoreNavigation(saved) {
-    if (!saved || saved.v !== 1 || typeof saved.at !== 'number' || !isFinite(saved.at) ||
+  function readNavigation(saved) {
+    if (!saved || saved.v !== 1 || saved.mode !== navigationMode || typeof saved.at !== 'number' || !isFinite(saved.at) ||
         saved.at > Date.now() || Date.now() - saved.at > 86400000 ||
-        !Array.isArray(saved.routes) || !saved.routes.length || saved.routes.length > 20) return false;
+        !Array.isArray(saved.routes) || !saved.routes.length || saved.routes.length > 20) return null;
     var routes = saved.routes.map(navigationRoute);
-    if (routes.some(function (route) { return !route; })) return false;
-    trail = routes.map(function (route) { return { page: makePage(route.screen, route), layers: [] }; });
-    cursor = trail.length - 1;
-    return true;
+    return routes.some(function (route) { return !route; }) ? null : routes;
   }
 
   function frame() { return trail[cursor]; }
@@ -1382,9 +1394,10 @@
     var index = cursor + 1;
     trail.splice(index, trail.length - index, next);
     if (nativeHistory) {
-      try { history.pushState({ fervo: session, index: index }, ''); }
+      try { history.pushState({ fervo: session, index: activeHistory ? activeHistory.index + 1 : index }, ''); }
       catch (error) { nativeHistory = false; }
     }
+    restoredFrame = false;
     applyFrame(index, false);
   }
 
@@ -1969,16 +1982,34 @@
   window.addEventListener('popstate', function (event) {
     waitingBack = false;
     var state = event.state;
-    if (!state) return;
-    if (state.fervo === session && typeof state.index === 'number' && state.index % 1 === 0 && trail[state.index]) {
-      remember();
-      applyFrame(state.index, true);
-    } else if (typeof state.fervo === 'string' && restoreNavigation(state.navigation)) {
-      // Earlier documents have different trail indices; use their validated entry snapshot.
-      session = String(Date.now()) + '-' + Math.random();
-      refreshOnBack = true;
-      applyFrame(cursor, true);
+    var key = historyKey(state);
+    if (!key) return;
+    var routes = readNavigation(state.navigation);
+    var cached = routes && historyFrames[key];
+    if (routes && activeHistory && state.index > 0 && state.index < activeHistory.index && restoredFrame &&
+        (!cached || cached.restored) && JSON.stringify(routes) === JSON.stringify(activeHistory.navigation.routes)) {
+      // Reload discards modal layers; Back must pass their duplicate page entries.
+      activeHistory = state;
+      waitingBack = true;
+      history.back();
+      return;
     }
+    var before = frame().page;
+    remember();
+    if (cached) {
+      trail = cached.trail;
+      cursor = cached.cursor;
+      restoredFrame = cached.restored;
+      refreshOnBack = refreshOnBack || before !== frame().page;
+    } else {
+      trail = (routes || [{ screen: 'home' }]).map(function (route) {
+        return { page: makePage(route.screen, route), layers: [] };
+      });
+      cursor = trail.length - 1;
+      restoredFrame = true;
+      refreshOnBack = true;
+    }
+    applyFrame(cursor, true);
   });
 
   window.addEventListener('resize', function () {
@@ -1998,18 +2029,24 @@
     else if (!document.hidden) updateClock();
   });
 
-  var restoredNative = false;
+  var restoredRoutes = null;
   try {
     var existingState = history.state;
-    restoredNative = existingState && typeof existingState.fervo === 'string' && restoreNavigation(existingState.navigation);
+    if (historyKey(existingState)) restoredRoutes = readNavigation(existingState.navigation);
   } catch (error) { /* Fall back to the stored routes if browser history is unavailable. */ }
-  var restoredNavigation = restoredNative || restoreNavigation(loadStore('navigation'));
+  var restoredNative = !!restoredRoutes;
+  restoredRoutes = restoredRoutes || readNavigation(loadStore('navigation'));
+  restoredFrame = !!restoredRoutes;
+  if (restoredRoutes) {
+    trail = restoredRoutes.map(function (route) { return { page: makePage(route.screen, route), layers: [] }; });
+    cursor = trail.length - 1;
+  }
   try {
     if (!restoredNative) {
-      var restoredRoutes = trail.map(function (entry) { return navigationRoute(entry.page); });
+      restoredRoutes = trail.map(function (entry) { return navigationRoute(entry.page); });
       for (var restoredIndex = 0; restoredIndex <= cursor; restoredIndex++) {
         var state = { fervo: session, index: restoredIndex,
-          navigation: { v: 1, at: Date.now(), routes: restoredRoutes.slice(0, restoredIndex + 1) } };
+          navigation: { v: 1, mode: navigationMode, at: Date.now(), routes: restoredRoutes.slice(0, restoredIndex + 1) } };
         if (restoredIndex) history.pushState(state, '');
         else history.replaceState(state, '');
       }
@@ -2020,7 +2057,7 @@
   setMode();
   renderNavigation();
   renderPage();
-  if (tv || restoredNavigation) focusNode(mainFocus(), true);
+  if (tv || restoredFrame) focusNode(mainFocus(), true);
   saveNavigation();
   setInterval(updateClock, 15000);
 }());
