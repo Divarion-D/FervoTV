@@ -441,3 +441,39 @@ test('W3 source actions preserve filters and rebuild all live caches for the new
     assert.deepEqual(await page.evaluate(() => window.FervoData.catalogs.channels.map(row => row.sourceId)), ['source-0']);
     assert.deepEqual(await page.evaluate(() => window.FervoData.live.items.map(row => row.sourceId)), ['source-0']);
   });
+
+
+test('W3 a failed source-state read cannot revive an earlier live response',
+  {skip: !process.env.FERVO_W3_ROOT, timeout: 20000}, async t => {
+    const fixture = registry();
+    for (const title of ['First', 'Second']) fixture.reply({op: 'source.add', args: {type: 'M3U', title}});
+    fixture.entries[0].favorite = true;
+    fixture.reply({op: 'source.select', args: {sourceId: 'source-0'}});
+    const {page} = await site(t, fixture, {w3: true});
+    await settings(page);
+    await page.evaluate(() => window.FervoData.live.collect('favorites', ''));
+    let release, enter;
+    fixture.holdOp = 'catalog.list';
+    fixture.gate = new Promise(resolve => { release = resolve; });
+    const waiting = new Promise(resolve => { enter = resolve; });
+    fixture.onHold = enter;
+    await page.evaluate(() => { window.oldLiveRead = window.FervoData.live.load('all'); });
+    await waiting;
+    fixture.stateFailures = 1;
+    await page.locator('#source-select-source-1').click();
+    await page.getByText('Не удалось прочитать состояние. Нажмите «Обновить состояние».', {exact: true}).waitFor();
+    fixture.holdOp = null;
+    release();
+    await page.evaluate(() => window.oldLiveRead);
+    const state = await page.evaluate(() => ({available: window.FervoData.catalogAvailable,
+      channels: window.FervoData.catalogs.channels, items: window.FervoData.live.items,
+      categories: window.FervoData.liveCategories, favorites: window.FervoData.live.collections.favorites.items}));
+    assert.deepEqual(state, {available: false, channels: [], items: [], categories: [], favorites: []});
+    await page.locator('#nav-channels').click();
+    await page.getByText('Каталог недоступен', {exact: true}).waitFor();
+    assert.equal(await page.getByText('First', {exact: true}).count(), 0);
+    await page.locator('#catalog-sources').click();
+    await page.locator('#source-read').click();
+    await page.getByText('Готово', {exact: true}).waitFor();
+    assert.deepEqual(await page.evaluate(() => window.FervoData.catalogs.channels.map(row => row.sourceId)), ['source-1']);
+  });

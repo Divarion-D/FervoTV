@@ -74,6 +74,7 @@ class SourceImportTest {
             }
             assertFalse(api.sameOrigin(Uri.parse("http://i.invalid"), Uri.parse("https://i.invalid")))
             assertFalse(api.sameOrigin(Uri.parse("http://i.invalid:80"), Uri.parse("http://i.invalid:81")))
+            assertTrue(api.sameOrigin(Uri.parse("http://[::1]"), Uri.parse("http://[::1]:80")))
             fun add(path: String) = JSONObject().put("connection", JSONObject().put("url", "$base/$path").put("type", "M3U")).put("title", path)
             assertFalse(state().getBoolean("configured"))
             failNext.set(true)
@@ -188,6 +189,23 @@ class SourceImportTest {
             assertEquals("recovered-pass", repaired.pass)
             assertEquals(repaired, Repository(context, db).sourceFor(x.id))
             assertTrue(repo.refreshSources(SourceScope.All).isEmpty())
+            val registryBeforeBadAddress = repo.sources.value
+            val channelsBeforeBadAddress = repo.channelPage(ChannelFilter(x.id), 0, 10)
+            val requestsBeforeBadAddress = requests.size
+            for (type in listOf("XTREAM", "M3U")) {
+                val connection = JSONObject().put("type", type)
+                    .put(if (type == "XTREAM") "server" else "url", "http://${"b".repeat(64)}.invalid")
+                    .put("user", "new-user").put("pass", "new-pass")
+                try {
+                    call("update", JSONObject().put("sourceId", x.id).put("title", "Must not persist")
+                        .put("label", "BAD").put("connection", connection))
+                    fail("Invalid new host must not replace a working connection")
+                } catch (_: IllegalArgumentException) { }
+                assertEquals(registryBeforeBadAddress, repo.sources.value)
+                assertEquals(channelsBeforeBadAddress, repo.channelPage(ChannelFilter(x.id), 0, 10))
+                assertEquals(requestsBeforeBadAddress, requests.size)
+            }
+            assertEquals(repaired, Repository(context, db).sourceFor(x.id))
             try {
                 call("remove", JSONObject().put("sourceId", a))
                 fail("Removal needs confirmation")

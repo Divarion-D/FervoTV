@@ -127,6 +127,7 @@ class SourceOperations(private val repo: Repository) {
         val uri = Uri.parse(address)
         require(uri.scheme in setOf("http", "https") && !uri.host.isNullOrBlank() &&
             (uri.port == -1 || uri.port in 1..65535) && address.none(Char::isWhitespace))
+        asciiHost(uri)
         fun header(key: String, old: String?): String? {
             if (!args.has(key)) return old
             val value = args.opt(key) as? String ?: throw IllegalArgumentException()

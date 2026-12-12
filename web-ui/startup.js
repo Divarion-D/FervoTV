@@ -43,12 +43,14 @@
     var data = window.FervoData;
     if (data.live) {
       if (liveFilter === null) liveFilter = data.live.currentFilter === 'favorites' ? 'favorites' : 'all';
+      data.live.invalidate();
     }
     setChannels([]);
     window.FervoData.catalogAvailable = false;
   }
   function reloadCatalog() {
     var data = window.FervoData;
+    // Discard reads started while the source command was pending.
     if (data.live) data.live.invalidate();
     var loading = data.live ? data.live.load('all').then(function () {
       if (liveFilter === 'favorites') return data.live.load('favorites');
