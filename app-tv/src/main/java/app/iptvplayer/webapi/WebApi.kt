@@ -1,6 +1,7 @@
 package app.iptvplayer.webapi
 
 import app.iptvplayer.webapi.live.LiveCatalog
+import app.iptvplayer.webapi.guide.GuideOperations
 import app.iptvplayer.core.Repository
 import app.iptvplayer.core.db.ChannelGroup
 import app.iptvplayer.core.db.ChannelFilter
@@ -28,6 +29,7 @@ class WebApi(
 ) {
     private data class Identity(val sourceId: String, val key: String, val occurrence: Int, val source: Source)
     private val live = LiveCatalog(repo)
+    private val guide = GuideOperations(repo)
     fun logo(ref: String): ByteArray? = live.logo(ref)
 
     private val refs = LinkedHashMap<String, Identity>(16, .75f, true)
@@ -60,14 +62,7 @@ class WebApi(
         }
         put("epg.window") { args ->
             val row = resolve(string(args, "ref"))
-            require(args.has("fromMs") && args.has("toMs"))
-            val from = integer(args, "fromMs", 0, 0, 8_640_000_000_000_000L)
-            val to = integer(args, "toMs", 0, from + 1, from + 86_400_000)
-            JSONArray().apply {
-                for (p in repo.schedule(requireNotNull(row.channel.sourceId), row.channel.key, from, to)) {
-                    put(JSONObject().put("fromMs", p.start).put("toMs", p.stop).put("title", display(p.title)))
-                }
-            }
+            guide.window(row, args)
         }
         if (player != null && "player.open" !in registeredExtensions) put("player.open") { args ->
             val row = resolve(string(args, "ref"))

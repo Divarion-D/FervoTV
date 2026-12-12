@@ -1,0 +1,224 @@
+'use strict';
+const {test} = require('node:test');
+const assert = require('node:assert/strict');
+const {create, day} = require('../../api/guide.js');
+const minute = 60000;
+const channel = (id = 'one', sourceId = 'source-a') => ({id, ref: id, sourceId, title: 'Same channel'});
+const programme = (fromMs, toMs, title = 'Programme') => ({fromMs, toMs, title, description: 'Description'});
+function fixture(reply = () => []) {
+  const calls = [];
+  const data = {};
+  const guide = create(data, {call(op, args) { calls.push({op, args}); return Promise.resolve().then(() => reply(args)); }});
+  return {data, guide, calls};
+}
+
+for (const [date, hours] of [['2026-03-29T12:00:00+02:00', 23], ['2026-10-25T12:00:00+01:00', 25]]) {
+  test(`calendar day covers DST ${hours}h, splits API windows and deduplicates crossing programmes`, async () => {
+    const previous = process.env.TZ;
+    process.env.TZ = 'Europe/Berlin';
+    try {
+      const dateWindow = day(0, +new Date(date));
+      assert.equal(dateWindow.end - dateWindow.start, hours * 60 * minute);
+      assert.equal(day(1, +new Date(date)).start, dateWindow.end);
+      const p = programme(dateWindow.start + 23 * 60 * minute, dateWindow.end + 30 * minute);
+      const f = fixture(() => [p]);
+      await f.guide.load([channel()], dateWindow.start, dateWindow.end);
+      assert.equal(f.calls.length, Math.ceil(hours / 24));
+      for (const {op, args} of f.calls) {
+        assert.equal(op, 'epg.window'); assert.equal(args.ref, 'one');
+        assert.ok(args.toMs - args.fromMs <= 24 * 60 * minute);
+      }
+      assert.equal(f.calls[0].args.fromMs, dateWindow.start);
+      assert.equal(f.calls.at(-1).args.toMs, dateWindow.end);
+      const rows = f.data.schedule(channel(), dateWindow.start, dateWindow.end);
+      assert.equal(rows[0].start, dateWindow.start);
+      assert.equal(Math.min(rows.at(-1).end, dateWindow.end), dateWindow.end);
+      assert.equal(rows.filter(row => !row.gap).length, hours === 25 ? 1 : 0);
+      assert.equal(new Set(rows.map(row => row.id)).size, rows.length);
+    } finally { if (previous === undefined) delete process.env.TZ; else process.env.TZ = previous; }
+  });
+}
+
+test('gaps cover the day in local half-hour cells; programme keeps absolute bounds at midnight', async () => {
+  const date = day(0, Date.now()), start = date.start;
+  const f = fixture(() => [programme(start - minute, start + 10 * minute, 'Across midnight'),
+    programme(start + 70 * minute, start + 85 * minute, 'Later')]);
+  await f.guide.load([channel()], start, date.end);
+  const rows = f.data.schedule(channel(), start, date.end);
+  assert.equal(rows[0].start, start - minute);
+  assert.equal(rows[0].end, start + 10 * minute);
+  assert.deepEqual(rows.slice(1, 4).map(row => [row.start - start, row.end - start, row.gap]),
+    [[10 * minute, 30 * minute, true], [30 * minute, 60 * minute, true], [60 * minute, 70 * minute, true]]);
+  assert.equal(rows.at(-1).end, date.end);
+  for (let i = 1; i < rows.length; i++) assert.equal(rows[i - 1].end, rows[i].start);
+  assert.equal(f.data.onAir(channel(), start + 40 * minute).current, null);
+  assert.equal(f.data.onAir(channel(), start + 40 * minute).next.title, 'Later');
+  assert.equal(f.data.onAir(channel(), start + 10 * minute).current, null);
+});
+
+test('same name and channel ID in different sources stay isolated; empty day keeps identity', async () => {
+  const date = day(0, Date.now());
+  const a = channel('a', 'one'), b = channel('b', 'two');
+  const f = fixture(args => args.ref === 'a' ? [programme(date.start, date.end, 'Only A')] : []);
+  await f.guide.load([a, b], date.start, date.end);
+  assert.equal(f.data.schedule(a, date.start, date.end)[0].title, 'Only A');
+  const empty = f.data.schedule(b, date.start, date.end);
+  assert.ok(empty.every(row => row.gap && row.channelId === 'b' && row.sourceId === 'two'));
+  await f.guide.load([b], day(1, Date.now()).start, day(1, Date.now()).end);
+  assert.equal(b.id, 'b');
+});
+
+test('current and next use absolute time across midnight, without a false current in a gap', async () => {
+  const date = day(0, Date.now()), midnight = date.end;
+  const f = fixture(() => [programme(midnight - 10 * minute, midnight + 10 * minute, 'Crossing'),
+    programme(midnight + 20 * minute, midnight + 40 * minute, 'Tomorrow')]);
+  const tomorrow = day(1, Date.now());
+  await f.guide.load([channel()], date.start, date.end);
+  await f.guide.load([channel()], tomorrow.start, tomorrow.end);
+  assert.equal(f.data.onAir(channel(), midnight - 1).current.title, 'Crossing');
+  assert.equal(f.data.onAir(channel(), midnight - 1).next.title, 'Tomorrow');
+  assert.equal(f.data.onAir(channel(), midnight).current.title, 'Crossing');
+  assert.equal(f.data.onAir(channel(), midnight + 10 * minute).current, null);
+  assert.equal(f.data.onAir(channel(), midnight + 10 * minute).next.title, 'Tomorrow');
+});
+
+test('refresh updates programme in place by stable ID; failure preserves cache and can retry', async () => {
+  const date = day(0, Date.now());
+  let title = 'Before', fail = false;
+  const f = fixture(() => { if (fail) throw new Error('offline'); return [programme(date.start, date.end, title)]; });
+  await f.guide.load([channel()], date.start, date.end);
+  const original = f.data.schedule(channel(), date.start, date.end)[0];
+  title = 'After';
+  await f.guide.load([channel()], date.start, date.end, true);
+  const refreshed = f.data.programme(original.id);
+  assert.equal(refreshed.title, 'After'); assert.equal(refreshed.start, original.start);
+  fail = true;
+  await assert.rejects(f.guide.load([channel()], date.start, date.end, true), /offline/);
+  assert.equal(f.data.programme(original.id).title, 'After');
+  assert.equal(f.guide.error(channel(), date.start, date.end), true);
+  fail = false;
+  await f.guide.load([channel()], date.start, date.end, true);
+  assert.equal(f.guide.error(channel(), date.start, date.end), false);
+});
+
+test('invalidation discards an old response even for the same channel and window', async () => {
+  const pending = [], date = day(0, Date.now()), data = {};
+  const guide = create(data, {call() { return new Promise(resolve => pending.push(resolve)); }});
+  const old = guide.load([channel()], date.start, date.end);
+  guide.invalidate();
+  const fresh = guide.load([channel()], date.start, date.end);
+  pending[1]([programme(date.start, date.end, 'Fresh')]); await fresh;
+  pending[0]([programme(date.start, date.end, 'Old')]); await old;
+  assert.equal(data.schedule(channel(), date.start, date.end)[0].title, 'Fresh');
+});
+
+test('late day response does not replace another date; concurrent reads share a request', async () => {
+  const pending = [], data = {}, date = day(0, Date.now()), tomorrow = day(1, Date.now());
+  const guide = create(data, {call(op, args) { return new Promise(resolve => pending.push({args, resolve})); }});
+  const first = guide.load([channel()], date.start, date.end);
+  const again = guide.load([channel()], date.start, date.end);
+  assert.equal(pending.length, 1);
+  const second = guide.load([channel()], tomorrow.start, tomorrow.end);
+  pending[1].resolve([]); await second;
+  pending[0].resolve([programme(date.start, date.end, 'Today')]); await first; await again;
+  assert.ok(data.schedule(channel(), tomorrow.start, tomorrow.end).every(row => row.gap));
+  assert.equal(data.schedule(channel(), date.start, date.end)[0].title, 'Today');
+});
+
+test('malformed transport dates are rejected before publishing the response', async () => {
+  const date = day(0, Date.now()), f = fixture(() => [programme('bad', date.end)]);
+  await assert.rejects(f.guide.load([channel()], date.start, date.end), /INVALID_EPG/);
+  assert.ok(f.data.schedule(channel(), date.start, date.end).every(row => row.gap));
+});
+
+for (const mode of ['mobile', 'tv']) {
+  test(`${mode}: date → Now → live → Back retains channel, cell and scroll`, {timeout: 30000}, async t => {
+    const fs = require('node:fs/promises'), path = require('node:path');
+    const {chromium} = require('playwright');
+    const browser = await chromium.launch({headless: true,
+      ...(process.env.CHROMIUM_EXECUTABLE ? {executablePath: process.env.CHROMIUM_EXECUTABLE} : {})});
+    t.after(() => browser.close());
+    const context = await browser.newContext({viewport: mode === 'tv' ? {width: 1280, height: 720} : {width: 360, height: 800},
+      timezoneId: 'Europe/Berlin', locale: 'ru-RU', reducedMotion: 'reduce'});
+    const root = path.resolve(__dirname, '../..');
+    await context.route('http://fervo.test/**', async route => {
+      const file = path.join(root, new URL(route.request().url()).pathname);
+      const mime = {'.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.woff': 'font/woff'};
+      await route.fulfill({body: await fs.readFile(file), contentType: mime[path.extname(file)] || 'application/octet-stream'});
+    });
+    const page = await context.newPage();
+    page.setDefaultTimeout(5000);
+    const errors = [];
+    page.on('pageerror', error => errors.push(error.message));
+    await page.clock.setFixedTime(new Date('2026-10-25T11:00:00Z'));
+    await page.goto('http://fervo.test/index.html?host=android&mode=' + mode);
+    await page.evaluate(() => {
+      window.requests = [];
+      let state = {ref: null, generation: 0, positionMs: 0, durationMs: 0, paused: false, buffering: false, error: null};
+      const ports = new MessageChannel();
+      ports.port1.onmessage = event => {
+        if (event.data === 'fervo-design-ready-v1') return;
+        const request = JSON.parse(event.data), {op, args} = request;
+        window.requests.push({op, args});
+        let value;
+        if (op === 'source.state') value = {configured: true, cached: true, items: [], selected: null};
+        else if (op === 'catalog.list') value = {items: ['one', 'two'].map((ref, i) => ({ref, sourceId: 's' + i,
+          title: 'Same channel', number: i + 1, favoriteGroup: ref, favorite: false})), nextOffset: null};
+        else if (op === 'catalog.categories') value = {items: [], nextOffset: null};
+        else if (op === 'epg.window') {
+          const now = Date.now(), m = 60000;
+          value = args.ref === 'one' ? [] : [
+            {fromMs: now - 60 * m, toMs: now + 30 * m, title: 'Real programme', description: 'Real description'},
+            {fromMs: now + 60 * m, toMs: now + 90 * m, title: 'Following', description: ''}
+          ].filter(row => row.toMs > args.fromMs && row.fromMs < args.toMs);
+        } else if (op === 'player.open') {
+          state = {...state, ref: args.ref, generation: state.generation + (state.ref === args.ref ? 0 : 1)}; value = state;
+        } else if (op === 'player.close') { state = {...state, ref: null}; value = state; }
+        else if (op === 'player.present' || op === 'player.state') value = state;
+        else throw new Error('Unexpected API ' + op);
+        ports.port1.postMessage(JSON.stringify({v: 1, id: request.id, value}));
+      };
+      window.postMessage('fervo-design-v1', '*', [ports.port2]);
+    });
+    await page.locator('#nav-guide').click();
+    if (mode === 'mobile') {
+      await page.locator('#epg-channel').click();
+      await page.locator('#guide-option-two').click();
+    } else {
+      await page.locator('#guide-channel-two').focus();
+      await page.keyboard.press('ArrowRight');
+    }
+    await page.locator('#epg-two_' + (Date.parse('2026-10-25T11:00:00Z') - 60 * minute)).waitFor();
+    await page.locator('#epg-next').click();
+    await page.waitForFunction(() => document.getElementById('epg-date').textContent.includes('Завтра'));
+    if (mode === 'mobile') assert.equal(await page.locator('#epg-channel > span').last().textContent(), 'Same channel');
+    await page.locator('#epg-now').click();
+    const cell = 'epg-two_' + (Date.parse('2026-10-25T11:00:00Z') - 60 * minute);
+    await page.waitForFunction(id => document.activeElement.id === id, cell);
+    const snapshot = await page.evaluate(() => Object.fromEntries([...document.querySelectorAll('[data-scroll]')]
+      .map(node => [node.id, {x: node.scrollLeft, y: node.scrollTop}])));
+    await page.keyboard.press('Enter');
+    await page.locator('#programme-watch').click();
+    await page.waitForFunction(() => window.requests.some(r => r.op === 'player.present' && r.args.mode === 'full'));
+    assert.equal(await page.evaluate(() => window.requests.filter(r => r.op === 'player.open').at(-1).args.ref), 'two');
+    await page.locator('#player-back').click();
+    await page.keyboard.press('Escape');
+    await page.waitForFunction(id => document.activeElement.id === id, cell);
+    assert.deepEqual(await page.evaluate(() => Object.fromEntries([...document.querySelectorAll('[data-scroll]')]
+      .map(node => [node.id, {x: node.scrollLeft, y: node.scrollTop}]))), snapshot);
+    if (mode === 'tv') {
+      await page.keyboard.press('Escape');
+      await page.waitForFunction(() => document.activeElement.id === 'guide-channel-two');
+      const opens = await page.evaluate(() => window.requests.filter(r => r.op === 'player.open').length);
+      await page.keyboard.press('ArrowUp');
+      await page.waitForFunction(() => document.activeElement.id === 'guide-channel-one');
+      assert.equal(await page.evaluate(() => window.requests.filter(r => r.op === 'player.open').length), opens);
+      await page.keyboard.press('ArrowRight');
+      await page.waitForFunction(() => document.activeElement.getAttribute('data-programme').includes('_gap_'));
+      const start = await page.locator(':focus').getAttribute('data-programme');
+      await page.keyboard.press('ArrowRight');
+      assert.notEqual(await page.locator(':focus').getAttribute('data-programme'), start);
+    }
+    assert.deepEqual(errors, []);
+  });
+}

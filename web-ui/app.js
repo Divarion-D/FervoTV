@@ -170,7 +170,7 @@
     return show ? clamp(Math.round(100 * (now - show.start) / (show.end - show.start)), 0, 100) : 0;
   }
 
-  function isCurrent(show) { return show && show.start <= now && now < show.end; }
+  function isCurrent(show) { return show && !show.gap && show.start <= now && now < show.end; }
 
   function loadStore(key) {
     try {
@@ -832,7 +832,7 @@
 
   function mobileGuide(page, day) {
     var channel = data.item('channels', page.channel);
-    var schedule = data.schedule(channel, day.start, day.end);
+    var schedule = data.schedule(channel, day.start, day.end).filter(function (entry) { return !entry.gap; });
     return control('epg-channel', 'choose-channel', logo(channel) + '<span>' + esc(channel.title) + '</span>' + icon('down'),
       'button guide-channel-choice', ' aria-haspopup="dialog"') +
       '<div class="agenda" id="agenda" data-scroll="agenda">' +
@@ -873,9 +873,11 @@
     var rows = guideChannels(page).map(function (channel, rowIndex) {
       var entries = data.schedule(channel, day.start, day.end);
       guide.rows.push(entries);
-      channelNames += '<div class="guide-channel-label">' + logo(channel) + '<div><strong title="' +
+      var label = logo(channel) + '<div><strong title="' +
         esc(channel.title) + '">' + esc(channel.title) + '</strong><span>' +
-        (entries.length ? two(channel.number) : 'Нет программы') + '</span></div></div>';
+        (entries.some(function (entry) { return !entry.gap; }) ? two(channel.number) : 'Нет программы') + '</span></div>';
+      channelNames += data.guide ? control('guide-channel-' + channel.id, 'guide-row', label, 'guide-channel-label',
+        attr('data-id', channel.id) + ' style="width:100%;text-align:left"') : '<div class="guide-channel-label">' + label + '</div>';
       var cells = entries.map(function (entry, columnIndex) {
         guide.cells[entry.id] = { entry: entry, row: rowIndex, column: columnIndex };
         var start = guideX(Math.max(entry.start, day.start));
@@ -901,8 +903,12 @@
     var day = data.day(page.offset, now);
     page.renderedDay = day.start;
     if (!guideChannels(page).length) return header('Телепрограмма', dateClock()) + empty('Нет каналов', 'Нет доступного расписания.', 'calendar');
+    var body = tv ? timeGrid(page, day) : mobileGuide(page, day);
+    var failed = data.guide && (tv ? channels : [data.item('channels', page.channel)]).some(function (channel) {
+      return data.guide.error(channel, day.start, day.end);
+    });
     return '<section class="screen screen-guide">' + header('Телепрограмма', dateClock()) +
-      guideDateControls(page) + (tv ? timeGrid(page, day) : mobileGuide(page, day)) + '</section>';
+      guideDateControls(page) + (failed ? control('epg-retry', 'guide-refresh', 'Не удалось обновить программу. Повторить', 'button') : '') + body + '</section>';
   }
 
   function syncGuide() {
@@ -934,7 +940,7 @@
     }
     each(main.querySelectorAll('[data-programme]'), function (button) {
       var id = button.getAttribute('data-programme');
-      var entry = guide ? guide.cells[id].entry : data.programme(id);
+      var entry = guide && guide.cells[id] ? guide.cells[id].entry : data.programme(id);
       if (isCurrent(entry)) button.classList.add('is-now');
       else button.classList.remove('is-now');
     });
@@ -1209,7 +1215,7 @@
       }).join('') };
     }
     if (layer.type === 'programme') {
-      var entry = data.programme(layer.id);
+      var entry = layer.entry || data.programme(layer.id);
       var channel = data.item('channels', entry.channelId);
       return {
         label: entry.title,
@@ -1217,7 +1223,7 @@
           (isCurrent(entry) ? '<span class="current-label">Сейчас</span>' : '') + '</div>' +
           '<p class="programme-date">' + icon('clock') + dateLabel(entry.start) + ' · ' + rangeLabel(entry) + '</p>' +
           '<p class="programme-description">' + esc(entry.description) + '</p>' +
-          (isCurrent(entry) ? control('programme-watch', 'live', icon('play') + 'Смотреть эфир', 'button button-accent',
+          (entry.gap || isCurrent(entry) ? control('programme-watch', 'live', icon('play') + 'Смотреть эфир', 'button button-accent',
             attr('data-id', channel.id)) : '')
       };
     }
@@ -1491,6 +1497,9 @@
   }
 
   function handleBack() {
+    if (data.guide && guide && !topLayer() && document.activeElement.hasAttribute('data-programme')) {
+      return focusGuideRow(frame().page.channel);
+    }
     if (tv && railExpanded && !topLayer()) {
       closeRail();
       return true;
@@ -1557,12 +1566,25 @@
     return focusProgramme(nearestProgramme(entries, guide.anchor), guide.anchor) || focusById('epg-now', false);
   }
 
+  function focusGuideRow(id) {
+    var node = el('guide-channel-' + id), scroll = el('guide-scroll');
+    if (!node || !scroll) return false;
+    if (node.offsetTop < scroll.scrollTop) scroll.scrollTop = node.offsetTop;
+    else if (node.offsetTop + node.offsetHeight > scroll.scrollTop + scroll.clientHeight) {
+      scroll.scrollTop = node.offsetTop + node.offsetHeight - scroll.clientHeight;
+    }
+    syncGuide();
+    return focusNode(node, false);
+  }
+
   function jumpToNow() {
     var page = frame().page;
     now = Date.now();
     page.offset = 0;
     page.anchor = now;
     renderPage();
+    var date = data.day(0, now);
+    page.guideNowPending = data.guide && data.guide.loading(data.item('channels', page.channel), date.start, date.end);
     if (guide) {
       focusGuideEntry();
     } else {
@@ -1574,6 +1596,7 @@
   function chooseGuideValue(key, value, initiator) {
     var page = frame().page;
     page[key] = value;
+    page.guideNowPending = false;
     if (key === 'offset') page.anchor = null;
     if (topLayer()) {
       var previous = trail[cursor - 1];
@@ -1686,12 +1709,21 @@
       case 'favorite': toggleFavorite(kind, id, from); break;
       case 'guide-for': openPage('guide', { channel: id, guideRows: data.live ? data.live.items.slice() : null }, from); break;
       case 'guide-now': jumpToNow(); break;
+      case 'guide-row': page.channel = id; focusGuideEntry(); break;
+      case 'guide-refresh':
+        var date = data.day(page.offset, now);
+        data.guide.load(tv ? guideChannels(page) : [data.item('channels', page.channel)], date.start, date.end, true).catch(liveError);
+        break;
       case 'choose-date': openLayer({ type: 'date' }, from); break;
       case 'choose-channel': openLayer({ type: 'channel' }, from); break;
       case 'day-step': chooseGuideValue('offset', clamp(page.offset + Number(value), -3, 3), from); break;
       case 'pick-date': chooseGuideValue('offset', Number(value), from); break;
       case 'pick-channel': chooseGuideValue('channel', value, from); break;
-      case 'programme': openLayer({ type: 'programme', id: button.getAttribute('data-programme') }, from); break;
+      case 'programme':
+        var programmeId = button.getAttribute('data-programme');
+        openLayer({ type: 'programme', id: programmeId,
+          entry: guide && guide.cells[programmeId] ? guide.cells[programmeId].entry : data.programme(programmeId) }, from);
+        break;
       case 'demo': sessionStorage.setItem('fervo.openDemo', '1'); location.reload(); break;
       case 'classic': window.fervoClassic(); break;
       case 'live':
@@ -1745,6 +1777,19 @@
   }
 
   function moveGuide(node, direction) {
+    if (data.guide && guide && node.getAttribute('data-action') === 'guide-row') {
+      var page = frame().page, channels = guideChannels(page);
+      page.channel = node.getAttribute('data-id');
+      if (direction === 'ArrowRight') focusGuideEntry();
+      else if (direction === 'ArrowLeft') focusById('nav-guide', false);
+      else {
+        var index = channels.map(function (channel) { return channel.id; }).indexOf(page.channel);
+        var channel = channels[index + (direction === 'ArrowUp' ? -1 : 1)];
+        if (channel) { page.channel = channel.id; focusGuideRow(channel.id); }
+        else if (direction === 'ArrowUp') focusById('epg-now', false);
+      }
+      return true;
+    }
     var id = node.getAttribute('data-programme');
     var cell = guide && guide.cells[id];
     if (!cell) return false;
@@ -1925,7 +1970,8 @@
       }
       if (moveFromRail(node, key) || moveGuide(node, key) || moveInChannels(node, key)) return;
       if (guide && node.id.indexOf('epg-') === 0 && key === 'ArrowDown') {
-        focusGuideEntry();
+        if (data.guide) focusGuideRow(frame().page.channel);
+        else focusGuideEntry();
         return;
       }
     }
@@ -1950,6 +1996,7 @@
     }
     if (frame().page.screen === 'guide') {
       var day = data.day(frame().page.offset, now);
+      if (data.guide) data.guide.load(tv ? guideChannels(frame().page) : [data.item('channels', frame().page.channel)], day.start, day.end).catch(function () {});
       if (day.start !== frame().page.renderedDay) {
         var active = document.activeElement.id;
         updatePage(active, false);
@@ -1959,7 +2006,8 @@
     var layer = topLayer();
     if (layer && layer.type === 'programme') {
       var hasWatch = !!el('programme-watch');
-      if (hasWatch !== !!isCurrent(data.programme(layer.id))) {
+      var entry = layer.entry || data.programme(layer.id);
+      if (hasWatch !== !!(entry && (entry.gap || isCurrent(entry)))) {
         var focus = document.activeElement.id;
         renderOverlay(layer);
         if (!focusById(focus, false)) focusNode(defaultFocus(), false);
@@ -2112,6 +2160,7 @@
     data.live.onChange(function (change) {
       catalogs = data.catalogs;
       if (change && change.invalidated) {
+        if (data.guide) data.guide.invalidate();
         var clearGuide = function (entry) {
           if (entry.page.screen !== 'guide') return;
           delete entry.page.guideRows;
@@ -2134,6 +2183,23 @@
       if (!document.hidden && data.live.state().ref) data.live.poll().then(nativeState, liveError);
     }, 1000);
   }
+
+  if (data.guide) data.guide.onChange(function () {
+    if (playerLayer || topLayer() || (frame().page.screen !== 'guide' && frame().page.screen !== 'channels')) return;
+    var active = document.activeElement, wasCell = active.hasAttribute('data-programme');
+    updatePage(active.id, true);
+    var page = frame().page;
+    if (wasCell && guide && !el(active.id)) focusGuideEntry();
+    var date = data.day(page.offset, now);
+    if (page.screen === 'guide' && page.guideNowPending && !data.guide.loading(data.item('channels', page.channel), date.start, date.end)) {
+      page.guideNowPending = false;
+      if (guide) focusGuideEntry();
+      else {
+        var current = data.onAir(data.item('channels', page.channel), now).current;
+        if (current) focusById('epg-' + current.id, true);
+      }
+    }
+  });
 
   window.addEventListener('resize', function () {
     var next = isTV();
