@@ -105,6 +105,7 @@
       var finish = pending[r.id];
       if (finish) finish(r);
     };
+    port.postMessage('fervo-design-ready-v1');
     readState();
   });
   form.onsubmit = function (event) {

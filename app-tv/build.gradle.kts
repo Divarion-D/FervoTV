@@ -5,6 +5,8 @@ plugins {
 }
 
 // Version and release signing: root build.gradle.kts.
+val webUiOverride = providers.gradleProperty("fervoWebUi").orNull?.toBooleanStrict()
+
 android {
     namespace = "app.iptvplayer"
     compileSdk = 35
@@ -15,12 +17,12 @@ android {
         targetSdk = 35
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("boolean", "ENABLE_AUTOMATIC_UPDATE_CHECK", "true")
-        buildConfigField("boolean", "ENABLE_WEB_UI", providers.gradleProperty("fervoWebUi").orElse("false").get().toBooleanStrict().toString())
+        buildConfigField("boolean", "ENABLE_WEB_UI", (webUiOverride ?: false).toString())
     }
 
     buildTypes {
         getByName("debug") {
-            buildConfigField("boolean", "ENABLE_WEB_UI", providers.gradleProperty("fervoWebUi").orElse("true").get().toBooleanStrict().toString())
+            buildConfigField("boolean", "ENABLE_WEB_UI", (webUiOverride ?: true).toString())
         }
         create("uiTest") {
             initWith(getByName("debug"))
@@ -34,7 +36,8 @@ android {
     testBuildType = "uiTest"
 
     sourceSets {
-        getByName("main").assets.srcDir(rootProject.file("web-ui"))
+        if (webUiOverride != false) getByName("debug").assets.srcDir(rootProject.file("web-ui"))
+        if (webUiOverride == true) getByName("release").assets.srcDir(rootProject.file("web-ui"))
         getByName("testDebug").java.srcDir("src/sharedUiTest/java")
         getByName("androidTest").java.srcDir("src/sharedUiTest/java")
     }

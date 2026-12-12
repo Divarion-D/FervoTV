@@ -153,7 +153,12 @@ class DesignActivity : ComponentActivity() {
                 port = ends[0]
                 ends[0].setWebMessageCallback(object : WebMessagePort.WebMessageCallback() {
                     override fun onMessage(sender: WebMessagePort, message: WebMessage) {
+                        if (sender !== port) return
                         val raw = message.data ?: return
+                        if (raw == "fervo-design-ready-v1") {
+                            web.removeCallbacks(startupTimeout)
+                            return
+                        }
                         if (raw.length > 8192) return
                         val request = runCatching { JSONObject(raw) }.getOrNull() ?: return
                         val id = request.opt("id") as? String ?: return
@@ -163,7 +168,6 @@ class DesignActivity : ComponentActivity() {
                             try {
                                 require(request.getInt("v") == 1)
                                 val op = request.getString("op")
-                                if (op == "source.state") web.removeCallbacks(startupTimeout)
                                 val value = if (op == "source.state") execute(request) else {
                                     val startsImport = op == "source.add" || op == "source.retry"
                                     check(!startsImport || !importing)
