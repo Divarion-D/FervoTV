@@ -126,6 +126,50 @@ FERVOTV-43, 03.12.2026: **12 принятых ID из 39 на дату FERVOTV-4
 критерии. Физический TV, аппаратный пульт и читаемость с TV-дистанции проверяются отдельно.
 Ранний кадровый FAIL F21 остаётся открытым, нагрузочный остаток ведётся в F32.
 
+<a id="p1-source-dependencies"></a>
+
+### LIVE-005 и LIVE-018: сверка зависимостей 12.12.2026
+
+Независимое финальное ревью объединённой эпики SRC-013–015 завершено с вердиктом
+«ГОТОВО К МЕРЖУ» на `162f27458db727339214cb183c0c56cacb5cc46a`, до этой правки документов.
+Общая реализация нескольких источников доступна; непроверенная приёмка не означает её отсутствие.
+Приёмка P1 остаётся **частично**: по фактическим 39 строкам roadmap — 9 ✅ / 16 🟡 / 14 ⛔ / 0 ⬜.
+Другие зависимости, статусы фаз и аппаратные/кадровые критерии не изменены.
+
+- **LIVE-005 — 🟡.** Зависимость от отсутствующей метки SRC-013–015/P4 снята.
+  [ChannelRow](../../app-tv/src/main/java/app/iptvplayer/ui/LiveParts.kt) выводит имя через
+  [sourceTitle/sourceLabels](../../app-tv/src/main/java/app/iptvplayer/ui/SourceSelector.kt) с реальным sourceId;
+  метка добавляется при двух и более выбранных источниках с каналами.
+  [SourceScopeUiTest](../../app-tv/src/testDebug/java/app/iptvplayer/SourceScopeUiTest.kt):
+  `livePlaybackUsesSelectedRowsHeadersAndKeepsOrigin` проверяет видимый элемент «Shared channel · B»
+  и происхождение playback после смены scope; `allSectionsFollowAllOneWithoutHttp` — выбор All/One.
+  Оба метода PASS в независимом `run-9ylsh78h`: весь класс 16/16, core integration 12/12,
+  exit 0, skip 0, cleanup чистый. Локальные JUnit — `.gradle/final-review-2026-12-12/scope-ui.xml`
+  и `integration.xml`; лог/result — `.gradle/scoped-check/run-9ylsh78h/`.
+  Сохранённые прогоны, SHA исходников/APK и границы телефона — в [отчёте P4](../P4_MULTI_SOURCE_CHECKS.md).
+  Эти host-методы не принимают всю TV-строку: открыты значки/логотипы и EPG, пустые места без EPG,
+  прогресс/остаток через +60 с, сочетание меток с видами строк/плиток на устройстве и читаемость physical TV.
+  Доступный адресный повтор: `make test-ui-host TEST_FILTER='app.iptvplayer.SourceScopeUiTest.livePlaybackUsesSelectedRowsHeadersAndKeepsOrigin'`.
+  Полная оставшаяся матрица — [в чеклисте](../../ADB_TEST_CHECKLIST.md#live-005).
+- **LIVE-018 — ⛔.** Общие источники реализованы; сохраняется собственный блокер межисточникового Recall.
+  [Repository.zap/zapped](../../core/src/main/java/app/iptvplayer/core/Repository.kt) хранит пары раздельно
+  по sourceId, [LiveScreen.find](../../app-tv/src/main/java/app/iptvplayer/ui/LiveScreen.kt) для Zap.Previous
+  берёт вторую запись только текущего playbackSourceId. После A из первого → B из второго источника
+  A в этой паре отсутствует: возврата на A нет, даже в All. Общей пары с происхождением пока нет.
+  [PlayerScreen](../../app-tv/src/main/java/app/iptvplayer/ui/PlayerScreen.kt) направляет Last/Recall и
+  MediaPrevious, включая MediaSession, в тот же Zap.Previous; наличие маршрута не доказывает межисточниковый PASS.
+  F47 подтвердил только одноисточниковый цикл; доступный сценарий —
+  `run_case phone-forced-tv 'NavigationUiTest#navigatesWithTheDeviceInputMode' --reverse 8765`.
+  `MultiSourceIntegrationTest.lastZapSurvivesRestartBeforeRecentThresholdAndRespectsScope` PASS в том же
+  `run-9ylsh78h` подтверждает холодный старт последнего канала, не возврат к предыдущему источнику.
+  Открыты реализация и адресный PASS A→B→A→B между источниками/категориями, native MediaPrevious в этом
+  цикле и аппаратный пульт. После исправления нужен отдельный instrumentation-сценарий;
+  экранный Previous должен по-прежнему выбирать соседний канал. [Чеклист](../../ADB_TEST_CHECKLIST.md#live-018).
+
+Для этой синхронизации проверяются только diff, ссылки, согласованность статусов и арифметика.
+Полный suite и повторные device-прогоны пропущены; новых результатов приёмки здесь нет.
+Документы изменены после чистого ревью: перед приёмкой конвейер должен учесть новый SHA документационного коммита.
+
 ### F10. Общие часы эфира и телегида
 
 `Repository(context, db, clock)` принимает необязательный `StateFlow<Long>`. Штатный
@@ -231,7 +275,7 @@ API 25, единственный режим 1280×720 @ 60 Гц, без заяв
 
 | Фаза | Поздний объём | Затронутые требования P0–P3 |
 | --- | --- | --- |
-| P4 | Несколько источников и настройки по источнику, SRC-013–015 и SET-010 | SRC-005, LIVE-005/018, PLR-021 |
+| P4 | SRC-013–015 реализованы; настройки по источнику SET-010 остаются поздним объёмом | SRC-005, PLR-021; LIVE-005/018 — [отдельная сверка реализации и остатка](#p1-source-dependencies) |
 | P4 | Архив и напоминания, CU-001–007 и EPG-015 | LIVE-004/007/011/020, EPG-009, VOD-009 |
 | P5 | Запись, блокировка превью при загрузке и мультиэкран, CU-009–015, DL-001/009, MV-001 | LIVE-006/007/011/014/021, EPG-009, VOD-004/005/013, UI-012 |
 | P5 | Профили, PIN и полная резервная копия, PROF-001/006 и BAK-001–004/006–008 | LIVE-012, EPG-004, HOME-005/011/013, VOD-006 |
