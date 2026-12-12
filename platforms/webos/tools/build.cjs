@@ -97,8 +97,8 @@ for (const name of allowlist.app) {
 write('webos/adapter.js', resource(platform, 'player/adapter.js'));
 write('LICENSE', resource(repo, 'LICENSE'));
 const expected = sharedFiles.concat(allowlist.app.map(name => name === 'bootstrap.js' ?
-  'webos/bootstrap.js' : name), ['webos/adapter.js', 'LICENSE']).sort((a, b) => a.localeCompare(b));
-assert.deepEqual(files(stage), expected, 'Only explicitly allowlisted runtime resources may be packaged');
+  'webos/bootstrap.js' : name), ['webos/adapter.js', 'LICENSE']);
+assert.deepEqual(files(stage).sort(), expected.sort(), 'Only explicitly allowlisted runtime resources may be packaged');
 const stagedCompatibility = compatibility(stage);
 // APPDATA keeps CLI metadata local without changing the developer's home or devices.
 const cli = path.join(__dirname, 'node_modules/.bin/ares-package');

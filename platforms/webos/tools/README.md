@@ -34,7 +34,8 @@ normalized. This includes a sibling feature adding `api/sources.js` to the entry
 without copying arbitrary files from its directory. Other new runtime assets must
 be added to the allowlist. Missing files, paths outside the source root and symlinks
 are rejected, including the fixed `LICENSE` and `player/adapter.js`. Both staging
-and the extracted IPK are checked against the declared inventory.
+and the extracted IPK are checked against the declared inventory; both sides of
+the inventory comparison sort full relative paths with the same ordering.
 
 Outputs, intentionally ignored by Git:
 

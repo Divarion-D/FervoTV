@@ -3,8 +3,8 @@
   "version": "0.1.0",
   "cli": "3.2.6",
   "ipk": "app.fervo.tv_0.1.0_all.ipk",
-  "ipkSha256": "413ec02b99eac1f411b9013d59438c3e746e64c6c9217c5a4aa54882ff9d2c29",
-  "bytes": 14870024,
+  "ipkSha256": "38c8462e7d10edfb2a9d2150b10e61aee10783725dd0282ad4bca3c7cca8159e",
+  "bytes": 14870044,
   "contentVerification": "PASS: every extracted app file matches staging, no missing/extra files",
   "allowlistVerification": "PASS: resources match tools/resources.json plus local entry scripts",
   "entryScripts": [

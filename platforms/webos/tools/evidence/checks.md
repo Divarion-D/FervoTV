@@ -1,4 +1,4 @@
-# FERVOTV-67: second review follow-up, 2026-12-12
+# FERVOTV-67: third review follow-up, 2026-12-12
 
 - `node --check platforms/webos/tools/build.cjs` — PASS (exit 0).
 - `node --check platforms/webos/tests/player/adapter.test.js` — PASS (exit 0).
@@ -9,27 +9,35 @@
 - `CHROMIUM_EXECUTABLE=/opt/google/chrome/chrome node --test platforms/webos/tests/player/adapter.test.js`
   — PASS (exit 0), 9/9. Linux headless Chrome 159.0.8154.58, offline file://.
 
-New build regression runs entirely inside its own `mkdtemp` fixture, copying only
-approved inputs. It does not modify or delete files in the real checkout:
+The build compares both full relative-path inventories using the same `.sort()`.
+The existing safe temporary build regression now includes root `api.js` alongside
+`api/client.js` and a synthetic `api/f67-entry.js?v=fixture#dependency`. All are
+copied byte-identically and survive ares-package/extracted-IPK verification; the
+headless fixture startup consumes the new module and opens the Movies menu.
+This reproduces the previously failing root-file/directory ordering case.
 
-- Replacing fixture `LICENSE`, then fixture `player/adapter.js`, with a symlink to
-  a synthetic sentinel makes each build exit 1 with
-  `Packaged resources must not use symlinks` (expected refusal).
-- Fixture `index.html` references `./api/sources.js?v=fixture#dependency`, outside
-  the static allowlist. Fixture startup calls `FervoSources.create()` before the
-  shared startup. The added script is copied byte-identically through `resource()`;
-  fixture ares-package and extracted-IPK verification exit 0. Headless offline
-  startup executes the added script and opens the Movies menu without page errors.
-- Unreferenced fixture `private.m3u` and `assets/private.js` do not enter the app
-  inventory or the verified IPK. Fixture cleanup removes only the owned temp tree.
+Fixture inputs now include `report.entryScripts` as well as `allowlist.shared`.
+The synthetic module uses its own namespace and does not replace a real sources
+module that may arrive from a sibling branch. Symlink rejection for LICENSE and
+player/adapter.js, and exclusion of unrelated private.m3u/assets/private.js,
+continue to pass inside owned mkdtemp trees only.
 
-This is a synthetic dependency regression, not a merge or API acceptance of the
-sibling task. Read-only inspection of feature/FERVOTV-65 at 6861083 confirmed the
-actual contract: `web-ui/index.html` references `api/sources.js`, and startup calls
-`FervoSources.create()`. The old static allowlist omitted it. No common UI/source
-API/storage file is changed by this fix.
+Additional targeted integration for the second review finding:
 
-Existing player checks also pass: finite VOD boundary clamp, seekable gap refusal,
+- Create an isolated temp repository from the approved task inputs; overlay only
+  `web-ui/index.html` and `web-ui/api/live.js` read from FERVOTV-66 revision
+  `6017660b0898cc1b9e7d50f58e83a18a45a0aaa6`. No working branch is switched or merged.
+- In that temp repository, `node platforms/webos/tools/build.cjs` — exit 0,
+  ares-package and extracted-IPK inventory/resource checks pass, api/live.js present.
+- In that same temp repository,
+  `CHROMIUM_EXECUTABLE=/opt/google/chrome/chrome node --test --test-name-pattern '^entry script dependencies' platforms/webos/tests/player/adapter.test.js`
+  — PASS (exit 0), 1/1. The test inherits api/live.js before negative symlink checks,
+  builds its nested fixture, and opens its offline menu without page errors.
+- The owned temp repository is removed afterwards. Results are saved in
+  `sibling-entry-report.json` and `sibling-entry-results.txt`. This checks packaging
+  and fixture inputs, not foreign API behavior or merged-wave acceptance.
+
+Existing player checks pass: finite VOD boundary clamp, seekable gap refusal,
 no live-seek even with finite duration, invalid-source audio safety, retained Retry
 node/focus and Enter action after codec errors, pointer and Back restoration.
 MP4 H.264/AAC advances and produces decoded frames; actual measurements are in

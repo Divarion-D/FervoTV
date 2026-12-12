@@ -191,7 +191,10 @@ test('entry script dependencies are packaged safely and fixed resources reject s
     fs.mkdirSync(path.dirname(target), { recursive: true });
     fs.copyFileSync(path.join(root, name), target);
   }
-  for (const name of allowlist.shared) copy(path.join(repo, 'web-ui'), name);
+  const inputReport = JSON.parse(fs.readFileSync(path.join(platform, 'build/package-report.json')));
+  for (const name of new Set(allowlist.shared.concat(inputReport.entryScripts))) {
+    copy(path.join(repo, 'web-ui'), name);
+  }
   for (const name of allowlist.app) copy(path.join(platform, 'app'), name);
   for (const name of ['tools/build.cjs', 'tools/resources.json', 'player/adapter.js']) copy(platform, name);
   copy(repo, 'LICENSE');
@@ -209,21 +212,24 @@ test('entry script dependencies are packaged safely and fixed resources reject s
     fs.unlinkSync(file);
     fs.writeFileSync(file, original);
   }
-  const sourceScript = path.join(temporary, 'web-ui/api/sources.js');
-  fs.writeFileSync(sourceScript, 'window.FervoSources = {create: function () {return {synthetic: true};}};');
+  const sourceScript = path.join(temporary, 'web-ui/api/f67-entry.js');
+  fs.writeFileSync(sourceScript, 'window.FervoBuildFixture = {create: function () {return {synthetic: true};}};');
+  fs.appendFileSync(path.join(temporary, 'web-ui/api.js'), ';window.f67RootEntry = true;');
   const index = path.join(temporary, 'web-ui/index.html');
   const anchor = '  <script src="startup.js"></script>';
   fs.writeFileSync(index, fs.readFileSync(index, 'utf8').replace(anchor,
-    '  <script src="./api/sources.js?v=fixture#dependency"></script>\n' + anchor));
+    (inputReport.entryScripts.includes('api.js') ? '' : '  <script src="api.js"></script>\n') +
+    '  <script src="./api/f67-entry.js?v=fixture#dependency"></script>\n' + anchor));
   const startup = path.join(temporary, 'web-ui/startup.js');
-  fs.writeFileSync(startup, 'window.fixtureSources = window.FervoSources.create();\n' + fs.readFileSync(startup, 'utf8'));
+  fs.writeFileSync(startup, 'window.fixtureEntry = window.FervoBuildFixture.create();\n' + fs.readFileSync(startup, 'utf8'));
   fs.writeFileSync(path.join(temporary, 'web-ui/private.m3u'), '#EXTM3U\nhttp://synthetic.invalid/private');
   fs.writeFileSync(path.join(temporary, 'web-ui/assets/private.js'), 'window.privateSentinel = true;');
   const built = spawnSync(process.execPath, [path.join(fixtureTools, 'build.cjs')], { encoding: 'utf8', timeout: 30000 });
   assert.equal(built.status, 0, built.stderr + built.stdout);
   const report = JSON.parse(fs.readFileSync(path.join(fixturePlatform, 'build/package-report.json')));
-  assert.ok(report.entryScripts.includes('api/sources.js'));
-  assert.ok(report.resources.some(row => row.file === 'api/sources.js' && row.sourceSha256 === row.packagedSha256));
+  for (const name of ['api.js', 'api/client.js', 'api/f67-entry.js']) {
+    assert.ok(report.resources.some(row => row.file === name && row.sourceSha256 === row.packagedSha256));
+  }
   const app = path.join(fixturePlatform, 'build/app');
   assert.equal(fs.existsSync(path.join(app, 'private.m3u')), false);
   assert.equal(fs.existsSync(path.join(app, 'assets/private.js')), false);
@@ -237,7 +243,7 @@ test('entry script dependencies are packaged safely and fixed resources reject s
   page.on('pageerror', error => errors.push(error.message));
   await page.goto(pathToFileURL(path.join(app, 'index.html')).href + '?mode=tv');
   await page.locator('#nav-movies').waitFor({ timeout: 10000 });
-  assert.equal(await page.evaluate(() => window.fixtureSources.synthetic), true);
+  assert.equal(await page.evaluate(() => window.fixtureEntry.synthetic && window.f67RootEntry), true);
   assert.deepEqual(errors, []);
 });
 
