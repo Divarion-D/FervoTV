@@ -1394,7 +1394,8 @@
     var index = cursor + 1;
     trail.splice(index, trail.length - index, next);
     if (nativeHistory) {
-      try { history.pushState({ fervo: session, index: activeHistory ? activeHistory.index + 1 : index }, ''); }
+      try { history.pushState({ fervo: activeHistory ? activeHistory.fervo : session,
+        index: activeHistory ? activeHistory.index + 1 : index }, ''); }
       catch (error) { nativeHistory = false; }
     }
     restoredFrame = false;
@@ -1954,6 +1955,7 @@
   document.addEventListener('input', function (event) {
     var node = event.target;
     var field = node.getAttribute('data-field');
+    if (field || node.id === 'settings-search' || node.id === 'search-input') frame().modified = true;
     if (field) {
       frame().page.playlist[field] = node.value;
       if (field === 'name') el('playlist-title').textContent = node.value.trim() || 'Новый плейлист';
@@ -1984,18 +1986,20 @@
     var state = event.state;
     var key = historyKey(state);
     if (!key) return;
+    var before = frame().page;
+    remember();
     var cached = state.navigation && state.navigation.mode === navigationMode && historyFrames[key];
     var routes = cached ? cached.routes : readNavigation(state.navigation);
-    if (routes && activeHistory && state.index > 0 && state.index !== activeHistory.index && restoredFrame &&
-        (!cached || cached.restored) && JSON.stringify(routes) === JSON.stringify(activeHistory.navigation.routes)) {
+    if (routes && activeHistory && state.fervo === activeHistory.fervo &&
+        state.index > 0 && state.index !== activeHistory.index && restoredFrame &&
+        (!cached || (cached.restored && !cached.trail[cached.cursor].modified)) &&
+        JSON.stringify(routes) === JSON.stringify(activeHistory.navigation.routes)) {
       // Discarded layers duplicate a page; a history boundary may produce no next popstate.
       var direction = state.index < activeHistory.index ? -1 : 1;
       activeHistory = state;
       history.go(direction);
       return;
     }
-    var before = frame().page;
-    remember();
     if (cached) {
       trail = cached.trail;
       cursor = cached.cursor;

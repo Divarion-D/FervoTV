@@ -280,6 +280,47 @@ test('live search survives a day in Settings without reloading the document', as
   assert.equal(await page.evaluate(value => JSON.stringify(history.state).includes(value), query), false);
 });
 
+test('editing restored channel search keeps its entry on browser Forward', async t => {
+  const page = await site(t, 'mobile');
+  await page.locator('#nav-search').tap();
+  await page.locator('#search-input').fill('Грань света');
+  await page.locator('#result-channels-gran').tap();
+  await page.locator('#player-toggle').waitFor();
+  await page.reload();
+  await page.locator('#search-input').waitFor();
+  await page.locator('#search-input').fill('Кадр 24');
+  await page.goBack();
+  await page.locator('.screen-home').waitFor();
+  await page.goForward();
+  await page.locator('#search-input').waitFor();
+  await page.goForward();
+  await page.waitForFunction(() => document.getElementById('search-input')?.value === 'Кадр 24');
+  await page.locator('#result-channels-kadr').waitFor();
+  assert.equal(await page.evaluate(() => JSON.stringify(history.state).includes('Кадр 24')), false);
+});
+
+test('Back crosses an expired-history reset without reversing direction', async t => {
+  const page = await site(t, 'mobile');
+  await page.locator('#nav-movies').tap();
+  await page.locator('#card-movies-neon').tap();
+  const original = await page.evaluate(() => history.state.fervo);
+  await page.clock.setFixedTime(new Date('2026-12-13T09:00:00.001Z'));
+  await page.reload();
+  await page.locator('.screen-home').waitFor();
+  await page.goBack();
+  await page.waitForFunction(value => history.state.fervo === value && history.state.index === 1, original);
+  await page.reload();
+  await page.locator('.screen-home').waitFor();
+  await page.goForward();
+  await page.waitForFunction(value => history.state.fervo !== value, original);
+  await page.goBack();
+  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+  assert.deepEqual(await page.evaluate(() => ({ fervo: history.state.fervo, index: history.state.index })),
+    { fervo: original, index: 1 });
+  await page.goBack();
+  await page.waitForFunction(value => history.state.fervo === value && history.state.index === 0, original);
+});
+
 test('Back after reloading the Home player keeps later navigation usable', async t => {
   const page = await site(t, 'mobile');
   await page.locator('#home-watch').tap();
