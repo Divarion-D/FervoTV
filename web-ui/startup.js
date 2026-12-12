@@ -12,10 +12,18 @@
     return new Promise(function (resolve, reject) {
       if (!port) { reject(new Error('NO_HOST')); return; }
       var id = String(++sequence);
+      var message = JSON.stringify({v: 1, id: id, op: op, args: args || {}});
+      if (message.length > 8192) { reject(new Error('TOO_LARGE')); return; }
+      var timer = setTimeout(function () {
+        pending[id]({error: 'TIMEOUT'});
+      }, op === 'source.add' || op === 'source.retry' ? 120000 : 15000);
       pending[id] = function (r) {
+        clearTimeout(timer);
+        delete pending[id];
         if (r.error) reject(new Error(r.error)); else resolve(r.value);
       };
-      port.postMessage(JSON.stringify({v: 1, id: id, op: op, args: args || {}}));
+      try { port.postMessage(message); }
+      catch (error) { pending[id]({error: 'UNAVAILABLE'}); }
     });
   }
   function launch(rows) {
@@ -66,22 +74,36 @@
     clearTimeout(timeout);
     port = event.ports[0];
     port.onmessage = function (event) {
-      var r = JSON.parse(event.data), finish = pending[r.id];
-      if (r.v === 1 && finish) { delete pending[r.id]; finish(r); }
+      var r;
+      try { r = JSON.parse(event.data); } catch (error) { return; }
+      if (!r || r.v !== 1) return;
+      var finish = pending[r.id];
+      if (finish) finish(r);
     };
-    call('source.state').then(showForm).catch(function () { status.textContent = 'Не удалось прочитать каталог.'; });
+    call('source.state').then(showForm).catch(function () {
+      submit.disabled = false;
+      status.textContent = 'Не удалось прочитать каталог. Можно повторить загрузку.';
+    });
   });
   form.onsubmit = function (event) {
     event.preventDefault();
     if (submit.disabled) return;
+    var address = url.value.trim();
+    if (address.length > 4096) {
+      status.textContent = 'Адрес плейлиста не должен превышать 4096 символов.';
+      url.focus();
+      return;
+    }
     submit.disabled = true;
     status.textContent = 'Загрузка плейлиста…';
-    var address = url.value.trim();
     call(retry && !address ? 'source.retry' : 'source.add', {url: address}).then(function () {
       url.value = '';
       return call('catalog.channels');
     }).then(launch).catch(function () {
-      call('source.state').then(showForm).then(function () {
+      call('source.state').then(showForm).catch(function () {
+        submit.disabled = false;
+      }).then(function () {
+        submit.disabled = false;
         status.textContent = 'Не удалось загрузить плейлист. Проверьте адрес и соединение.';
       });
     });

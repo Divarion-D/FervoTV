@@ -1,6 +1,7 @@
 package app.iptvplayer
 
 import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.app.UiModeManager
 import android.content.res.Configuration
@@ -12,7 +13,8 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.isDialog
-import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.junit4.AndroidComposeTestRule
+import androidx.test.ext.junit.rules.ActivityScenarioRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performTouchInput
@@ -40,7 +42,14 @@ class ChangelogUiTest {
             setup(freshInstall = description.methodName.startsWith("freshInstall"))
         }
     }
-    @get:Rule(order = 1) val compose = createAndroidComposeRule<MainActivity>()
+    @get:Rule(order = 1) val compose = AndroidComposeTestRule(
+        ActivityScenarioRule<MainActivity>(Intent(RuntimeEnvironment.getApplication(), MainActivity::class.java)
+            .putExtra("compose", true)),
+    ) { rule ->
+        lateinit var activity: MainActivity
+        rule.scenario.onActivity { activity = it }
+        activity
+    }
     private val context = RuntimeEnvironment.getApplication()
     private val preferences = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
     private val scenario get() = compose.activityRule.scenario

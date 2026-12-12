@@ -1,10 +1,12 @@
 package app.iptvplayer.web
 
 import android.content.Intent
+import android.content.ActivityNotFoundException
 import android.net.Uri
 import android.os.Bundle
 import android.webkit.*
 import androidx.activity.ComponentActivity
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.lifecycle.lifecycleScope
 import app.iptvplayer.MainActivity
 import app.iptvplayer.core.Repository
@@ -26,6 +28,12 @@ class DesignActivity : ComponentActivity() {
     private val commands = Mutex()
     private val channels = mutableMapOf<String, Channel>()
     private var port: WebMessagePort? = null
+    private var fileChoice: ValueCallback<Array<Uri>>? = null
+    private val pickFile = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        val callback = fileChoice
+        fileChoice = null
+        callback?.onReceiveValue(uri?.takeIf { it.scheme == "content" }?.let { arrayOf(it) })
+    }
     private val index by lazy { "$ORIGIN/index.html?host=android&mode=" + if (isTv()) "tv" else "mobile" }
     private val files by lazy {
         setOf("index.html", "styles.css", "startup.js", "app.js", "playback.js", "demo-data.js") +
@@ -40,6 +48,24 @@ class DesignActivity : ComponentActivity() {
             domStorageEnabled = true
             allowFileAccess = false
             allowContentAccess = false
+        }
+        web.webChromeClient = object : WebChromeClient() {
+            override fun onShowFileChooser(view: WebView, callback: ValueCallback<Array<Uri>>, params: FileChooserParams): Boolean {
+                fileChoice?.onReceiveValue(null)
+                fileChoice = null
+                if (view.url != index || params.mode != FileChooserParams.MODE_OPEN) {
+                    callback.onReceiveValue(null)
+                    return true
+                }
+                fileChoice = callback
+                try {
+                    pickFile.launch(arrayOf("*/*"))
+                } catch (_: ActivityNotFoundException) {
+                    fileChoice = null
+                    callback.onReceiveValue(null)
+                }
+                return true
+            }
         }
         web.webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(view: WebView, url: String) = url != index
@@ -67,6 +93,8 @@ class DesignActivity : ComponentActivity() {
             }
 
             override fun onPageStarted(view: WebView, url: String, favicon: android.graphics.Bitmap?) {
+                fileChoice?.onReceiveValue(null)
+                fileChoice = null
                 port?.close()
                 port = null
             }
@@ -159,6 +187,8 @@ class DesignActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
+        fileChoice?.onReceiveValue(null)
+        fileChoice = null
         port?.close()
         port = null
         web.destroy()

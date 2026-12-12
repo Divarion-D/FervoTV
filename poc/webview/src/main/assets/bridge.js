@@ -16,7 +16,7 @@ window.Pilot = (function () {
         });
     });
     function call(op, args) {
-        return ready.then(function () {
+        return (port ? Promise.resolve() : ready).then(function () {
             return new Promise(function (resolve, reject) {
                 var id = String(++counter);
                 var timer = setTimeout(function () {

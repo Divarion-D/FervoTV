@@ -737,6 +737,9 @@
     } else if (!draft.file || !/\.m3u8?$/i.test(draft.file.name)) {
       return playlistError('playlist-browse', 'Выберите файл .m3u или .m3u8.');
     }
+    if (draft.method === 'file' && draft.file.size > 2 * 1024 * 1024) {
+      return playlistError('playlist-browse', 'Для демоверсии выберите файл не больше 2 МБ.');
+    }
     if (entry.epg && !validLink(entry.epg)) return playlistError('playlist-epg', 'Проверьте ссылку на телепрограмму.');
     if (entry.url) return storeEntry();
     var form = el('playlist-draft-form');
@@ -1257,7 +1260,7 @@
 
   function mainFocus() {
     var page = frame().page;
-    if (page.screen === 'home') return el('home-watch');
+    if (page.screen === 'home') return el('home-watch') || el('home-channels');
     if (page.screen === 'channels') return page.preview ? el('ch-' + page.preview) : el('channel-filter-1');
     if (page.screen === 'guide') return el('epg-now');
     if (page.screen === 'movie') return el('detail-play');
@@ -1352,11 +1355,18 @@
     push({ page: frame().page, layers: frame().layers.concat(layer) }, from);
   }
 
-  window.fervoBack = function () {
+  function handleBack() {
+    if (tv && railExpanded && !topLayer()) {
+      closeRail();
+      return true;
+    }
     if (!cursor) return false;
-    back();
+    if (fullElement() && overlay.hidden) exitFull();
+    else back();
     return true;
-  };
+  }
+
+  window.fervoBack = handleBack;
 
   function back() {
     if (!cursor || waitingBack) return;
@@ -1407,9 +1417,9 @@
   function focusGuideEntry() {
     var page = frame().page;
     var channel = data.item('channels', page.channel);
-    var entries = guide.rows[channel.number - 1];
-    if (!entries.length) entries = guide.rows[0];
-    return focusProgramme(nearestProgramme(entries, guide.anchor), guide.anchor);
+    var entries = guide.rows[catalogs.channels.indexOf(channel)] || [];
+    if (!entries.length) entries = guide.rows[0] || [];
+    return focusProgramme(nearestProgramme(entries, guide.anchor), guide.anchor) || focusById('epg-now', false);
   }
 
   function jumpToNow() {
@@ -1728,16 +1738,7 @@
     var key = keyName(event);
     var layer = topLayer();
     if (key === 'Escape' || key === 'BrowserBack' || key === 'GoBack') {
-      if (tv && railExpanded && !layer) {
-        event.preventDefault();
-        closeRail();
-        return;
-      }
-      if (cursor > 0) {
-        event.preventDefault();
-        if (fullElement() && overlay.hidden) exitFull();
-        else back();
-      }
+      if (handleBack()) event.preventDefault();
       return;
     }
     if (layer && key === 'Tab') {

@@ -1,8 +1,10 @@
 package app.iptvplayer
 
+import android.content.Intent
 import androidx.activity.compose.setContent
 import androidx.compose.ui.test.*
-import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.junit4.AndroidComposeTestRule
+import androidx.test.ext.junit.rules.ActivityScenarioRule
 import androidx.room.Room
 import app.iptvplayer.core.Repository
 import app.iptvplayer.core.db.AppDb
@@ -22,6 +24,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import java.time.Instant
 import java.time.ZoneOffset
@@ -31,7 +34,14 @@ import java.util.TimeZone
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], qualifiers = "en-w400dp-h900dp-port")
 class ActivityGuideClockTest {
-    @get:Rule val compose = createAndroidComposeRule<MainActivity>()
+    @get:Rule val compose = AndroidComposeTestRule(
+        ActivityScenarioRule<MainActivity>(Intent(RuntimeEnvironment.getApplication(), MainActivity::class.java)
+            .putExtra("compose", true)),
+    ) { rule ->
+        lateinit var activity: MainActivity
+        rule.scenario.onActivity { activity = it }
+        activity
+    }
     private lateinit var db: AppDb
     private val time = MutableStateFlow(Instant.parse("2030-01-01T12:00:00Z").toEpochMilli())
     private val originalZone = TimeZone.getDefault()

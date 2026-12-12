@@ -34,8 +34,14 @@ window.Pilot = (function () {
                     var pos = ref === 'vod' ? Number(localStorage.getItem('fervo.pilot.vodMs')) : 0;
                     video.onloadedmetadata = function () { if (pos > 0) video.currentTime = pos / 1000; };
                     video.src = base + paths[ref];
-                    var playing = video.play();
-                    if (playing) return playing.then(state);
+                    var openedGeneration = generation;
+                    var playing;
+                    try { playing = video.play(); }
+                    catch (error) { ref = null; throw error; }
+                    if (playing) return playing.then(state, function (error) {
+                        if (generation === openedGeneration) ref = null;
+                        throw error;
+                    });
                 }
                 break;
             case 'player.present':
