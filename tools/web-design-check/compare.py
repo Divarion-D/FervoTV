@@ -8,6 +8,7 @@ from pathlib import Path
 
 
 ENTRYPOINTS = ("index.html", "styles.css", "app.js", "playback.js", "demo-data.js")
+MANIFEST = Path(__file__).with_name("evidence") / "2026-12-12" / "resources.json"
 
 
 def inventory(root):
@@ -36,6 +37,15 @@ def inventory(root):
 def compare(original, packaged):
     # Inventory the original first: two incomplete directories must never pass.
     reference = inventory(original)
+    expected = json.loads(MANIFEST.read_text(encoding="utf-8")).get("reference")
+    if not isinstance(expected, dict) or not expected:
+        raise ValueError("Pinned resource manifest is empty or invalid")
+    if reference != expected:
+        return {"status": "not_checked", "reason": "Original differs from pinned resource manifest",
+                "original_missing": sorted(expected.keys() - reference.keys()),
+                "original_changed": sorted(name for name in expected.keys() & reference.keys()
+                                           if expected[name] != reference[name]),
+                "original_extra": sorted(reference.keys() - expected.keys()), "reference": reference}
     target = Path(packaged).resolve()
     if not target.is_dir():
         return {"status": "not_checked", "reason": f"Package directory is missing: {target}",

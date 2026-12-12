@@ -13,39 +13,49 @@ const mime = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript
   '.svg': 'image/svg+xml', '.jpg': 'image/jpeg', '.woff': 'font/woff', '.mp4': 'video/mp4' };
 
 async function capture(browser, root, out, width, height) {
-  root = await fs.realpath(root);
-  const context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 1,
-    locale: 'ru-RU', timezoneId: 'Europe/Moscow', colorScheme: 'dark', reducedMotion: 'reduce' });
+  let context;
+  let state = 'open';
+  const states = [];
   const errors = [];
-  // Both roots use the same isolated origin, without a server or external requests.
-  await context.route('**/*', async route => {
-    try {
-      const url = new URL(route.request().url());
-      if (url.origin !== 'http://fervo.test') throw new Error('External request: ' + url.href);
-      const file = await fs.realpath(path.join(root, decodeURIComponent(url.pathname)));
-      if (!file.startsWith(root + path.sep)) throw new Error('Resource outside site: ' + url.pathname);
-      await route.fulfill({ body: await fs.readFile(file), contentType: mime[path.extname(file)] || 'application/octet-stream' });
-    } catch (error) {
-      errors.push(error.message);
-      await route.abort();
-    }
-  });
+  const record = code => errors.push({ code, state });
   try {
+    root = await fs.realpath(root);
+    context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 1,
+      locale: 'ru-RU', timezoneId: 'Europe/Moscow', colorScheme: 'dark', reducedMotion: 'reduce' });
+    // Both roots use the same isolated origin, without a server or external requests.
+    await context.route('**/*', async route => {
+      try {
+        const url = new URL(route.request().url());
+        if (url.origin !== 'http://fervo.test') {
+          record('EXTERNAL_REQUEST_BLOCKED');
+          await route.abort();
+          return;
+        }
+        const file = await fs.realpath(path.join(root, decodeURIComponent(url.pathname)));
+        if (!file.startsWith(root + path.sep)) throw new Error('RESOURCE_OUTSIDE_SITE');
+        await route.fulfill({ body: await fs.readFile(file), contentType: mime[path.extname(file)] || 'application/octet-stream' });
+      } catch (error) {
+        record(error.message === 'RESOURCE_OUTSIDE_SITE' ? 'RESOURCE_OUTSIDE_SITE' : 'RESOURCE_UNAVAILABLE');
+        await route.abort().catch(() => {});
+      }
+    });
     const page = await context.newPage();
     page.setDefaultTimeout(10000);
-    page.on('pageerror', error => errors.push(error.message));
-    page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
+    page.on('pageerror', () => record('PAGE_ERROR'));
+    page.on('console', message => { if (message.type() === 'error') record('CONSOLE_ERROR'); });
     await page.clock.setFixedTime(new Date(fixedTime));
     await page.goto('http://fervo.test/index.html');
     await page.locator('#nav-settings').waitFor();
-    const states = [];
     async function save(name, expectedFocus) {
-      await page.evaluate(async () => {
-        await document.fonts.ready;
-        await Promise.all(Array.from(document.images, image => image.decode().catch(() => {})));
-        await Promise.all(document.getAnimations().filter(a => a.effect.getTiming().iterations !== Infinity)
-          .map(a => a.finished.catch(() => {})));
-      });
+      state = name;
+      try {
+        await page.waitForFunction(() => document.fonts.status === 'loaded' &&
+          Array.from(document.images).every(image => image.complete) &&
+          document.getAnimations().every(a => a.effect.getTiming().iterations === Infinity ||
+            a.playState === 'finished' || a.playState === 'idle'), null, { timeout: 2000 });
+      } catch {
+        throw new Error('SETTLE_TIMEOUT');
+      }
       const png = await page.screenshot({ animations: 'disabled' });
       const snapshot = await page.evaluate(() => {
         const visible = node => {
@@ -73,50 +83,57 @@ async function capture(browser, root, out, width, height) {
             headings: Array.from(document.querySelectorAll('h1, h2')).filter(visible).map(n => n.textContent),
             fonts: Array.from(document.fonts, f => ({ family: f.family, weight: f.weight, status: f.status })),
             horizontalOverflow: document.documentElement.scrollWidth > innerWidth,
-            brokenImages: Array.from(document.images).filter(n => !n.complete || !n.naturalWidth).map(n => n.getAttribute('src')),
+            brokenImageCount: Array.from(document.images).filter(n => !n.complete || !n.naturalWidth).length,
             textSizes: [...new Set(elements.filter(n => n.textContent.trim() && n.children.length === 0)
               .map(n => getComputedStyle(n).fontSize))].sort()
           }
         };
       });
       if (expectedFocus && (snapshot.focus.id !== expectedFocus || !snapshot.focus.visible)) {
-        errors.push(`${name}: expected visible focus on ${expectedFocus}, got ${snapshot.focus.id}`);
+        record('FOCUS_MISMATCH');
       }
-      if (snapshot.readability.horizontalOverflow || snapshot.readability.brokenImages.length ||
+      if (snapshot.readability.horizontalOverflow || snapshot.readability.brokenImageCount ||
           snapshot.readability.fonts.length !== 2 || snapshot.readability.fonts.some(f => f.status !== 'loaded')) {
-        errors.push(name + ': overflow, broken images or fonts');
+        record('READABILITY_FAILURE');
       }
       await fs.mkdir(out, { recursive: true });
       await fs.writeFile(path.join(out, name + '.png'), png);
       states.push({ name, domSha256: hash(snapshot.dom), stylesSha256: hash(JSON.stringify(snapshot.styles)),
         pngSha256: hash(png), focus: snapshot.focus, readability: snapshot.readability });
     }
-    async function enter(id) {
+    async function enter(id, nextState) {
+      state = nextState;
       await page.locator('#' + id).focus();
       await page.keyboard.press('Enter');
     }
     await save('home');
-    await enter('nav-settings');
+    await enter('nav-settings', 'settings');
     await page.locator('.settings-grid').waitFor();
     await save('settings');
-    await enter('settings-tab-interface');
+    await enter('settings-tab-interface', 'interface');
     await page.locator('#setting-theme').waitFor();
     await save('interface');
-    await enter('setting-theme');
+    await enter('setting-theme', 'theme');
     await page.locator('#theme-graphite').waitFor();
     await save('theme', 'theme-graphite');
+    state = 'back';
     await page.keyboard.press('Escape');
     await page.locator('#overlay').waitFor({ state: 'hidden' });
     await save('back', 'setting-theme');
-    return { states, errors };
+  } catch (error) {
+    record(error.message === 'SETTLE_TIMEOUT' ? 'SETTLE_TIMEOUT' :
+      error.name === 'TimeoutError' ? 'STEP_TIMEOUT' : 'STEP_FAILED');
   } finally {
-    await context.close();
+    if (context) await context.close().catch(() => {});
   }
+  return { states, errors };
 }
 
 async function main() {
   const [original, packaged, output] = process.argv.slice(2);
   if (!original || !packaged || !output) throw new Error('Usage: capture.cjs ORIGINAL PACKAGED OUTPUT');
+  await fs.mkdir(output, { recursive: true });
+  if ((await fs.readdir(output)).length) throw new Error('OUTPUT_NOT_EMPTY');
   const browser = await chromium.launch({ headless: true,
     ...(process.env.CHROMIUM_EXECUTABLE ? { executablePath: process.env.CHROMIUM_EXECUTABLE } : {}) });
   const report = { fixedTime, browser: browser.version(), original: path.resolve(original),
@@ -131,6 +148,10 @@ async function main() {
       const differences = [];
       if (target) {
         reference.states.forEach((state, index) => {
+          if (!target.states[index]) {
+            differences.push(state.name + ':missing');
+            return;
+          }
           for (const field of ['domSha256', 'stylesSha256', 'pngSha256', 'focus', 'readability']) {
             if (JSON.stringify(state[field]) !== JSON.stringify(target.states[index][field])) differences.push(state.name + ':' + field);
           }
@@ -138,8 +159,8 @@ async function main() {
       }
       report.cases.push({ viewport: name, mode: width < 1000 ? 'mobile' : 'tv', reference, target, differences });
     }
-    report.status = !targetExists ? 'not_checked' : report.cases.some(c => c.differences.length ||
-      c.reference.errors.length || c.target.errors.length) ? 'different' : 'equal';
+    report.status = !targetExists || report.cases.some(c => c.reference.errors.length) ? 'not_checked' :
+      report.cases.some(c => c.differences.length || c.target.errors.length) ? 'different' : 'equal';
     await fs.mkdir(output, { recursive: true });
     await fs.writeFile(path.join(output, 'visual.json'), JSON.stringify(report, null, 2) + '\n');
     console.log(JSON.stringify({ status: report.status, selfComparison: report.selfComparison,
@@ -151,4 +172,7 @@ async function main() {
   }
 }
 
-main().catch(error => { console.error(error); process.exitCode = 2; });
+main().catch(error => {
+  console.error(error.message === 'OUTPUT_NOT_EMPTY' ? 'OUTPUT_NOT_EMPTY' : 'CAPTURE_FAILED');
+  process.exitCode = 2;
+});

@@ -5,6 +5,7 @@ import json
 from pathlib import Path
 import tempfile
 import unittest
+from unittest.mock import patch
 
 
 spec = importlib.util.spec_from_file_location("compare", Path(__file__).with_name("compare.py"))
@@ -18,8 +19,12 @@ class CompareTest(unittest.TestCase):
             original, packaged = [Path(directory) / name for name in ("original", "packaged")]
             for root in (original, packaged):
                 (root / "assets").mkdir(parents=True)
-                for name in compare.ENTRYPOINTS + ("assets/font.woff", "assets/poster.jpg"):
+                for name in compare.ENTRYPOINTS + ("assets/font.woff", "assets/poster.jpg", "assets/demo-ru.vtt"):
                     (root / name).write_bytes(name.encode())
+            manifest = Path(directory) / "resources.json"
+            manifest.write_text(json.dumps({"reference": compare.inventory(original)}), encoding="utf-8")
+            self.addCleanup(patch.stopall)
+            patch.object(compare, "MANIFEST", manifest).start()
 
             def run(expected_code):
                 output = io.StringIO()
@@ -34,6 +39,12 @@ class CompareTest(unittest.TestCase):
             self.assertEqual(result["changed"], [])
             (packaged / "app.js").write_text("changed", encoding="utf-8")
             self.assertEqual(run(1)["changed"], ["app.js"])
+            for root in (original, packaged):
+                (root / "assets/demo-ru.vtt").unlink()
+            result = run(2)
+            self.assertEqual(result["original_missing"], ["assets/demo-ru.vtt"])
+            (original / "assets/demo-ru.vtt").write_bytes(b"changed subtitles")
+            self.assertEqual(run(2)["original_changed"], ["assets/demo-ru.vtt"])
             (original / "index.html").unlink()
             self.assertEqual(run(2)["status"], "not_checked")
 
