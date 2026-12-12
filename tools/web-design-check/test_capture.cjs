@@ -40,9 +40,9 @@ try {
     const stale = spawnSync(process.execPath, [path.join(__dirname, 'capture.cjs'), original, original, same.out],
       { encoding: 'utf8', timeout: 10000 });
     assert.equal(stale.status, 2);
-    assert.equal(stale.stderr.trim(), 'OUTPUT_NOT_EMPTY');
+    assert.equal(stale.stderr.trim(), 'OUTPUT_EXISTS');
     assert.equal(fs.readFileSync(path.join(same.out, 'visual.json'), 'utf8'), same.raw);
-    results.push({ name: 'nonempty-output', exitCode: stale.status, error: 'OUTPUT_NOT_EMPTY', reportUnchanged: true });
+    results.push({ name: 'nonempty-output', exitCode: stale.status, error: 'OUTPUT_EXISTS', reportUnchanged: true });
   }
 
   fs.writeFileSync(path.join(fixture, 'index.html'), `<!doctype html><script>

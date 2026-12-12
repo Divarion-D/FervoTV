@@ -96,8 +96,12 @@ async function capture(browser, root, out, width, height) {
           snapshot.readability.fonts.length !== 2 || snapshot.readability.fonts.some(f => f.status !== 'loaded')) {
         record('READABILITY_FAILURE');
       }
-      await fs.mkdir(out, { recursive: true });
-      await fs.writeFile(path.join(out, name + '.png'), png);
+      try {
+        await fs.mkdir(out, { recursive: true });
+        await fs.writeFile(path.join(out, name + '.png'), png);
+      } catch {
+        throw new Error('ARTIFACT_WRITE_FAILED');
+      }
       states.push({ name, domSha256: hash(snapshot.dom), stylesSha256: hash(JSON.stringify(snapshot.styles)),
         pngSha256: hash(png), focus: snapshot.focus, readability: snapshot.readability });
     }
@@ -121,7 +125,7 @@ async function capture(browser, root, out, width, height) {
     await page.locator('#overlay').waitFor({ state: 'hidden' });
     await save('back', 'setting-theme');
   } catch (error) {
-    record(error.message === 'SETTLE_TIMEOUT' ? 'SETTLE_TIMEOUT' :
+    record(['SETTLE_TIMEOUT', 'ARTIFACT_WRITE_FAILED'].includes(error.message) ? error.message :
       error.name === 'TimeoutError' ? 'STEP_TIMEOUT' : 'STEP_FAILED');
   } finally {
     if (context) await context.close().catch(() => {});
@@ -132,8 +136,12 @@ async function capture(browser, root, out, width, height) {
 async function main() {
   const [original, packaged, output] = process.argv.slice(2);
   if (!original || !packaged || !output) throw new Error('Usage: capture.cjs ORIGINAL PACKAGED OUTPUT');
-  await fs.mkdir(output, { recursive: true });
-  if ((await fs.readdir(output)).length) throw new Error('OUTPUT_NOT_EMPTY');
+  await fs.mkdir(path.dirname(path.resolve(output)), { recursive: true });
+  try {
+    await fs.mkdir(output);
+  } catch (error) {
+    throw new Error(error.code === 'EEXIST' ? 'OUTPUT_EXISTS' : 'OUTPUT_CREATE_FAILED');
+  }
   const browser = await chromium.launch({ headless: true,
     ...(process.env.CHROMIUM_EXECUTABLE ? { executablePath: process.env.CHROMIUM_EXECUTABLE } : {}) });
   const report = { fixedTime, browser: browser.version(), original: path.resolve(original),
@@ -159,9 +167,9 @@ async function main() {
       }
       report.cases.push({ viewport: name, mode: width < 1000 ? 'mobile' : 'tv', reference, target, differences });
     }
-    report.status = !targetExists || report.cases.some(c => c.reference.errors.length) ? 'not_checked' :
+    report.status = !targetExists || report.cases.some(c => c.reference.errors.length ||
+      c.target?.errors.some(error => error.code === 'ARTIFACT_WRITE_FAILED')) ? 'not_checked' :
       report.cases.some(c => c.differences.length || c.target.errors.length) ? 'different' : 'equal';
-    await fs.mkdir(output, { recursive: true });
     await fs.writeFile(path.join(output, 'visual.json'), JSON.stringify(report, null, 2) + '\n');
     console.log(JSON.stringify({ status: report.status, selfComparison: report.selfComparison,
       cases: report.cases.map(c => ({ viewport: c.viewport, referenceErrors: c.reference.errors,
@@ -173,6 +181,6 @@ async function main() {
 }
 
 main().catch(error => {
-  console.error(error.message === 'OUTPUT_NOT_EMPTY' ? 'OUTPUT_NOT_EMPTY' : 'CAPTURE_FAILED');
+  console.error(['OUTPUT_EXISTS', 'OUTPUT_CREATE_FAILED'].includes(error.message) ? error.message : 'CAPTURE_FAILED');
   process.exitCode = 2;
 });

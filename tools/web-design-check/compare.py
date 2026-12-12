@@ -37,7 +37,8 @@ def inventory(root):
 def compare(original, packaged):
     # Inventory the original first: two incomplete directories must never pass.
     reference = inventory(original)
-    expected = json.loads(MANIFEST.read_text(encoding="utf-8")).get("reference")
+    manifest = json.loads(MANIFEST.read_text(encoding="utf-8"))
+    expected = manifest.get("reference") if isinstance(manifest, dict) else None
     if not isinstance(expected, dict) or not expected:
         raise ValueError("Pinned resource manifest is empty or invalid")
     if reference != expected:

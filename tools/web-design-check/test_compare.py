@@ -33,6 +33,11 @@ class CompareTest(unittest.TestCase):
                 return json.loads(output.getvalue())
 
             self.assertEqual(run(0)["status"], "equal")
+            pinned = manifest.read_text(encoding="utf-8")
+            for invalid in ([], None, 1, "invalid", {"reference": []}):
+                manifest.write_text(json.dumps(invalid), encoding="utf-8")
+                self.assertEqual(run(2)["status"], "not_checked")
+            manifest.write_text(pinned, encoding="utf-8")
             (packaged / "assets/font.woff").unlink()
             result = run(1)
             self.assertEqual(result["missing"], ["assets/font.woff"])
