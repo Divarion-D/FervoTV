@@ -56,14 +56,16 @@ before(async () => {
     if (url.pathname === '/dtd') { res.end('<!DOCTYPE tv [<!ENTITY x SYSTEM "file:///private">]><tv></tv>'); return; }
     if (url.pathname.endsWith('/player_api.php')) {
       const action = url.searchParams.get('action');
-      if (url.pathname === '/broken/player_api.php' && action === 'get_live_streams') { res.end('{"error":"fixture failure"}'); return; }
+      const pendingAccount = url.searchParams.get('username') === 'pending-user';
+      if ((url.pathname === '/broken/player_api.php' || pendingAccount) && action === 'get_live_streams') { res.end('{"error":"fixture failure"}'); return; }
       const records = {
         get_live_streams: [{stream_id: 7, name: 'News', category_id: 1, epg_channel_id: 'same'}],
         get_vod_streams: [{stream_id: 7, name: 'Film', category_id: 1, container_extension: 'mp4'}],
         get_series: [{series_id: 7, name: 'Series', category_id: 1}],
         get_series_info: {episodes: {1: [{id: '7', title: 'Episode', episode_num: 1, container_extension: 'mp4'}]}}
       };
-      res.end(JSON.stringify(records[action] || {user_info: {auth: 1, status: 'Active', active_cons: '1', max_connections: '2', exp_date: '1900000000'}})); return;
+      res.end(JSON.stringify(records[action] || {user_info: {auth: 1, status: pendingAccount ? 'Disabled' : 'Active', active_cons: '1',
+        max_connections: pendingAccount ? '9' : '2', exp_date: pendingAccount ? '0' : '1900000000'}})); return;
     }
     if (url.pathname === '/invalid') { res.end('#EXTM3U\n#EXTINF:-1,Unfinished'); return; }
     if (url.pathname === '/double-extinf') { res.end(playlist('Staging', 110) + '#EXTINF:-1,Missing URL\n#EXTINF:-1,Next\nhttps://media.invalid/next.m3u8\n'); return; }
@@ -518,4 +520,159 @@ test('episode load markers are pruned with stale generations and leave other sou
   }
   await f.reopen();
   assert.equal(await markers(s.sourceId), 0); assert.equal(await markers('other-source'), 1);
+});
+
+test('public fields redact raw query values and mixed-case percent escapes', async t => {
+  const f = await fixture(t);
+  const raw = 'pr%69vate%2fEpG%3a70+value';
+  const decoded = 'private/EpG:70 value';
+  const variants = [raw, raw.replace(/%[0-9a-f]{2}/gi, text => text.toUpperCase()),
+    decoded, encodeURIComponent(decoded), encodeURIComponent(decoded).replace(/%[0-9a-f]{2}/gi, text => text.toLowerCase())];
+  const s = await f.call('source.add', {title: variants.join(' '), label: raw, connection: {
+    type: 'M3U', url: remote + '/allowed', epgUrl: remote + '/epg?token=' + raw
+  }});
+  assert.ok(s.sourceId);
+  await f.reopen();
+  const safe = JSON.stringify([s, await f.call('source.list')]);
+  for (const variant of variants) assert.ok(!safe.includes(variant));
+});
+
+test('user state belongs to provider and account while password rotation preserves episode history', async t => {
+  const f = await fixture(t), oldPass = 'old-synthetic-pass-70', newPass = 'new-synthetic-pass-70';
+  const connection = (server, user, pass) => ({type: 'XTREAM', server, user, pass});
+  const initial = connection(remote + '/provider-a', 'account-a', oldPass);
+  const s = await f.call('source.add', {connection: initial});
+  const movie = (await f.call('catalog.list', {kind: 'movie'})).items[0];
+  const series = (await f.call('catalog.list', {kind: 'series'})).items[0];
+  const episode = (await f.call('catalog.episodes', {ref: series.ref})).items[0];
+  await f.call('position.set', {ref: movie.ref, positionMs: 12000, durationMs: 120000});
+  await f.call('position.set', {ref: episode.ref, positionMs: 15000, durationMs: 120000});
+  await f.call('favorite.set', {ref: episode.ref, enabled: true});
+  await f.call('source.update', {sourceId: s.sourceId, connection: {...initial, pass: newPass}});
+  await f.reopen();
+  const start = requests.length;
+  const history = (await f.call('history.list')).items;
+  assert.equal(history.length, 2);
+  const resumed = history.find(row => row.kind === 'episode');
+  assert.equal(resumed.positionMs, 15000);
+  const media = await f.page.evaluate(ref => api.media(ref), resumed.ref);
+  assert.equal(media.source.src, remote + '/provider-a/series/account-a/' + newPass + '/7.mp4');
+  assert.equal(requests.length, start);
+  for (const next of [connection(remote + '/provider-b', 'account-a', newPass), connection(remote + '/provider-a', 'account-b', newPass)]) {
+    await f.call('source.update', {sourceId: s.sourceId, connection: next});
+    const film = (await f.call('catalog.list', {kind: 'movie'})).items[0];
+    const show = (await f.call('catalog.list', {kind: 'series'})).items[0];
+    const part = (await f.call('catalog.episodes', {ref: show.ref})).items[0];
+    assert.deepEqual(film.progress, {positionMs: 0, durationMs: 0, watched: false});
+    assert.deepEqual(part.progress, {positionMs: 0, durationMs: 0, watched: false});
+    assert.deepEqual(await f.call('position.get', {ref: part.ref}), part.progress);
+    assert.equal(part.favorite, false); assert.equal((await f.call('history.list')).items.length, 0);
+    await f.call('position.set', {ref: part.ref, positionMs: 30000, durationMs: 120000});
+  }
+  await f.call('source.update', {sourceId: s.sourceId, connection: {...initial, pass: newPass}});
+  assert.equal((await f.call('catalog.list', {kind: 'movie'})).items[0].progress.positionMs, 12000);
+  assert.equal((await f.call('history.list')).items.find(row => row.kind === 'episode').positionMs, 15000);
+  assert.equal((await f.call('favorite.list', {kind: 'episode'})).items.length, 1);
+});
+
+test('source.check inspects pending account after a failed account update without changing active cache', async t => {
+  const f = await fixture(t);
+  const s = await f.call('source.add', {connection: {type: 'XTREAM', server: remote, user: 'active-user', pass: sentinel}});
+  const before = (await f.call('catalog.list')).items;
+  assert.equal((await f.call('source.update', {sourceId: s.sourceId, connection: {
+    type: 'XTREAM', server: remote, user: 'pending-user', pass: 'pending-synthetic-pass'
+  }})).error, 'INVALID_SOURCE');
+  await f.reopen();
+  const check = await f.call('source.check', {sourceId: s.sourceId});
+  assert.equal(check.active, false); assert.equal(check.maxConnections, 9); assert.equal(check.expiresAtEpochSeconds, 0);
+  assert.deepEqual((await f.call('catalog.list')).items.map(row => row.title), before.map(row => row.title));
+  const saved = await f.page.evaluate(id => store.get('sources', id), s.sourceId);
+  assert.equal(saved.connection.user, 'active-user'); assert.equal(saved.pendingConnection.user, 'pending-user');
+});
+
+test('changed or removed effective XMLTV address invalidates and prunes the old EPG generation', async t => {
+  const f = await fixture(t);
+  const s = await f.call('source.add', {connection: {type: 'M3U', url: remote + '/rotating-header?id=' + Math.random()}});
+  const fromMs = Date.parse('2026-12-13T05:30:00Z'), args = {fromMs, toMs: fromMs + 3600000};
+  async function window() { return f.call('epg.window', {ref: (await f.call('catalog.list')).items[0].ref, ...args}); }
+  await f.call('epg.refresh', {sourceId: s.sourceId});
+  assert.equal((await window()).length, 1);
+  await f.call('source.refresh', {sourceId: s.sourceId});
+  await f.reopen();
+  assert.deepEqual(await window(), []);
+  for (const epgUrl of [remote + '/epg?version=1', remote + '/epg?version=2', '']) {
+    await f.call('source.update', {sourceId: s.sourceId, connection: {type: 'M3U', url: remote + '/allowed', epgUrl}});
+    assert.deepEqual(await window(), []);
+    if (epgUrl) {
+      await f.call('epg.refresh', {sourceId: s.sourceId});
+      assert.equal((await window()).length, 1);
+    }
+  }
+  const saved = await f.page.evaluate(id => store.get('sources', id), s.sourceId);
+  assert.equal(saved.epgGeneration, undefined);
+});
+
+test('episode snapshots contain no credentials and disappear when both history and favorite are removed', async t => {
+  const f = await fixture(t), oldPass = 'obsolete-synthetic-pass', newPass = 'rotated-synthetic-pass';
+  const conn = {type: 'XTREAM', server: remote, user: 'synthetic-user', pass: oldPass};
+  const s = await f.call('source.add', {connection: conn});
+  const series = (await f.call('catalog.list', {kind: 'series'})).items[0];
+  const episode = (await f.call('catalog.episodes', {ref: series.ref})).items[0];
+  async function users() {
+    return f.page.evaluate(() => store.transaction(['users'], 'readonly', (tx, done) => {
+      const rows = [];
+      tx.objectStore('users').openCursor().onsuccess = e => {
+        const cursor = e.target.result;
+        if (cursor) { rows.push(cursor.value); cursor.continue(); } else done(rows);
+      };
+    }));
+  }
+  await f.call('position.set', {ref: episode.ref, positionMs: 15000, durationMs: 120000});
+  assert.ok((await users())[0].snapshot);
+  assert.ok(!JSON.stringify(await users()).includes(oldPass));
+  await f.call('history.remove', {ref: episode.ref});
+  assert.equal((await users())[0].snapshot, undefined);
+  await f.call('favorite.set', {ref: episode.ref, enabled: true});
+  await f.call('position.set', {ref: episode.ref, positionMs: 15000, durationMs: 120000});
+  await f.call('history.remove', {ref: episode.ref});
+  assert.ok((await users())[0].snapshot);
+  await f.call('source.update', {sourceId: s.sourceId, connection: {...conn, pass: newPass}});
+  await f.reopen();
+  const favorite = (await f.call('favorite.list', {kind: 'episode'})).items[0];
+  const media = await f.page.evaluate(ref => api.media(ref), favorite.ref);
+  assert.ok(media.source.src.includes('/' + newPass + '/'));
+  await f.call('favorite.set', {ref: favorite.ref, enabled: false});
+  const rows = await users();
+  assert.equal(rows[0].snapshot, undefined); assert.ok(!JSON.stringify(rows).includes(oldPass));
+});
+
+test('legacy user records migrate once without dropping episode progress or retaining snapshot credentials', async t => {
+  const f = await fixture(t), oldPass = 'legacy-synthetic-pass';
+  const conn = {type: 'XTREAM', server: remote, user: 'synthetic-user', pass: oldPass};
+  const s = await f.call('source.add', {connection: conn});
+  const series = (await f.call('catalog.list', {kind: 'series'})).items[0];
+  await f.call('catalog.episodes', {ref: series.ref});
+  await f.page.evaluate(async ({id, conn}) => {
+    const saved = await store.get('sources', id);
+    const row = await store.get('rows', [id, saved.generation, 'episode', '7', 0]);
+    delete row.providerId; delete row.extension;
+    await store.put('users', {key: [id, 'episode:7'], sourceId: id, identity: 'episode:7', kind: 'episode',
+      position: {positionMs: 15000, durationMs: 120000, watched: false}, atMs: 1, snapshot: row,
+      snapshotConnection: JSON.stringify([conn.type, conn.server + '/', conn.user, conn.pass])});
+    await store.transaction(['meta'], 'readwrite', tx => tx.objectStore('meta').delete('user-account-v1'));
+  }, {id: s.sourceId, conn});
+  await f.reopen();
+  assert.equal((await f.call('history.list')).items[0].positionMs, 15000);
+  await f.call('source.update', {sourceId: s.sourceId, connection: {...conn, pass: 'new-legacy-synthetic-pass'}});
+  await f.reopen();
+  const history = (await f.call('history.list')).items;
+  assert.equal(history.length, 1); assert.equal(history[0].positionMs, 15000);
+  const serialized = await f.page.evaluate(() => store.transaction(['users'], 'readonly', (tx, done) => {
+    const rows = [];
+    tx.objectStore('users').openCursor().onsuccess = e => {
+      const cursor = e.target.result;
+      if (cursor) { rows.push(cursor.value); cursor.continue(); } else done(JSON.stringify(rows));
+    };
+  }));
+  assert.ok(!serialized.includes(oldPass)); assert.ok(!serialized.includes('snapshotConnection'));
 });

@@ -19,16 +19,42 @@
       if (!address) return;
       var url = data.address(address);
       url.searchParams.forEach(function (secret) { secrets.push(secret); });
+      url.search.slice(1).split('&').forEach(function (pair) {
+        var equals = pair.indexOf('=');
+        if (equals >= 0) secrets.push(pair.slice(equals + 1));
+      });
     });
+    function mask(secret) {
+      var pattern = secret.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/%[0-9a-f]{2}/gi, function (escape) {
+        return escape.replace(/[a-f]/gi, function (letter) { return '[' + letter.toLowerCase() + letter.toUpperCase() + ']'; });
+      });
+      value = value.replace(new RegExp(pattern, 'g'), '[private]');
+    }
     secrets.forEach(function (secret) {
-      if (secret) {
-        value = value.split(secret).join('[private]');
-        value = value.split(encodeURIComponent(secret)).join('[private]');
-      }
+      if (secret) { mask(secret); mask(encodeURIComponent(secret)); }
     });
     return value.slice(0, 512);
   }
   function connectionKey(c) { return JSON.stringify([c.type, c.url || c.server, c.user || '', c.pass || '']); }
+  function accountKey(c) {
+    if (c.type === 'M3U') return JSON.stringify([c.type, c.url]);
+    var url = data.address(c.server);
+    return JSON.stringify([c.type, url.origin + url.pathname.replace(/\/$/, ''), c.user]);
+  }
+  function snapshot(row) {
+    var id = row.providerId || row.identity.slice(8);
+    var extension = row.extension || data.address(row.url).pathname.split('.').pop();
+    if (!/^[0-9]{1,20}$/.test(id) || !/^[a-z0-9]{1,10}$/i.test(extension)) throw data.error('INVALID');
+    return {kind: 'episode', identity: row.identity, providerId: id, extension: extension, title: row.title,
+      category: row.category || '', parentId: row.parentId, order: row.order, season: row.season, episode: row.episode};
+  }
+  function episodeUrl(c, row) {
+    var url = new root.URL(c.server);
+    url.pathname = url.pathname.replace(/\/$/, '') + '/series/' + encodeURIComponent(c.user) + '/' +
+      encodeURIComponent(c.pass) + '/' + row.providerId + '.' + row.extension;
+    url.search = ''; url.hash = '';
+    return url.href;
+  }
   function progress(user) { return user && user.position || {positionMs: 0, durationMs: 0, watched: false}; }
   function connection(input, previous) {
     if (!data.streamingSupported()) throw data.error('UNSUPPORTED_STREAMING');
@@ -63,9 +89,43 @@
     if (seriesId !== undefined) url.searchParams.set('series_id', seriesId);
     return url.href;
   }
+  function epgAddress(c, discovered) {
+    return c ? c.epgUrl || (c.type === 'XTREAM' ? endpoint(c).replace('/player_api.php?', '/xmltv.php?') : discovered || '') : '';
+  }
   data.create = function (store) {
     var busy = false, tasks = Object.create(null), refs = Object.create(null), refKeys = Object.create(null), refOrder = [];
-    var queue = Promise.resolve();
+    var ready = migrateUsers(), queue = ready;
+    function migrateUsers() {
+      return store.transaction(['sources', 'users', 'meta'], 'readwrite', function (tx) {
+        var sources = Object.create(null), users = tx.objectStore('users');
+        tx.objectStore('meta').get('user-account-v1').onsuccess = function (version) {
+          if (version.target.result) return;
+          tx.objectStore('sources').openCursor().onsuccess = function (e) {
+            var cursor = e.target.result;
+            if (cursor) { sources[cursor.key] = cursor.value; cursor.continue(); return; }
+            users.openCursor().onsuccess = function (event) {
+              var entry = event.target.result;
+              if (!entry) { tx.objectStore('meta').put(true, 'user-account-v1'); return; }
+              var user = entry.value, s = sources[user.sourceId];
+              if (!user.account && s && s.connection) {
+                var c = s.connection;
+                if (user.snapshotConnection) {
+                  var previous = JSON.parse(user.snapshotConnection);
+                  c = {type: previous[0], user: previous[2]};
+                  c[previous[0] === 'M3U' ? 'url' : 'server'] = previous[1];
+                }
+                user.account = accountKey(c); user.key = [user.sourceId, user.account, user.identity];
+                if (user.snapshot && (user.position || user.favorite)) user.snapshot = snapshot(user.snapshot);
+                else delete user.snapshot;
+                delete user.snapshotConnection;
+                entry.delete(); users.put(user);
+              }
+              entry.continue();
+            };
+          };
+        };
+      });
+    }
     var supported = ['source.state', 'source.list', 'source.select', 'source.add', 'source.update', 'source.remove',
       'source.refresh', 'source.retry', 'source.primary', 'source.check', 'catalog.list', 'catalog.categories', 'catalog.episodes',
       'search.list', 'favorite.list', 'favorite.set', 'position.get', 'position.set', 'history.list', 'history.remove',
@@ -112,17 +172,21 @@
       string(ref);
       if (!refs[ref]) return Promise.reject(data.error('UNKNOWN_REF'));
       var key = refs[ref], history = key[2] === 'history-episode';
-      return Promise.all([store.get(history ? 'users' : 'rows', history ? [key[0], key[3]] : key), store.get('sources', key[0])]).then(function (values) {
-        var s = values[1], row = history ? episodeSnapshot(values[0], s) : values[0];
-        if (!row || !s || s.generation !== key[1]) throw data.error('UNKNOWN_REF');
-        return row;
+      return store.get('sources', key[0]).then(function (s) {
+        if (!s || s.generation !== key[1]) throw data.error('UNKNOWN_REF');
+        return store.get(history ? 'users' : 'rows', history ? userKey({sourceId: s.id, identity: key[3]}, s.connection) : key).then(function (value) {
+          var row = history ? episodeSnapshot(value, s) : value;
+          if (!row) throw data.error('UNKNOWN_REF');
+          return row;
+        });
       });
     }
     function episodeSnapshot(user, s) {
-      if (!user || !s || !s.generation || !user.snapshot || user.snapshotConnection !== connectionKey(s.connection)) return null;
+      if (!user || !s || !s.generation || !user.snapshot || user.account !== accountKey(s.connection)) return null;
       var row = {};
       Object.keys(user.snapshot).forEach(function (key) { row[key] = user.snapshot[key]; });
       row.sourceId = s.id; row.generation = s.generation; row.key = [s.id, s.generation, 'history-episode', user.identity];
+      row.url = episodeUrl(s.connection, row); row.search = row.title.toLowerCase();
       return row;
     }
     function dto(row, user, s) {
@@ -131,7 +195,7 @@
         favoriteGroup: reference({key: [row.sourceId, row.generation, 'favorite', row.identity]}),
         season: row.season, episode: row.episode, progress: progress(user)};
     }
-    function userKey(row) { return [row.sourceId, row.identity]; }
+    function userKey(row, c) { return [row.sourceId, accountKey(c), row.identity]; }
     function settings(args) {
       var types = {theme: 'string', shadows: 'boolean', muted: 'boolean', cover: 'boolean'};
       var values = args.values;
@@ -155,6 +219,7 @@
       var c = !epgOnly && s.pendingConnection || s.connection, parser;
       if (!c) return Promise.reject(data.error('UNSUPPORTED_SOURCE'));
       var sourceTitle = publicText(s.title, s), sourceLabel = publicText(s.label, s);
+      var previousEpg = epgAddress(s.connection, s.epgUrl);
       function flush() { var batch = rows; rows = []; return store.batch(batch); }
       function emit(row) {
         if (task.cancelled) throw data.error('CANCELLED');
@@ -202,7 +267,7 @@
       }
       var work;
       if (epgOnly) {
-        var epgUrl = c.epgUrl || (c.type === 'XTREAM' ? endpoint(c).replace('/player_api.php?', '/xmltv.php?') : s.epgUrl);
+        var epgUrl = epgAddress(c, s.epgUrl);
         if (!epgUrl) return Promise.reject(data.error('UNSUPPORTED_SOURCE'));
         work = stream(epgUrl, data.xmltv);
       } else if (c.type === 'M3U') work = stream(c.url, data.m3u);
@@ -221,7 +286,7 @@
         s.title = display(sourceTitle, c, s.epgUrl); s.label = display(sourceLabel, c, s.epgUrl);
         if (epgOnly) s.epgGeneration = generation;
         else {
-          if (s.connection && connectionKey(s.connection) !== connectionKey(c)) delete s.epgGeneration;
+          if (previousEpg !== epgAddress(c, s.epgUrl) || s.connection && connectionKey(s.connection) !== connectionKey(c)) delete s.epgGeneration;
           s.connection = c; delete s.pendingConnection;
           s.generation = generation; s.counts = counts; s.savedAt = Date.now(); s.pending = false;
         }
@@ -267,7 +332,7 @@
                 var row = cursor.value;
                 if (category && row.category !== category.category || parent && row.parentId !== parent.providerId) { cursor.continue(); return; }
                 if (remaining > 0) { remaining--; cursor.continue(); return; }
-                tx.objectStore('users').get(userKey(row)).onsuccess = function (event) {
+                tx.objectStore('users').get(userKey(row, s.connection)).onsuccess = function (event) {
                   var user = event.target.result;
                   var item = mode === 'categories' ? {ref: reference(row), sourceId: s.id, title: publicText(row.title, s), count: row.count} : dto(row, user, s);
                   items.push(item);
@@ -303,7 +368,7 @@
             var cursor = e.target.result;
             if (!cursor) { done({items: items, nextOffset: null}); return; }
             var user = cursor.value, s = active[user.sourceId];
-            if (!s || !s.generation || kind && user.kind !== kind) { cursor.continue(); return; }
+            if (!s || !s.generation || user.account !== accountKey(s.connection) || kind && user.kind !== kind) { cursor.continue(); return; }
             var prefix = [s.id, s.generation, user.kind, user.identity];
             // Resolve one occurrence through the identity index, never scan the whole provider for favorites/history.
             tx.objectStore('rows').index('identity').openCursor(root.IDBKeyRange.bound(prefix, prefix.concat([[]]))).onsuccess = function (event) {
@@ -327,14 +392,16 @@
         return source(row.sourceId).then(function (s) {
           return store.transaction(['users'], 'readwrite', function (tx, done) {
             var users = tx.objectStore('users');
-            users.get(userKey(row)).onsuccess = function (event) {
-              var user = event.target.result || {key: userKey(row)};
+            users.get(userKey(row, s.connection)).onsuccess = function (event) {
+              var user = event.target.result || {key: userKey(row, s.connection), account: accountKey(s.connection)};
               user.sourceId = row.sourceId; user.kind = row.kind; user.identity = row.identity;
               if (row.kind === 'episode') {
-                user.snapshot = row; user.snapshotConnection = connectionKey(s.connection);
+                user.snapshot = snapshot(row);
               }
               if (own(args, 'enabled')) user.favoriteIndex = args.enabled ? 1 : 0;
-              done(edit(user)); users.put(user);
+              done(edit(user));
+              if (!user.position && !user.favorite) delete user.snapshot;
+              users.put(user);
             };
           });
         });
@@ -388,13 +455,10 @@
                 result.episodes[season].forEach(function (item) {
                   var id = String(item.id), ext = item.container_extension || 'mp4';
                   if (!/^[0-9]{1,20}$/.test(id) || !/^[a-z0-9]{1,10}$/i.test(ext) || rows.length >= 1000) throw data.error('INVALID_SOURCE');
-                  var url = new root.URL(c.server);
-                  url.pathname = url.pathname.replace(/\/$/, '') + '/series/' + encodeURIComponent(c.user) + '/' + encodeURIComponent(c.pass) + '/' + id + '.' + ext;
-                  url.search = ''; url.hash = '';
                   var title = display(item.title, c) || 'Без названия', order = rows.length;
                   rows.push({key: [s.id, s.generation, 'episode', parent.providerId, order], sourceId: s.id, generation: s.generation,
                     kind: 'episode', order: order, parentId: parent.providerId, identity: 'episode:' + id, title: title,
-                    search: title.toLowerCase(), url: url.href, season: integer(Number(season), 0, 0, 100000),
+                    providerId: id, extension: ext, search: title.toLowerCase(), url: episodeUrl(c, {providerId: id, extension: ext}), season: integer(Number(season), 0, 0, 100000),
                     episode: integer(Number(item.episode_num), 0, 0, 100000)});
                 });
               });
@@ -424,7 +488,7 @@
         return editUser(args, function (user) { user.favorite = args.enabled; return user.favorite; });
       }
       if (op === 'position.get') return resolve(args.ref).then(function (row) {
-        return store.get('users', userKey(row)).then(progress);
+        return source(row.sourceId).then(function (s) { return store.get('users', userKey(row, s.connection)).then(progress); });
       });
       if (op === 'position.set') {
         var duration = integer(args.durationMs, undefined, 0, 9007199254740991);
@@ -439,7 +503,7 @@
       if (op === 'settings.get') return settings({});
       if (op === 'settings.set') { if (!object(args.values)) throw data.error('INVALID'); return settings(args); }
       if (op === 'source.check') return source(args.sourceId).then(function (s) {
-        var c = s.connection || s.pendingConnection;
+        var c = s.pendingConnection || s.connection;
         if (c.type !== 'XTREAM') throw data.error('UNSUPPORTED');
         return jsonObject(c, endpoint(c), task).then(function (result) {
           var info = result.user_info;
@@ -544,7 +608,7 @@
       task = task || {};
       var mutation = /^source\.(add|update|remove|refresh|retry|select|primary)$|^epg\.refresh$|^settings\.set$|^favorite\.set$|^position\.set$|^history\.remove$|^catalog\.episodes$/.test(op);
       function run() { if (task.cancelled) throw data.error('CANCELLED'); return operate(op, args, task); }
-      if (!mutation) return Promise.resolve().then(run);
+      if (!mutation) return ready.then(run);
       var importing = /^source\.(add|update|refresh|retry)$|^epg\.refresh$/.test(op);
       if (importing && busy) return Promise.reject(data.error('BUSY'));
       if (importing) busy = true;
@@ -555,7 +619,7 @@
     return {
       call: call,
       // Only a trusted playback adapter may resolve a URL. Never return this object through reply().
-      media: function (ref) { return resolve(ref).then(function (row) { return {key: ref, source: {src: row.url}}; }); },
+      media: function (ref) { return ready.then(function () { return resolve(ref); }).then(function (row) { return {key: ref, source: {src: row.url}}; }); },
       reply: function (raw) {
         var request;
         try { if (typeof raw !== 'string' || raw.length > 8192) return Promise.resolve(null); request = JSON.parse(raw); } catch (e) { return Promise.resolve(null); }
