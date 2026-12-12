@@ -160,6 +160,10 @@ class SourceOperations(private val repo: Repository) {
         val host = requireNotNull(uri.host)
         if (host.startsWith("[") && host.endsWith("]")) {
             require('%' !in host && runCatching { URI("http://$host").host }.getOrNull() != null)
+            // HttpUrl rejects leading zeros in embedded IPv4; URI accepts them.
+            if ('.' in host) require(host.substringAfterLast(':').removeSuffix("]").split('.').all {
+                it.length == 1 || !it.startsWith('0')
+            })
             return host.lowercase(Locale.US)
         }
         return IDN.toASCII(host).lowercase(Locale.US).also { ascii ->

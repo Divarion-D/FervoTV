@@ -77,6 +77,20 @@ class SourceImportTest {
             assertTrue(api.sameOrigin(Uri.parse("http://[::1]"), Uri.parse("http://[::1]:80")))
             assertTrue(api.sameOrigin(Uri.parse("http://tv_box.invalid"), Uri.parse("http://TV_BOX.invalid:80")))
             assertTrue(api.sameOrigin(Uri.parse("http://tv%2Ebox.invalid"), Uri.parse("http://tv.box.invalid")))
+            // Host InetAddress collapses mapped IPv6 to IPv4; compare the decoder before canonicalization.
+            val decodeIpv6 = Class.forName("com.android.okhttp.HttpUrl\$Builder").getDeclaredMethod(
+                "decodeIpv6", String::class.java, Int::class.javaPrimitiveType, Int::class.javaPrimitiveType
+            ).apply { isAccessible = true }
+            fun decodeHost(host: String) = decodeIpv6.invoke(null, host, 1, host.length - 1)
+            for (host in listOf("[::ffff:127.0.0.1]", "[::127.0.0.1]", "[::ffff:0.0.0.0]",
+                "[0:0:0:0:0:ffff:192.168.0.1]")) {
+                assertNotNull(decodeHost(host))
+                assertTrue(api.sameOrigin(Uri.parse("http://$host"), Uri.parse("http://$host:80")))
+            }
+            val invalidIpv4Hosts = listOf("[::ffff:127.0.0.01]", "[::ffff:0127.0.0.1]",
+                "[::ffff:127.00.0.1]", "[::ffff:127.0.00.1]", "[::ffff:127.0.0.00]",
+                "[::127.0.0.01]", "[0:0:0:0:0:ffff:127.0.0.01]")
+            for (host in invalidIpv4Hosts) assertNull(decodeHost(host))
             fun add(path: String) = JSONObject().put("connection", JSONObject().put("url", "$base/$path").put("type", "M3U")).put("title", path)
             assertFalse(state().getBoolean("configured"))
             failNext.set(true)
@@ -199,7 +213,7 @@ class SourceImportTest {
                 "tv%00box.invalid", "tv%7Fbox.invalid", "tv%23box.invalid", "tv%25box.invalid",
                 "tv%2Fbox.invalid", "tv%3Abox.invalid", "tv%3Fbox.invalid", "tv%40box.invalid",
                 "tv%5Bbox.invalid", "tv%5Cbox.invalid", "tv%5Dbox.invalid", "tv%E3%80%80box.invalid",
-                "[not-ipv6]", "[:::1]", "[::1%25zone]")
+                "[not-ipv6]", "[:::1]", "[::1%25zone]") + invalidIpv4Hosts
             for (type in listOf("XTREAM", "M3U")) for (host in invalidHosts) {
                 val targetId = if (type == "M3U") b else x.id
                 val connection = JSONObject().put("type", type)
