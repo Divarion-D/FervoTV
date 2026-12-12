@@ -73,6 +73,16 @@
       categoryRequest = result;
       return result;
     }
+    function referenceGuard() {
+      var ticket = epoch, items = live.items, categoryRows = data.liveCategories;
+      var search = collections.search.ticket, searchRows = collections.search.items;
+      var favorites = collections.favorites.ticket, favoriteRows = collections.favorites.items;
+      return function () {
+        return ticket === epoch && items === live.items && categoryRows === data.liveCategories &&
+          search === collections.search.ticket && searchRows === collections.search.items &&
+          favorites === collections.favorites.ticket && favoriteRows === collections.favorites.items;
+      };
+    }
     function load(chosen, more, stale, playerIntent, refresh) {
       if (more && loading) return Promise.resolve();
       if (more && dirty) more = false;
@@ -141,6 +151,31 @@
     var live = {
       items: [], collections: collections, currentFilter: 'all', nextCategory: null,
       load: function (chosen) { return load(chosen, false, false, undefined, categoriesLoaded && (!chosen || chosen === filter)); },
+      referenceGuard: referenceGuard,
+      refreshReferences: function () {
+        if (loading) return Promise.resolve();
+        var current = referenceGuard(), chosen = filter, version = favoriteVersion;
+        function read(chosen, wanted, offset, items) {
+          return request(offset, chosen).then(function (page) {
+            if (!current() || loading) return null;
+            if (page.nextOffset !== null && (!Number.isSafeInteger(page.nextOffset) || page.nextOffset <= offset || !page.items.length)) throw new Error('INVALID_PAGE');
+            items = items.concat(page.items);
+            if (page.nextOffset !== null && items.length < wanted) return read(chosen, wanted, page.nextOffset, items);
+            return {items: items, nextOffset: page.nextOffset};
+          });
+        }
+        return Promise.all([read('all', Math.max(100, data.catalogs.channels.length), 0, []),
+          chosen === 'all' ? Promise.resolve(null) : read(chosen, Math.max(100, live.items.length), 0, [])]).then(function (pages) {
+          if (!current() || loading || !pages[0] || (chosen !== 'all' && !pages[1])) return;
+          var selected = chosen === 'all' ? pages[0] : pages[1];
+          data.catalogs.channels = rows(pages[0], version);
+          live.items = chosen === 'all' ? data.catalogs.channels : rows(selected, version);
+          next = selected.nextOffset; dirty = false; live.readError = false; data.catalogAvailable = true;
+          ++epoch;
+          notify({references: true});
+          return selected;
+        }, function (error) { if (current() && !loading) throw error; });
+      },
       more: function () { return load(filter, true); },
       hasMore: function () { return dirty || next !== null; },
       onChange: function (fn) { notify = fn; },

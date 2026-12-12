@@ -1733,7 +1733,9 @@
         page.channel = id; openLayer({ type: 'player', kind: 'live', id: id }, from); break;
       case 'guide-refresh':
         var date = data.day(page.offset, now);
-        data.guide.load(tv ? guideChannels(page) : [data.item('channels', page.channel)], date.start, date.end, true).catch(liveError);
+        data.guide.load(tv ? guideChannels(page) : [data.item('channels', page.channel)], date.start, date.end, true).catch(function (error) {
+          if (error.code !== 'UNKNOWN_REF') liveError();
+        });
         break;
       case 'choose-date': openLayer({ type: 'date' }, from); break;
       case 'choose-channel': openLayer({ type: 'channel' }, from); break;
@@ -2208,7 +2210,8 @@
         if (data.guide) data.guide.invalidate();
         clearGuideFrames(false);
       }
-      if (guideRecovery) return;
+      if (guideRecovery && change && change.references) return;
+      if (guideRecovery && !guideRecovery.current()) guideRecovery = null;
       if (change && change.collection) {
         if (frame().page.screen !== change.collection) return;
         if (document.activeElement.id === 'search-input') { el('results').innerHTML = resultGroups(frame().page); return; }
@@ -2226,13 +2229,13 @@
   if (data.guide) data.guide.onChange(function (change) {
     if (change.unknown && data.live) {
       if (guideRecovery) return;
-      var recovery = {filter: data.live.currentFilter};
+      var recovery = {current: data.live.referenceGuard()};
       guideRecovery = recovery;
-      data.live.load('all').then(function (page) {
-        if (guideRecovery !== recovery || !page) return;
-        if (recovery.filter !== 'all' && data.live.currentFilter === 'all') return data.live.load(recovery.filter);
-        return page;
-      }).then(function (page) {
+      var selected = frame().page, date = data.day(selected.offset, now);
+      if (selected.screen === 'guide' && !el('epg-retry') && main.querySelector('.guide-tools')) {
+        main.querySelector('.guide-tools').insertAdjacentHTML('afterend', guideRetry(selected, date));
+      }
+      data.live.refreshReferences().then(function (page) {
         if (guideRecovery !== recovery || !page) return;
         data.guide.invalidate();
         clearGuideFrames(true);

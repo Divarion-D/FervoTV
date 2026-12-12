@@ -41,7 +41,10 @@
       if (!channel) return Promise.resolve();
       var id = key(channel, from, to), cached = windows.get(id);
       if (cached && cached.pending) return cached.pending;
-      if (cached && cached.unknown) return Promise.reject(cached.unknown);
+      if (cached && cached.unknown) {
+        if (force) notify({channelId: channel.id, sourceId: channel.sourceId, from: from, to: to, unknown: true});
+        return Promise.reject(cached.unknown);
+      }
       if (cached && !force && Date.now() - cached.at < 60000) return Promise.resolve();
       if (!cached) {
         var date = JSON.stringify([from, to]);
@@ -56,6 +59,7 @@
         cached = {rows: [], at: 0, date: date}; windows.set(id, cached);
       }
       cached.at = Date.now();
+      var current = data.live ? data.live.referenceGuard() : function () { return true; };
       cached.pending = read(channel, from, to).then(function (rows) {
         if (windows.get(id) !== cached) return;
         cached.rows = rows; cached.pending = null; cached.error = false; cached.revision = ++revision;
@@ -64,7 +68,7 @@
         if (windows.get(id) === cached) {
           cached.pending = null; cached.error = true;
           if (error.code === 'UNKNOWN_REF') cached.unknown = error;
-          notify({channelId: channel.id, sourceId: channel.sourceId, from: from, to: to, unknown: !!cached.unknown});
+          if (current()) notify({channelId: channel.id, sourceId: channel.sourceId, from: from, to: to, unknown: !!cached.unknown});
         }
         throw error;
       });

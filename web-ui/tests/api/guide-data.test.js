@@ -153,7 +153,7 @@ async function site(t, mode) {
   await page.clock.setFixedTime(new Date('2026-10-25T11:00:00Z'));
   await page.goto('http://fervo.test/index.html?host=android&mode=' + mode);
   await page.evaluate(() => {
-    window.requests = []; window.epgReplies = [];
+    window.requests = []; window.epgReplies = []; window.catalogReplies = [];
     let state = {ref: null, generation: 0, positionMs: 0, durationMs: 0, paused: false, buffering: false, error: null};
     const ports = new MessageChannel();
     ports.port1.onmessage = event => {
@@ -163,10 +163,11 @@ async function site(t, mode) {
       let value;
       if (op === 'source.state') value = {configured: true, cached: true, items: [], selected: null};
       else if (op === 'catalog.list' || op === 'favorite.list') value = {items: (window.catalogRefs || ['one', 'two'])
-        .map((ref, i) => ({ref, sourceId: 's' + i, title: 'Same channel', number: i + 1,
+        .map((ref, i) => ({ref, sourceId: window.catalogSource || 's' + i, title: 'Same channel', number: i + 1,
           favoriteGroup: ref, favorite: (window.favoriteRefs || ['one']).includes(ref)}))
-        .filter(row => op !== 'favorite.list' || row.favorite), nextOffset: null};
-      else if (op === 'catalog.categories') value = {items: [], nextOffset: null};
+        .filter(row => (op !== 'favorite.list' || row.favorite) &&
+          (!args.categoryRef || (window.categoryRefs[args.categoryRef] || []).includes(row.ref))), nextOffset: null};
+      else if (op === 'catalog.categories') value = {items: window.categoryRows || [], nextOffset: null};
       else if (op === 'epg.window') {
         const now = Date.now(), m = 60000;
         value = (window.epgRows && window.epgRows[args.ref]) || (args.ref === 'one' ? [] : [
@@ -178,9 +179,14 @@ async function site(t, mode) {
       } else if (op === 'player.close') { state = {...state, ref: null}; value = state; }
       else if (op === 'player.present' || op === 'player.state') value = state;
       else throw new Error('Unexpected API ' + op);
-      const reply = () => ports.port1.postMessage(JSON.stringify(window.unknownRefs && window.unknownRefs.includes(args.ref) && op === 'epg.window' ?
-        {v: 1, id: request.id, error: 'UNKNOWN_REF'} : {v: 1, id: request.id, value}));
-      if (op === 'epg.window' && window.holdEpg) window.epgReplies.push({ref: args.ref, reply}); else reply();
+      const reply = () => {
+        const error = window.unknownRefs && window.unknownRefs.includes(args.ref) && op === 'epg.window' ? 'UNKNOWN_REF' :
+          window.catalogErrors && window.catalogErrors[op];
+        ports.port1.postMessage(JSON.stringify(error ? {v: 1, id: request.id, error} : {v: 1, id: request.id, value}));
+      };
+      if (op === 'epg.window' && window.holdEpg) window.epgReplies.push({ref: args.ref, reply});
+      else if (['catalog.list', 'favorite.list'].includes(op) && window.holdCatalog) window.catalogReplies.push({op, args, reply});
+      else reply();
     };
     window.postMessage('fervo-design-v1', '*', [ports.port2]);
   });
@@ -261,6 +267,7 @@ test('UNKNOWN_REF cannot retry an expired reference; invalidation allows a newly
   await assert.rejects(f.guide.load([channel()], date.start, date.end), {code: 'UNKNOWN_REF'});
   await assert.rejects(f.guide.load([channel()], date.start, date.end, true), {code: 'UNKNOWN_REF'});
   assert.equal(f.calls.length, 1);
+  assert.equal(changes.length, 2, 'explicit retry asks to refresh references without repeating epg.window');
   assert.deepEqual(changes[0], {channelId: 'one', sourceId: 'source-a', from: date.start, to: date.end, unknown: true});
   f.guide.invalidate();
   await f.guide.load([channel('fresh')], date.start, date.end);
@@ -467,4 +474,200 @@ test('live EPG replies update only the responding channel timing and its preview
   await page.evaluate(() => { window.holdEpg = false; window.epgReplies.splice(0).forEach(reply => reply.reply()); });
   await page.keyboard.press('ArrowDown');
   await page.waitForFunction(() => document.activeElement.id === 'ch-channel-1');
+});
+
+async function favoritePreview(t) {
+  const page = await site(t, 'tv');
+  await page.evaluate(async () => {
+    window.categoryRows = [{ref: 'other', sourceId: 's1', title: 'Other source'}];
+    window.categoryRefs = {other: ['fresh-two']};
+    await window.FervoData.live.load('all');
+  });
+  await page.locator('#nav-channels').click();
+  const presentations = await page.evaluate(() => window.requests.filter(r => r.op === 'player.present').length);
+  await page.locator('#channel-filter-1').click();
+  await page.waitForFunction(count => window.FervoData.live.currentFilter === 'favorites' && window.FervoData.live.state().ref === 'one' &&
+    window.requests.filter(r => r.op === 'player.present').length > count, presentations);
+  return page;
+}
+async function pendingRecovery(page) {
+  await page.evaluate(() => {
+    window.holdCatalog = true;
+    window.unknownRefs = ['two'];
+    window.catalogRefs = ['one', 'fresh-two'];
+    const data = window.FervoData, date = data.day(0, Date.now());
+    const refresh = data.live.refreshReferences;
+    data.live.refreshReferences = function () { window.referenceRecovery = refresh(); return window.referenceRecovery; };
+    data.guide.load([data.item('channels', 'two')], date.start, date.end, true).catch(error => {
+      if (error.code !== 'UNKNOWN_REF') throw error;
+    });
+  });
+  await page.waitForFunction(() => window.catalogReplies.length === 2);
+}
+const playbackSnapshot = page => page.evaluate(() => ({state: window.FervoData.live.state(),
+  commands: window.requests.filter(r => ['player.close', 'player.open', 'player.present'].includes(r.op)),
+  items: window.FervoData.live.items.map(row => [row.ref, row.sourceId]),
+  catalog: window.FervoData.catalogs.channels.map(row => [row.ref, row.sourceId]),
+  filter: window.FervoData.live.currentFilter}));
+
+for (const failed of ['catalog.list', 'favorite.list']) {
+  test(`recovery failure in ${failed} keeps Favorites, catalog and playback unchanged`, {timeout: 30000}, async t => {
+    const page = await favoritePreview(t);
+    const before = await playbackSnapshot(page);
+    await pendingRecovery(page);
+    assert.deepEqual(await playbackSnapshot(page), before, 'reads do not publish partial All/filter data');
+    await page.evaluate(failed => {
+      window.catalogErrors = {[failed]: 'UNAVAILABLE'};
+      window.holdCatalog = false;
+      window.catalogReplies.splice(0).forEach(reply => reply.reply());
+    }, failed);
+    await page.waitForFunction(() => document.getElementById('notice').textContent.includes('Не удалось выполнить действие'));
+    assert.deepEqual(await playbackSnapshot(page), before);
+    assert.equal(await page.locator('#channel-filter-1').getAttribute('aria-pressed'), 'true');
+  });
+}
+
+for (const fail of [false, true]) {
+  test(`new category wins over an older ${fail ? 'failed' : 'successful'} recovery response`, {timeout: 30000}, async t => {
+    const page = await favoritePreview(t);
+    await pendingRecovery(page);
+    await page.locator('#channel-filter-2').click();
+    await page.waitForFunction(() => window.catalogReplies.some(reply => reply.args.categoryRef === 'other'));
+    await page.evaluate(() => {
+      const newer = window.catalogReplies.find(reply => reply.args.categoryRef === 'other');
+      window.catalogReplies = window.catalogReplies.filter(reply => reply !== newer);
+      newer.reply();
+    });
+    await page.waitForFunction(() => window.FervoData.live.currentFilter === 'category:other' && window.FervoData.live.state().ref === 'fresh-two');
+    const before = await playbackSnapshot(page);
+    await page.evaluate(async fail => {
+      window.catalogErrors = fail ? {'favorite.list': 'UNAVAILABLE'} : {};
+      window.holdCatalog = false;
+      window.catalogReplies.splice(0).forEach(reply => reply.reply());
+      await window.referenceRecovery;
+    }, fail);
+    assert.deepEqual(await playbackSnapshot(page), before);
+    assert.deepEqual(before.items, [['fresh-two', 's1']]);
+    assert.equal(await page.locator('#channel-filter-2').getAttribute('aria-pressed'), 'true');
+    assert.doesNotMatch(await page.locator('#notice').textContent(), /Список каналов обновлён|Не удалось выполнить действие/);
+  });
+}
+
+test('changing filter before the delayed EPG error prevents recovery of the previous selection', {timeout: 30000}, async t => {
+  const page = await site(t, 'tv');
+  await page.locator('#nav-channels').click();
+  await page.waitForFunction(() => window.FervoData.live.state().ref === 'one');
+  await page.evaluate(() => {
+    window.holdEpg = true;
+    window.unknownRefs = ['two'];
+    const data = window.FervoData, date = data.day(0, Date.now());
+    window.oldGuideRequest = data.guide.load([data.item('channels', 'two')], date.start, date.end, true).catch(error => error.code);
+  });
+  await page.waitForFunction(() => window.epgReplies.some(reply => reply.ref === 'two'));
+  const presentations = await page.evaluate(() => window.requests.filter(r => r.op === 'player.present').length);
+  await page.locator('#channel-filter-1').click();
+  await page.waitForFunction(count => window.FervoData.live.currentFilter === 'favorites' &&
+    window.requests.filter(r => r.op === 'player.present').length > count, presentations);
+  const before = await playbackSnapshot(page);
+  const reads = await page.evaluate(() => window.requests.filter(r => ['catalog.list', 'favorite.list'].includes(r.op)).length);
+  await page.evaluate(async () => {
+    window.holdEpg = false;
+    window.epgReplies.splice(0).forEach(reply => reply.reply());
+    await window.oldGuideRequest;
+  });
+  assert.deepEqual(await playbackSnapshot(page), before);
+  assert.equal(await page.evaluate(() => window.requests.filter(r => ['catalog.list', 'favorite.list'].includes(r.op)).length), reads);
+});
+
+test('source replacement cancels an older reference recovery without publishing old-source rows', {timeout: 30000}, async t => {
+  const page = await favoritePreview(t);
+  await pendingRecovery(page);
+  await page.evaluate(() => {
+    const data = window.FervoData;
+    data.live.invalidate();
+    window.catalogRefs = ['new-source-channel'];
+    window.catalogSource = 'new-source';
+    window.categoryRows = [];
+    window.newSourceRead = data.live.load('all');
+  });
+  await page.waitForFunction(() => window.catalogReplies.length === 3);
+  await page.evaluate(async () => {
+    window.catalogReplies.pop().reply();
+    await window.newSourceRead;
+  });
+  await page.waitForFunction(() => window.FervoData.live.state().ref === 'new-source-channel');
+  const before = await playbackSnapshot(page);
+  await page.evaluate(async () => {
+    window.holdCatalog = false;
+    window.catalogReplies.splice(0).forEach(reply => reply.reply());
+    await window.referenceRecovery;
+  });
+  assert.deepEqual(await playbackSnapshot(page), before);
+  assert.deepEqual(before.catalog, [['new-source-channel', 'new-source']]);
+});
+
+async function liveFixture() {
+  const pending = [], changes = [], data = {catalogs: {channels: []}, item(kind, id) { return this.catalogs[kind].find(row => row.id === id); }};
+  const api = {call(op, args) { return new Promise((resolve, reject) => pending.push({op, args, resolve, reject})); }};
+  const live = require('../../api/live.js').create(data, api);
+  create(data, api);
+  const items = ['one', 'two'].map((ref, i) => ({ref, sourceId: 's' + i, title: ref, favorite: !i, favoriteGroup: ref}));
+  const initial = live.load('all');
+  pending[0].resolve({items, nextOffset: null}); pending[1].resolve({items: [], nextOffset: null}); await initial;
+  const favorites = live.load('favorites');
+  pending.at(-1).resolve({items: [items[0]], nextOffset: null}); await favorites;
+  live.onChange(change => changes.push(change));
+  return {pending, changes, data, live};
+}
+
+for (const fail of [false, true]) {
+  test(`new search query discards ${fail ? 'failed' : 'successful'} older reference refresh`, async () => {
+    const f = await liveFixture(), oldItems = f.live.items, oldCatalog = f.data.catalogs.channels;
+    const refresh = f.live.refreshReferences(), reads = f.pending.slice(-2);
+    const search = f.live.collect('search', 'new query');
+    f.pending.at(-1).resolve({items: [{ref: 'search-new', sourceId: 'new-scope', title: 'Result'}], nextOffset: null});
+    await search;
+    if (fail) reads[0].reject(new Error('offline'));
+    else reads[0].resolve({items: [{ref: 'old-ref', sourceId: 'old-scope', title: 'Old'}], nextOffset: null});
+    reads[1].resolve({items: [], nextOffset: null});
+    assert.equal(await refresh, undefined);
+    assert.equal(f.live.items, oldItems); assert.equal(f.data.catalogs.channels, oldCatalog);
+    assert.equal(f.live.currentFilter, 'favorites');
+    assert.equal(f.live.collections.search.query, 'new query');
+    assert.equal(f.live.collections.search.items[0].ref, 'search-new');
+    assert.ok(f.changes.every(change => !change.references));
+  });
+}
+
+test('new search request makes an older EPG UNKNOWN_REF irrelevant before the search response arrives', async () => {
+  const f = await liveFixture(), notifications = [];
+  f.data.guide.onChange(change => notifications.push(change));
+  const epg = f.data.guide.load([f.data.item('channels', 'two')], 1000, 2000);
+  const epgRequest = f.pending.at(-1);
+  const search = f.live.collect('search', 'new query');
+  const rejection = assert.rejects(epg, {code: 'UNKNOWN_REF'});
+  epgRequest.reject(Object.assign(new Error('UNKNOWN_REF'), {code: 'UNKNOWN_REF'}));
+  await rejection;
+  assert.deepEqual(notifications, []);
+  f.pending.at(-1).resolve({items: [], nextOffset: null}); await search;
+});
+
+test('failed guide reference recovery can retry from the same guide without resending the expired ref', {timeout: 30000}, async t => {
+  const page = await site(t, 'mobile');
+  await selectTwo(page);
+  await page.evaluate(async () => {
+    window.catalogRefs = ['new-one', 'new-two']; window.unknownRefs = ['two'];
+    window.catalogErrors = {'catalog.list': 'UNAVAILABLE'};
+    const data = window.FervoData, date = data.day(0, Date.now());
+    await data.guide.load([data.item('channels', 'two')], date.start, date.end, true).catch(error => error.code);
+  });
+  await page.waitForFunction(() => document.getElementById('notice').textContent.includes('Не удалось выполнить действие'));
+  const expiredReads = await page.evaluate(() => window.requests.filter(r => r.op === 'epg.window' && r.args.ref === 'two').length);
+  await page.evaluate(() => { window.catalogErrors = {}; });
+  await page.locator('#epg-retry').click();
+  await page.waitForFunction(() => document.getElementById('notice').textContent.includes('Список каналов обновлён'));
+  assert.equal(await page.evaluate(() => window.requests.filter(r => r.op === 'epg.window' && r.args.ref === 'two').length), expiredReads);
+  await page.locator('#epg-channel').click();
+  await page.locator('#guide-option-new-two').waitFor();
+  assert.equal(await page.locator('#guide-option-two').count(), 0);
 });
