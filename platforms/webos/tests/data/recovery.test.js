@@ -12,8 +12,10 @@ const acorn = require('../../tools/node_modules/acorn');
 const repo = path.resolve(__dirname, '../../../..');
 const scripts = ['web-ui/api/contract.js', ...['store', 'transport', 'parsers', 'api'].map(name => `platforms/webos/data/${name}.js`)];
 const sentinel = 'synthetic-private-70';
+const epgSecret = 'private-epg/70';
 let server, origin, provider, remote, browser, tls, tlsOrigin, certificates;
 const requests = [];
+const rotatingHeaders = new Set();
 function playlist(prefix = 'News', count = 3) {
   return '#EXTM3U\n' + Array.from({length: count}, (_, i) =>
     `#EXTINF:-1 tvg-id="same" group-title="General",${prefix} ${i}\nhttps://media.invalid/channel/${i}.m3u8\n`).join('');
@@ -52,8 +54,9 @@ before(async () => {
         '<programme channel="same" start="20261213080000 +0300" stop="20261213090000 +0300"><title>Morning</title></programme></tv>'); return;
     }
     if (url.pathname === '/dtd') { res.end('<!DOCTYPE tv [<!ENTITY x SYSTEM "file:///private">]><tv></tv>'); return; }
-    if (url.pathname === '/player_api.php') {
+    if (url.pathname.endsWith('/player_api.php')) {
       const action = url.searchParams.get('action');
+      if (url.pathname === '/broken/player_api.php' && action === 'get_live_streams') { res.end('{"error":"fixture failure"}'); return; }
       const records = {
         get_live_streams: [{stream_id: 7, name: 'News', category_id: 1, epg_channel_id: 'same'}],
         get_vod_streams: [{stream_id: 7, name: 'Film', category_id: 1, container_extension: 'mp4'}],
@@ -63,6 +66,18 @@ before(async () => {
       res.end(JSON.stringify(records[action] || {user_info: {auth: 1, status: 'Active', active_cons: '1', max_connections: '2', exp_date: '1900000000'}})); return;
     }
     if (url.pathname === '/invalid') { res.end('#EXTM3U\n#EXTINF:-1,Unfinished'); return; }
+    if (url.pathname === '/double-extinf') { res.end(playlist('Staging', 110) + '#EXTINF:-1,Missing URL\n#EXTINF:-1,Next\nhttps://media.invalid/next.m3u8\n'); return; }
+    if (url.pathname === '/epg-secret') { res.end(playlist(epgSecret + ' ' + encodeURIComponent(epgSecret))); return; }
+    if (url.pathname === '/header-secret') {
+      res.end(playlist(epgSecret).replace('#EXTM3U', `#EXTM3U x-tvg-url="${remote}/epg?token=${encodeURIComponent(epgSecret)}"`)); return;
+    }
+    if (url.pathname === '/rotating-header') {
+      const body = playlist(epgSecret);
+      res.end(rotatingHeaders.has(req.url) ? body : body.replace('#EXTM3U', `#EXTM3U x-tvg-url="${remote}/epg?token=${encodeURIComponent(epgSecret)}"`));
+      rotatingHeaders.add(req.url); return;
+    }
+    if (url.pathname === '/with-epg') { res.end(playlist().replace('#EXTM3U', `#EXTM3U x-tvg-url="${remote}/epg"`)); return; }
+    if (url.pathname === '/bad-epg-header') { res.end(playlist().replace('#EXTM3U', `#EXTM3U x-tvg-url="${remote}/dtd"`)); return; }
     if (url.pathname === '/duplicates') { const row = playlist().split('\n').slice(1, 3).join('\n') + '\n'; res.end('#EXTM3U\n' + row + row); return; }
     res.end(playlist('News', url.pathname === '/many' ? 225 : 3));
   });
@@ -165,6 +180,8 @@ test('overlapping IDs stay isolated; favorites, positions and settings survive d
   assert.equal((await f.call('settings.get')).values.muted, true);
   assert.deepEqual(await f.call('settings.set', {values: {pass: sentinel}}), {error: 'INVALID'});
   await f.call('source.remove', {sourceId: a.sourceId, confirmed: true});
+  assert.equal((await f.call('source.state')).primaryId, b.sourceId);
+  assert.ok((await f.call('source.retry')).savedAtMs);
   assert.equal((await f.call('catalog.list', {sourceId: b.sourceId})).items.length, 3);
 });
 
@@ -188,7 +205,7 @@ test('quota fault during a batch or final publication preserves active generatio
   const f = await fixture(t), s = await f.add();
   const row = (await f.call('catalog.list')).items[0];
   await f.call('favorite.set', {ref: row.ref, enabled: true});
-  await f.call('position.set', {ref: row.ref, positionMs: 10, durationMs: 100});
+  await f.call('position.set', {ref: row.ref, positionMs: 10, durationMs: 100000});
   for (const phase of ['batch', 'publish']) {
     await f.page.evaluate(phase => {
       const put = IDBObjectStore.prototype.put;
@@ -205,6 +222,9 @@ test('quota fault during a batch or final publication preserves active generatio
     assert.equal(result.error, 'QUOTA');
     await f.page.evaluate(() => restorePut());
     await f.reopen();
+    const saved = await f.page.evaluate(id => store.get('sources', id), s.sourceId);
+    assert.equal(saved.connection.url, remote + '/allowed');
+    assert.equal(saved.pendingConnection.url, remote + '/many');
     const fresh = (await f.call('catalog.list')).items;
     assert.equal(fresh.length, 3); assert.equal(fresh[0].favorite, true);
     assert.equal((await f.call('position.get', {ref: fresh[0].ref})).positionMs, 10);
@@ -314,7 +334,7 @@ test('duplicate occurrences remain distinct while indexed favorites/history use 
   assert.equal(rows.length, 2); assert.notEqual(rows[0].ref, rows[1].ref);
   assert.equal(rows[0].favoriteGroup, rows[1].favoriteGroup);
   await f.call('favorite.set', {ref: rows[1].ref, enabled: true});
-  await f.call('position.set', {ref: rows[1].ref, positionMs: 42, durationMs: 100});
+  await f.call('position.set', {ref: rows[1].ref, positionMs: 42, durationMs: 100000});
   const favorites = await f.call('favorite.list', {limit: 1});
   assert.equal(favorites.items.length, 1); assert.equal(favorites.nextOffset, null);
   const history = await f.call('history.list');
@@ -324,4 +344,178 @@ test('duplicate occurrences remain distinct while indexed favorites/history use 
   assert.equal((await f.call('favorite.list')).items.length, 1);
   await f.call('source.refresh', {sourceId: s.sourceId});
   assert.equal((await f.call('favorite.list')).items.length, 1);
+});
+
+test('public fields redact explicit/discovered EPG and server query credentials', async t => {
+  const f = await fixture(t);
+  const s = await f.call('source.add', {title: epgSecret, label: encodeURIComponent(epgSecret), connection: {
+    type: 'M3U', url: remote + '/epg-secret', epgUrl: remote + '/epg?token=' + encodeURIComponent(epgSecret)
+  }});
+  assert.ok(s.sourceId);
+  const row = (await f.call('catalog.list')).items[0];
+  await f.call('favorite.set', {ref: row.ref, enabled: true});
+  await f.call('position.set', {ref: row.ref, positionMs: 12000, durationMs: 100000});
+  const replies = [s, await f.call('source.list'), await f.call('catalog.list'), await f.call('catalog.categories'),
+    await f.call('favorite.list'), await f.call('history.list')];
+  await f.reopen();
+  replies.push(await f.call('catalog.list'));
+  replies.push(await f.call('source.update', {sourceId: s.sourceId, connection: {type: 'M3U', url: remote + '/header-secret', epgUrl: ''}}));
+  replies.push(await f.call('catalog.list'));
+  replies.push(await f.call('source.add', {title: epgSecret, connection: {
+    type: 'XTREAM', server: remote + '?token=' + encodeURIComponent(epgSecret), user: 'synthetic-user', pass: sentinel
+  }}));
+  const rotating = await f.call('source.add', {title: epgSecret, connection: {type: 'M3U', url: remote + '/rotating-header?id=' + Math.random()}});
+  await f.call('source.refresh', {sourceId: rotating.sourceId});
+  replies.push(await f.call('source.list'), await f.call('catalog.list', {sourceId: rotating.sourceId}));
+  const safe = JSON.stringify(replies);
+  assert.ok(!safe.includes(epgSecret)); assert.ok(!safe.includes(encodeURIComponent(epgSecret)));
+  assert.ok(!safe.includes(sentinel));
+});
+
+test('a second EXTINF without a URL rolls back the incomplete import across chunks', async t => {
+  const f = await fixture(t), s = await f.add();
+  const row = (await f.call('catalog.list')).items[0];
+  await f.call('favorite.set', {ref: row.ref, enabled: true});
+  assert.deepEqual(await f.call('source.update', {sourceId: s.sourceId, connection: {type: 'M3U', url: remote + '/double-extinf'}}), {error: 'INVALID_SOURCE'});
+  await f.reopen();
+  const rows = (await f.call('catalog.list')).items;
+  assert.equal(rows.length, 3); assert.equal(rows[0].title, 'News 0'); assert.equal(rows[0].favorite, true);
+  const framing = await f.page.evaluate(async () => {
+    const parser = FervoWebOSData.m3u(() => {});
+    await parser.feed('#EXTM3U\n#EXTINF:-1,Missing URL\n', false);
+    try { await parser.feed('#EXTINF:-1,Next\nhttps://media.invalid/next.m3u8\n', true); }
+    catch (e) { return e.code; }
+  });
+  assert.equal(framing, 'INVALID_SOURCE');
+});
+
+test('startup correction reuses the only uncached source and its selection', async t => {
+  const f = await fixture(t);
+  assert.deepEqual(await f.call('source.add', {startup: true, connection: {type: 'M3U', url: remote + '/invalid'}}), {error: 'INVALID_SOURCE'});
+  const failed = await f.call('source.state');
+  assert.equal(failed.items.length, 1);
+  const id = failed.items[0].sourceId;
+  const fixed = await f.call('source.add', {startup: true, connection: {type: 'M3U', url: remote + '/allowed'}});
+  assert.equal(fixed.sourceId, id);
+  await f.reopen();
+  const ready = await f.call('source.state');
+  assert.equal(ready.items.length, 1); assert.equal(ready.primaryId, id); assert.equal(ready.selected, id);
+  assert.equal(ready.pending, false); assert.equal((await f.call('catalog.list')).items.length, 3);
+  const additional = await f.call('source.add', {startup: true, connection: {type: 'M3U', url: remote + '/many'}});
+  assert.notEqual(additional.sourceId, id); assert.equal((await f.call('source.state')).selected, id);
+});
+
+test('failed provider changes keep active connection for uncached episodes until publication', async t => {
+  const f = await fixture(t);
+  const s = await f.call('source.add', {connection: {type: 'XTREAM', server: remote + '/old', user: 'old-user', pass: 'old-pass'}});
+  const before = await f.page.evaluate(id => store.get('sources', id), s.sourceId);
+  const fail = await f.call('source.update', {sourceId: s.sourceId, connection: {type: 'XTREAM', server: remote + '/broken', user: 'new-user', pass: 'new-pass'}});
+  assert.equal(fail.error, 'INVALID_SOURCE');
+  await f.reopen();
+  const saved = await f.page.evaluate(id => store.get('sources', id), s.sourceId);
+  assert.deepEqual(saved.connection, before.connection); assert.equal(saved.generation, before.generation);
+  assert.equal(saved.pendingConnection.server, remote + '/broken');
+  const series = (await f.call('catalog.list', {kind: 'series'})).items[0];
+  const start = requests.length;
+  assert.equal((await f.call('catalog.episodes', {ref: series.ref})).items[0].title, 'Episode');
+  assert.deepEqual(requests.slice(start).map(row => row.path), ['/old/player_api.php']);
+  const success = await f.call('source.update', {sourceId: s.sourceId, connection: {type: 'XTREAM', server: remote + '/next', user: 'new-user', pass: 'new-pass'}});
+  assert.equal(success.error, undefined);
+  const published = await f.page.evaluate(id => store.get('sources', id), s.sourceId);
+  assert.equal(published.connection.server, remote + '/next'); assert.equal(published.pendingConnection, undefined);
+  assert.notEqual(published.generation, before.generation);
+  assert.deepEqual(await f.call('catalog.episodes', {ref: series.ref}), {error: 'UNKNOWN_REF'});
+});
+
+test('episode history and actionable progress survive catalog refresh without loading series', async t => {
+  const f = await fixture(t);
+  const s = await f.call('source.add', {connection: {type: 'XTREAM', server: remote, user: 'synthetic-user', pass: sentinel}});
+  const series = (await f.call('catalog.list', {kind: 'series'})).items[0];
+  const episode = (await f.call('catalog.episodes', {ref: series.ref})).items[0];
+  const expected = {positionMs: 15000, durationMs: 120000, watched: false};
+  assert.deepEqual(episode.progress, {positionMs: 0, durationMs: 0, watched: false});
+  await f.call('position.set', {ref: episode.ref, ...expected});
+  assert.deepEqual((await f.call('catalog.episodes', {ref: series.ref})).items[0].progress, expected);
+  await f.call('source.refresh', {sourceId: s.sourceId});
+  await f.reopen();
+  const start = requests.length;
+  const history = await f.call('history.list');
+  assert.equal(history.items.length, 1); assert.equal(history.items[0].title, 'Episode');
+  assert.deepEqual(history.items[0].progress, expected);
+  assert.deepEqual(await f.call('position.get', {ref: history.items[0].ref}), expected);
+  const media = await f.page.evaluate(ref => api.media(ref), history.items[0].ref);
+  assert.equal(media.source.src, remote + '/series/synthetic-user/' + sentinel + '/7.mp4');
+  assert.equal(requests.length, start);
+  await f.call('history.remove', {ref: history.items[0].ref});
+  assert.equal((await f.call('history.list')).items.length, 0);
+});
+
+test('movie progress follows core 95 percent and ten-second completion thresholds', async t => {
+  const f = await fixture(t);
+  await f.call('source.add', {connection: {type: 'XTREAM', server: remote, user: 'synthetic-user', pass: sentinel}});
+  const movie = (await f.call('catalog.list', {kind: 'movie'})).items[0];
+  assert.deepEqual(movie.progress, {positionMs: 0, durationMs: 0, watched: false});
+  for (const [positionMs, durationMs, watched, saved] of [
+    [949999, 1000000, false, 949999], [950000, 1000000, true, 0],
+    [89999, 100000, false, 89999], [90000, 100000, true, 0], [12000, 0, false, 12000]
+  ]) {
+    const expected = {positionMs: saved, durationMs, watched};
+    assert.deepEqual(await f.call('position.set', {ref: movie.ref, positionMs, durationMs}), expected);
+    assert.deepEqual((await f.call('catalog.list', {kind: 'movie'})).items[0].progress, expected);
+  }
+  await f.reopen();
+  assert.deepEqual((await f.call('catalog.list', {kind: 'movie'})).items[0].progress, {positionMs: 12000, durationMs: 0, watched: false});
+});
+
+test('explicit EPG address wins and discovered addresses are replaced on every successful import', async t => {
+  const f = await fixture(t);
+  const s = await f.call('source.add', {connection: {type: 'M3U', url: remote + '/bad-epg-header', epgUrl: remote + '/epg'}});
+  assert.ok((await f.call('epg.refresh', {sourceId: s.sourceId})).savedAtMs);
+  await f.call('source.update', {sourceId: s.sourceId, connection: {type: 'M3U', url: remote + '/with-epg', epgUrl: ''}});
+  assert.ok((await f.call('epg.refresh', {sourceId: s.sourceId})).savedAtMs);
+  await f.call('source.update', {sourceId: s.sourceId, connection: {type: 'M3U', url: remote + '/allowed'}});
+  await f.reopen();
+  const start = requests.length;
+  assert.deepEqual(await f.call('epg.refresh', {sourceId: s.sourceId}), {error: 'UNSUPPORTED_SOURCE'});
+  assert.equal(requests.length, start);
+});
+
+test('far pages read user state only for returned rows and keep offsets across sources', async t => {
+  const f = await fixture(t);
+  await f.add(remote + '/many'); await f.add(remote + '/many');
+  await f.call('source.select', {sourceId: null});
+  await f.page.evaluate(() => {
+    const get = IDBObjectStore.prototype.get;
+    window.userReads = 0;
+    IDBObjectStore.prototype.get = function (...args) {
+      if (this.name === 'users') window.userReads++;
+      return get.apply(this, args);
+    };
+  });
+  const sources = (await f.call('source.list')).items;
+  const within = await f.call('catalog.list', {sourceId: sources[0].sourceId, offset: 200, limit: 10});
+  assert.equal(within.items[0].number, 201); assert.equal(within.nextOffset, 210);
+  const across = await f.call('catalog.list', {offset: 230, limit: 10});
+  assert.equal(across.items[0].sourceId, sources[1].sourceId); assert.equal(across.items[0].number, 6);
+  assert.ok(await f.page.evaluate(() => userReads <= 22));
+});
+
+test('episode load markers are pruned with stale generations and leave other sources alone', async t => {
+  const f = await fixture(t);
+  const s = await f.call('source.add', {connection: {type: 'XTREAM', server: remote, user: 'synthetic-user', pass: sentinel}});
+  await f.page.evaluate(() => store.put('meta', true, ['episodes', 'other-source', 'old', '7']));
+  async function markers(id) {
+    return f.page.evaluate(id => store.transaction(['meta'], 'readonly', (tx, done) => {
+      tx.objectStore('meta').count(IDBKeyRange.bound(['episodes', id], ['episodes', id, []])).onsuccess = e => done(e.target.result);
+    }), id);
+  }
+  for (let i = 0; i < 3; i++) {
+    const series = (await f.call('catalog.list', {kind: 'series'})).items[0];
+    await f.call('catalog.episodes', {ref: series.ref});
+    assert.equal(await markers(s.sourceId), 1);
+    await f.call('source.refresh', {sourceId: s.sourceId});
+    assert.equal(await markers(s.sourceId), 0);
+  }
+  await f.reopen();
+  assert.equal(await markers(s.sourceId), 0); assert.equal(await markers('other-source'), 1);
 });

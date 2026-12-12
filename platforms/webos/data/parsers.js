@@ -19,6 +19,7 @@
         header = true; epgUrl = attr(text, 'x-tvg-url') || attr(text, 'url-tvg'); return;
       }
       if (/^#EXTINF:/i.test(text)) {
+        if (info) invalid();
         var quoted = false, comma = -1;
         for (var i = 0; i < text.length; i++) {
           if (text[i] === '"') quoted = !quoted;

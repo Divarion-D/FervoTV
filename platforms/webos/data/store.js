@@ -77,13 +77,19 @@
             });
           },
           prune: function (sourceId, catalog, epg) {
-            return transaction(['rows'], 'readwrite', function (tx) {
+            return transaction(['rows', 'meta'], 'readwrite', function (tx) {
               var range = root.IDBKeyRange.bound([sourceId], [sourceId, []]);
               tx.objectStore('rows').index('catalog').openCursor(range).onsuccess = function (e) {
                 var cursor = e.target.result;
                 if (!cursor) return;
                 var row = cursor.value;
                 if (row.generation !== (row.kind === 'epg' ? epg : catalog)) cursor.delete();
+                cursor.continue();
+              };
+              tx.objectStore('meta').openCursor(root.IDBKeyRange.bound(['episodes', sourceId], ['episodes', sourceId, []])).onsuccess = function (e) {
+                var cursor = e.target.result;
+                if (!cursor) return;
+                if (cursor.key[2] !== catalog) cursor.delete();
                 cursor.continue();
               };
             });
