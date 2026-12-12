@@ -136,7 +136,11 @@ async function capture(browser, root, out, width, height) {
 async function main() {
   const [original, packaged, outputArgument] = process.argv.slice(2);
   if (!original || !packaged || !outputArgument) throw new Error('Usage: capture.cjs ORIGINAL PACKAGED OUTPUT');
-  const output = path.resolve(outputArgument);
+  // Preserve .. across symbolic links until the filesystem resolves the reserved directory.
+  let output = outputArgument;
+  while (path.basename(output) === '.' && path.dirname(output) !== output) {
+    output = path.dirname(output);
+  }
   try {
     await fs.mkdir(path.dirname(output), { recursive: true });
   } catch {
@@ -144,6 +148,7 @@ async function main() {
   }
   try {
     await fs.mkdir(output);
+    output = await fs.realpath(output);
   } catch (error) {
     throw new Error(error.code === 'EEXIST' ? 'OUTPUT_EXISTS' : 'OUTPUT_CREATE_FAILED');
   }
