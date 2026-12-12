@@ -162,8 +162,10 @@ async function site(t, mode) {
       window.requests.push({op, args});
       let value;
       if (op === 'source.state') value = {configured: true, cached: true, items: [], selected: null};
-      else if (op === 'catalog.list') value = {items: (window.catalogRefs || ['one', 'two']).map((ref, i) => ({ref, sourceId: 's' + i,
-        title: 'Same channel', number: i + 1, favoriteGroup: ref, favorite: false})), nextOffset: null};
+      else if (op === 'catalog.list' || op === 'favorite.list') value = {items: (window.catalogRefs || ['one', 'two'])
+        .map((ref, i) => ({ref, sourceId: 's' + i, title: 'Same channel', number: i + 1,
+          favoriteGroup: ref, favorite: (window.favoriteRefs || ['one']).includes(ref)}))
+        .filter(row => op !== 'favorite.list' || row.favorite), nextOffset: null};
       else if (op === 'catalog.categories') value = {items: [], nextOffset: null};
       else if (op === 'epg.window') {
         const now = Date.now(), m = 60000;
@@ -384,4 +386,85 @@ test('expired EPG ref reloads catalog and asks for a fresh channel selection ins
   await page.locator('#guide-option-new-two').click();
   await page.waitForFunction(() => window.requests.some(r => r.op === 'epg.window' && r.args.ref === 'new-two'));
   assert.equal(await page.evaluate(() => window.requests.filter(r => r.op === 'epg.window' && r.args.ref === 'two').length), expiredCalls);
+});
+
+for (const [mode, full] of [['mobile', true], ['tv', true], ['tv', false]]) {
+  test(`${mode} ${full ? 'full' : 'preview'}: delayed UNKNOWN_REF of B preserves playing A and Favorites`, {timeout: 30000}, async t => {
+    const page = await site(t, mode);
+    await page.locator('#nav-channels').click();
+    await page.locator('#channel-filter-1').click();
+    await page.waitForFunction(() => window.FervoData.live.currentFilter === 'favorites');
+    if (full) await page.locator('#ch-one').click();
+    await page.waitForFunction(full => window.requests.some(r => r.op === 'player.present' &&
+      r.args.mode === (full ? 'full' : 'preview')) && window.FervoData.live.state().ref === 'one', full);
+    const before = await page.evaluate(() => {
+      window.playingSurface = document.getElementById('preview');
+      window.playerSurface = document.getElementById('media');
+      window.holdEpg = true;
+      window.unknownRefs = ['two'];
+      window.catalogRefs = ['one', 'fresh-two'];
+      const data = window.FervoData, date = data.day(0, Date.now());
+      data.guide.load([data.item('channels', 'two')], date.start, date.end, true).catch(error => {
+        if (error.code !== 'UNKNOWN_REF') throw error;
+      });
+      return {state: data.live.state(), commands: window.requests.filter(r => ['player.close', 'player.open', 'player.present'].includes(r.op))};
+    });
+    await page.waitForFunction(() => window.epgReplies.some(reply => reply.ref === 'two'));
+    await page.evaluate(() => { window.holdEpg = false; window.epgReplies.splice(0).forEach(reply => reply.reply()); });
+    await page.waitForFunction(() => document.getElementById('notice').textContent.includes('Список каналов обновлён'));
+    assert.deepEqual(await page.evaluate(() => window.FervoData.live.state()), before.state);
+    assert.deepEqual(await page.evaluate(() => window.requests.filter(r => ['player.close', 'player.open', 'player.present'].includes(r.op))), before.commands);
+    assert.equal(await page.evaluate(() => window.FervoData.live.currentFilter), 'favorites');
+    assert.equal(await page.locator('#channel-filter-1').getAttribute('aria-pressed'), 'true');
+    assert.equal(await page.locator('#ch-fresh-two').count(), 0);
+    if (full) {
+      assert.equal(await page.locator('#player').isVisible(), true);
+      assert.equal(await page.evaluate(() => window.playerSurface === document.getElementById('media')), true);
+    } else {
+      assert.equal(await page.evaluate(() => window.playingSurface === document.getElementById('preview')), true);
+    }
+  });
+}
+
+test('mobile Now marker reads the selected day after yesterday returns an earlier end for the same night programme', {timeout: 30000}, async t => {
+  const page = await site(t, 'mobile');
+  await selectTwo(page);
+  const id = await page.evaluate(async () => {
+    const data = window.FervoData, today = data.day(0, Date.now()), yesterday = data.day(-1, Date.now());
+    const row = {fromMs: today.start - 30 * 60000, toMs: Date.now() + 60000, title: 'Night programme', description: ''};
+    window.epgRows = {two: [row]};
+    await data.guide.load([data.item('channels', 'two')], today.start, today.end, true);
+    window.epgRows.two = [{...row, toMs: Date.now() - 60000}];
+    await data.guide.load([data.item('channels', 'two')], yesterday.start, yesterday.end, true);
+    document.dispatchEvent(new Event('visibilitychange'));
+    return 'epg-two_' + row.fromMs;
+  });
+  assert.match(await page.locator('#' + id).getAttribute('class'), /is-now/);
+});
+
+test('live EPG replies update only the responding channel timing and its preview, preserving other rows', {timeout: 30000}, async t => {
+  const page = await site(t, 'tv');
+  await page.locator('#nav-settings').click();
+  await page.evaluate(async () => {
+    window.catalogRefs = Array.from({length: 100}, (_, i) => 'channel-' + i);
+    window.holdEpg = true;
+    window.epgRows = Object.fromEntries(window.catalogRefs.map(ref => [ref,
+      [{fromMs: Date.now() - 60000, toMs: Date.now() + 60000, title: ref + ' loaded', description: ''}]]));
+    await window.FervoData.live.load('all');
+    window.FervoData.guide.invalidate();
+  });
+  await page.locator('#nav-channels').click();
+  await page.waitForFunction(() => window.epgReplies.filter(reply => reply.ref.startsWith('channel-')).length >= 300);
+  await page.evaluate(() => {
+    window.otherTiming = document.querySelector('[data-timing="channel-1"]').firstChild;
+    const replies = window.epgReplies.filter(reply => reply.ref === 'channel-0');
+    window.epgReplies = window.epgReplies.filter(reply => reply.ref !== 'channel-0');
+    replies.forEach(reply => reply.reply());
+  });
+  await page.waitForFunction(() => document.getElementById('preview-title').textContent === 'channel-0 loaded');
+  assert.equal(await page.evaluate(() => window.otherTiming === document.querySelector('[data-timing="channel-1"]').firstChild), true);
+  await page.locator('#ch-channel-0').focus();
+  await page.evaluate(() => { window.holdEpg = false; window.epgReplies.splice(0).forEach(reply => reply.reply()); });
+  await page.keyboard.press('ArrowDown');
+  await page.waitForFunction(() => document.activeElement.id === 'ch-channel-1');
 });

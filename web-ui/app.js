@@ -942,6 +942,7 @@
   }
 
   function updateGuideTime() {
+    var page = frame().page, date = data.day(page.offset, now);
     if (guide) {
       var line = el('epg-now-marker');
       var label = el('epg-now-label');
@@ -956,7 +957,8 @@
     }
     each(main.querySelectorAll('[data-programme]'), function (button) {
       var id = button.getAttribute('data-programme');
-      var entry = guide && guide.cells[id] ? guide.cells[id].entry : data.programme(id);
+      var entry = guide && guide.cells[id] ? guide.cells[id].entry : data.guide ?
+        data.programme(id, data.item('channels', page.channel), date.start, date.end) : data.programme(id);
       if (isCurrent(entry)) button.classList.add('is-now');
       else button.classList.remove('is-now');
     });
@@ -983,7 +985,7 @@
       control('catalog-sources', 'settings-tab', 'Источники', 'button', attr('data-value', 'sources')) : renderers[page.screen](page);
     main.scrollTop = 0;
     if (page.screen === 'channels' && tv && page.preview) renderPreview(page.preview);
-    else if (data.live && page.screen === 'channels' && !playerLayer) data.live.close().catch(liveError);
+    else if (data.live && page.screen === 'channels' && !playerLayer && !suppressPreview) data.live.close().catch(liveError);
     if (page.screen === 'guide') {
       if (guide) {
         el('guide-scroll').addEventListener('scroll', syncGuide);
@@ -1459,12 +1461,12 @@
     frame().scroll = scrollSnapshot();
   }
 
-  function applyFrame(index, restore) {
+  function applyFrame(index, restore, keepPlayback) {
     var before = frame();
     cursor = index;
     var current = frame();
     var nextPlayer = layerPlayer();
-    if (data.live && !nextPlayer && !playerLayer && (current.page.screen !== 'channels' || !tv)) data.live.close().catch(liveError);
+    if (data.live && !keepPlayback && !nextPlayer && !playerLayer && (current.page.screen !== 'channels' || !tv)) data.live.close().catch(liveError);
     var leavingPlayer = !!playerLayer && !nextPlayer;
     if (leavingPlayer) showPlayer(null);
     if (before.page !== current.page || leavingPlayer || refreshOnBack) {
@@ -2183,21 +2185,30 @@
     applyFrame(cursor, true);
   });
 
+  function clearGuideFrames(keepPlayer) {
+    var trails = new Set([trail]);
+    Object.keys(historyFrames).forEach(function (key) { trails.add(historyFrames[key].trail); });
+    trails.forEach(function (savedTrail) {
+      savedTrail.forEach(function (entry) {
+        if (entry.page.screen !== 'guide') return;
+        delete entry.page.guideRows;
+        if (keepPlayer && data.item('channels', entry.page.channel)) return;
+        entry.page.channel = null;
+        entry.layers = keepPlayer ? entry.layers.filter(function (layer) { return layer.type === 'player'; }) : [];
+        entry.focus = null; entry.scroll = null;
+      });
+    });
+  }
+
   if (data.live) {
     data.live.onChange(function (change) {
       catalogs = data.catalogs;
       if (change && change.invalidated) {
+        guideRecovery = null;
         if (data.guide) data.guide.invalidate();
-        var clearGuide = function (entry) {
-          if (entry.page.screen !== 'guide') return;
-          delete entry.page.guideRows;
-          entry.page.channel = null;
-          entry.layers = []; entry.focus = null; entry.scroll = null;
-        };
-        var trails = new Set([trail]);
-        Object.keys(historyFrames).forEach(function (key) { trails.add(historyFrames[key].trail); });
-        trails.forEach(function (savedTrail) { savedTrail.forEach(clearGuide); });
+        clearGuideFrames(false);
       }
+      if (guideRecovery) return;
       if (change && change.collection) {
         if (frame().page.screen !== change.collection) return;
         if (document.activeElement.id === 'search-input') { el('results').innerHTML = resultGroups(frame().page); return; }
@@ -2211,26 +2222,61 @@
     }, 1000);
   }
 
-  var guideRecovery = false;
+  var guideRecovery = null;
   if (data.guide) data.guide.onChange(function (change) {
     if (change.unknown && data.live) {
       if (guideRecovery) return;
-      guideRecovery = true;
-      data.live.invalidate();
-      refreshOnBack = true;
-      applyFrame(cursor, true);
-      data.live.load('all').then(function () {
+      var recovery = {filter: data.live.currentFilter};
+      guideRecovery = recovery;
+      data.live.load('all').then(function (page) {
+        if (guideRecovery !== recovery || !page) return;
+        if (recovery.filter !== 'all' && data.live.currentFilter === 'all') return data.live.load(recovery.filter);
+        return page;
+      }).then(function (page) {
+        if (guideRecovery !== recovery || !page) return;
+        data.guide.invalidate();
+        clearGuideFrames(true);
+        var pane = el('preview'), playingPreview = previewId, activeId = document.activeElement.id;
+        suppressPreview = true;
+        try {
+          refreshOnBack = true;
+          applyFrame(cursor, true, true);
+          if (pane && playingPreview === data.live.state().ref && el('preview')) {
+            el('preview').replaceWith(pane);
+            previewId = playingPreview;
+            frame().page.preview = playingPreview;
+            focusById(activeId, false);
+          }
+        } finally {
+          suppressPreview = false;
+        }
         tell('Список каналов обновлён. Выберите канал ещё раз.');
-        if (frame().page.screen === 'guide' && !topLayer()) {
+        if (frame().page.screen === 'guide' && !topLayer() && !playerLayer) {
           if (tv) focusGuideRow(frame().page.channel);
           else focusById('epg-channel', false);
         }
-      }, liveError).then(function () { guideRecovery = false; });
+      }).catch(liveError).then(function () {
+        if (guideRecovery === recovery) guideRecovery = null;
+      });
       return;
     }
+    if (guideRecovery) return;
     now = Date.now();
     var page = frame().page;
-    if (page.screen === 'channels' || page.screen === 'home') { updateClock(); return; }
+    if (page.screen === 'channels' || page.screen === 'home') {
+      var channel = data.item('channels', change.channelId);
+      if (!channel || channel.sourceId !== change.sourceId) return;
+      each(main.querySelectorAll('[data-timing]'), function (node) {
+        if (node.getAttribute('data-timing') === channel.id) node.innerHTML = channelTiming(channel);
+      });
+      if (previewId === channel.id && el('preview-timing')) {
+        var current = data.onAir(channel, now).current;
+        el('preview-title').textContent = current ? current.title : 'Нет программы';
+        el('preview-timing').innerHTML = previewTiming(channel);
+        el('preview-next').innerHTML = previewNext(channel);
+      }
+      return;
+    }
     if (page.screen === 'settings' && page.settingsTab === 'guide') {
       var aside = main.querySelector('.settings-explainer'), activeId = document.activeElement.id;
       if (aside) { aside.innerHTML = settingsPreview('guide'); focusById(activeId, false); }
