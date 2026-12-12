@@ -340,7 +340,7 @@
   }
 
   function visibleChannels(page) {
-    if (data.live) return page.filter === 'favorites' ? catalogs.channels.filter(function (row) { return row.favorite; }) : catalogs.channels;
+    if (data.live) return page.filter === 'favorites' ? data.live.items.filter(function (row) { return row.favorite; }) : data.live.items;
     return catalogs.channels.filter(function (channel) {
       if (page.filter === 'favorites') return isFavorite('channels', channel.id);
       return page.filter === 'all' || page.filter === channel.category;
@@ -533,16 +533,23 @@
       return empty('Что будем смотреть?', 'Введите название канала, фильма или сериала.', 'search');
     }
     var groups = Object.keys(labels).map(function (kind) {
-      var found = catalogs[kind].filter(function (item) {
-        return isSearch ? matchesSearch(item, query) : isFavorite(kind, item.id);
+      var cache = data.live && kind === 'channels' && data.live.collections[page.screen];
+      var items = cache ? (cache.query === (isSearch ? page.query.trim() : '') ? cache.items : []) : catalogs[kind];
+      var found = items.filter(function (item) {
+        return isSearch ? (cache ? true : matchesSearch(item, query)) : isFavorite(kind, item.id);
       });
       return found.length ? '<section class="result-group"><div class="section-line"><h2>' + labels[kind] +
         '</h2><span>' + found.length + '</span></div>' +
         found.map(function (item) { return groupResult(kind, item); }).join('') + '</section>' : '';
     }).join('');
-    return groups || (isSearch ?
+    var collection = data.live && data.live.collections[page.screen];
+    var more = collection && (collection.dirty || collection.nextOffset != null) ?
+      control('collection-more', 'collection-more', 'Ещё каналы', 'button') : '';
+    if (collection && collection.pending && !groups) return empty('Загрузка…', '', 'search');
+    if (collection && collection.dirty && !groups) return empty('Нет связи', 'Повторите загрузку каналов.', 'screen') + more;
+    return groups ? groups + more : (isSearch ?
       empty('Ничего не найдено', 'Попробуйте другое название или жанр.', 'search') :
-      page.filter !== 'favorites' ? empty('Нет каналов', 'В этой категории пока нет каналов.', 'screen') : empty('В избранном пока пусто', 'Отметьте сердцем каналы, фильмы или сериалы, чтобы найти их здесь.', 'heart'));
+      empty('В избранном пока пусто', 'Отметьте сердцем каналы, фильмы или сериалы, чтобы найти их здесь.', 'heart'));
   }
 
   function collectionPage(page) {
@@ -931,6 +938,7 @@
     markNavigation();
     main.classList.toggle('is-live', page.screen === 'channels');
     if (data.live) document.documentElement.classList.toggle('native-preview', page.screen === 'channels' && tv);
+    if (data.live && (page.screen === 'search' || page.screen === 'favorites')) data.live.collect(page.screen, page.query).catch(liveError);
     main.innerHTML = renderers[page.screen](page);
     main.scrollTop = 0;
     if (page.screen === 'channels' && tv && page.preview) renderPreview(page.preview);
@@ -1144,7 +1152,7 @@
       if (width <= 0 || height <= 0) return;
       data.live.open(id, full ? 'full' : 'preview', {x: left / innerWidth, y: top / innerHeight,
         width: width / innerWidth, height: height / innerHeight,
-        background: getComputedStyle(document.documentElement).getPropertyValue('--bg').trim()}).then(nativeState, liveError);
+        background: getComputedStyle(document.documentElement).getPropertyValue('--bg').trim()}, settings.muted === true).then(nativeState, liveError);
     });
   }
 
@@ -1637,6 +1645,7 @@
         refreshOnBack = true;
         back();
         break;
+      case 'collection-more': data.live.collect(page.screen, page.query, true).catch(liveError); break;
       case 'live-categories-more': data.live.moreCategories().catch(liveError); break;
       case 'live-more': data.live.more().catch(liveError); break;
       case 'live-refresh': data.live.load(page.filter).catch(liveError); break;
@@ -1682,8 +1691,9 @@
       case 'pick-subtitles': playback.setSubtitle(Number(value)); back(); break;
       case 'next-episode': replacePlaying(playerMedia.next); break;
       case 'channel-step':
-        var channels = catalogs.channels;
-        var index = channels.indexOf(playerMedia.channel);
+        var channels = data.live ? (page.screen === 'channels' ? data.live.items :
+          ((page.screen === 'search' || page.screen === 'favorites') ? data.live.collections[page.screen].items : catalogs.channels)) : catalogs.channels;
+        var index = channels.map(function (row) { return row.id; }).indexOf(playerMedia.channel.id);
         var next = channels[(index + Number(value) + channels.length) % channels.length];
         replacePlaying({ type: 'player', kind: 'live', id: next.id });
         break;
@@ -2023,6 +2033,7 @@
     }
     if (node.id === 'search-input') {
       frame().page.query = node.value;
+      if (data.live) data.live.collect('search', node.value).catch(liveError);
       el('results').innerHTML = resultGroups(frame().page);
     }
     if (node.id === 'player-seek') playback.seek(Number(node.value));
@@ -2077,6 +2088,10 @@
   if (data.live) {
     data.live.onChange(function (change) {
       catalogs = data.catalogs;
+      if (change && change.collection) {
+        if (frame().page.screen !== change.collection) return;
+        if (document.activeElement.id === 'search-input') { el('results').innerHTML = resultGroups(frame().page); return; }
+      }
       suppressPreview = !!(change && change.stale);
       if (!playerLayer) updatePage(document.activeElement.id, true);
       suppressPreview = false;

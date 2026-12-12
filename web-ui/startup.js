@@ -26,6 +26,14 @@
       catch (error) { pending[id]({error: 'UNAVAILABLE'}); }
     });
   }
+  function invalidateCatalog() {
+    if (realData) realData.live.invalidate();
+  }
+  function reloadCatalog() {
+    invalidateCatalog();
+    return loadLive();
+  }
+  if (window.FervoSources) window.fervoSources = window.FervoSources.create(call, reloadCatalog, invalidateCatalog);
   function launch(data) {
     if (started) return;
     started = true;

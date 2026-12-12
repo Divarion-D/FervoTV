@@ -14,6 +14,7 @@ import app.iptvplayer.core.db.ChannelFilter
 import app.iptvplayer.core.db.AppDb
 import app.iptvplayer.core.db.PlaylistStore
 import app.iptvplayer.core.model.Channel
+import app.iptvplayer.webapi.WebApi
 import app.iptvplayer.web.DesignActivity
 import java.io.ByteArrayOutputStream
 import java.net.ServerSocket
@@ -76,10 +77,13 @@ class WebLiveUiTest {
                 PlaylistStore(AppDb.get(context)).import(id) { sink ->
                     repeat(125) { i ->
                         val url = "$base/live?channel=${if (i == 1) 0 else i}"
-                        sink.channel(Channel("Same channel", url, "News", logo = "$base/logo", key = "$id|$url", number = i + 1))
+                        sink.channel(Channel(if (i == 124) "Outside favorite" else "Same channel", url, if (i < 100) "News" else "Outside", logo = "$base/logo", key = "$id|$url", number = i + 1))
                     }
                 }
-                runBlocking { repo.rename("$id|$base/live?channel=40", "Edited channel") }
+                runBlocking {
+                    repo.rename("$id|$base/live?channel=40", "Edited channel")
+                    repo.setFavorite(requireNotNull(repo.channelAt(ChannelFilter(sourceKey = id), 124)).channel, true)
+                }
                 ActivityScenario.launch(DesignActivity::class.java).use { scenario ->
                     lateinit var activity: DesignActivity
                     scenario.onActivity { activity = it; it.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE }
@@ -97,63 +101,116 @@ class WebLiveUiTest {
                     }
                     fun waitFor(code: String) {
                         val deadline = System.currentTimeMillis() + 20000
-                        while (js(code) != "true") {
+                        while (true) {
+                            // Navigation can discard an evaluateJavascript callback with the old document.
+                            val result = try { js(code) } catch (e: IllegalStateException) {
+                                if (e.message != "JS timed out") throw e
+                                "false"
+                            }
+                            if (result == "true") return
                             check(System.currentTimeMillis() < deadline) { "Condition failed: $code" }
                             Thread.sleep(100)
                         }
                     }
                     waitFor("!!document.getElementById('nav-channels')")
-                    js("document.getElementById('nav-channels').click()")
-                    waitFor("document.querySelectorAll('.channel-open').length === 100")
-                    js("window.originalRef=FervoData.catalogs.channels[40].id; document.getElementById('ch-'+originalRef).scrollIntoView(); document.getElementById('ch-'+originalRef).focus()")
-                    waitFor("FervoData.live.state().ref === originalRef && !FervoData.live.state().buffering && FervoData.live.state().positionMs > 0")
-                    assertEquals("\"Edited channel\"", js("FervoData.item('channels', originalRef).title"))
-                    waitFor("document.querySelector('.channel-logo img').naturalWidth > 0")
-                    fun texture(): TextureView {
-                        val frame = find(activity.window.decorView)!!.parent as ViewGroup
-                        return (0 until frame.childCount).map { frame.getChildAt(it) }.filterIsInstance<TextureView>().single()
-                    }
-                    fun nativeWidth(): Int {
-                        var width = 0
-                        instrumentation.runOnMainSync { width = texture().width }
-                        return width
-                    }
-                    val previewWidth = nativeWidth()
-                    val preview = JSONObject(js("JSON.stringify(FervoData.live.state())").let { org.json.JSONTokener(it).nextValue() as String })
-                    val scroll = js("document.getElementById('channel-scroller').scrollTop")
-                    assertTrue(scroll.toDouble() > 0)
-                    instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_CENTER)
-                    waitFor("!document.getElementById('player').hidden && document.documentElement.classList.contains('native-full')")
-                    waitFor("FervoData.live.state().ref === originalRef")
-                    val presentationDeadline = System.currentTimeMillis() + 20000
-                    while (nativeWidth() <= previewWidth) {
-                        check(System.currentTimeMillis() < presentationDeadline) { "Native surface did not expand" }
-                        Thread.sleep(100)
-                    }
-                    assertEquals(preview.getInt("generation").toString(), js("FervoData.live.state().generation"))
-                    js("document.getElementById('player-next').focus()")
-                    instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_CENTER)
-                    waitFor("FervoData.live.state().ref !== originalRef && !FervoData.live.state().buffering")
-                    val neighbourGeneration = js("FervoData.live.state().generation").toInt()
-                    assertTrue(neighbourGeneration > preview.getInt("generation"))
-                    instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
-                    waitFor("document.getElementById('player').hidden && FervoData.live.state().ref === originalRef")
-                    assertEquals("\"ch-" + (org.json.JSONTokener(js("originalRef")).nextValue() as String) + "\"", js("document.activeElement.id"))
-                    assertEquals(scroll.toDouble(), js("document.getElementById('channel-scroller').scrollTop").toDouble(), 1.0)
-                    // Read the native surface, not the DOM placeholder.
-                    var colored = false
-                    instrumentation.runOnMainSync {
-                        texture().bitmap?.let { bitmap ->
-                            val colors = (0..8).map { i -> bitmap.getPixel((bitmap.width - 1) * i / 8, bitmap.height / 2) }.toSet()
-                            colored = colors.size > 2
-                            bitmap.recycle()
+                    val savedSettings = js("localStorage.getItem('fervo-tv.playlist.settings')")
+                    val savedNavigation = js("localStorage.getItem('fervo-tv.playlist.navigation')")
+                    try {
+                        js("localStorage.setItem('fervo-tv.playlist.settings', JSON.stringify({muted:true,theme:'graphite'})); localStorage.removeItem('fervo-tv.playlist.navigation'); history.replaceState(null,''); window.__fervoOldDocument=true; location.reload()")
+                        waitFor("!window.__fervoOldDocument && !!document.getElementById('nav-channels') && !!document.querySelector('.screen-home')")
+                        val api = DesignActivity::class.java.getDeclaredField("api").apply { isAccessible = true }.get(activity) as WebApi
+                        var requestId = 9000000000L
+                        fun call(op: String, args: JSONObject = JSONObject()): JSONObject = JSONObject(runBlocking {
+                            api.reply(JSONObject().put("v", 1).put("id", (++requestId).toString()).put("op", op).put("args", args).toString())!!
+                        }).getJSONObject("value")
+                        val firstRef = org.json.JSONTokener(js("FervoData.catalogs.channels[0].ref")).nextValue() as String
+                        val opened = call("player.open", JSONObject().put("ref", firstRef))
+                        assertTrue(opened.getBoolean("accepted"))
+                        val presented = call("player.present", JSONObject().put("mode", "preview"))
+                        assertEquals(opened.getInt("generation"), presented.getInt("generation"))
+                        instrumentation.runOnMainSync {
+                            val bounds = DesignActivity::class.java.getDeclaredField("bounds").apply { isAccessible = true }.get(activity) as JSONObject
+                            assertEquals(0.4, bounds.getDouble("height"), 0.001)
                         }
+                        call("player.close")
+                        js("document.getElementById('nav-channels').click()")
+                        waitFor("document.querySelectorAll('.channel-open').length === 100")
+                        js("document.getElementById('channel-filter-2').click()")
+                        waitFor("FervoData.live.currentFilter.indexOf('category:') === 0")
+                        js("document.getElementById('nav-search').click()")
+                        waitFor("!!document.getElementById('search-input')")
+                        js("document.getElementById('search-input').value='Outside favorite'; document.getElementById('search-input').dispatchEvent(new Event('input',{bubbles:true}))")
+                        waitFor("document.querySelectorAll('.result-open').length === 1 && document.getElementById('results').textContent.indexOf('Outside favorite') >= 0")
+                        js("document.getElementById('nav-favorites').click()")
+                        waitFor("document.querySelectorAll('.result-open').length === 1 && document.getElementById('results').textContent.indexOf('Outside favorite') >= 0")
+                        js("document.getElementById('nav-channels').click()")
+                        waitFor("document.querySelectorAll('.channel-open').length === 100")
+                        for (theme in listOf("fjord", "pine", "plum")) {
+                            js("document.documentElement.setAttribute('data-theme','$theme')")
+                            assertEquals("\"rgba(0, 0, 0, 0)\"", js("getComputedStyle(document.getElementById('main')).backgroundColor"))
+                        }
+                        js("document.documentElement.setAttribute('data-theme','graphite')")
+                        js("window.originalRef=FervoData.catalogs.channels[40].id; document.getElementById('ch-'+originalRef).scrollIntoView(); document.getElementById('ch-'+originalRef).focus()")
+                        waitFor("FervoData.live.state().ref === originalRef && !FervoData.live.state().buffering && FervoData.live.state().positionMs > 0")
+                        assertEquals("\"Edited channel\"", js("FervoData.item('channels', originalRef).title"))
+                        instrumentation.runOnMainSync {
+                            val session = activity.javaClass.getDeclaredMethod("getSession").apply { isAccessible = true }.invoke(activity)
+                            val lazyEngine = session.javaClass.getDeclaredField("lazyEngine").apply { isAccessible = true }.get(session) as Lazy<*>
+                            val engine = lazyEngine.value!!
+                            val exo = engine.javaClass.getDeclaredField("exo").apply { isAccessible = true }.get(engine)
+                            assertEquals(0f, exo.javaClass.getMethod("getVolume").apply { isAccessible = true }.invoke(exo) as Float, 0f)
+                        }
+                        waitFor("document.querySelector('.channel-logo img').naturalWidth > 0")
+                        fun texture(): TextureView {
+                            val frame = find(activity.window.decorView)!!.parent as ViewGroup
+                            return (0 until frame.childCount).map { frame.getChildAt(it) }.filterIsInstance<TextureView>().single()
+                        }
+                        fun nativeWidth(): Int {
+                            var width = 0
+                            instrumentation.runOnMainSync { width = texture().width }
+                            return width
+                        }
+                        val previewWidth = nativeWidth()
+                        val preview = JSONObject(js("JSON.stringify(FervoData.live.state())").let { org.json.JSONTokener(it).nextValue() as String })
+                        val scroll = js("document.getElementById('channel-scroller').scrollTop")
+                        assertTrue(scroll.toDouble() > 0)
+                        instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_CENTER)
+                        waitFor("!document.getElementById('player').hidden && document.documentElement.classList.contains('native-full')")
+                        waitFor("FervoData.live.state().ref === originalRef")
+                        val presentationDeadline = System.currentTimeMillis() + 20000
+                        while (nativeWidth() <= previewWidth) {
+                            check(System.currentTimeMillis() < presentationDeadline) { "Native surface did not expand" }
+                            Thread.sleep(100)
+                        }
+                        assertEquals(preview.getInt("generation").toString(), js("FervoData.live.state().generation"))
+                        js("document.getElementById('player-next').focus()")
+                        instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_CENTER)
+                        waitFor("FervoData.live.state().ref !== originalRef && !FervoData.live.state().buffering")
+                        val neighbourGeneration = js("FervoData.live.state().generation").toInt()
+                        assertTrue(neighbourGeneration > preview.getInt("generation"))
+                        instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
+                        waitFor("document.getElementById('player').hidden && FervoData.live.state().ref === originalRef && !FervoData.live.state().buffering && FervoData.live.state().positionMs > 0")
+                        assertEquals("\"ch-" + (org.json.JSONTokener(js("originalRef")).nextValue() as String) + "\"", js("document.activeElement.id"))
+                        assertEquals(scroll.toDouble(), js("document.getElementById('channel-scroller').scrollTop").toDouble(), 1.0)
+                        // Read the native surface, not the DOM placeholder.
+                        var colored = false
+                        instrumentation.runOnMainSync {
+                            texture().bitmap?.let { bitmap ->
+                                val colors = (0..8).map { i -> bitmap.getPixel((bitmap.width - 1) * i / 8, bitmap.height / 2) }.toSet()
+                                colored = colors.size > 2
+                                bitmap.recycle()
+                            }
+                        }
+                        assertTrue("Native preview contains a decoded image", colored)
+                        context.filesDir.resolve("web-live-check.json").writeText(JSONObject().put("deviceType", "phone")
+                            .put("mode", "phone-forced-tv").put("api", android.os.Build.VERSION.SDK_INT).put("previewGeneration", preview.getInt("generation"))
+                            .put("neighbourGeneration", neighbourGeneration).put("restoredRef", true).put("restoredFocus", true)
+                            .put("restoredScroll", true).put("decodedImage", colored).put("themedPreview", true)
+                            .put("mutedNative", true).put("v1AcceptedAndDefaultBounds", true).put("independentSearchFavorites", true).toString())
+                    } finally {
+                        js("var saved=$savedSettings; if(saved===null)localStorage.removeItem('fervo-tv.playlist.settings');else localStorage.setItem('fervo-tv.playlist.settings',saved)")
+                        js("var saved=$savedNavigation; if(saved===null)localStorage.removeItem('fervo-tv.playlist.navigation');else localStorage.setItem('fervo-tv.playlist.navigation',saved)")
                     }
-                    assertTrue("Native preview contains a decoded image", colored)
-                    context.filesDir.resolve("web-live-check.json").writeText(JSONObject().put("deviceType", "phone")
-                        .put("mode", "phone-forced-tv").put("api", android.os.Build.VERSION.SDK_INT).put("previewGeneration", preview.getInt("generation"))
-                        .put("neighbourGeneration", neighbourGeneration).put("restoredRef", true).put("restoredFocus", true)
-                        .put("restoredScroll", true).put("decodedImage", colored).toString())
                 }
             } finally { server.close(); worker.join(6000); check(!worker.isAlive) }
         }

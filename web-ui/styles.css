@@ -1594,7 +1594,7 @@ html[data-theme]:not([data-theme="graphite"]) {
 #setup :focus { outline: 3px solid #ffa640; }
 
 /* Native playback stays below the existing DOM controls. */
-.native-preview body, .native-full body, .native-live .preview, .native-full .player { background: transparent; }
+html.native-preview body, html.native-preview .main, .native-full body, .native-live .preview, .native-full .player { background: transparent; }
 .native-live .preview-frame .art-wide { visibility: hidden; }
 .native-live .preview-body { background: var(--surface); }
 .native-full .shell { visibility: hidden; }

@@ -13,19 +13,21 @@ import org.json.JSONObject
 internal class LivePlayer(private val player: PlayerSession, private val present: (JSONObject?) -> Unit) {
     private var active: String? = null
     private var generation = 0
-    private var previewBounds: JSONObject? = null
+    private var previewBounds = JSONObject().put("x", 0).put("y", 0).put("width", 1).put("height", 0.4)
 
     fun operations(resolve: suspend (String) -> ChannelItem): Map<String, WebApiOperation> = mapOf(
         "player.open" to { args ->
             val ref = WebApi.string(args, "ref")
+            require(!args.has("muted") || args.opt("muted") is Boolean)
             val row = resolve(ref)
             withContext(Dispatchers.Main.immediate) {
+                if (args.has("muted")) player.setMuted(args.getBoolean("muted"))
                 if (active != ref || player.state.value.error != null) {
                     player.open(row.channel.playItem())
                     active = ref
                     generation++
                 }
-                state()
+                state().put("accepted", true)
             }
         },
         "player.state" to { withContext(Dispatchers.Main.immediate) { state() } },
@@ -34,7 +36,7 @@ internal class LivePlayer(private val player: PlayerSession, private val present
             require(mode == "preview" || mode == "full")
             val bounds = if (args.has("bounds")) args.getJSONObject("bounds") else if (mode == "full") {
                 JSONObject().put("x", 0).put("y", 0).put("width", 1).put("height", 1)
-            } else requireNotNull(previewBounds)
+            } else previewBounds
             for (key in listOf("x", "y", "width", "height")) {
                 val value = bounds.get(key)
                 require(value is Number && value.toDouble().isFinite() && value.toDouble() in 0.0..1.0)

@@ -35,14 +35,12 @@ test('pages keep duplicate names and occurrences; categories and favorites use o
   const category = f.live.load('category:cat');
   assert.equal(f.pending[4].args.categoryRef, 'cat');
   f.pending[4].resolve(page([row('b1', 'b')]));
-  f.pending[5].resolve(page([]));
   await category;
   const favorites = f.live.load('favorites');
-  assert.equal(f.pending[6].op, 'favorite.list');
-  f.pending[6].resolve(page([]));
-  f.pending[7].resolve(page([]));
+  assert.equal(f.pending[5].op, 'favorite.list');
+  f.pending[5].resolve(page([]));
   await favorites;
-  assert.deepEqual(f.data.catalogs.channels, []);
+  assert.deepEqual(f.live.items, []);
 });
 
 test('refresh discards late pages and preserves shown cache on failure', async () => {
@@ -51,11 +49,11 @@ test('refresh discards late pages and preserves shown cache on failure', async (
   f.pending[0].resolve(page([row('old')], 1)); f.pending[1].resolve(page([])); await first;
   const late = f.live.more();
   const refresh = f.live.load();
-  f.pending[3].resolve(page([row('new')])); f.pending[4].resolve(page([])); await refresh;
+  f.pending[3].resolve(page([row('new')])); await refresh;
   f.pending[2].resolve(page([row('stale')])); await late;
   assert.deepEqual(f.data.catalogs.channels.map(r => r.id), ['new']);
   const failed = f.live.load();
-  f.pending[5].reject(new Error('offline')); f.pending[6].resolve(page([]));
+  f.pending[4].reject(new Error('offline'));
   await assert.rejects(failed, /offline/);
   assert.deepEqual(f.data.catalogs.channels.map(r => r.id), ['new']);
 });
@@ -108,13 +106,13 @@ test('rapid preview focus skips queued obsolete channels', async () => {
 const fs = require('node:fs');
 const vm = require('node:vm');
 const apiClient = require('../../api/client.js');
-function startup() {
+function startup(sources) {
   const nodes = {}, events = {}, sent = [];
   for (const id of ['shell', 'setup', 'playlist-form', 'playlist-url', 'setup-status', 'import-playlist', 'demo-mode', 'classic-mode']) {
     nodes[id] = {value: '', focus() {}};
   }
   const demo = {catalogs: {channels: [{id: 'demo'}], movies: [], series: []}};
-  const window = {FervoData: demo, FervoApi: apiClient, FervoLive: {create}, addEventListener(name, fn) { events[name] = fn; }};
+  const window = {FervoData: demo, FervoApi: apiClient, FervoLive: {create}, FervoSources: sources, addEventListener(name, fn) { events[name] = fn; }};
   const timers = new Map(); let timer = 0;
   vm.runInNewContext(fs.readFileSync(require.resolve('../../startup.js'), 'utf8'), {
     window, location: {search: '?host=android'}, sessionStorage: {getItem() {}},
@@ -152,4 +150,149 @@ test('startup installs real rows and functions without demo channels', async () 
   assert.equal(f.window.FervoData.item('channels', 'private').ref, 'private');
   assert.equal(f.window.FervoData.item('channels', 'demo'), undefined);
   assert.equal(f.nodes.setup.hidden, true);
+});
+
+test('search and the favorites screen query the entire selected source, independently of live filters', async () => {
+  const f = fixture();
+  const all = f.live.load('all');
+  f.pending[0].resolve(page([row('first-page')])); f.pending[1].resolve(page([{ref: 'cat'}])); await all;
+  const category = f.live.load('category:cat'); f.pending[2].resolve(page([row('in-category')])); await category;
+  assert.deepEqual(f.data.catalogs.channels.map(r => r.id), ['first-page']);
+  const search = f.live.collect('search', 'outside');
+  assert.equal(f.pending[3].op, 'search.list');
+  assert.deepEqual(f.pending[3].args, {kind: 'live', offset: 0, limit: 100, query: 'outside'});
+  f.pending[3].resolve(page([row('outside-category')])); await search;
+  const favorites = f.live.collect('favorites');
+  assert.equal(f.pending[4].op, 'favorite.list');
+  f.pending[4].resolve(page([{...row('favorite-on-page-two'), favorite: true}])); await favorites;
+  assert.equal(f.data.item('channels', 'outside-category').ref, 'outside-category');
+  assert.equal(f.data.item('channels', 'favorite-on-page-two').favorite, true);
+  assert.deepEqual(f.live.items.map(r => r.id), ['in-category']);
+});
+
+test('removing the first of 101 favorites reissues page zero and keeps the last item in both views', async () => {
+  let saved = Array.from({length: 101}, (_, i) => ({...row('ref-' + i), favoriteGroup: 'key-' + i, favorite: true}));
+  const calls = [];
+  const api = {async call(op, args) {
+    calls.push({op, args});
+    if (op === 'catalog.categories') return page([]);
+    if (op === 'favorite.list') return page(saved.slice(args.offset, args.offset + 100), saved.length > args.offset + 100 ? args.offset + 100 : null);
+    if (op === 'favorite.set') { saved = saved.filter(r => r.ref !== args.ref); return args.enabled; }
+    assert.fail(op);
+  }};
+  const data = {catalogs: {channels: []}, item() {}};
+  const live = create(data, api);
+  await live.load('favorites'); await live.collect('favorites');
+  await data.setFavorite('ref-0', false);
+  await live.more(); await live.collect('favorites', '', true);
+  for (const items of [live.items, live.collections.favorites.items]) {
+    assert.equal(items.length, 100);
+    assert.equal(new Set(items.map(r => r.ref)).size, 100);
+    assert.equal(items.at(-1).ref, 'ref-100');
+    assert.equal(items.some(r => r.ref === 'ref-0'), false);
+  }
+  assert.equal(live.hasMore(), false);
+  assert.ok(calls.filter(c => c.op === 'favorite.list').every(c => c.args.offset === 0));
+});
+
+test('a stale UNKNOWN_REF does not close or refresh a newer channel selection', async () => {
+  const f = fixture();
+  const old = f.live.open('removed', 'preview', {});
+  const rejected = assert.rejects(old, {code: 'UNKNOWN_REF'});
+  await tick();
+  const current = f.live.open('current', 'full', {});
+  f.pending[0].reject(Object.assign(new Error('UNKNOWN_REF'), {code: 'UNKNOWN_REF'}));
+  await tick();
+  assert.equal(f.pending[1].op, 'player.open'); assert.equal(f.pending[1].args.ref, 'current');
+  f.pending[1].resolve({ref: 'current', generation: 2}); await tick();
+  f.pending[2].resolve({ref: 'current', generation: 2}); await current; await rejected;
+  assert.equal(f.live.state().ref, 'current');
+  assert.equal(f.pending.some(p => p.op === 'player.close' || p.op === 'catalog.list'), false);
+});
+
+test('recovery cannot publish a stale catalog after a new playback intent', async () => {
+  const f = fixture();
+  const old = f.live.open('removed', 'full', {});
+  const rejected = assert.rejects(old, {code: 'UNKNOWN_REF'});
+  await tick(); f.pending[0].reject(Object.assign(new Error('UNKNOWN_REF'), {code: 'UNKNOWN_REF'}));
+  await tick(); f.pending[1].resolve({ref: null}); await tick();
+  const current = f.live.open('current', 'full', {}); await tick();
+  f.pending[2].resolve(page([row('stale-replacement')])); f.pending[3].resolve(page([]));
+  f.pending[4].resolve({ref: 'current', generation: 2}); await tick();
+  f.pending[5].resolve({ref: 'current', generation: 2}); await current; await rejected;
+  assert.deepEqual(f.live.items, []);
+  assert.equal(f.live.state().ref, 'current');
+});
+
+test('category pagination shares one pending request and survives selecting a category from page two', async () => {
+  const f = fixture(), cats = Array.from({length: 100}, (_, i) => ({ref: 'cat-' + i}));
+  const first = f.live.load(); f.pending[0].resolve(page([])); f.pending[1].resolve(page(cats, 100)); await first;
+  const a = f.live.moreCategories(), b = f.live.moreCategories();
+  assert.equal(a, b);
+  assert.equal(f.pending.length, 3);
+  f.pending[2].resolve(page([{ref: 'cat-100'}])); await a;
+  const choose = f.live.load('category:cat-100');
+  assert.equal(f.pending[3].args.categoryRef, 'cat-100');
+  f.pending[3].resolve(page([row('chosen')])); await choose;
+  assert.equal(f.data.liveCategories.length, 101);
+  assert.equal(f.data.liveCategories.at(-1).ref, 'cat-100');
+  assert.equal(f.pending.filter(p => p.op === 'catalog.categories').length, 2);
+});
+
+test('search ignores older responses and source invalidation clears every live view', async () => {
+  const f = fixture();
+  const older = f.live.collect('search', 'old'), latest = f.live.collect('search', 'new');
+  f.pending[1].resolve(page([row('new-result')], 100)); await latest;
+  f.pending[0].resolve(page([row('stale-result')])); await older;
+  assert.equal(f.live.collections.search.items[0].ref, 'new-result');
+  const next = f.live.collect('search', 'new', true);
+  assert.equal(f.pending[2].args.offset, 100);
+  f.live.invalidate();
+  f.pending[2].resolve(page([row('other-source')])); await next; await tick();
+  assert.deepEqual(f.live.collections.search.items, []);
+  assert.deepEqual(f.data.catalogs.channels, []);
+  f.pending[3].resolve({ref: null});
+});
+
+test('mute preference is part of the native open command', async () => {
+  const f = fixture();
+  const open = f.live.open('channel', 'preview', {}, true); await tick();
+  assert.deepEqual(f.pending[0].args, {ref: 'channel', muted: true});
+  f.pending[0].resolve({ref: 'channel', generation: 1}); await tick();
+  f.pending[1].resolve({ref: 'channel', generation: 1}); await open;
+});
+
+test('source adapter callbacks reload through the live API instead of catalog.channels', async () => {
+  const f = startup({create(call, reload, invalidate) { return {reload, invalidate}; }});
+  f.reply('source.state', {configured: true, pending: false}); await tick();
+  f.reply('catalog.list', page([row('old-source')])); f.reply('catalog.categories', page([])); await tick();
+  const reload = f.window.fervoSources.reload(); await tick();
+  f.reply('player.close', {ref: null});
+  f.reply('catalog.list', page([row('new-source')])); f.reply('catalog.categories', page([])); await reload;
+  assert.equal(f.window.FervoData.item('channels', 'old-source'), undefined);
+  assert.equal(f.window.FervoData.item('channels', 'new-source').ref, 'new-source');
+  assert.equal(f.sent.some(r => r.op === 'catalog.channels'), false);
+});
+
+test('a failed collection can be retried from page zero without skipping rows', async () => {
+  const f = fixture();
+  const failed = f.live.collect('favorites');
+  const rejected = assert.rejects(failed, /offline/);
+  f.pending[0].reject(new Error('offline')); await rejected;
+  assert.equal(f.live.collections.favorites.dirty, true);
+  const retry = f.live.collect('favorites', '', true);
+  assert.equal(f.pending[1].args.offset, 0);
+  f.pending[1].resolve(page([{...row('last'), favorite: true}])); await retry;
+  assert.equal(f.live.collections.favorites.dirty, false);
+  assert.equal(f.live.collections.favorites.items[0].ref, 'last');
+});
+
+test('a newer favorites response updates the same row already cached by the live page', async () => {
+  const f = fixture();
+  const all = f.live.load(); f.pending[0].resolve(page([row('same')])); f.pending[1].resolve(page([])); await all;
+  const favorite = f.live.collect('favorites');
+  f.pending[2].resolve(page([{...row('same'), favorite: true, title: 'Edited remotely'}])); await favorite;
+  assert.equal(f.data.item('channels', 'same').favorite, true);
+  assert.equal(f.data.catalogs.channels[0].title, 'Edited remotely');
+  assert.equal(f.live.collections.favorites.items[0], f.live.items[0]);
 });
