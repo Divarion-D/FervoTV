@@ -321,5 +321,31 @@
       }
     ],
     "note": "The initial test used an incorrect .screen-collection selector for Back. Corrected to .screen-results and reproduced the two Back failures before changing app.js. The corrected final test passes all seven scenarios."
+  },
+  "navigationRework": {
+    "reviewItems": [
+      "P2 focus visibility ignores scroll-container clipping",
+      "A2 focus visibility ignores clipping ancestors"
+    ],
+    "command": "NODE_PATH=/home/divarion_d/.npm/_npx/9833c18b2d85bc59/node_modules CHROMIUM_EXECUTABLE=/home/divarion_d/.cache/ms-playwright/chromium-1194/chrome-linux/chrome node --test tools/web-design-check/navigation/navigation.test.js",
+    "exitCode": 0,
+    "tests": 8,
+    "passed": 8,
+    "failed": 0,
+    "testSha256": "e6d04cb5afdcf0b06f92ecba6d304f2d6597121b927f158aafe6010863d2ce1d",
+    "appSha256": "9e3adbfc1dcc193e52779ef42cddd8f22902daf9e78fb8a815f9a86fd136d032",
+    "beforeFix": {
+      "command": "NODE_PATH=/home/divarion_d/.npm/_npx/9833c18b2d85bc59/node_modules CHROMIUM_EXECUTABLE=/home/divarion_d/.cache/ms-playwright/chromium-1194/chrome-linux/chrome node --test --test-name-pattern='focus visibility rejects' tools/web-design-check/navigation/navigation.test.js",
+      "exitCode": 1,
+      "failure": "Missing expected rejection: old viewport-only helper accepted a catalog card clipped by main."
+    },
+    "checks": [
+      "Reject vertical clipping inside main while card remains inside viewport; accept after revealing.",
+      "Reject horizontal clipping inside genre filters nested in main; accept after revealing.",
+      "All previous navigation cases now check viewport and every clipping ancestor.",
+      "Two-favorite touch case: remove neon in details, Back, verify pesok is fully visible, open with coordinate touchscreen.tap without locator auto-scroll, Back, remove final favorite."
+    ],
+    "fixtureCorrection": "Center the initial catalog card with native scrollIntoView; previous scrollIntoViewIfNeeded preparation left 1 CSS px clipped by main. No clipping tolerance was introduced.",
+    "scope": "Only navigation tests, their results and assigned QA/evidence changed. Runtime app.js unchanged since 9096bd2. Existing resource/capture evidence retained; physical phone/TV and full suite not run."
   }
 }

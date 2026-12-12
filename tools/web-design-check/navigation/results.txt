@@ -1,15 +1,16 @@
-✔ touch: menu → scrolled movie card → Back restores focus and scroll (1175.137834ms)
-✔ D-pad: rail → movies → card → Escape, host Back and browser history (1284.071031ms)
-✔ dialog: D-pad stays in overlay, Back restores initiating control (717.190373ms)
-✔ mobile: remove selected favorite and final entry, keep usable focus (702.187601ms)
-✔ mobile: Back after removing the initiating favorite has a visible fallback (643.045504ms)
-✔ tv: remove selected favorite and final entry, keep usable focus (1550.874299ms)
-✔ tv: Back after removing the initiating favorite has a visible fallback (861.226289ms)
-ℹ tests 7
+✔ focus visibility rejects clipping inside vertical and horizontal scrollers (2769.851135ms)
+✔ touch: menu → scrolled movie card → Back restores focus and scroll (1320.10538ms)
+✔ D-pad: rail → movies → card → Escape, host Back and browser history (2109.85472ms)
+✔ dialog: D-pad stays in overlay, Back restores initiating control (12012.251154ms)
+✔ mobile: remove selected favorite and final entry, keep usable focus (4686.323117ms)
+✔ mobile: Back after removing the initiating favorite has a visible fallback (5594.46453ms)
+✔ tv: remove selected favorite and final entry, keep usable focus (3055.242426ms)
+✔ tv: Back after removing the initiating favorite has a visible fallback (22222.096792ms)
+ℹ tests 8
 ℹ suites 0
-ℹ pass 7
+ℹ pass 8
 ℹ fail 0
 ℹ cancelled 0
 ℹ skipped 0
 ℹ todo 0
-ℹ duration_ms 7875.561211
+ℹ duration_ms 55793.757048

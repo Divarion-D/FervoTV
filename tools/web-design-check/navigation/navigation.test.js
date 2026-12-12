@@ -42,19 +42,55 @@ async function site(t, mode, favorites = {}) {
 
 async function focused(page, id) {
   await page.waitForFunction(value => document.activeElement.id === value, id);
-  assert.ok(await page.locator('#' + id).evaluate(node => {
+  const clipped = await page.locator('#' + id).evaluate(node => {
     const r = node.getBoundingClientRect();
-    return r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight;
-  }), id + ' is inside viewport');
+    if (r.left < 0 || r.top < 0 || r.right > innerWidth || r.bottom > innerHeight) return 'viewport';
+    for (let parent = node.parentElement; parent; parent = parent.parentElement) {
+      const style = getComputedStyle(parent);
+      const bounds = parent.getBoundingClientRect();
+      const left = bounds.left + parent.clientLeft;
+      const top = bounds.top + parent.clientTop;
+      if ((style.overflowX !== 'visible' && (r.left < left || r.right > left + parent.clientWidth)) ||
+          (style.overflowY !== 'visible' && (r.top < top || r.bottom > top + parent.clientHeight))) {
+        return { parent: parent.id || parent.className, rect: r.toJSON(),
+          clip: { left, top, right: left + parent.clientWidth, bottom: top + parent.clientHeight } };
+      }
+    }
+    return null;
+  });
+  assert.equal(clipped, null, id + ' is inside viewport and all clipping ancestors: ' + JSON.stringify(clipped));
 }
 
 const scroll = page => page.locator('#main').evaluate(node => node.scrollTop);
+
+test('focus visibility rejects clipping inside vertical and horizontal scrollers', async t => {
+  const page = await site(t, 'mobile');
+  await page.locator('#nav-movies').tap();
+  for (const [id, axis] of [['card-movies-pisma', 'vertical'], ['genre-filter-3', 'horizontal']]) {
+    const target = page.locator('#' + id);
+    await target.evaluate(node => node.scrollIntoView({ block: 'center', inline: 'center' }));
+    assert.ok(await target.evaluate((node, direction) => {
+      node.focus({ preventScroll: true });
+      const container = node.closest('[data-scroll]');
+      const bounds = container.getBoundingClientRect();
+      const before = node.getBoundingClientRect();
+      if (direction === 'vertical') container.scrollTop += before.bottom - bounds.bottom - 10;
+      else container.scrollLeft += before.right - bounds.right - 10;
+      const r = node.getBoundingClientRect();
+      return r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight &&
+        (direction === 'vertical' ? r.bottom > bounds.bottom : r.right > bounds.right);
+    }, axis), 'target is inside viewport but clipped by its scroller');
+    await assert.rejects(() => focused(page, id), { code: 'ERR_ASSERTION' });
+    await target.evaluate(node => node.scrollIntoView({ block: 'center', inline: 'center' }));
+    await focused(page, id);
+  }
+});
 
 test('touch: menu → scrolled movie card → Back restores focus and scroll', async t => {
   const page = await site(t, 'mobile');
   await page.locator('#nav-movies').tap();
   const card = page.locator('#card-movies-pisma');
-  await card.scrollIntoViewIfNeeded();
+  await card.evaluate(node => node.scrollIntoView({ block: 'center', inline: 'center' }));
   const beforeScroll = await scroll(page);
   assert.ok(beforeScroll > 0, 'exercise a scrolled catalog');
   await card.tap();
@@ -111,10 +147,21 @@ for (const mode of ['mobile', 'tv']) {
     const page = await site(t, mode, { 'movies:pesok': true, 'movies:neon': true });
     await page.locator('#nav-favorites').tap();
     const remove = page.locator('#result-favorite-movies-neon');
-    if (mode === 'mobile') await remove.tap();
+    if (mode === 'mobile') {
+      await page.locator('#result-movies-neon').tap();
+      await page.locator('#detail-favorite').tap();
+      await page.locator('#detail-back').tap();
+    }
     else { await remove.focus(); await page.keyboard.press('Enter'); }
     await page.locator('#result-movies-neon').waitFor({ state: 'detached' });
     await focused(page, 'result-movies-pesok');
+    if (mode === 'mobile') {
+      const bounds = await page.locator('#result-movies-pesok').boundingBox();
+      await page.touchscreen.tap(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
+      await page.waitForFunction(() => document.getElementById('detail-favorite')?.getAttribute('data-id') === 'pesok');
+      await page.locator('#detail-back').tap();
+      await focused(page, 'result-movies-pesok');
+    }
     const last = page.locator('#result-favorite-movies-pesok');
     if (mode === 'mobile') await last.tap();
     else { await last.focus(); await page.keyboard.press('Enter'); }
