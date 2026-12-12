@@ -14,6 +14,7 @@ import app.iptvplayer.core.source.encodePlaylist
 import app.iptvplayer.core.source.m3u.parseM3u
 import app.iptvplayer.core.usedHeap
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -147,7 +148,7 @@ class PlaylistStoreTest {
             old.version = 8
         }
         val migrated = Room.databaseBuilder(RuntimeEnvironment.getApplication(), AppDb::class.java, file.path)
-            .addMigrations(MIGRATION_8_9).allowMainThreadQueries().build()
+            .addMigrations(MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11).allowMainThreadQueries().build()
         try {
             val row = runBlocking { loadPage { PlaylistStore(migrated).itemSource(ChannelFilter("k", ChannelGroup.Favorites), 0) } }.data.single()
             assertFalse(row.channel.radio)
@@ -307,12 +308,109 @@ class PlaylistStoreTest {
     }
 
     @Test
-    fun newSourceReplacesTheOldOne() {
-        importSample("a")
-        importSample("b")
-        assertNull(runBlocking { store.savedAt("a") })
-        assertEquals(4, names(ChannelFilter("b")).size)
+    fun importsKeepIndependentSourceSnapshots() {
+        val a = sample[0].copy(name = "Alpha")
+        val b = listOf(sample[1].copy(name = "Beta"), a.copy(group = "Other"), a)
+        importSample("a", listOf(a))
+        importSample("b", b)
+        val bSnapshot = page(ChannelFilter("b")).data
+        assertEquals(listOf("Alpha"), names(ChannelFilter("a")))
+        assertEquals(b, bSnapshot.map { it.copy(id = 0) })
+        assertEquals(42L, runBlocking { store.savedAt("a") })
+        store.import("a", savedAt = 84) { import ->
+            import.channel(a.copy(name = "Updated"))
+            import.flush()
+            assertEquals(listOf("Alpha"), names(ChannelFilter("a")))
+            assertEquals(bSnapshot, page(ChannelFilter("b")).data)
+        }
+        assertEquals(84L, runBlocking { store.savedAt("a") })
+        assertEquals(42L, runBlocking { store.savedAt("b") })
+        assertEquals(listOf("Updated"), names(ChannelFilter("a")))
+        assertTrue(names(ChannelFilter("a", search = "alpha")).isEmpty())
+        assertEquals(listOf("Beta"), names(ChannelFilter("b", search = "beta")))
+        assertEquals(bSnapshot, page(ChannelFilter("b")).data)
+        assertEquals(2, rows("source"))
         assertEquals(4, rows("channel"))
+        assertEquals(4, rows("channel_fts"))
+    }
+
+    @Test
+    fun failedAndCancelledImportsKeepAllAcceptedSnapshots() {
+        importSample("a", listOf(sample[0]))
+        importSample("b", listOf(sample[1]))
+        for (key in listOf("b", "new")) {
+            for (error in listOf(IOException("failure"), CancellationException("cancelled"))) {
+                val failure = runCatching {
+                    store.import(key) { import ->
+                        import.channel(sample[2])
+                        import.flush()
+                        throw error
+                    }
+                }
+                assertEquals(error, failure.exceptionOrNull())
+                assertEquals(listOf(sample[0].name), names(ChannelFilter("a")))
+                assertEquals(listOf(sample[1].name), names(ChannelFilter("b")))
+                assertEquals(42L, runBlocking { store.savedAt("b") })
+                assertNull(runBlocking { store.savedAt("new") })
+                assertEquals(2, rows("source"))
+                assertEquals(2, rows("channel_fts"))
+            }
+        }
+        // A killed process leaves an unfinished snapshot; recovering it must keep both accepted ones.
+        val abandoned = db.playlist().insertSource(SourceRow(sourceKey = "a", savedAt = null))
+        store.Import(abandoned, "a", EpgStore(db).index()).apply { channel(sample[2]); flush() }
+        importSample("b", listOf(sample[1]))
+        assertTrue(db.playlist().unfinishedSources().isEmpty())
+        assertEquals(listOf(sample[0].name), names(ChannelFilter("a")))
+        assertEquals(2, rows("channel"))
+        assertEquals(2, rows("channel_fts"))
+    }
+
+    @Test
+    fun deletingSourceKeepsOtherCatalogAndUserData() {
+        val epg = EpgStore(db)
+        val guide = epg.addSource("http://fixture/guide.xml")
+        val a = sample[0].copy(name = "Alpha")
+        val b = sample[0].copy(name = "Beta", url = "http://b", key = "http://b")
+        for ((key, channel) in listOf("a" to a, "b" to b)) {
+            store.import(key, savedAt = 42) { import ->
+                import.epgUrls(listOf(guide.url))
+                import.channel(channel)
+            }
+        }
+        epg.import(guide.id, """<tv><channel id="one.ru"><display-name>News</display-name></channel>
+            <programme channel="one.ru" start="20261211000000 +0000" stop="20261211010000 +0000"><title>News</title></programme></tv>""".byteInputStream(), days = 1, now = java.time.Instant.parse("2026-12-11T00:00:00Z").toEpochMilli())
+        val user = UserStore(db)
+        for ((key, channel) in listOf("a" to a, "b" to b)) {
+            user.setFavorite(key, channel.key, true)
+            user.rename(channel.key, "My ${channel.name}")
+            user.renameCategory(key, channel.group, "My group")
+            user.watched(channel.key, 100)
+        }
+        val before = user.dump()
+        val recent = runBlocking { user.recent("b") }
+        val schedule = runBlocking { store.schedule("b", b.key, 0, 0, Long.MAX_VALUE) }
+        assertEquals(1, schedule.size)
+        // Include an abandoned snapshot of A in the explicit deletion.
+        db.playlist().insertSource(SourceRow(sourceKey = "a", savedAt = null))
+        store.delete("a")
+        store.delete("a")
+        store.delete("missing")
+        assertNull(runBlocking { store.savedAt("a") })
+        assertTrue(names(ChannelFilter("a")).isEmpty())
+        assertTrue(db.playlist().snapshots("a").isEmpty())
+        assertEquals(listOf("My Beta"), names(ChannelFilter("b", search = "beta")))
+        assertEquals(listOf("My Beta"), names(ChannelFilter("b", ChannelGroup.Favorites)))
+        assertEquals(before, user.dump())
+        assertEquals(recent, runBlocking { user.recent("b") })
+        assertEquals(schedule, runBlocking { store.schedule("b", b.key, 0, 0, Long.MAX_VALUE) })
+        assertEquals(listOf(guide.id), runBlocking { epg.sources().first() }.map { it.id })
+        assertEquals(listOf(guide.url), runBlocking { store.epgUrls("b") })
+        assertEquals(42L, runBlocking { store.savedAt("b") })
+        assertEquals(1, rows("source"))
+        assertEquals(1, rows("category"))
+        assertEquals(1, rows("channel"))
+        assertEquals(1, rows("channel_fts"))
     }
 
     @Test

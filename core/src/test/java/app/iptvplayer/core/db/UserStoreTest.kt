@@ -104,6 +104,19 @@ class UserStoreTest {
         runBlocking { store.groups(sourceKey).first() }.first { it.group == ChannelGroup.Favorites }.count
 
     @Test
+    fun legacyFavoriteNamesUseAllAcceptedSources() {
+        refresh()
+        db.user().touchChannel("http://n/1")
+        db.openHelper.writableDatabase.execSQL("UPDATE channel_state SET favorite = 0 WHERE ckey = 'http://n/1'")
+        switchTo("k2", other)
+        val favorite = runBlocking { user.channelState("http://n/1") }!!
+        assertEquals("Новости 24", favorite.favoriteName)
+        assertEquals(matchName("Новости 24"), favorite.favoriteMatch)
+        switchTo("k3", listOf(Channel("НОВОСТИ 24", "http://third", "News")))
+        assertEquals(listOf("http://third"), items("k3", ChannelGroup.Favorites).map { it.channel.key })
+    }
+
+    @Test
     fun favoritesAreFoundInAnotherSourceByName() {
         refresh(playlist + Channel("Спорт-1", "http://e", "Спорт"))
         user.setFavorite("k", "http://c", true) // Ёлки

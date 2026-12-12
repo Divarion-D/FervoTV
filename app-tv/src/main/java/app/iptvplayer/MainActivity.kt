@@ -69,6 +69,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -81,7 +82,6 @@ import app.iptvplayer.ui.librarySummary
 import app.iptvplayer.core.db.EpgSource
 import app.iptvplayer.core.db.LibraryState
 import app.iptvplayer.core.model.VodKind
-import kotlinx.coroutines.flow.flowOf
 import app.iptvplayer.ui.PhoneNav
 import app.iptvplayer.ui.PlaybackOverlay
 import app.iptvplayer.ui.Section
@@ -120,7 +120,16 @@ import app.iptvplayer.ui.kind
 import app.iptvplayer.ui.playJump
 import app.iptvplayer.core.home.ContinueItem
 import app.iptvplayer.core.model.StartScreen
-import app.iptvplayer.ui.SetupScreen
+import app.iptvplayer.ui.SourcesRoute
+import app.iptvplayer.ui.SourceEditor
+import app.iptvplayer.ui.SourceAccountState
+import app.iptvplayer.ui.SourceSelector
+import app.iptvplayer.ui.LocalSourceLabels
+import app.iptvplayer.ui.LocalCategoryKind
+import app.iptvplayer.ui.LocalSourceControls
+import app.iptvplayer.ui.sourceLabels
+import app.iptvplayer.core.model.SourceScope
+import androidx.compose.runtime.CompositionLocalProvider
 import kotlin.coroutines.cancellation.CancellationException
 
 internal fun shouldOfferContinueInBackground(source: Source, state: LibraryState?): Boolean =
@@ -272,11 +281,18 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-internal fun App(repo: Repository, onLanguage: (String) -> Unit, onPlayer: (PlayerSession?) -> Unit = {}, pictureInPicture: Boolean = false, connectivity: Flow<Boolean>? = null) {
-    var source by remember { mutableStateOf(repo.source) }
-    // BAK-011: the source came from a settings file without its password: ask for it before loading.
-    var askPassword by remember { mutableStateOf(repo.passwordMissing) }
-    var editing by remember { mutableStateOf(false) }
+internal fun App(repo: Repository, onLanguage: (String) -> Unit, onPlayer: (PlayerSession?) -> Unit = {}, pictureInPicture: Boolean = false, connectivity: Flow<Boolean>? = null, automaticUpdateCheck: Boolean = BuildConfig.ENABLE_AUTOMATIC_UPDATE_CHECK) {
+    val registry by repo.sources.collectAsState()
+    val summaries by remember(repo) { repo.sourceSummaries() }.collectAsState(emptyList())
+    val source by rememberUpdatedState(registry.primary?.source)
+    var sourcesOpen by rememberSaveable { mutableStateOf(repo.sources.value.entries.isEmpty()) }
+    var deferredPasswords by remember { mutableStateOf<Set<String>>(emptySet()) }
+    val passwordEntry = registry.entries.firstOrNull { (it.source as? Source.Xtream)?.pass?.isBlank() == true && it.id !in deferredPasswords }
+    val askPassword = passwordEntry != null
+    var passwordSaving by remember { mutableStateOf(false) }
+    var passwordFailed by remember { mutableStateOf(false) }
+    var passwordAccount by remember { mutableStateOf(SourceAccountState()) }
+    LaunchedEffect(passwordEntry?.id) { passwordAccount = SourceAccountState(); passwordFailed = false }
     var ready by remember { mutableStateOf(false) } // the source's channels are saved in the database
     var initialLibraryReady by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<Exception?>(null) }
@@ -307,13 +323,10 @@ internal fun App(repo: Repository, onLanguage: (String) -> Unit, onPlayer: (Play
     val startSection = if (settings.homeVisible && settings.startScreen == StartScreen.HOME) Section.Home else Section.Live
     var section by rememberSaveable { mutableStateOf(startSection) }
     // «Фильмы» / «Сериалы» are shown only when the source has them (VOD-001, UI-007).
-    val kinds by remember(source) { source?.let(repo::libraryKinds) ?: flowOf(emptySet()) }.collectAsState(initial = null)
+    val kinds by remember(repo) { repo.libraryKinds() }.collectAsState(initial = null)
     val libraryKinds = kinds.orEmpty()
     LaunchedEffect(kinds, settings.homeVisible) {
         if (!settings.homeVisible && section == Section.Home) section = Section.Live
-        val has = kinds ?: return@LaunchedEffect
-        val k = section.kind()
-        if (k != null && k !in has) section = startSection // the source no longer has that section
     }
     val wide = isWideLayout()
     // HOME-002/006/012: a section opened on one item, and where Back from there goes.
@@ -335,7 +348,7 @@ internal fun App(repo: Repository, onLanguage: (String) -> Unit, onPlayer: (Play
     fun jumpTo(s: Section, j: Jump) = go(s, j, from = shown)
 
     // HOME-006: what «Продолжить» starts, for the top bars.
-    val continueItem by remember(source) { source?.let(repo::quickContinue) ?: flowOf(null) }.collectAsState(initial = null)
+    val continueItem by remember(repo) { repo.quickContinue() }.collectAsState(initial = null)
     val onContinue: (ContinueItem) -> Unit = { item -> item.playJump().let { (s, j) -> jumpTo(s, j) } }
     // Back at a section's root: where a jump came from; on a phone the start section; else the screen's own double Back.
     val sectionBack: (() -> Unit)? = backTo?.let { b -> { go(b) } } ?: if (!wide && shown != startSection) ({ go(startSection) }) else null
@@ -375,8 +388,9 @@ internal fun App(repo: Repository, onLanguage: (String) -> Unit, onPlayer: (Play
     )
     val player = remember { PlayerSession(repo.playerMemory, ::newPlayerEngine) }
     val playingItem by player.currentItem.collectAsState()
+    var playbackSourceId by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(settings.playerSoftwareAudio, settings.playerStereo, settings.playerDisplayMode, settings.playerDisplayPauseMs, settings.playerMatchFrameRate) { player.reconfigure(::newPlayerEngine) }
-    LaunchedEffect(source, section) { player.close() }
+    LaunchedEffect(section) { player.close() }
     DisposableEffect(player) {
         onPlayer(player)
         onDispose {
@@ -456,18 +470,18 @@ internal fun App(repo: Repository, onLanguage: (String) -> Unit, onPlayer: (Play
     }
     // BAK-009: check once when the app opens; failures stay silent here and remain visible in Settings.
     LaunchedEffect(Unit) {
-        if (BuildConfig.ENABLE_AUTOMATIC_UPDATE_CHECK) checkForUpdate()
+        if (automaticUpdateCheck) checkForUpdate()
     }
 
     // Channels are shown right away; logos found in the index are stored next to them and fill in when ready.
-    suspend fun loadLogos(s: Source) {
+    suspend fun loadLogos(sourceId: String) {
         val on = settings.autoLogos
         logosFound = null
         logoStatus = Txt(if (on) R.string.logos_finding else R.string.logos_off)
         if (on) task = BgTask(ctx.getString(R.string.task_logos))
         try {
             // Off: clears the stored matches.
-            val (found, total) = repo.matchLogos(s, settings.logoSource.takeIf { on })
+            val (found, total) = repo.matchLogos(sourceId, settings.logoSource.takeIf { on })
             if (on) {
                 logosFound = found to total
                 task = BgTask(ctx.resources.getQuantityString(R.plurals.logos_found, total, found, total), ok = true)
@@ -482,58 +496,61 @@ internal fun App(repo: Repository, onLanguage: (String) -> Unit, onPlayer: (Play
     }
 
     // One logo job at a time: a newer import cancels matching for the older one.
-    fun startLogos(s: Source) {
+    fun startLogos(sourceId: String) {
         logoJob?.cancel()
-        logoJob = scope.launch { loadLogos(s) }
+        logoJob = scope.launch { loadLogos(sourceId) }
     }
 
-    fun finishInitialLoad(s: Source) {
+    fun finishInitialLoad(sourceId: String) {
         playlistStatus = Txt(R.string.playlist_updated_at, DateTime(System.currentTimeMillis()))
         ready = true
         initialLibraryReady = false
-        startLogos(s)
+        startLogos(sourceId)
     }
 
     /**
      * Downloads the playlist into the database. With saved channels on screen a failure only reports (they stay
      * usable offline); without them it shows the error screen.
      */
-    suspend fun refresh(s: Source) = refreshQueue.run(s, { source }) {
-        refreshing = true
-        lastAttempt = System.currentTimeMillis()
-        playlistStatus = Txt(R.string.playlist_updating)
-        if (ready) task = BgTask(ctx.getString(R.string.task_playlist))
-        try {
-            repo.load(s)
-            if (source != s) return@run
-        } catch (e: CancellationException) {
-            if (source == s && task?.ok == null) task = null
-            throw e
-        } catch (e: Exception) {
-            if (source != s) return@run
-            if (!ready) {
-                error = e
-            } else {
-                playlistStatus = Txt(R.string.playlist_update_failed, errorText(ctx, e))
-                task = BgTask(ctx.getString(R.string.task_playlist_failed), ok = false)
-                withContext(Dispatchers.Main.immediate) {
-                    Toast.makeText(ctx, ctx.getString(R.string.refresh_failed_toast), Toast.LENGTH_LONG).show()
+    suspend fun refresh(sourceId: String) {
+        val s = repo.sourceFor(sourceId) ?: return
+        refreshQueue.run(s, { repo.sources.value.primary?.takeIf { it.id == sourceId }?.source }) {
+            refreshing = true
+            lastAttempt = System.currentTimeMillis()
+            playlistStatus = Txt(R.string.playlist_updating)
+            if (ready) task = BgTask(ctx.getString(R.string.task_playlist))
+            try {
+                repo.loadSource(sourceId)
+                if (repo.sources.value.primaryId != sourceId || repo.sourceFor(sourceId) != s) return@run
+            } catch (e: CancellationException) {
+                if (repo.sources.value.primaryId == sourceId && repo.sourceFor(sourceId) == s && task?.ok == null) task = null
+                throw e
+            } catch (e: Exception) {
+                if (repo.sources.value.primaryId != sourceId || repo.sourceFor(sourceId) != s) return@run
+                if (!ready) {
+                    error = e
+                } else {
+                    playlistStatus = Txt(R.string.playlist_update_failed, errorText(ctx, e))
+                    task = BgTask(ctx.getString(R.string.task_playlist_failed), ok = false)
+                    withContext(Dispatchers.Main.immediate) {
+                        Toast.makeText(ctx, ctx.getString(R.string.refresh_failed_toast), Toast.LENGTH_LONG).show()
+                    }
                 }
+                return@run
+            } finally {
+                refreshing = false
             }
-            return@run
-        } finally {
-            refreshing = false
+            if (ready) {
+                // An M3U's films and series came with it (SRC-016): what changed in them, when there are any.
+                val summary = (repo.libraryState.value as? LibraryState.Done)?.result?.takeIf { s is Source.M3u }?.let { librarySummary(ctx, it) }
+                task = BgTask(summary ?: ctx.getString(R.string.task_playlist_done), ok = true)
+            }
+            if (!ready && shouldOfferContinueInBackground(s, repo.libraryState.value)) {
+                initialLibraryReady = true
+                return@run
+            }
+            finishInitialLoad(sourceId)
         }
-        if (ready) {
-            // An M3U's films and series came with it (SRC-016): what changed in them, when there are any.
-            val summary = (repo.libraryState.value as? LibraryState.Done)?.result?.takeIf { s is Source.M3u }?.let { librarySummary(ctx, it) }
-            task = BgTask(summary ?: ctx.getString(R.string.task_playlist_done), ok = true)
-        }
-        if (!ready && shouldOfferContinueInBackground(s, repo.libraryState.value)) {
-            initialLibraryReady = true
-            return@run
-        }
-        finishInitialLoad(s)
     }
 
     // SRC-016: an Xtream library imports in the background after the channels: its progress, then what changed.
@@ -552,45 +569,64 @@ internal fun App(repo: Repository, onLanguage: (String) -> Unit, onPlayer: (Play
 
     // Logo settings changed: re-match against the saved channels.
     LaunchedEffect(settings.autoLogos, settings.logoSource) {
-        if (ready) source?.let { startLogos(it) }
+        if (ready) registry.primaryId?.let { startLogos(it) }
     }
 
     // Saved channels first, network second: the app opens instantly and still works without internet.
     // Outside the branches below so opening/cancelling the source editor doesn't reload the playlist.
-    LaunchedEffect(source, attempt, askPassword) {
+    LaunchedEffect(registry.primaryId, source, attempt, askPassword, sourcesOpen) {
+        if (sourcesOpen) return@LaunchedEffect
+        val sourceId = registry.primaryId ?: return@LaunchedEffect
         val s = source ?: return@LaunchedEffect
-        if (askPassword) return@LaunchedEffect
+        if (askPassword || (s as? Source.Xtream)?.pass?.isBlank() == true) return@LaunchedEffect
         ready = false
         initialLibraryReady = false
         error = null
         lastAttempt = 0L
-        val savedAt = repo.savedAt(s)
+        val savedAt = repo.savedAt(sourceId)
         if (savedAt == null) {
+            val cachedAt = repo.sourceSummaries().first().mapNotNull { it.savedAt }.maxOrNull()
+            if (cachedAt != null) {
+                ready = true
+                playlistStatus = Txt(R.string.playlist_saved_at, DateTime(cachedAt))
+                if (!repo.refreshRequired(sourceId)) return@LaunchedEffect
+            }
             // SRC-012: a new M3U link of an Xtream panel is kept as that account (with its films and series).
             val recognized = repo.recognize(s)
             if (recognized != s) {
-                repo.source = recognized
-                source = recognized // this effect starts again with it
+                registry.primary?.let { repo.updateSource(it.id, it.name, it.label, recognized) }
                 return@LaunchedEffect
             }
-            refresh(s)
+            refresh(sourceId)
             return@LaunchedEffect
         }
         ready = true
         playlistStatus = Txt(R.string.playlist_saved_at, DateTime(savedAt))
         // Logo matching starts right away, in parallel with the first frame of the grid.
-        startLogos(s)
+        startLogos(sourceId)
+    }
+
+    LaunchedEffect(registry.entries, askPassword, sourcesOpen) {
+        if (sourcesOpen || askPassword) return@LaunchedEffect
+        for (entry in registry.entries) {
+            if (entry.id == registry.primaryId || (entry.source as? Source.Xtream)?.pass?.isBlank() == true) continue
+            if (repo.savedAt(entry.id) == null) {
+                try { repo.loadSource(entry.id) }
+                catch (e: CancellationException) { throw e }
+                catch (_: Exception) { task = BgTask(ctx.getString(R.string.task_playlist_failed), ok = false) }
+            }
+        }
     }
 
     // Background refresh on schedule (SRC-005), checked again for as long as the app runs: a TV app can stay open for days.
-    LaunchedEffect(source, ready, settings.playlistRefresh, settings.refreshDays) {
-        val s = source ?: return@LaunchedEffect
+    LaunchedEffect(registry.primaryId, source, ready, settings.playlistRefresh, settings.refreshDays) {
+        val sourceId = registry.primaryId ?: return@LaunchedEffect
         if (!ready) return@LaunchedEffect
         runPlaylistSchedule(onlineFlow, waitMs = {
-            repo.savedAt(s)?.let { savedAt ->
+            repo.savedAt(sourceId)?.let { savedAt ->
                 settings.playlistRefresh.waitMs(savedAt, lastAttempt, System.currentTimeMillis(), settings.refreshDays)
             }
-        }, refresh = { refresh(s) })
+        }, refresh = { refresh(sourceId) })
     }
 
     // Guide sources on their schedule (EPG-003), new ones right away; without network it waits for it.
@@ -618,7 +654,13 @@ internal fun App(repo: Repository, onLanguage: (String) -> Unit, onPlayer: (Play
 
     // "Обновить плейлист сейчас" in Настройки.
     LaunchedEffect(refreshRequest) {
-        if (refreshRequest > 0) source?.let { refresh(it) }
+        if (refreshRequest > 0) {
+            refreshing = true
+            try {
+                val failures = repo.refreshSources(onImported = ::loadLogos)
+                task = BgTask(ctx.getString(if (failures.isEmpty()) R.string.task_playlist_done else R.string.task_playlist_failed), ok = failures.isEmpty())
+            } finally { refreshing = false }
+        }
     }
 
     fun changeSettings(s: Settings) {
@@ -635,35 +677,76 @@ internal fun App(repo: Repository, onLanguage: (String) -> Unit, onPlayer: (Play
     // BAK-011: a settings file replaced everything: the screens start again, the source and the guide download again
     // (the guide sources are new, so they are due right away).
     val file = settingsFile(repo) {
-        val old = source
+        player.close()
         settings = repo.settings
         guide = settings.liveGuide
-        source = repo.source
-        askPassword = repo.passwordMissing
-        editing = false
+        deferredPasswords = emptySet()
+        sourcesOpen = false
         settingsOpen = false
         resetScreens(screens)
         go(if (settings.homeVisible && settings.startScreen == StartScreen.HOME) Section.Home else Section.Live)
-        if (source == old && !askPassword) refreshRequest++ // the same source: refresh it; another one loads by itself
+        attempt++
     }
 
     val err = error
     val src = source
-    BackgroundStatusFrame(libraryState, online, showStatus = src != null && !editing && !askPassword) {
+    val sourceControls: @Composable () -> Unit = {
+            Row(Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                SourceSelector(summaries, registry.scope, wide,
+                    onSelect = { selected -> scope.launch {
+                        try { repo.selectSources(selected) }
+                        catch (e: CancellationException) { throw e }
+                        catch (_: Exception) { task = BgTask(ctx.getString(R.string.sources_save_error), ok = false) }
+                    } },
+                    onRefresh = { selected -> scope.launch {
+                        if (!refreshing) {
+                            refreshing = true
+                            try {
+                                val failures = repo.refreshSources(selected, onImported = ::loadLogos)
+                                task = BgTask(ctx.getString(if (failures.isEmpty()) R.string.task_playlist_done else R.string.task_playlist_failed), ok = failures.isEmpty())
+                            } finally { refreshing = false }
+                        }
+                    } }, refreshing = refreshing,
+                )
+                OutlinedButton(onClick = { sourcesOpen = true }, Modifier.focusRing(CircleShape)) {
+                    IconLabel(R.drawable.ic_dns, stringResource(R.string.sources_title))
+                }
+            }
+    }
+    CompositionLocalProvider(LocalSourceLabels provides sourceLabels(summaries, registry.scope),
+        LocalCategoryKind provides section.kind(), LocalSourceControls provides sourceControls) {
+    BackgroundStatusFrame(libraryState, online, showStatus = src != null && !sourcesOpen && !askPassword) {
     when {
         changelogOpen -> DocScreen(stringResource(R.string.whats_new), "CHANGELOG.md", onClose = { changelogOpen = false })
-        src == null || editing || askPassword -> SetupScreen(
-            initial = src,
-            askPassword = askPassword,
-            onCancel = { editing = false; askPassword = false },
-            onLoadFile = file.load,
-            onDone = {
-                repo.source = it; source = it; editing = false; settingsOpen = false; askPassword = false
-                // Another playlist: its screens start from scratch.
-                resetScreens(screens)
-                go(startSection)
-            },
+        sourcesOpen || src == null -> SourcesRoute(repo,
+            onBack = { if (repo.sources.value.entries.isEmpty()) ctx.findActivity()?.finish() else sourcesOpen = false }, onLoadFile = file.load,
+            onDeleting = { id -> if (player.current != null && playbackSourceId == id) player.close() },
         )
+        passwordEntry != null -> key(passwordEntry.id) {
+            SourceEditor(passwordEntry, saving = passwordSaving, saveFailed = passwordFailed, account = passwordAccount,
+                onSave = { draft -> scope.launch {
+                    if ((draft.source as? Source.Xtream)?.pass?.isBlank() == true) { passwordFailed = true; return@launch }
+                    passwordSaving = true
+                    passwordFailed = false
+                    try { repo.updateSource(draft.id, draft.name, draft.label, draft.source) }
+                    catch (e: CancellationException) { throw e }
+                    catch (_: Exception) { passwordFailed = true }
+                    finally { passwordSaving = false }
+                } },
+                onCheck = { connection -> scope.launch {
+                    passwordAccount = SourceAccountState(loading = true)
+                    try {
+                        val info = repo.checkAccount(connection)
+                        if (repo.sources.value.entries.firstOrNull { (it.source as? Source.Xtream)?.pass?.isBlank() == true }?.id == passwordEntry.id)
+                            passwordAccount = SourceAccountState(info = info)
+                    }
+                    catch (e: CancellationException) { throw e }
+                    catch (_: Exception) { passwordAccount = SourceAccountState(failed = true) }
+                } },
+                onCancel = { deferredPasswords = deferredPasswords + passwordEntry.id; sourcesOpen = true },
+            )
+        }
         liveManagement -> LiveManagementScreen(repo, src, liveManagementCategory) {
             liveManagement = false
             liveManagementCategory = null
@@ -677,7 +760,7 @@ internal fun App(repo: Repository, onLanguage: (String) -> Unit, onPlayer: (Play
                     logosFound?.let { (found, total) -> pluralStringResource(R.plurals.logos_found, total, found, total) } ?: logoStatus?.text().orEmpty(),
                     playlistStatus?.text().orEmpty(), refreshing,
                     onChange = ::changeSettings,
-                    onEditSource = { editing = true },
+                    onEditSource = { sourcesOpen = true },
                     onRefreshNow = { refreshRequest++ },
                     updateStatus = updateStatus?.text().orEmpty(),
                     updateChecking = updateChecking,
@@ -721,7 +804,7 @@ internal fun App(repo: Repository, onLanguage: (String) -> Unit, onPlayer: (Play
                 Button(onClick = { attempt++ }, Modifier.initialFocus().focusRing(CircleShape)) {
                     IconLabel(R.drawable.ic_refresh, stringResource(R.string.retry))
                 }
-                OutlinedButton(onClick = { editing = true }, Modifier.focusRing(CircleShape)) {
+                OutlinedButton(onClick = { sourcesOpen = true }, Modifier.focusRing(CircleShape)) {
                     IconLabel(R.drawable.ic_playlist_play, stringResource(R.string.source))
                 }
             }
@@ -737,7 +820,7 @@ internal fun App(repo: Repository, onLanguage: (String) -> Unit, onPlayer: (Play
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             if (initialLibraryReady) Button(
-                onClick = { source?.let(::finishInitialLoad) },
+                onClick = { registry.primaryId?.let(::finishInitialLoad) },
                 Modifier.focusRing(CircleShape),
             ) { IconLabel(R.drawable.ic_playlist_play, stringResource(R.string.continue_in_background)) }
             // No cache yet (first start) and a slow/dead source: let the user switch the playlist instead of waiting.
@@ -748,12 +831,13 @@ internal fun App(repo: Repository, onLanguage: (String) -> Unit, onPlayer: (Play
         section == Section.Home -> screens.SaveableStateProvider("home") {
             var preservePlayback by remember { mutableStateOf(playingItem != null) }
             LaunchedEffect(playingItem) { if (playingItem == null) preservePlayback = false }
-            HomeScreen(repo, src, player, settings.copy(homePreview = settings.homePreview && !preservePlayback), online, task, libraryKinds, continueItem, onSection = { go(it) }, onJump = ::jumpTo, onBack = sectionBack)
+            HomeScreen(repo, src, player, settings.copy(homePreview = settings.homePreview && !preservePlayback), online, task, libraryKinds, continueItem, onSection = { go(it) }, onJump = ::jumpTo, onBack = sectionBack, onPlaybackSource = { playbackSourceId = it })
         }
         section == Section.Search -> screens.SaveableStateProvider("search") {
             SearchScreen(
                 repo, src, player, settings, online, task, libraryKinds, continueItem,
                 onSection = { go(it) }, onJump = ::jumpTo, onBack = sectionBack,
+                onPlaybackSource = { playbackSourceId = it },
             )
         }
         section == Section.More -> screens.SaveableStateProvider("more") {
@@ -771,6 +855,7 @@ internal fun App(repo: Repository, onLanguage: (String) -> Unit, onPlayer: (Play
                     onSection = { go(it) },
                     jump = jump, onJumpDone = { jump = null }, onBack = sectionBack,
                     continueItem = continueItem, onContinue = onContinue,
+                    onPlaybackSource = { playbackSourceId = it },
                 )
             }
         }
@@ -785,14 +870,17 @@ internal fun App(repo: Repository, onLanguage: (String) -> Unit, onPlayer: (Play
                 jump = jump, onJumpDone = { jump = null }, onBack = sectionBack,
                 continueItem = continueItem, onContinue = onContinue,
                 ticks = repo.clock,
+                onPlaybackSource = { playbackSourceId = it },
             )
         }
     }
     }
 
+    }
+
     PlaybackOverlay(
         player,
-        sourceHidden = settingsOpen || liveManagement || changelogOpen || editing || askPassword || src == null || section == Section.More,
+        sourceHidden = settingsOpen || liveManagement || changelogOpen || sourcesOpen || askPassword || src == null || section == Section.More,
         pictureInPicture = pictureInPicture,
     )
 

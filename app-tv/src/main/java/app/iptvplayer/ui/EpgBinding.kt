@@ -17,7 +17,6 @@ import app.iptvplayer.R
 import app.iptvplayer.core.Repository
 import app.iptvplayer.core.epg.Suggestion
 import app.iptvplayer.core.model.Source
-import app.iptvplayer.core.source.cacheKey
 import app.iptvplayer.core.model.Channel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -124,10 +123,15 @@ fun EpgReviewDialog(channels: List<Pair<Channel, List<Suggestion>>>, onPick: (Ch
 /** Dismissal belongs to the result, so re-entering Live doesn't reopen it. */
 @Composable
 fun EpgPendingReview(repo: Repository, source: Source, onPick: (Channel, List<Suggestion>) -> Unit) {
-    val states by repo.epgMatchReviews.collectAsState()
-    val review = states[source.cacheKey()]
+    repo.sources.value.entries.singleOrNull { it.source == source }?.id?.let { EpgPendingReview(repo, it, onPick) }
+}
+
+@Composable
+fun EpgPendingReview(repo: Repository, sourceId: String, onPick: (Channel, List<Suggestion>) -> Unit) {
+    val states by repo.sourceEpgMatchReviews.collectAsState()
+    val review = states[sourceId]
     val channels = review?.result?.unsure.orEmpty()
     if (review?.dismissed == false && channels.isNotEmpty()) {
-        EpgReviewDialog(channels, onPick) { repo.dismissEpgReview(source) }
+        EpgReviewDialog(channels, onPick) { repo.dismissEpgReview(sourceId) }
     }
 }

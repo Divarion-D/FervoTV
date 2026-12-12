@@ -401,7 +401,7 @@ fun CategoryItem(g: GroupCount, selected: Boolean, modifier: Modifier, onFocus: 
         Spacer(Modifier.width(8.dp))
         val running = focused || selected
         Text(
-            g.title, style = if (selected) TvType.label else TvType.bodySmall, color = fg, maxLines = 1,
+            sourceTitle(g.title, g.sourceId, LocalCategoryKind.current), style = if (selected) TvType.label else TvType.bodySmall, color = fg, maxLines = 1,
             overflow = if (running) TextOverflow.Clip else TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f).then(if (running) Modifier.basicMarquee() else Modifier),
         )
@@ -441,7 +441,7 @@ fun CategoryChips(groups: List<GroupCount>, selected: ChannelGroup, search: (@Co
                     Icon(painterResource(R.drawable.ic_check), contentDescription = null, tint = fg, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
                 }
-                Text(g.title, style = MaterialTheme.typography.labelLarge, color = fg, maxLines = 1)
+                Text(sourceTitle(g.title, g.sourceId, LocalCategoryKind.current), style = MaterialTheme.typography.labelLarge, color = fg, maxLines = 1)
             }
         }
     }
@@ -493,7 +493,7 @@ fun ChannelRow(item: ChannelItem?, selected: Boolean, now: Long, tall: Boolean, 
             verticalArrangement = Arrangement.Center,
         ) {
             Text(
-                ch.name, style = if (tall) MaterialTheme.typography.titleMedium else TvType.titleSmall, color = fg,
+                sourceTitle(ch.name, ch.sourceId), style = if (tall) MaterialTheme.typography.titleMedium else TvType.titleSmall, color = fg,
                 maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
             if (p != null) Row {
@@ -577,7 +577,7 @@ fun ChannelCard(item: ChannelItem?, selected: Boolean, now: Long, tv: Boolean, m
                 .padding(horizontal = 10.dp, vertical = 8.dp),
         ) {
             Text(
-                item?.channel?.name.orEmpty(),
+                sourceTitle(item?.channel?.name.orEmpty(), item?.channel?.sourceId),
                 style = MaterialTheme.typography.titleSmall,
                 color = if (focused) Ext.onFocus else c.onSurface,
                 minLines = 2,
@@ -699,7 +699,7 @@ fun DetailsPanel(item: ChannelItem?, schedule: List<Programme>, now: Long, modif
     Column(modifier.background(c.surfaceContainerLow, RoundedCornerShape(24.dp)).clipToBounds().padding(16.dp)) {
         if (item == null) return@Column
         if (current == null) {
-            Text(item.channel.name, style = TvType.title, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(sourceTitle(item.channel.name, item.channel.sourceId), style = TvType.title, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Text(stringResource(R.string.no_programme), style = TvType.bodySmall, color = c.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp))
             return@Column
         }

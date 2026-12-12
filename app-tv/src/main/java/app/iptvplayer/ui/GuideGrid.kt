@@ -397,7 +397,7 @@ private fun GuideRowView(
             ChannelLogo(item.channel, Modifier.size(if (tall) 40.dp else 48.dp, if (tall) 25.dp else 30.dp))
             Spacer(Modifier.width(8.dp))
             Text(
-                item.channel.name, Modifier.weight(1f), style = TvType.bodySmall.copy(fontWeight = FontWeight.Medium), color = fg,
+                sourceTitle(item.channel.name, item.channel.sourceId), Modifier.weight(1f), style = TvType.bodySmall.copy(fontWeight = FontWeight.Medium), color = fg,
                 maxLines = if (tall) 2 else 1, overflow = TextOverflow.Ellipsis,
             )
             if (item.channel.archiveDays > 0) Icon(
@@ -542,7 +542,7 @@ fun GuideDetails(rows: LazyPagingItems<GuideRow>, window: GuideWindow, cursor: G
     Column(modifier.padding(vertical = 2.dp)) {
         if (item == null) return@Column
         if (p == null) {
-            Text(item.channel.name, style = TvType.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(sourceTitle(item.channel.name, item.channel.sourceId), style = TvType.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(stringResource(R.string.no_programme), style = TvType.bodySmall, color = c.onSurfaceVariant)
             return@Column
         }

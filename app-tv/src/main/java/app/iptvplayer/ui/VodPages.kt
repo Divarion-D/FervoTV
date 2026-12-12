@@ -181,7 +181,7 @@ fun FilmPage(item: VodItem, info: VodInfo?, wide: Boolean, onWatch: (Long) -> Un
         }
     }
     val text: @Composable () -> Unit = {
-        Text(item.title, style = if (wide) TvType.headline else MaterialTheme.typography.headlineSmall, maxLines = 3, overflow = TextOverflow.Ellipsis)
+        Text(sourceTitle(item.title, item.sourceId, item.kind), style = if (wide) TvType.headline else MaterialTheme.typography.headlineSmall, maxLines = 3, overflow = TextOverflow.Ellipsis)
         val facts = vodFacts(item, duration, item.genre ?: info?.genre)
         if (facts.isNotEmpty()) Text(facts, style = TvType.body, color = c.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp))
         Tags(item.tags)
@@ -266,7 +266,7 @@ fun SeriesPage(
     var sheet by remember { mutableStateOf<Pair<String, List<SheetGroup>>?>(null) }
     LaunchedEffect(series.key, reload) {
         episodes = try {
-            Episodes.Loaded(repo.episodes(source, series, refresh))
+            Episodes.Loaded(repo.episodes(series, refresh))
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -349,7 +349,7 @@ fun SeriesPage(
 
     val focused = remember { arrayOfNulls<Episode>(1) } // the episode under the remote's focus
     val header: @Composable () -> Unit = {
-        Text(series.title, style = if (wide) TvType.headline else MaterialTheme.typography.headlineSmall, maxLines = 3, overflow = TextOverflow.Ellipsis)
+        Text(sourceTitle(series.title, series.sourceId, series.kind), style = if (wide) TvType.headline else MaterialTheme.typography.headlineSmall, maxLines = 3, overflow = TextOverflow.Ellipsis)
         val total = episodeTotal(list)
         val facts = listOf(vodFacts(series, null), if (total > 0) ctx.resources.getQuantityString(R.plurals.episodes, total, total) else "").filter { it.isNotEmpty() }.joinToString(" · ")
         if (facts.isNotEmpty()) Text(facts, style = TvType.body, color = c.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp))
@@ -505,7 +505,7 @@ private fun EpisodeRow(e: Episode, wide: Boolean, grid: Boolean, modifier: Modif
         }
     }
     val details: @Composable () -> Unit = {
-        Text(stringResource(R.string.episode_line, e.episode, episodeName(ctx, e)), style = TvType.titleSmall, color = fg, maxLines = if (grid) 2 else 1, overflow = TextOverflow.Ellipsis)
+        Text(sourceTitle(stringResource(R.string.episode_line, e.episode, episodeName(ctx, e)), e.sourceId, app.iptvplayer.core.model.VodKind.SERIES), style = TvType.titleSmall, color = fg, maxLines = if (grid) 2 else 1, overflow = TextOverflow.Ellipsis)
         val facts = listOfNotNull(e.released?.take(10), e.duration?.let { durationText(it) }).joinToString(" · ")
         if (facts.isNotEmpty()) Text(facts, style = TvType.badge, color = dim, maxLines = 1)
         e.plot?.takeIf { it.isNotBlank() }?.let { Text(it, style = TvType.bodySmall, color = dim, maxLines = 2, overflow = TextOverflow.Ellipsis) }

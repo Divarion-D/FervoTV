@@ -108,6 +108,7 @@ fun SearchScreen(
     onSection: (Section) -> Unit,
     onJump: (Section, Jump) -> Unit,
     onBack: (() -> Unit)?,
+    onPlaybackSource: (String?) -> Unit = {},
 ) {
     val ctx = LocalContext.current
     val tv = remember { ctx.isTv() }
@@ -125,14 +126,15 @@ fun SearchScreen(
     var focusId by rememberSaveable { mutableStateOf<String?>(null) } // the result to come back to (HOME-012)
     var focused by remember { mutableStateOf<Hit?>(null) }
     var sheet by remember { mutableStateOf<Pair<String, List<SheetGroup>>?>(null) }
-    LaunchedEffect(source, query, now, settings.epgShift) {
+    val registry by repo.sources.collectAsState()
+    LaunchedEffect(registry, query, now, settings.epgShift) {
         val q = query.trim()
         searchError = null
         if (q.isEmpty()) { results = SearchResults(); searching = false; return@LaunchedEffect }
         searching = true
         try {
             delay(Defaults.SEARCH_DEBOUNCE_MS)
-            results = repo.search(source, q)
+            results = repo.search(q)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -148,7 +150,7 @@ fun SearchScreen(
         if (results.query != query.trim()) return@remember emptyList<Hit>()
         val on = { k: SearchKind -> filters.isEmpty() || k in filters }
         buildList {
-            if (on(SearchKind.CHANNELS)) results.channels.forEach { add(Hit("c:" + it.channel.key, SearchKind.CHANNELS, channel = it)) }
+            if (on(SearchKind.CHANNELS)) results.channels.forEach { add(Hit("c:${it.channel.key}|${it.occurrence}", SearchKind.CHANNELS, channel = it)) }
             if (on(SearchKind.PROGRAMMES)) results.programmes.forEach { add(Hit("p:" + it.key + ":" + it.programme.start, SearchKind.PROGRAMMES, programme = it)) }
             if (on(SearchKind.MOVIES)) results.movies.forEach { add(Hit("m:" + it.key, SearchKind.MOVIES, vod = it)) }
             if (on(SearchKind.SERIES)) results.series.forEach { add(Hit("s:" + it.key, SearchKind.SERIES, vod = it)) }
@@ -185,6 +187,7 @@ fun SearchScreen(
         if (!wide || !settings.preview) return@LaunchedEffect
         delay(Defaults.PREVIEW_DELAY_MS)
         player.setMuted(!settings.previewSound)
+        onPlaybackSource(ch.channel.sourceId)
         player.open(ch.channel.playItem())
         playingKey = ch.channel.key
     }
@@ -195,7 +198,7 @@ fun SearchScreen(
         val ch = selection?.channel ?: return@LaunchedEffect
         delay(150)
         val t = System.currentTimeMillis()
-        schedule = repo.schedule(source, ch.channel.key, t, t + Defaults.SCHEDULE_HOURS * 3_600_000L)
+        schedule = repo.schedule(requireNotNull(ch.channel.sourceId), ch.channel.key, t, t + Defaults.SCHEDULE_HOURS * 3_600_000L)
     }
 
     // --- Opening a result in its section (HOME-012) ---
@@ -204,15 +207,15 @@ fun SearchScreen(
         repo.rememberSearch(query)
         recents = repo.searches
         when {
-            h.channel != null -> onJump(Section.Live, Jump(h.channel.channel.key, ChannelGroup.Category(h.channel.channel.group).encode(), JumpMode.FOCUS))
+            h.channel != null -> onJump(Section.Live, Jump(h.channel.channel.key, ChannelGroup.Category(h.channel.channel.group, h.channel.channel.sourceId).encode(), JumpMode.FOCUS, sourceId = h.channel.channel.sourceId))
             h.programme != null -> scope.launch {
-                val group = repo.channel(source, h.programme.key)?.channel?.group
-                onJump(Section.Live, Jump(h.programme.key, group?.let { ChannelGroup.Category(it).encode() }, JumpMode.FOCUS))
+                val group = repo.channelInSources(h.programme.key, h.programme.sourceId)?.channel?.group
+                onJump(Section.Live, Jump(h.programme.key, group?.let { ChannelGroup.Category(it, h.programme.sourceId).encode() }, JumpMode.FOCUS, sourceId = h.programme.sourceId))
             }
             h.vod != null -> onJump(
                 h.vod.kind.section(),
                 // A film is focused in its grid, a series opens on its page.
-                Jump(h.vod.key, ChannelGroup.Category(h.vod.category).encode(), if (h.vod.kind == VodKind.MOVIE) JumpMode.FOCUS else JumpMode.OPEN),
+                Jump(h.vod.key, ChannelGroup.Category(h.vod.category, h.vod.sourceId).encode(), if (h.vod.kind == VodKind.MOVIE) JumpMode.FOCUS else JumpMode.OPEN, sourceId = h.vod.sourceId),
             )
         }
     }
@@ -235,8 +238,8 @@ fun SearchScreen(
                     ctx.getString(if (item.favorite) R.string.favorite_remove else R.string.favorite_add),
                 ) {
                     scope.launch {
-                        repo.setFavorite(source, item.channel.key, !item.favorite)
-                        results = repo.search(source, query)
+                        repo.setFavorite(item.channel, !item.favorite)
+                        results = repo.search(query)
                     }
                 },
             ),
@@ -378,8 +381,8 @@ private fun EmptySearch(
     onSection: (Section) -> Unit, onRecentMenu: (String) -> Unit, onRecent: (String) -> Unit, onJump: (Section, Jump) -> Unit,
 ) {
     val c = MaterialTheme.colorScheme
-    val vod by remember(source) { repo.unfinished(Defaults.HOME_ROW_LIMIT, source) }.collectAsState(initial = emptyList())
-    val recent by remember(source) { repo.recentFlow(source) }.collectAsState(initial = emptyList())
+    val vod by remember(source) { repo.unfinished(Defaults.HOME_ROW_LIMIT) }.collectAsState(initial = emptyList())
+    val recent by remember(source) { repo.recentFlow() }.collectAsState(initial = emptyList())
     val cont = remember(vod, recent, settings.homeChannels) { continueRow(vod, recent, settings.homeChannels, Defaults.HOME_ROW_LIMIT) }
     LazyColumn(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
         item(key = "links") {
@@ -462,7 +465,7 @@ private fun ProgrammeHitRow(hit: ProgrammeHit, now: Long, tall: Boolean, modifie
         Column(Modifier.weight(1f)) {
             Text(p.title, style = if (tall) MaterialTheme.typography.titleMedium else TvType.titleSmall, color = fg, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(
-                stringResource(R.string.search_programme_on, hm(p.start), hm(p.stop), hit.channel),
+                stringResource(R.string.search_programme_on, hm(p.start), hm(p.stop), sourceTitle(hit.channel, hit.sourceId)),
                 style = if (tall) MaterialTheme.typography.bodyMedium else TvType.bodySmall, color = dim, maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
         }
@@ -477,7 +480,7 @@ private fun ProgrammeDetails(hit: ProgrammeHit, modifier: Modifier) {
     val p = hit.programme
     Column(modifier.background(c.surfaceContainerLow, RoundedCornerShape(24.dp)).padding(16.dp)) {
         Text(p.title, style = TvType.title, maxLines = 3, overflow = TextOverflow.Ellipsis)
-        Text(stringResource(R.string.search_programme_on, hm(p.start), hm(p.stop), hit.channel), style = TvType.bodySmall, color = c.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp))
+        Text(stringResource(R.string.search_programme_on, hm(p.start), hm(p.stop), sourceTitle(hit.channel, hit.sourceId)), style = TvType.bodySmall, color = c.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp))
         p.description?.takeIf { it.isNotBlank() }?.let {
             Text(it, style = TvType.bodySmall, color = c.onSurfaceVariant, maxLines = 10, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 10.dp))
         }
@@ -492,7 +495,7 @@ private fun VodDetails(item: VodItem, modifier: Modifier) {
         Poster(item.poster, item.title, Modifier.width(112.dp).aspectRatio(2f / 3f))
         Spacer(Modifier.width(16.dp))
         Column(Modifier.weight(1f)) {
-            Text(item.title, style = TvType.title, maxLines = 3, overflow = TextOverflow.Ellipsis)
+            Text(sourceTitle(item.title, item.sourceId, item.kind), style = TvType.title, maxLines = 3, overflow = TextOverflow.Ellipsis)
             val facts = vodFacts(item, item.progress?.duration)
             if (facts.isNotEmpty()) Text(facts, style = TvType.bodySmall, color = c.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp))
             item.plot?.takeIf { it.isNotBlank() }?.let {

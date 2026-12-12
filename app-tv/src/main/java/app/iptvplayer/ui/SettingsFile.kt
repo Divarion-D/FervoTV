@@ -150,7 +150,7 @@ fun settingsFile(repo: Repository, onRestored: (Backup) -> Unit): SettingsFileAc
 
     val shape = CircleShape
     if (saveDialog) {
-        val xtream = repo.source is Source.Xtream
+        val xtream = repo.sources.value.entries.any { it.source is Source.Xtream }
         AlertDialog(
             onDismissRequest = { saveDialog = false },
             title = { Text(stringResource(R.string.settings_file_save)) },

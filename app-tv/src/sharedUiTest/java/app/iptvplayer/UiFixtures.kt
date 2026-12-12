@@ -12,9 +12,13 @@ import app.iptvplayer.core.model.Channel
 import app.iptvplayer.core.model.EpisodeEntry
 import app.iptvplayer.core.model.PlaylistRefresh
 import app.iptvplayer.core.model.Source
+import app.iptvplayer.core.model.SourceEntry
+import app.iptvplayer.core.model.SourceRegistryState
+import app.iptvplayer.core.model.SourceScope
 import app.iptvplayer.core.model.VodEntry
 import app.iptvplayer.core.model.VodKind
 import app.iptvplayer.core.source.cacheKey
+import app.iptvplayer.core.source.SourceRegistry
 import app.iptvplayer.core.source.userKey
 import java.net.URI
 
@@ -29,6 +33,9 @@ internal object UiFixtures {
         val saved = preferenceNames.associateWith { name ->
             context.getSharedPreferences(name, Context.MODE_PRIVATE).all.toMap()
         }
+        val registryFiles = listOf("sources.json", "sources.json.bak").map { java.io.File(context.filesDir, it) }
+        val registrySaved = registryFiles.associateWith { it.takeIf(java.io.File::exists)?.readBytes() }
+        registryFiles.forEach { it.delete() }
         try {
             seed(context, baseUrl, db)
             return block()
@@ -39,6 +46,7 @@ internal object UiFixtures {
                 try {
                     reset(context.packageName, db)
                 } finally {
+                    registrySaved.forEach { (file, bytes) -> if (bytes == null) file.delete() else file.writeBytes(bytes) }
                     saved.forEach { (name, values) ->
                         val editor = context.getSharedPreferences(name, Context.MODE_PRIVATE).edit().clear()
                         values.forEach { (key, value) -> editor.restore(key, value) }
@@ -77,6 +85,9 @@ internal object UiFixtures {
         }
         val db = database ?: AppDb.get(context)
         val source = seed(context.packageName, db, baseUrl)
+        val entry = SourceEntry(name = "M3U", label = "M3U", source = source,
+            legacyCacheKey = source.cacheKey(), legacyUserKey = source.userKey())
+        SourceRegistry(context).restore(SourceRegistryState(listOf(entry), entry.id, SourceScope.One(entry.id)))
         Repository(context, db).apply {
             this.source = source
             settings = settings.copy(

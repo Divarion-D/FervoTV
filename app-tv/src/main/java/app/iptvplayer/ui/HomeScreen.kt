@@ -86,7 +86,6 @@ import app.iptvplayer.core.player.PlayItem
 import app.iptvplayer.core.player.playItem
 import app.iptvplayer.core.player.PlayerSession
 import app.iptvplayer.core.player.playbackHeaders
-import app.iptvplayer.core.source.cacheKey
 import app.iptvplayer.findActivity
 import app.iptvplayer.isTv
 import kotlinx.coroutines.delay
@@ -113,16 +112,17 @@ fun HomeScreen(
     onSection: (Section) -> Unit,
     onJump: (Section, Jump) -> Unit,
     onBack: (() -> Unit)?,
+    onPlaybackSource: (String?) -> Unit = {},
 ) {
     val ctx = LocalContext.current
     val tv = remember { ctx.isTv() }
     val wide = isWideLayout()
-    val key = source.cacheKey()
+    val key = ""
     val now by remember { minuteTicks() }.collectAsState(System.currentTimeMillis())
 
     // --- Rows ---
-    val vod by remember(source) { repo.unfinished(Defaults.HOME_ROW_LIMIT, source) }.collectAsState(initial = null)
-    val recent by remember(source) { repo.recentFlow(source) }.collectAsState(initial = null)
+    val vod by remember(source) { repo.unfinished(Defaults.HOME_ROW_LIMIT) }.collectAsState(initial = null)
+    val recent by remember(source) { repo.recentFlow() }.collectAsState(initial = null)
     val favChannels = remember(key, settings.epgShift) { repo.items(ChannelFilter(key, ChannelGroup.Favorites)) }.collectAsLazyPagingItems()
     val favMovies = remember(key) { repo.vod(VodFilter(key, VodKind.MOVIE, VodGroup.Favorites)) }.collectAsLazyPagingItems()
     val favSeries = remember(key) { repo.vod(VodFilter(key, VodKind.SERIES, VodGroup.Favorites)) }.collectAsLazyPagingItems()
@@ -191,12 +191,13 @@ fun HomeScreen(
         val play = when (item) {
             is ChannelContinue -> item.channel.channel.playItem()
             is VodContinue -> {
-                val url = if (item.kind == VodKind.MOVIE) repo.vodItem(source, VodKind.MOVIE, item.watch.vkey)?.url
-                else repo.episode(source, item.watch.vkey)?.url
-                url?.let { PlayItem(it, live = false, start = item.watch.position, key = item.watch.vkey, headers = source.playbackHeaders()) }
+                val url = if (item.kind == VodKind.MOVIE) repo.vodInSources(VodKind.MOVIE, item.watch.vkey, item.watch.sourceId)?.url
+                else item.watch.sourceId?.let { repo.episode(it, item.watch.vkey) }?.url
+                url?.let { PlayItem(it, live = false, start = item.watch.position, key = item.watch.vkey, headers = repo.sourceFor(item.watch.sourceId)?.playbackHeaders().orEmpty()) }
             }
         } ?: return@LaunchedEffect
         player.setMuted(true)
+        onPlaybackSource(when (item) { is ChannelContinue -> item.channel.channel.sourceId; is VodContinue -> item.watch.sourceId })
         player.open(play)
         previewKey = rowKey(item)
     }
@@ -245,7 +246,7 @@ fun HomeScreen(
                         }
                         HomeRow.FAVORITE_CHANNELS -> cardRow(row, R.string.home_favorite_channels, favChannels.itemCount) {
                             channelItems(favChannels, row, settings.homeGuide, now, tv, wide, logoW, ::cardModifier) { i, ch ->
-                                open(row, i, Section.Live, Jump(ch.channel.key, ChannelGroup.Favorites.encode(), JumpMode.PLAY))
+                                open(row, i, Section.Live, Jump(ch.channel.key, ChannelGroup.Favorites.encode(), JumpMode.PLAY, sourceId = ch.channel.sourceId))
                             }
                         }
                         HomeRow.FAVORITE_MOVIES, HomeRow.FAVORITE_SERIES -> {
@@ -253,14 +254,14 @@ fun HomeScreen(
                             val list = if (movies) favMovies else favSeries
                             cardRow(row, if (movies) R.string.home_favorite_movies else R.string.home_favorite_series, list.itemCount) {
                                 posterItems(list, row, tv, posterW, ::cardModifier) { i, item ->
-                                    open(row, i, item.kind.section(), Jump(item.key, VodGroup.Favorites.asChannelGroup().encode(), JumpMode.OPEN))
+                                    open(row, i, item.kind.section(), Jump(item.key, VodGroup.Favorites.asChannelGroup().encode(), JumpMode.OPEN, sourceId = item.sourceId))
                                 }
                             }
                         }
                         HomeRow.RECENT_CHANNELS -> cardRow(row, R.string.home_recent_channels, recentRow.size) {
                             itemsIndexed(recentRow, key = { _, it -> it.channel.key }) { i, ch ->
                                 ChannelCard(ch, false, now, tv, Modifier.width(logoW).then(cardModifier(row, i)), {}, {
-                                    open(row, i, Section.Live, Jump(ch.channel.key, ChannelGroup.Category(ch.channel.group).encode(), JumpMode.PLAY))
+                                    open(row, i, Section.Live, Jump(ch.channel.key, ChannelGroup.Category(ch.channel.group, ch.channel.sourceId).encode(), JumpMode.PLAY, sourceId = ch.channel.sourceId))
                                 }, {})
                             }
                         }
@@ -295,7 +296,7 @@ private fun LazyListScope.channelItems(
     list: LazyPagingItems<ChannelItem>, row: HomeRow, guide: Boolean, now: Long, tv: Boolean, wide: Boolean, width: Dp,
     cardModifier: (HomeRow, Int) -> Modifier, onOpen: (Int, ChannelItem) -> Unit,
 ) {
-    items(list.itemCount, key = list.itemKey { it.channel.key }) { i ->
+    items(list.itemCount, key = list.itemKey { "${it.channel.key}|${it.occurrence}" }) { i ->
         val ch = list[i]
         val m = cardModifier(row, i)
         val click = { if (ch != null) onOpen(i, ch) }
@@ -378,7 +379,7 @@ fun ContinueCard(
             }
             if (share != null) Spacer(Modifier.matchParentSize().padding(8.dp).progressLine(share, Ext.nowTrack, Ext.now, 3.dp))
         }
-        Text(title, style = MaterialTheme.typography.titleSmall, color = if (focused) c.primary else c.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.dp))
+        Text(sourceTitle(title, when (item) { is ChannelContinue -> item.channel.channel.sourceId; is VodContinue -> item.watch.sourceId }, (item as? VodContinue)?.kind), style = MaterialTheme.typography.titleSmall, color = if (focused) c.primary else c.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.dp))
         Text(subtitle, style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }

@@ -36,9 +36,18 @@ import app.iptvplayer.core.model.PlaylistRefresh
 import app.iptvplayer.core.model.Programme
 import app.iptvplayer.core.model.Settings
 import app.iptvplayer.core.model.Source
+import app.iptvplayer.core.model.SourceEntry
+import app.iptvplayer.core.model.SourceScope
+import app.iptvplayer.core.model.SourceSummary
+import app.iptvplayer.core.model.SourceRegistryState
+import app.iptvplayer.core.source.userKey
+import app.iptvplayer.core.source.SourceRegistry
+import app.iptvplayer.core.db.adoptSources
+import app.iptvplayer.core.db.Visibility
+import app.iptvplayer.core.source.xtream.checkXtream
+import app.iptvplayer.core.source.xtream.XtreamAccountInfo
 import app.iptvplayer.core.net.httpStream
 import app.iptvplayer.core.source.cacheKey
-import app.iptvplayer.core.source.userKey
 import app.iptvplayer.core.source.xtream.loadShortEpg
 import app.iptvplayer.core.source.xtream.xtreamStreamId
 import app.iptvplayer.core.source.xtream.xtreamXmltvUrl
@@ -87,6 +96,7 @@ import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
@@ -97,7 +107,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runInterruptible
 import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.sync.Mutex
@@ -116,6 +125,7 @@ data class EpgMatchReview(val running: Boolean = false, val result: AutoMatch? =
     val dismissed: Boolean = false, val handled: Set<String> = emptySet())
 
 /** Stores the source and settings, imports the playlist into the database and serves it. The one entry point for the apps. */
+@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
 class Repository(private val ctx: Context, private val db: AppDb = AppDb.get(ctx), val clock: StateFlow<Long>? = null) {
     private val prefs = ctx.getSharedPreferences("iptv", Context.MODE_PRIVATE)
     private val settingsPrefs = ctx.getSharedPreferences("settings", Context.MODE_PRIVATE)
@@ -132,7 +142,6 @@ class Repository(private val ctx: Context, private val db: AppDb = AppDb.get(ctx
 
     /** The Xtream library import runs here, after [load] has returned (SRC-016). */
     private val background = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    @Volatile private var libraryJob: Job? = null
     private val libraryProgress = MutableStateFlow<LibraryState?>(null)
 
     /** SRC-016: the library import of the source — running (with a count), done (with what changed) or failed; null = none yet. */
@@ -151,71 +160,281 @@ class Repository(private val ctx: Context, private val db: AppDb = AppDb.get(ctx
     private val shortEpgAsked = ConcurrentHashMap<String, Long>()
     private val shortEpgLock = Mutex()
     private val matchReviews = MutableStateFlow<Map<String, EpgMatchReview>>(emptyMap())
-    val epgMatchReviews: StateFlow<Map<String, EpgMatchReview>> = matchReviews.asStateFlow()
+    val sourceEpgMatchReviews: StateFlow<Map<String, EpgMatchReview>> = matchReviews.asStateFlow()
+    private val legacyMatchReviews = MutableStateFlow<Map<String, EpgMatchReview>>(emptyMap())
+    /** Single-source screens still read cacheKey; ambiguous hashes have no compatibility alias. */
+    val epgMatchReviews: StateFlow<Map<String, EpgMatchReview>> = legacyMatchReviews.asStateFlow()
 
-    fun startEpgMatch(s: Source) {
-        val key = s.cacheKey()
+    private fun updateMatchReviews(transform: (Map<String, EpgMatchReview>) -> Map<String, EpgMatchReview>): Map<String, EpgMatchReview> =
         synchronized(matchReviews) {
-            if (matchReviews.value[key]?.running == true) return
-            matchReviews.update { it + (key to EpgMatchReview(running = true)) }
+            val next = transform(matchReviews.value)
+            matchReviews.value = next
+            val aliases = sources.value.entries.groupBy { it.source.cacheKey() }.mapNotNull { (key, entries) ->
+                entries.singleOrNull()?.let { next[it.id] }?.let { key to it }
+            }.toMap()
+            legacyMatchReviews.value = next.filterKeys { it.toLongOrNull() != null } + aliases
+            next
+        }
+
+    private fun isCurrentEpgConnection(s: Source, key: String): Boolean {
+        val entries = sources.value.entries
+        return entries.any { it.id == key && it.source == s } || (entries.isEmpty() && key == s.cacheKey())
+    }
+
+    fun startEpgMatch(s: Source) = startEpgMatch(s, catalogueKey(s))
+    fun startEpgMatch(sourceId: String) = startEpgMatch(entry(sourceId).source, sourceId)
+
+    private fun startEpgMatch(s: Source, key: String) {
+        synchronized(matchReviews) {
+            if (!isCurrentEpgConnection(s, key) || matchReviews.value[key]?.running == true) return
+            updateMatchReviews { it + (key to EpgMatchReview(running = true)) }
         }
         background.launch {
-            try { autoMatchEpg(s) }
+            try { sourceWork(key) { autoMatchEpg(s, key) } }
             catch (e: CancellationException) { throw e }
             catch (e: Exception) {
-                matchReviews.update { states -> states + (key to (states[key] ?: EpgMatchReview()).copy(
-                    running = false, error = e.message ?: e.javaClass.simpleName,
-                )) }
+                updateMatchReviews { states ->
+                    if (!isCurrentEpgConnection(s, key)) return@updateMatchReviews states
+                    states + (key to (states[key] ?: EpgMatchReview()).copy(
+                        running = false, error = e.message ?: e.javaClass.simpleName,
+                    ))
+                }
             }
         }
     }
 
-    fun dismissEpgReview(s: Source, dismissed: Boolean = true) {
-        matchReviews.update { states ->
-            val state = states[s.cacheKey()] ?: return@update states
-            states + (s.cacheKey() to state.copy(dismissed = dismissed))
+    fun dismissEpgReview(s: Source, dismissed: Boolean = true) = dismissEpgReview(catalogueKey(s), dismissed)
+    fun dismissEpgReview(sourceId: String, dismissed: Boolean = true) {
+        updateMatchReviews { states ->
+            val state = states[sourceId] ?: return@updateMatchReviews states
+            states + (sourceId to state.copy(dismissed = dismissed))
         }
     }
 
-    fun acceptEpgReview(s: Source, channelKey: String) {
-        matchReviews.update { states ->
-            val state = states[s.cacheKey()] ?: return@update states
-            states + (s.cacheKey() to state.copy(handled = state.handled + channelKey,
+    fun acceptEpgReview(s: Source, channelKey: String) = acceptEpgReview(catalogueKey(s), channelKey)
+    fun acceptEpgReview(sourceId: String, channelKey: String) {
+        updateMatchReviews { states ->
+            val state = states[sourceId] ?: return@updateMatchReviews states
+            states + (sourceId to state.copy(handled = state.handled + channelKey,
                 result = state.result?.let { AutoMatch(it.sure, it.unsure.filter { it.first.key != channelKey }) }))
         }
     }
 
     suspend fun channelEpgShift(key: String): Int? = user.channelState(key)?.epgShift
 
-    var source: Source?
-        get() = when (prefs.getString("type", null)) {
-            "m3u" -> Source.M3u(
-                prefs.getString("url", "")!!,
-                prefs.getString("userAgent", null),
-                prefs.getString("referer", null),
-            )
-            "xtream" -> Source.Xtream(
-                prefs.getString("server", "")!!,
-                prefs.getString("user", "")!!,
-                prefs.getString("pass", "")!!,
-                prefs.getBoolean("hls", false),
-                prefs.getString("userAgent", null),
-                prefs.getString("referer", null),
-            )
-            else -> null
+    private val registry = SourceRegistry(ctx)
+    private val sourceState = MutableStateFlow(registry.snapshot())
+    val sources: StateFlow<app.iptvplayer.core.model.SourceRegistryState> = sourceState.asStateFlow()
+    private val sourceJobs = mutableMapOf<String, MutableSet<Job>>()
+    private val unavailable = mutableSetOf<String>()
+    private val managementLock = Mutex()
+    private val retiredConnections = mutableSetOf<Source>()
+    private val libraryJobs = ConcurrentHashMap<String, Job>()
+    private val libraryStates = MutableStateFlow<Map<String, LibraryState>>(emptyMap())
+    val sourceLibraryStates: StateFlow<Map<String, LibraryState>> = libraryStates.asStateFlow()
+
+    private fun libraryStatus(id: String, state: LibraryState?) {
+        libraryProgress.value = state
+        libraryStates.update { if (state == null) it - id else it + (id to state) }
+    }
+    @Volatile private var sourcesPrepared = false
+
+    private fun publishSources() {
+        val next = registry.snapshot()
+        val previous = sourceState.value
+        if (next.entries != previous.entries) sourcesPrepared = false
+        val changed = previous.entries.filter { old -> next.entries.none { it.id == old.id && it.source == old.source } }.map { it.id }.toSet()
+        synchronized(matchReviews) {
+            // Drop old channels before the new connection can expose their review under its cacheKey.
+            if (changed.isNotEmpty()) updateMatchReviews { it - changed }
+            sourceState.value = next
+            updateMatchReviews { it }
         }
-        set(v) {
-            val e = prefs.edit().clear()
-            when (v) {
-                is Source.M3u -> e.putString("type", "m3u").putString("url", v.url)
-                    .putString("userAgent", v.userAgent).putString("referer", v.referer)
-                is Source.Xtream -> e.putString("type", "xtream").putString("server", v.server)
-                    .putString("user", v.user).putString("pass", v.pass).putBoolean("hls", v.hls)
-                    .putString("userAgent", v.userAgent).putString("referer", v.referer)
-                null -> {}
+    }
+
+    private fun prepareSources() {
+        if (!sourcesPrepared) synchronized(registry) {
+            if (!sourcesPrepared) {
+                migrateLegacyCache(ctx.filesDir, store)
+                db.adoptSources(sources.value.entries)
+                for (entry in sources.value.entries) if (prefs.getBoolean("episodesDirty:${entry.id}", false)) {
+                    library.invalidateEpisodes(entry.id)
+                    prefs.edit().remove("episodesDirty:${entry.id}").apply()
+                }
+                sourcesPrepared = true
+            }
+        }
+    }
+
+    private fun entry(id: String): SourceEntry = sources.value.entries.find { it.id == id }
+        ?: throw IllegalArgumentException("Unknown source ID")
+
+    /** Null provenance is deliberately not resolved to the primary account. */
+    fun sourceFor(sourceId: String?): Source? = sources.value.entries.find { it.id == sourceId }?.source
+    fun sourceLabel(sourceId: String?): String? = sources.value.entries.find { it.id == sourceId }?.label
+
+    private fun sourceEntry(s: Source): SourceEntry? {
+        val matches = sources.value.entries.filter { it.source == s }
+        require(matches.size <= 1) { "Ambiguous connection; use the source ID" }
+        return matches.singleOrNull()
+    }
+    private fun catalogueKey(s: Source): String = sourceEntry(s)?.id ?: s.cacheKey()
+    private fun SourceEntry.itemKey(key: String): String =
+        if (legacyCacheKey != null || key.startsWith("$id|")) key else "$id|$key"
+
+    private fun selectedIds(scope: SourceScope = sources.value.scope): List<String> = when (scope) {
+        SourceScope.All -> sources.value.entries.map { it.id }
+        is SourceScope.One -> listOf(entry(scope.sourceId).id)
+    }
+
+    private fun resolveKey(key: String): String {
+        if (sources.value.entries.any { it.id == key }) return key
+        val matches = sources.value.entries.filter { it.source.cacheKey() == key || it.legacyCacheKey == key }
+        require(matches.size <= 1) { "Ambiguous legacy cache key; use the source ID" }
+        return matches.singleOrNull()?.id ?: key
+    }
+
+    private fun scoped(f: ChannelFilter): ChannelFilter = f.copy(
+        sourceKey = resolveKey(f.sourceKey), sourceKeys = f.sourceKeys ?: if (f.sourceKey.isEmpty()) selectedIds() else null)
+    private fun scoped(f: VodFilter): VodFilter = f.copy(
+        sourceKey = resolveKey(f.sourceKey), sourceKeys = f.sourceKeys ?: if (f.sourceKey.isEmpty()) selectedIds() else null)
+
+    /** Compatible single-source facade; W3 uses explicit CRUD and persisted All/One. */
+    var source: Source?
+        get() = sources.value.primary?.source
+        set(value) {
+            val primary = sources.value.primary
+            when {
+                value == null -> sources.value.entries.forEach { registry.remove(it.id) }
+                primary != null -> registry.update(primary.id, primary.name, primary.label, value)
+                else -> registry.add(if (value is Source.M3u) "M3U" else "Xtream", if (value is Source.M3u) "M3U" else "Xtream", value)
+            }
+            // Legacy preferences remain readable by W3 callers; catalogue identity never uses them.
+            val e = prefs.edit().remove("passwordMissing")
+            if (primary != null && primary.source != value) {
+                e.putBoolean("refreshRequired:${primary.id}", true)
+                if (primary.source is Source.Xtream) e.putBoolean("episodesDirty:${primary.id}", true)
+            }
+            when (value) {
+                is Source.M3u -> e.putString("type", "m3u").putString("url", value.url)
+                    .putString("userAgent", value.userAgent).putString("referer", value.referer)
+                is Source.Xtream -> e.putString("type", "xtream").putString("server", value.server)
+                    .putString("user", value.user).putString("pass", value.pass).putBoolean("hls", value.hls)
+                    .putString("userAgent", value.userAgent).putString("referer", value.referer)
+                null -> e.remove("type")
             }
             e.apply()
+            publishSources()
         }
+
+    suspend fun addSource(name: String, label: String, source: Source): SourceEntry = withContext(Dispatchers.IO) {
+        managementLock.withLock { registry.add(name, label, source).also { publishSources() } }
+    }
+
+    suspend fun selectSources(scope: SourceScope) = io { registry.select(scope); publishSources() }
+    suspend fun setPrimarySource(id: String) = io { registry.setPrimary(id); publishSources() }
+
+    private suspend fun <T> sourceWork(id: String, block: suspend () -> T): T = coroutineScope {
+        val job = coroutineContext[Job]!!
+        synchronized(sourceJobs) {
+            entry(id)
+            check(id !in unavailable) { "Source is being changed" }
+            sourceJobs.getOrPut(id) { mutableSetOf() }.add(job)
+        }
+        try { block() } finally { synchronized(sourceJobs) {
+            sourceJobs[id]?.let { it.remove(job); if (it.isEmpty()) sourceJobs.remove(id) }
+        } }
+    }
+
+    private suspend fun stopSource(id: String) {
+        val jobs = synchronized(sourceJobs) {
+            entry(id); unavailable.add(id)
+            (sourceJobs[id]?.toList().orEmpty() + listOfNotNull(libraryJobs[id])).distinct()
+        }
+        jobs.forEach { it.cancel() }
+        jobs.forEach { it.join() }
+    }
+
+    suspend fun updateSource(id: String, name: String, label: String, source: Source): SourceEntry = withContext(Dispatchers.IO) {
+        managementLock.withLock {
+            val previous = entry(id).source
+            stopSource(id)
+            try {
+                registry.update(id, name, label, source).also {
+                    if (previous != source) {
+                        retiredConnections.add(previous)
+                        prefs.edit().putBoolean("refreshRequired:$id", true)
+                            .putBoolean("episodesDirty:$id", previous is Source.Xtream).apply()
+                    }
+                    if (sources.value.primaryId == id) prefs.edit().remove("passwordMissing").apply()
+                    vodInfos.clear()
+                    publishSources()
+                }
+            } finally { synchronized(sourceJobs) { unavailable.remove(id) } }
+        }
+    }
+
+    /** Caller owns confirmation. No in-flight producer can publish after removal. Shared EPG/collections stay. */
+    suspend fun deleteSource(id: String) = withContext(Dispatchers.IO) {
+        managementLock.withLock {
+            val previous = entry(id).source
+            stopSource(id)
+            try {
+                importLock.withLock { libraryLock.withLock {
+                    prepareSources()
+                    db.runInTransaction { store.delete(id); library.delete(id) }
+                    registry.remove(id)
+                    prefs.edit().remove("refreshRequired:$id").remove("episodesDirty:$id").apply()
+                    retiredConnections.add(previous)
+                    publishSources()
+                } }
+                libraryJobs.remove(id)
+                libraryStates.update { it - id }
+                updateMatchReviews { it - id }
+            } finally { synchronized(sourceJobs) { unavailable.remove(id) } }
+        }
+    }
+
+    fun sourceSummaries(): Flow<List<SourceSummary>> = combine(sources, db.changes("source", "channel", "library", "vod")) { state, _ ->
+        withContext(Dispatchers.IO) {
+            prepareSources()
+            state.entries.map { e ->
+                val liveAt = store.savedAt(e.id)
+                val vodAt = library.savedAt(e.id)
+                SourceSummary(e,
+                    liveAt?.let { store.countOf(ChannelFilter(e.id, visibility = Visibility.ALL)) },
+                    vodAt?.let { library.count(VodFilter(e.id, VodKind.MOVIE, visibility = Visibility.ALL)) },
+                    vodAt?.let { library.count(VodFilter(e.id, VodKind.SERIES, visibility = Visibility.ALL)) },
+                    listOfNotNull(liveAt, vodAt).maxOrNull())
+            }
+        }
+    }
+
+    fun showSourceLabels(kind: VodKind? = null): Flow<Boolean> = sourceSummaries().map { summaries ->
+        summaries.count { summary -> summary.entry.id in selectedIds() && when (kind) {
+            null -> (summary.channels ?: 0) > 0
+            VodKind.MOVIE -> (summary.movies ?: 0) > 0
+            VodKind.SERIES -> (summary.series ?: 0) > 0
+        } } > 1
+    }
+
+    suspend fun checkAccount(source: Source): XtreamAccountInfo? = withContext(Dispatchers.IO) {
+        (source as? Source.Xtream)?.let { runInterruptible { checkXtream(it) } }
+    }
+    suspend fun checkAccount(id: String): XtreamAccountInfo? = sourceWork(id) { checkAccount(entry(id).source) }
+
+    /** Sequential refresh; onImported follows the live commit even if the later VOD import fails. */
+    suspend fun refreshSources(scope: SourceScope = sources.value.scope, onImported: suspend (String) -> Unit = {}): Map<String, Exception> {
+        val errors = linkedMapOf<String, Exception>()
+        for (id in selectedIds(scope)) try {
+            loadSource(id)
+            onImported(id)
+            libraryJobs[id]?.join()
+            (libraryStates.value[id] as? LibraryState.Failed)?.let { errors[id] = it.error }
+        } catch (e: CancellationException) { throw e }
+          catch (e: Exception) { errors[id] = e }
+        return errors
+    }
 
     var settings: Settings
         get() = Settings(
@@ -344,11 +563,8 @@ class Repository(private val ctx: Context, private val db: AppDb = AppDb.get(ctx
     private inline fun <reified E : Enum<E>> enumPref(key: String, default: E): E =
         settingsPrefs.getString(key, null)?.let { name -> enumValues<E>().find { it.name == name } } ?: default
 
-    /**
-     * BAK-011: the source came from a settings file without its Xtream password. True until the user sets the source
-     * (setting it clears the flag with the rest of the source); the app asks for the password instead of loading.
-     */
-    val passwordMissing: Boolean get() = prefs.getBoolean("passwordMissing", false)
+    /** BAK-011: every restored account needs its own usable password, including after a partial repair. */
+    val passwordMissing: Boolean get() = sources.value.entries.any { (it.source as? Source.Xtream)?.pass?.isBlank() == true }
 
     /** The list the live section was left on (LIVE-017); the channel is the most recent of [recentKeys]. */
     var lastGroup: ChannelGroup
@@ -373,9 +589,11 @@ class Repository(private val ctx: Context, private val db: AppDb = AppDb.get(ctx
      * When the saved channels of [s] were downloaded; null if nothing is saved for this source.
      * The first call after an update from v0.1 moves its `playlist.tsv` into the database.
      */
-    suspend fun savedAt(s: Source): Long? = withContext(Dispatchers.IO) {
-        importLock.withLock { migrateLegacyCache(ctx.filesDir, store) }
-        store.savedAt(s.cacheKey())
+    suspend fun savedAt(s: Source): Long? = savedAt(catalogueKey(s))
+    fun refreshRequired(sourceId: String): Boolean = prefs.getBoolean("refreshRequired:$sourceId", false)
+    suspend fun savedAt(sourceId: String): Long? = withContext(Dispatchers.IO) {
+        importLock.withLock { prepareSources() }
+        if (refreshRequired(sourceId)) null else store.savedAt(sourceId)
     }
 
     /**
@@ -383,20 +601,34 @@ class Repository(private val ctx: Context, private val db: AppDb = AppDb.get(ctx
      * number. M3U films and series (SRC-010) go to the library in the same pass; an Xtream account's library is
      * imported after it in the background ([libraryState], SRC-011, SRC-016), the channels are usable meanwhile.
      */
-    suspend fun load(s: Source): Int = withContext(Dispatchers.IO) {
+    suspend fun load(s: Source): Int {
+        val e = withContext(Dispatchers.IO) { managementLock.withLock {
+            sourceEntry(s) ?: run {
+                check(s !in retiredConnections) { "Source was removed or changed; add it explicitly" }
+                val name = if (s is Source.M3u) "M3U" else "Xtream"
+                registry.add(name, name, s).also { publishSources() }
+            }
+        } }
+        return loadSource(e.id)
+    }
+
+    suspend fun loadSource(id: String): Int = sourceWork(id) { withContext(Dispatchers.IO) {
+        val entry = entry(id)
+        val s = entry.source
         val job = coroutineContext
         importLock.withLock {
-            libraryJob?.cancelAndJoin() // finish cancellation before another producer publishes progress
+            prepareSources()
+            libraryJobs[id]?.cancelAndJoin()
             libraryProgress.value = null
             val count = when (s) {
                 is Source.M3u -> libraryLock.withLock {
                     var library = 0
-                    store.import(s.cacheKey(), userKey = s.userKey(), epgIndex = epg.index(), emptyOk = { library > 0 }) { import ->
-                        val r = importLibrary(s) { lib ->
-                            readM3u(s) { reader ->
+                    store.import(id, userKey = entry.legacyUserKey ?: id, epgIndex = epg.index(), emptyOk = { library > 0 }) { import ->
+                        val r = importLibrary(entry) { lib ->
+                            readM3u(s, job[Job]) { reader ->
                                 parseM3uEntries(reader, s.url, import::epgUrls) { e ->
                                     job.ensureActive()
-                                    val channel = e.channel.copy(radio = e.radio).withSourceHeaders(s)
+                                    val channel = e.channel.copy(radio = e.radio, key = entry.itemKey(e.channel.key)).withSourceHeaders(s)
                                     when (val kind = if (e.radio) null else m3uSection(e.type, channel.url, channel.name)) {
                                         null -> import.channel(channel)
                                         else -> lib.m3u(channel, kind)
@@ -407,14 +639,17 @@ class Repository(private val ctx: Context, private val db: AppDb = AppDb.get(ctx
                         library = r.movies + r.series
                     }
                 }
-                is Source.Xtream -> store.import(s.cacheKey(), userKey = s.userKey(), epgIndex = epg.index()) { import ->
-                    loadXtream(s, { import.category(it) }) { ch -> job.ensureActive(); import.channel(ch.withSourceHeaders(s)) }
+                is Source.Xtream -> store.import(id, userKey = entry.legacyUserKey ?: id, epgIndex = epg.index()) { import ->
+                    job.ensureActive()
+                    loadXtream(s, { job.ensureActive(); import.category(it) }) { ch -> job.ensureActive(); import.channel(ch.copy(key = entry.itemKey(ch.key)).withSourceHeaders(s)) }
+                    job.ensureActive()
                 }
             }
-            if (s is Source.Xtream) startLibrary(s)
+            if (sourceFor(id) == s) prefs.edit().remove("refreshRequired:$id").apply()
+            if (s is Source.Xtream) startLibrary(entry)
             count
         }
-    }
+    } }
 
     private fun Channel.withSourceHeaders(s: Source): Channel {
         val userAgent = when (s) { is Source.M3u -> s.userAgent; is Source.Xtream -> s.userAgent }
@@ -422,7 +657,7 @@ class Repository(private val ctx: Context, private val db: AppDb = AppDb.get(ctx
         return copy(userAgent = this.userAgent ?: userAgent, referer = this.referer ?: referer)
     }
 
-    private fun readM3u(s: Source.M3u, read: (java.io.Reader) -> Unit) {
+    private fun readM3u(s: Source.M3u, cancellation: Job?, read: (java.io.Reader) -> Unit) {
         if (s.url.startsWith("content://")) {
             // Permission revoked, file moved or USB drive removed: the user has to pick it again.
             val input = try {
@@ -434,39 +669,41 @@ class Repository(private val ctx: Context, private val db: AppDb = AppDb.get(ctx
             } ?: throw CoreException(ErrorCode.FILE_LOST)
             input.reader().use(read)
         } else {
-            httpStream(s.url, s.userAgent ?: Defaults.USER_AGENT, s.referer) { input -> input.reader().use(read) }
+            httpStream(s.url, s.userAgent ?: Defaults.USER_AGENT, s.referer, cancellation) { input -> input.reader().use(read) }
         }
     }
 
     /** A library import with its state published; the caller holds [libraryLock]. */
-    private fun importLibrary(s: Source, fill: (LibraryStore.Import) -> Unit): LibraryResult {
-        libraryProgress.value = LibraryState.Running(0)
+    private fun importLibrary(entry: SourceEntry, fill: (LibraryStore.Import) -> Unit): LibraryResult {
+        libraryStatus(entry.id, LibraryState.Running(0))
         try {
-            val r = library.import(s.cacheKey(), s.userKey(), onProgress = { libraryProgress.value = LibraryState.Running(it) }, fill = fill)
-            libraryProgress.value = LibraryState.Done(r)
+            val r = library.import(entry.id, entry.legacyUserKey ?: entry.id, onProgress = { libraryStatus(entry.id, LibraryState.Running(it)) }, fill = fill)
+            libraryStatus(entry.id, LibraryState.Done(r))
             return r
         } catch (e: CancellationException) {
-            libraryProgress.value = null
+            libraryStatus(entry.id, null)
             throw e
         } catch (e: Exception) {
-            libraryProgress.value = LibraryState.Failed(e)
+            libraryStatus(entry.id, LibraryState.Failed(e))
             throw e
         }
     }
 
-    private fun startLibrary(s: Source.Xtream) {
-        libraryProgress.value = LibraryState.Running(0) // waiting for its turn counts as running
-        libraryJob = background.launch {
-            val job = coroutineContext
-            try {
+    private fun startLibrary(entry: SourceEntry) {
+        libraryStatus(entry.id, LibraryState.Running(0)) // waiting for its turn counts as running
+        val id = entry.id
+        val s = entry.source as Source.Xtream
+        libraryJobs[id] = background.launch {
+            try { sourceWork(id) {
+                val job = coroutineContext
                 libraryLock.withLock {
-                    importLibrary(s) { lib -> loadXtreamLibrary(s, lib::category, job[Job]) { job.ensureActive(); lib.item(it) } }
+                    importLibrary(entry) { lib -> loadXtreamLibrary(s, lib::category, job[Job]) { job.ensureActive(); lib.item(it.copy(key = entry.itemKey(it.key))) } }
                 }
-            } catch (e: CancellationException) {
-                libraryProgress.value = null
+            } } catch (e: CancellationException) {
+                libraryStatus(entry.id, null)
                 throw e
             } catch (e: Exception) {
-                // In [libraryState]; the channels stay as they are.
+                libraryStatus(entry.id, LibraryState.Failed(e))
             }
         }
     }
@@ -476,30 +713,32 @@ class Repository(private val ctx: Context, private val db: AppDb = AppDb.get(ctx
      * becomes that Xtream source; anything else (another link, rejected, no network) stays as it is, without an error.
      */
     suspend fun recognize(s: Source): Source = withContext(Dispatchers.IO) {
-        val x = (s as? Source.M3u)?.let { xtreamOfM3uUrl(it.url) }
+        val x = (s as? Source.M3u)?.let { xtreamOfM3uUrl(it.url)?.copy(userAgent = it.userAgent, referer = it.referer) }
         if (x != null && xtreamAccepted(x)) x else s
     }
 
-    fun categories(s: Source, withHidden: Boolean = false): Flow<List<CategoryCount>> = store.categories(s.cacheKey(), withHidden)
+    fun categories(s: Source, withHidden: Boolean = false): Flow<List<CategoryCount>> = sourceState.flatMapLatest { withContext(Dispatchers.IO) { prepareSources() }; store.categories(catalogueKey(s), withHidden) }
 
     /** The category column: service lists, collections, categories (LIVE-010). */
-    fun groups(s: Source, withHidden: Boolean = false): Flow<List<GroupCount>> = store.groups(s.cacheKey(), withHidden)
+    fun groups(s: Source, withHidden: Boolean = false): Flow<List<GroupCount>> = sourceState.flatMapLatest { withContext(Dispatchers.IO) { prepareSources() }; store.groups(catalogueKey(s), withHidden) }
 
-    fun channels(f: ChannelFilter): Flow<PagingData<Channel>> = store.channels(f)
+    fun channels(f: ChannelFilter): Flow<PagingData<Channel>> = sourceState.flatMapLatest { withContext(Dispatchers.IO) { prepareSources() }; store.channels(scoped(f)) }
 
     /** Live rows with now/next (EPG-006); the shift of [settings] is applied. */
-    fun items(f: ChannelFilter): Flow<PagingData<ChannelItem>> = store.items(f, settings.epgShift, clock ?: app.iptvplayer.core.db.minuteTicks())
+    fun items(f: ChannelFilter): Flow<PagingData<ChannelItem>> = sourceState.flatMapLatest { withContext(Dispatchers.IO) { prepareSources() }; store.items(scoped(f), settings.epgShift, clock ?: app.iptvplayer.core.db.minuteTicks()) }
     /** Programme grid rows for [from, to) (EPG-008); the first page starts at row [initialKey]. */
     fun guide(f: ChannelFilter, from: Long, to: Long, initialKey: Int? = null): Flow<PagingData<GuideRow>> =
-        store.guide(f, settings.epgShift, from, to, initialKey, clock ?: app.iptvplayer.core.db.minuteTicks())
+        sourceState.flatMapLatest { withContext(Dispatchers.IO) { prepareSources() }; store.guide(scoped(f), settings.epgShift, from, to, initialKey, clock ?: app.iptvplayer.core.db.minuteTicks()) }
 
     /** EPG-010 "Поиск" in the grid: programmes of the list by title, from [from] on, soonest first (channel key, programme). */
     suspend fun findProgrammes(f: ChannelFilter, text: String, from: Long): List<ProgrammeHit> =
-        store.findProgrammes(f, settings.epgShift, text, from, Defaults.GUIDE_SEARCH_LIMIT)
+        withContext(Dispatchers.IO) { prepareSources(); store.findProgrammes(scoped(f), settings.epgShift, text, from, Defaults.GUIDE_SEARCH_LIMIT) }
 
     /** Includes settings changes while the player outlives its screen. */
     @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
-    fun airing(s: Source, key: String): Flow<Airing> = callbackFlow {
+    fun airing(s: Source, key: String): Flow<Airing> = airing(catalogueKey(s), key)
+
+    fun airing(sourceId: String, key: String): Flow<Airing> = callbackFlow {
         val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, changed ->
             if (changed == null || changed == "epgShift") trySend(settings.epgShift)
         }
@@ -507,28 +746,117 @@ class Repository(private val ctx: Context, private val db: AppDb = AppDb.get(ctx
         trySend(settings.epgShift)
         awaitClose { settingsPrefs.unregisterOnSharedPreferenceChangeListener(listener) }
     }.distinctUntilChanged().flatMapLatest { shift ->
-        store.airing(s.cacheKey(), key, shift).onStart { emit(Airing(null, null, null)) }
+        withContext(Dispatchers.IO) { prepareSources() }
+        store.airing(sourceId, key, shift).onStart { emit(Airing(null, null, null)) }
     }
 
     suspend fun schedule(s: Source, key: String, from: Long, to: Long): List<Programme> =
-        store.schedule(s.cacheKey(), key, settings.epgShift, from, to)
+        schedule(catalogueKey(s), key, from, to)
 
-    suspend fun channelAt(f: ChannelFilter, index: Int): ChannelItem? = store.channelAt(f, index)
+    suspend fun schedule(sourceId: String, key: String, from: Long, to: Long): List<Programme> = withContext(Dispatchers.IO) {
+        prepareSources(); store.schedule(sourceId, key, settings.epgShift, from, to)
+    }
 
-    suspend fun firstChannels(f: ChannelFilter, n: Int): List<ChannelItem> = store.first(f, n)
+    suspend fun channelAt(f: ChannelFilter, index: Int): ChannelItem? = withContext(Dispatchers.IO) { prepareSources(); store.channelAt(scoped(f), index) }
 
-    suspend fun channel(s: Source, key: String): ChannelItem? = store.channel(s.cacheKey(), key)
+    suspend fun firstChannels(f: ChannelFilter, n: Int): List<ChannelItem> = withContext(Dispatchers.IO) { prepareSources(); store.first(scoped(f), n) }
 
-    suspend fun indexOf(f: ChannelFilter, key: String, occurrence: Int? = null): Int? = store.indexOf(f, key, occurrence)
+    suspend fun channel(s: Source, key: String): ChannelItem? = withContext(Dispatchers.IO) { prepareSources(); store.channel(catalogueKey(s), key) }
 
-    suspend fun channelByNumber(s: Source, number: Int): Channel? = store.channelByNumber(s.cacheKey(), number)
+    suspend fun indexOf(f: ChannelFilter, key: String, occurrence: Int? = null): Int? = withContext(Dispatchers.IO) { prepareSources(); store.indexOf(scoped(f), key, occurrence) }
+
+    suspend fun channelByNumber(s: Source, number: Int): Channel? = withContext(Dispatchers.IO) { prepareSources(); store.channelByNumber(catalogueKey(s), number) }
+
+    fun categories(withHidden: Boolean = false): Flow<List<CategoryCount>> = sourceState.flatMapLatest {
+        withContext(Dispatchers.IO) { prepareSources() }
+        val flows = selectedIds().map { store.categories(it, withHidden) }
+        if (flows.isEmpty()) flowOf(emptyList()) else combine(flows) { it.flatMap { rows -> rows } }
+    }
+
+    fun groups(withHidden: Boolean = false): Flow<List<GroupCount>> = sourceState.flatMapLatest {
+        withContext(Dispatchers.IO) { prepareSources() }
+        val flows = selectedIds().map { store.groups(it, withHidden) }
+        if (flows.isEmpty()) flowOf(emptyList()) else combine(flows) { lists ->
+            lists.flatMap { it }.map { row ->
+                val group = row.group
+                if (group is ChannelGroup.Category) row.copy(group = group.copy(sourceId = row.sourceId)) else row
+            }.groupBy { it.group }.values.map { rows -> rows.first().copy(count = rows.sumOf { it.count }) }
+        }
+    }
+
+    fun vodCategories(kind: VodKind, withHidden: Boolean = false): Flow<List<CategoryCount>> = sourceState.flatMapLatest {
+        withContext(Dispatchers.IO) { prepareSources() }
+        val flows = selectedIds().map { library.categories(it, kind, withHidden) }
+        if (flows.isEmpty()) flowOf(emptyList()) else combine(flows) { it.flatMap { rows -> rows } }
+    }
+
+    fun vodGroups(kind: VodKind, withHidden: Boolean = false): Flow<List<VodGroupCount>> = sourceState.flatMapLatest {
+        withContext(Dispatchers.IO) { prepareSources() }
+        val flows = selectedIds().map { library.groups(it, kind, withHidden) }
+        if (flows.isEmpty()) flowOf(emptyList()) else combine(flows) { lists ->
+            lists.flatMap { it }.map { row ->
+                val group = row.group
+                if (group is VodGroup.Category) row.copy(group = group.copy(sourceId = row.sourceId)) else row
+            }.groupBy { it.group }.values.map { rows -> rows.first().copy(count = rows.sumOf { it.count }) }
+        }
+    }
+
+    fun libraryKinds(): Flow<Set<VodKind>> = sourceSummaries().map { summaries ->
+        buildSet {
+            for (s in summaries.filter { it.entry.id in selectedIds() }) {
+                if ((s.movies ?: 0) > 0) add(VodKind.MOVIE)
+                if ((s.series ?: 0) > 0) add(VodKind.SERIES)
+            }
+        }
+    }
+
+    fun recentFlow(): Flow<List<Pair<ChannelItem, Long>>> = sourceState.flatMapLatest {
+        val flows = selectedIds().map { id ->
+            db.changes("recent", "source", "channel_state").map { recentById(id) }
+        }
+        if (flows.isEmpty()) flowOf(emptyList()) else combine(flows) { rows ->
+            rows.flatMap { it }.sortedByDescending { it.second }.take(Defaults.RECENT_CHANNELS)
+        }
+    }
+
+    fun quickContinue(): Flow<ContinueItem?> = sourceState.flatMapLatest {
+        withContext(Dispatchers.IO) { prepareSources() }
+        val flows = selectedIds().map { quickContinueById(it) }
+        if (flows.isEmpty()) flowOf(null) else combine(flows) { rows -> rows.filterNotNull().maxByOrNull { it.at } }
+    }
+
+    suspend fun channel(sourceId: String, key: String): ChannelItem? = withContext(Dispatchers.IO) {
+        prepareSources(); entry(sourceId); store.channel(sourceId, key)
+    }
+    suspend fun vodItem(sourceId: String, kind: VodKind, key: String): VodItem? = withContext(Dispatchers.IO) {
+        prepareSources(); entry(sourceId); library.item(sourceId, kind, key)
+    }
+    suspend fun episode(sourceId: String, key: String): Episode? = withContext(Dispatchers.IO) {
+        prepareSources(); entry(sourceId); library.episode(sourceId, key)
+    }
+    suspend fun episodes(series: VodItem, refresh: Boolean = false): List<Episode> =
+        episodes(entry(requireNotNull(series.sourceId)).source, series, refresh)
+    suspend fun vodInfo(movie: VodItem): VodInfo? = vodInfo(entry(requireNotNull(movie.sourceId)).source, movie)
+    suspend fun setFavorite(channel: Channel, on: Boolean) = io {
+        user.setFavorite(entry(requireNotNull(channel.sourceId)).id, channel.key, on)
+    }
+    suspend fun channelByNumber(number: Int): Channel? = withContext(Dispatchers.IO) {
+        prepareSources()
+        val ids = selectedIds()
+        // A number shared by two providers needs a source selection; never guess one.
+        ids.mapNotNull { store.channelByNumber(it, number) }.singleOrNull()
+    }
 
     // --- User data (LIVE-008, 012–018): blocking database writes, run off the main thread ---
 
-    private suspend fun <T> io(block: () -> T): T = withContext(Dispatchers.IO) { block() }
+    private suspend fun <T> io(block: () -> T): T = withContext(Dispatchers.IO) { prepareSources(); block() }
 
-    suspend fun setFavorite(s: Source, key: String, on: Boolean) = io { user.setFavorite(s.cacheKey(), key, on) }
-    suspend fun toggleFavorite(s: Source, key: String): Boolean = io { user.toggleFavorite(s.cacheKey(), key) }
+    private fun channelSourceKey(fallback: Source, key: String): String = db.query(
+        androidx.sqlite.db.SimpleSQLiteQuery("SELECT s.sourceKey FROM channel ch JOIN source s ON s.id = ch.sourceId WHERE s.savedAt IS NOT NULL AND ch.ckey = ? LIMIT 1", arrayOf(key))
+    ).use { if (it.moveToFirst()) it.getString(0) else catalogueKey(fallback) }
+
+    suspend fun setFavorite(s: Source, key: String, on: Boolean) = io { user.setFavorite(channelSourceKey(s, key), key, on) }
+    suspend fun toggleFavorite(s: Source, key: String): Boolean = io { user.toggleFavorite(channelSourceKey(s, key), key) }
     suspend fun setHidden(keys: List<String>, hidden: Boolean) = io { user.setHidden(keys, hidden) }
     suspend fun setHiddenRange(
         f: ChannelFilter,
@@ -539,16 +867,41 @@ class Repository(private val ctx: Context, private val db: AppDb = AppDb.get(ctx
         hidden: Boolean,
     ) = io {
         db.runInTransaction {
-            val keys = store.keysBetween(f, startKey, startOccurrence, endKey, endOccurrence)
+            val keys = store.keysBetween(scoped(f), startKey, startOccurrence, endKey, endOccurrence)
             // Leave room for the hidden bind on Android SQLite versions limited to 999 variables.
             keys.chunked(500).forEach { user.setHidden(it, hidden) }
         }
     }
     suspend fun rename(key: String, name: String?) = io { user.rename(key, name) }
-    suspend fun setCategoriesHidden(s: Source, names: List<String>, hidden: Boolean) = io { user.setCategoriesHidden(s.cacheKey(), names, hidden) }
-    suspend fun renameCategory(s: Source, name: String, title: String?) = io { user.renameCategory(s.cacheKey(), name, title) }
-    suspend fun reorderCategories(s: Source, names: List<String>) = io { user.reorderCategories(s.cacheKey(), names) }
-    suspend fun reorder(s: Source, group: ChannelGroup, keys: List<String>) = io { user.reorder(s.cacheKey(), group, keys) }
+    suspend fun setCategoriesHidden(s: Source, names: List<String>, hidden: Boolean) = io { user.setCategoriesHidden(catalogueKey(s), names, hidden) }
+    suspend fun renameCategory(s: Source, name: String, title: String?) = io { user.renameCategory(catalogueKey(s), name, title) }
+    suspend fun reorderCategories(s: Source, names: List<String>) = io { user.reorderCategories(catalogueKey(s), names) }
+    suspend fun reorder(s: Source, group: ChannelGroup, keys: List<String>) = io { user.reorder(catalogueKey(s), group, keys) }
+
+    suspend fun setCategoriesHidden(sourceId: String, names: List<String>, hidden: Boolean) = io {
+        user.setCategoriesHidden(entry(sourceId).id, names, hidden)
+    }
+    suspend fun renameCategory(sourceId: String, name: String, title: String?) = io {
+        user.renameCategory(entry(sourceId).id, name, title)
+    }
+    suspend fun reorderCategories(sourceId: String, names: List<String>) = io {
+        user.reorderCategories(entry(sourceId).id, names)
+    }
+    suspend fun reorder(sourceId: String, group: ChannelGroup, keys: List<String>) = io {
+        user.reorder(entry(sourceId).id, group, keys)
+    }
+    suspend fun setVodCategoriesHidden(sourceId: String, kind: VodKind, names: List<String>, hidden: Boolean) = io {
+        libraryUser.setCategoriesHidden(entry(sourceId).id, kind, names, hidden)
+    }
+    suspend fun renameVodCategory(sourceId: String, kind: VodKind, name: String, title: String?) = io {
+        libraryUser.renameCategory(entry(sourceId).id, kind, name, title)
+    }
+    suspend fun reorderVodCategories(sourceId: String, kind: VodKind, names: List<String>) = io {
+        libraryUser.reorderCategories(entry(sourceId).id, kind, names)
+    }
+    suspend fun reorderVod(sourceId: String, kind: VodKind, group: VodGroup, keys: List<String>) = io {
+        libraryUser.reorder(entry(sourceId).id, kind, group, keys)
+    }
 
     fun collections(): Flow<List<CollectionRow>> = user.collections()
     suspend fun createCollection(name: String): Long = io { user.createCollection(name) }
@@ -558,37 +911,62 @@ class Repository(private val ctx: Context, private val db: AppDb = AppDb.get(ctx
     suspend fun addToCollection(id: Long, key: String) = io { user.addToCollection(id, key) }
     suspend fun removeFromCollection(id: Long, key: String) = io { user.removeFromCollection(id, key) }
 
-    suspend fun edits(s: Source, category: String?): Edits = io { user.edits(s.cacheKey(), category) }
-    suspend fun resetEdits(s: Source, category: String?) = io { user.reset(s.cacheKey(), category) }
+    suspend fun edits(s: Source, category: String?): Edits = io { user.edits(catalogueKey(s), category) }
+    suspend fun resetEdits(s: Source, category: String?) = io { user.reset(catalogueKey(s), category) }
+    suspend fun edits(sourceId: String, category: String?): Edits = io { user.edits(entry(sourceId).id, category) }
+    suspend fun resetEdits(sourceId: String, category: String?) = io { user.reset(entry(sourceId).id, category) }
 
     /** A channel was watched long enough for "Недавние" (LIVE-010, see [app.iptvplayer.core.player.WatchTimer]). */
-    suspend fun watched(key: String) = io { user.watched(key) }
+    suspend fun watched(key: String) = io {
+        val origin = key.substringBefore('|').takeIf { id -> sources.value.entries.any { it.id == id } }
+        user.watched(key, sourceId = origin)
+    }
 
     /** Keys of the channels of [s] in "Недавние", most recent first. */
-    suspend fun recentKeys(s: Source): List<String> = user.recentKeys(s.cacheKey())
+    suspend fun recentKeys(s: Source): List<String> = withContext(Dispatchers.IO) { prepareSources(); user.recentKeys(catalogueKey(s)) }
 
     /**
      * The last two channels started, however briefly, most recent first: [0] the last channel (LIVE-017), [1] the
      * previous one (LIVE-018). Kept with the source: another source starts without them.
      */
-    val zapped: List<String> get() = prefs.getString("zapped", null)?.split('\n')?.filter { it.isNotEmpty() }.orEmpty()
+    val zapped: List<String> get() = sources.value.primaryId?.let(::zapped).orEmpty()
 
-    /** A channel started playing in full screen. */
-    fun zap(key: String) {
-        val list = zapped
-        if (list.firstOrNull() != key) prefs.edit().putString("zapped", (listOf(key) + list.take(1)).joinToString("\n")).apply()
+    fun zapped(sourceId: String): List<String> {
+        val old = entry(sourceId).legacyCacheKey?.let { prefs.getString("zapped", null) }
+        return prefs.getString("zapped:$sourceId", old)?.split('\n')?.filter { it.isNotEmpty() }.orEmpty()
+    }
+
+    /** Last full-screen channel in the current selection, before the one-minute recent-history threshold. */
+    suspend fun lastZapped(): ChannelItem? = withContext(Dispatchers.IO) {
+        prepareSources()
+        val id = (sources.value.scope as? SourceScope.One)?.sourceId
+            ?: prefs.getString("lastZapSource", sources.value.primaryId)
+        if (id == null || id !in selectedIds()) null
+        else zapped(id).firstOrNull()?.let { store.channel(id, it) }
+    }
+
+    /** A channel started playing in full screen; W3 passes its provenance explicitly. */
+    fun zap(key: String) { sources.value.primaryId?.let { zap(it, key) } }
+    fun zap(sourceId: String, key: String) {
+        val list = zapped(sourceId)
+        prefs.edit().putString("lastZapSource", sourceId).apply {
+            if (list.firstOrNull() != key) putString("zapped:$sourceId", (listOf(key) + list.take(1)).joinToString("\n"))
+        }.apply()
     }
 
     /** LIVE-020: the last watched channels of [s] with the time each was watched, most recent first. */
-    suspend fun recent(s: Source): List<Pair<ChannelItem, Long>> =
-        user.recent(s.cacheKey()).mapNotNull { r -> store.channel(s.cacheKey(), r.ckey)?.let { it to r.watchedAt } }
+    private suspend fun recentById(id: String): List<Pair<ChannelItem, Long>> = withContext(Dispatchers.IO) {
+        prepareSources()
+        user.recent(id).mapNotNull { r -> store.channel(id, r.ckey)?.let { it to r.watchedAt } }
+    }
+    suspend fun recent(s: Source): List<Pair<ChannelItem, Long>> = recentById(catalogueKey(s))
 
     /** [recent] as it changes (watching, a refresh, edits, «Удалить»): the home rows and the history (HOME-002/004/013). */
     fun recentFlow(s: Source): Flow<List<Pair<ChannelItem, Long>>> =
         db.changes("recent", "source", "channel_state").map { recent(s) }
 
     /** Number of channels of a list (HOME-008, HOME-014 counts). */
-    suspend fun channelCount(f: ChannelFilter): Int = store.countOf(f)
+    suspend fun channelCount(f: ChannelFilter): Int = withContext(Dispatchers.IO) { prepareSources(); store.countOf(scoped(f)) }
 
     /** HOME-013 «Удалить» on a channel: it leaves the history and «Недавние». */
     suspend fun forgetChannels(keys: List<String>) = io { user.forgetRecent(keys) }
@@ -603,15 +981,23 @@ class Repository(private val ctx: Context, private val db: AppDb = AppDb.get(ctx
     suspend fun search(s: Source, query: String, now: Long = System.currentTimeMillis(), limit: Int = Defaults.SEARCH_LIMIT): SearchResults {
         val q = query.trim()
         if (searchText(q).isBlank()) return SearchResults(q)
-        val key = s.cacheKey()
+        return searchKeys(catalogueKey(s), null, q, now, limit)
+    }
+
+    suspend fun search(query: String, now: Long = System.currentTimeMillis(), limit: Int = Defaults.SEARCH_LIMIT): SearchResults =
+        searchKeys("", selectedIds(), query.trim(), now, limit)
+
+    private suspend fun searchKeys(key: String, ids: List<String>?, q: String, now: Long, limit: Int): SearchResults {
+        withContext(Dispatchers.IO) { prepareSources() }
+        if (searchText(q).isBlank()) return SearchResults(q)
         val shift = settings.epgShift
-        val ch = ChannelFilter(key, search = q)
-        fun vod(kind: VodKind) = VodFilter(key, kind, search = q)
+        val ch = ChannelFilter(key, search = q, sourceKeys = ids)
+        fun vod(kind: VodKind) = VodFilter(key, kind, search = q, sourceKeys = ids)
         return coroutineScope {
             val channels = async(Dispatchers.IO) { store.first(ch, limit) }
             val channelCount = async(Dispatchers.IO) { store.countOf(ch) }
             val programmes = async(Dispatchers.IO) {
-                store.findProgrammes(ChannelFilter(key), shift, q, now, limit, now + Defaults.SEARCH_AHEAD_MS)
+                store.findProgrammes(ChannelFilter(key, sourceKeys = ids), shift, q, now, limit, now + Defaults.SEARCH_AHEAD_MS)
             }
             val movies = async(Dispatchers.IO) { library.first(vod(VodKind.MOVIE), limit) }
             val movieCount = async(Dispatchers.IO) { library.count(vod(VodKind.MOVIE)) }
@@ -652,7 +1038,7 @@ class Repository(private val ctx: Context, private val db: AppDb = AppDb.get(ctx
     // --- Library: films and series (SRC-010, SRC-011, VOD-001…012) ---
 
     /** VOD-001, UI-007: the library sections [s] has (a section without films or series isn't shown). */
-    fun libraryKinds(s: Source): Flow<Set<VodKind>> = library.kinds(s.cacheKey())
+    fun libraryKinds(s: Source): Flow<Set<VodKind>> = sourceState.flatMapLatest { withContext(Dispatchers.IO) { prepareSources() }; library.kinds(catalogueKey(s)) }
 
     private val vodInfos = ConcurrentHashMap<String, VodInfo>()
 
@@ -661,6 +1047,7 @@ class Repository(private val ctx: Context, private val db: AppDb = AppDb.get(ctx
      * none (null). Errors throw; the card shows what it has.
      */
     suspend fun vodInfo(s: Source, movie: VodItem): VodInfo? = withContext(Dispatchers.IO) {
+        val s = movie.sourceId?.let { sourceFor(it) ?: return@withContext null } ?: s
         if (s !is Source.Xtream || movie.kind != VodKind.MOVIE) return@withContext null
         vodInfos[movie.key] ?: loadXtreamVodInfo(s, movie.key).also { vodInfos[movie.key] = it }
     }
@@ -677,60 +1064,68 @@ class Repository(private val ctx: Context, private val db: AppDb = AppDb.get(ctx
     }
 
     /** When the library of [s] was imported; null = not yet. */
-    suspend fun librarySavedAt(s: Source): Long? = library.savedAt(s.cacheKey())
+    suspend fun librarySavedAt(s: Source): Long? = withContext(Dispatchers.IO) { prepareSources(); library.savedAt(catalogueKey(s)) }
 
     /** The category column of a section: «Избранное», «Недавние», «Все», collections, categories (VOD-001). */
-    fun vodGroups(s: Source, kind: VodKind, withHidden: Boolean = false): Flow<List<VodGroupCount>> = library.groups(s.cacheKey(), kind, withHidden)
+    fun vodGroups(s: Source, kind: VodKind, withHidden: Boolean = false): Flow<List<VodGroupCount>> = sourceState.flatMapLatest { withContext(Dispatchers.IO) { prepareSources() }; library.groups(catalogueKey(s), kind, withHidden) }
 
     fun vodCategories(s: Source, kind: VodKind, withHidden: Boolean = false): Flow<List<CategoryCount>> =
-        library.categories(s.cacheKey(), kind, withHidden)
+        sourceState.flatMapLatest { withContext(Dispatchers.IO) { prepareSources() }; library.categories(catalogueKey(s), kind, withHidden) }
 
     /** A catalogue, paged (VOD-001, VOD-003); search by word starts like the channels (HOME-010). */
-    fun vod(f: VodFilter): Flow<PagingData<VodItem>> = library.items(f)
+    fun vod(f: VodFilter): Flow<PagingData<VodItem>> = sourceState.flatMapLatest { withContext(Dispatchers.IO) { prepareSources() }; library.items(scoped(f)) }
 
     /** Number of items of a list (HOME-008 counts). */
-    suspend fun vodCount(f: VodFilter): Int = io { library.count(f) }
+    suspend fun vodCount(f: VodFilter): Int = io { library.count(scoped(f)) }
 
     /** The first [n] items of a list (HOME-007: up to 500 of each kind). */
-    suspend fun firstVod(f: VodFilter, n: Int): List<VodItem> = library.first(f, n)
+    suspend fun firstVod(f: VodFilter, n: Int): List<VodItem> = withContext(Dispatchers.IO) { prepareSources(); library.first(scoped(f), n) }
 
-    suspend fun vodItem(s: Source, kind: VodKind, key: String): VodItem? = library.item(s.cacheKey(), kind, key)
+    suspend fun vodItem(s: Source, kind: VodKind, key: String): VodItem? = withContext(Dispatchers.IO) { prepareSources(); library.item(catalogueKey(s), kind, key) }
 
-    suspend fun vodIndexOf(f: VodFilter, key: String): Int? = library.indexOf(f, key)
+    suspend fun vodIndexOf(f: VodFilter, key: String): Int? = withContext(Dispatchers.IO) { prepareSources(); library.indexOf(scoped(f), key) }
 
     /**
      * Episodes of [series] with their progress, specials (season 0) last. Xtream loads them on first opening
      * (get_series_info) and again when older than [Defaults.EPISODES_MAX_AGE_MS] or [refresh]; a failed reload
      * keeps the stored ones, a failed first load throws (HttpException carries the server's code, SRC-011).
      */
-    suspend fun episodes(s: Source, series: VodItem, refresh: Boolean = false): List<Episode> = withContext(Dispatchers.IO) {
-        val key = s.cacheKey()
-        if (s is Source.Xtream) {
-            val at = library.episodesAt(key, series.key)
-            if (refresh || at == null || System.currentTimeMillis() - at > Defaults.EPISODES_MAX_AGE_MS) {
-                try {
-                    library.storeEpisodes(key, series.key, loadXtreamEpisodes(s, series.key, series.title))
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    if (at == null) throw e
+    suspend fun episodes(s: Source, series: VodItem, refresh: Boolean = false): List<Episode> {
+        val origin = series.sourceId?.let { entry(it).source } ?: s
+        val id = series.sourceId ?: catalogueKey(origin)
+        return sourceWork(id) {
+            withContext(Dispatchers.IO) {
+                prepareSources()
+                val s = origin
+                val key = id
+                if (s is Source.Xtream) {
+                    val at = library.episodesAt(key, series.key)
+                    if (refresh || at == null || System.currentTimeMillis() - at > Defaults.EPISODES_MAX_AGE_MS) {
+                        try {
+                            library.storeEpisodes(key, series.key, loadXtreamEpisodes(s, series.key, series.title))
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (e: Exception) {
+                            if (at == null) throw e
+                        }
+                    }
                 }
+                library.episodes(key, series.key)
             }
         }
-        library.episodes(key, series.key)
     }
 
     /** An episode by key (from history or the home row), if stored. */
-    suspend fun episode(s: Source, key: String): Episode? = library.episode(s.cacheKey(), key)
+    suspend fun episode(s: Source, key: String): Episode? = withContext(Dispatchers.IO) { prepareSources(); library.episode(catalogueKey(s), key) }
 
     suspend fun setVodFavorite(key: String, on: Boolean) = io { libraryUser.setFavorite(key, on) }
     suspend fun setVodHidden(keys: List<String>, hidden: Boolean) = io { libraryUser.setHidden(keys, hidden) }
     suspend fun renameVod(key: String, name: String?) = io { libraryUser.rename(key, name) }
     suspend fun setVodCategoriesHidden(s: Source, kind: VodKind, names: List<String>, hidden: Boolean) =
-        io { libraryUser.setCategoriesHidden(s.cacheKey(), kind, names, hidden) }
-    suspend fun renameVodCategory(s: Source, kind: VodKind, name: String, title: String?) = io { libraryUser.renameCategory(s.cacheKey(), kind, name, title) }
-    suspend fun reorderVodCategories(s: Source, kind: VodKind, names: List<String>) = io { libraryUser.reorderCategories(s.cacheKey(), kind, names) }
-    suspend fun reorderVod(s: Source, kind: VodKind, group: VodGroup, keys: List<String>) = io { libraryUser.reorder(s.cacheKey(), kind, group, keys) }
+        io { libraryUser.setCategoriesHidden(catalogueKey(s), kind, names, hidden) }
+    suspend fun renameVodCategory(s: Source, kind: VodKind, name: String, title: String?) = io { libraryUser.renameCategory(catalogueKey(s), kind, name, title) }
+    suspend fun reorderVodCategories(s: Source, kind: VodKind, names: List<String>) = io { libraryUser.reorderCategories(catalogueKey(s), kind, names) }
+    suspend fun reorderVod(s: Source, kind: VodKind, group: VodGroup, keys: List<String>) = io { libraryUser.reorder(catalogueKey(s), kind, group, keys) }
 
     fun vodCollections(kind: VodKind): Flow<List<VodCollection>> = libraryUser.collections(kind)
     suspend fun createVodCollection(kind: VodKind, name: String): Long = io { libraryUser.createCollection(kind, name) }
@@ -740,8 +1135,10 @@ class Repository(private val ctx: Context, private val db: AppDb = AppDb.get(ctx
     suspend fun addToVodCollection(id: Long, key: String) = io { libraryUser.addToCollection(id, key) }
     suspend fun removeFromVodCollection(id: Long, key: String) = io { libraryUser.removeFromCollection(id, key) }
 
-    suspend fun vodEdits(s: Source, kind: VodKind, category: String?): Edits = io { libraryUser.edits(s.cacheKey(), kind, category) }
-    suspend fun resetVodEdits(s: Source, kind: VodKind, category: String?) = io { libraryUser.reset(s.cacheKey(), kind, category) }
+    suspend fun vodEdits(s: Source, kind: VodKind, category: String?): Edits = io { libraryUser.edits(catalogueKey(s), kind, category) }
+    suspend fun resetVodEdits(s: Source, kind: VodKind, category: String?) = io { libraryUser.reset(catalogueKey(s), kind, category) }
+    suspend fun vodEdits(sourceId: String, kind: VodKind, category: String?): Edits = io { libraryUser.edits(entry(sourceId).id, kind, category) }
+    suspend fun resetVodEdits(sourceId: String, kind: VodKind, category: String?) = io { libraryUser.reset(entry(sourceId).id, kind, category) }
 
     // --- Watching (VOD-008, VOD-010, HOME-002, HOME-013) ---
 
@@ -762,31 +1159,54 @@ class Repository(private val ctx: Context, private val db: AppDb = AppDb.get(ctx
 
     /** HOME-013: everything watched, the latest first; [kind] null = all. */
     fun history(kind: VodKind? = null): Flow<PagingData<Watch>> =
-        Pager(PagingConfig(pageSize = Defaults.VOD_PAGE_SIZE)) { libraryUser.history(kind) }.flow
+        sourceState.flatMapLatest { state ->
+            withContext(Dispatchers.IO) { prepareSources() }
+            Pager(PagingConfig(pageSize = Defaults.VOD_PAGE_SIZE)) {
+                db.libraryUser().scopedHistory(kind, selectedIds(), state.scope == SourceScope.All)
+            }.flow
+        }
 
     /** HOME-002: started films and the last episode of started series; [source] limits to playable, visible titles. */
-    fun unfinished(limit: Int, source: Source? = null): Flow<List<Watch>> = libraryUser.unfinished(limit, source?.cacheKey())
+    fun unfinished(limit: Int, source: Source? = null): Flow<List<Watch>> = sourceState.flatMapLatest {
+        withContext(Dispatchers.IO) { prepareSources() }
+        val ids = source?.let { listOf(catalogueKey(it)) } ?: selectedIds()
+        if (ids.isEmpty()) flowOf(emptyList()) else combine(ids.map { libraryUser.unfinished(limit, it) }) { lists ->
+            lists.flatMap { it }.sortedByDescending { it.watchedAt }.take(limit)
+        }
+    }
 
     /** HOME-013 «Удалить» / «Очистить историю»: with their marks and positions; clearing forgets the recent channels too. */
     suspend fun forget(keys: List<String>) = io { libraryUser.forget(keys) }
     suspend fun clearHistory() = io {
         db.runInTransaction {
-            libraryUser.clearHistory()
-            user.clearRecent()
+            when (val scope = sources.value.scope) {
+                SourceScope.All -> { libraryUser.clearHistory(); user.clearRecent() }
+                is SourceScope.One -> {
+                    db.openHelper.writableDatabase.execSQL("DELETE FROM watch WHERE sourceId = ?", arrayOf(scope.sourceId))
+                    user.clearRecent(scope.sourceId)
+                }
+            }
         }
     }
 
     /** HOME-013 screen: the latest films and episodes watched, as they change. */
-    fun historyList(limit: Int = Defaults.HISTORY_LIMIT): Flow<List<Watch>> = libraryUser.latest(limit)
+    fun historyList(limit: Int = Defaults.HISTORY_LIMIT): Flow<List<Watch>> = sourceState.flatMapLatest { state ->
+        withContext(Dispatchers.IO) { prepareSources() }
+        db.libraryUser().scopedLatest(limit, selectedIds(), state.scope == SourceScope.All)
+    }
 
     /**
      * HOME-006: what «Продолжить» starts now ([quickContinue]); follows watching. The episode after a finished one is
      * looked up among the stored episodes only (no network).
      */
-    fun quickContinue(s: Source): Flow<ContinueItem?> =
-        combine(libraryUser.unfinished(1, s.cacheKey()), libraryUser.lastFinishedEpisode(s.cacheKey()), recentFlow(s)) { unfinished, finished, channels ->
+    fun quickContinue(s: Source): Flow<ContinueItem?> = quickContinueById(catalogueKey(s))
+        .onStart { withContext(Dispatchers.IO) { prepareSources() } }
+
+    private fun quickContinueById(id: String): Flow<ContinueItem?> =
+        combine(libraryUser.unfinished(1, id), libraryUser.lastFinishedEpisode(id),
+            db.changes("recent", "source", "channel_state").map { recentById(id) }) { unfinished, finished, channels ->
             val next = finished?.seriesKey?.let { series ->
-                val list = library.episodes(s.cacheKey(), series)
+                val list = library.episodes(id, series)
                 list.find { it.key == finished.vkey }?.let { nextEpisode(list, it) }
             }
             quickContinue(unfinished.firstOrNull(), finished, next, channels.firstOrNull())
@@ -797,8 +1217,10 @@ class Repository(private val ctx: Context, private val db: AppDb = AppDb.get(ctx
     fun epgSources(): Flow<List<EpgSource>> = epg.sources()
 
     /** "Взять из плейлиста" (EPG-001, SRC-008): the M3U header's addresses, the account's xmltv.php for Xtream. */
-    suspend fun playlistEpgUrls(s: Source): List<String> = when (s) {
-        is Source.M3u -> store.epgUrls(s.cacheKey())
+    suspend fun playlistEpgUrls(s: Source): List<String> = playlistEpgUrls(s, catalogueKey(s))
+    suspend fun playlistEpgUrls(sourceId: String): List<String> = playlistEpgUrls(entry(sourceId).source, sourceId)
+    private suspend fun playlistEpgUrls(s: Source, sourceId: String): List<String> = when (s) {
+        is Source.M3u -> store.epgUrls(sourceId)
         is Source.Xtream -> listOf(xtreamXmltvUrl(s))
     }
 
@@ -826,7 +1248,7 @@ class Repository(private val ctx: Context, private val db: AppDb = AppDb.get(ctx
                 httpStream(src.url, src.userAgent ?: Defaults.USER_AGENT) { input ->
                     epg.import(id, unpacked(input), settings.epgDays, now) { job.ensureActive() }
                 }.also {
-                    matchReviews.update { states -> states.mapValues { (_, state) -> state.copy(result = null, error = null) } }
+                    updateMatchReviews { states -> states.mapValues { (_, state) -> state.copy(result = null, error = null) } }
                 }
             } catch (e: CancellationException) {
                 throw e
@@ -866,18 +1288,25 @@ class Repository(private val ctx: Context, private val db: AppDb = AppDb.get(ctx
      * stored like any guide. Cached: asked again when less than an hour of it is left. Call it for the channel
      * the user is looking at (preview, player).
      */
-    suspend fun loadShortEpg(s: Source, ch: Channel) = withContext(Dispatchers.IO) {
-        shortEpgLock.withLock {
-            coroutineContext.ensureActive()
-            if (s !is Source.Xtream || !epg.needsShortEpg(s.cacheKey(), ch.key)) return@withLock
-            val now = System.currentTimeMillis()
-            if (now - (shortEpgAsked[ch.key] ?: 0) < Defaults.SHORT_EPG_AHEAD_MS) return@withLock
-            shortEpgAsked[ch.key] = now
-            val list = runInterruptible { loadShortEpg(s, xtreamStreamId(ch.key), Defaults.SHORT_EPG_LIMIT) }
-            coroutineContext.ensureActive()
-            if (list.isNotEmpty()) epgLock.withLock {
-                coroutineContext.ensureActive()
-                epg.storeShortEpg(ch.key, list, now)
+    suspend fun loadShortEpg(s: Source, ch: Channel) {
+        val origin = ch.sourceId?.let { entry(it).source } ?: s
+        val id = ch.sourceId ?: catalogueKey(origin)
+        sourceWork(id) {
+            withContext(Dispatchers.IO) {
+                val s = origin
+                shortEpgLock.withLock {
+                    coroutineContext.ensureActive()
+                    if (s !is Source.Xtream || !epg.needsShortEpg(id, ch.key)) return@withLock
+                    val now = System.currentTimeMillis()
+                    if (now - (shortEpgAsked[ch.key] ?: 0) < Defaults.SHORT_EPG_AHEAD_MS) return@withLock
+                    shortEpgAsked[ch.key] = now
+                    val list = runInterruptible { loadShortEpg(s, xtreamStreamId(ch.key), Defaults.SHORT_EPG_LIMIT) }
+                    coroutineContext.ensureActive()
+                    if (list.isNotEmpty()) epgLock.withLock {
+                        coroutineContext.ensureActive()
+                        epg.storeShortEpg(ch.key, list, now)
+                    }
+                }
             }
         }
     }
@@ -886,15 +1315,21 @@ class Repository(private val ctx: Context, private val db: AppDb = AppDb.get(ctx
      * EPG-005 "Сопоставить автоматически" for the channels of [s] without a guide: sure pairs are bound, the rest is
      * returned for review. Guides that now have to provide programmes for more channels are downloaded again.
      */
-    suspend fun autoMatchEpg(s: Source): AutoMatch {
-        val key = s.cacheKey()
+    suspend fun autoMatchEpg(s: Source): AutoMatch = autoMatchEpg(s, catalogueKey(s))
+
+    private suspend fun autoMatchEpg(s: Source, key: String): AutoMatch {
         val (result, refetch) = withContext(Dispatchers.IO) { epgLock.withLock {
+            if (!isCurrentEpgConnection(s, key)) throw CancellationException("Source changed")
             epg.autoMatch(key).also { (result, _) ->
-                matchReviews.update { it + (key to EpgMatchReview(running = true, result = result)) }
+                updateMatchReviews { states ->
+                    if (!isCurrentEpgConnection(s, key)) throw CancellationException("Source changed")
+                    states + (key to EpgMatchReview(running = true, result = result))
+                }
             }
         } }
         val errors = refreshBoundEpg(refetch)
         return withContext(Dispatchers.IO) { epgLock.withLock {
+            if (!isCurrentEpgConnection(s, key)) throw CancellationException("Source changed")
             val current = matchReviews.value[key] ?: return@withLock result
             val reviewed = current.result ?: AutoMatch(result.sure, result.unsure.mapNotNull { (channel, _) ->
                 if (channel.key in current.handled) return@mapNotNull null
@@ -904,8 +1339,9 @@ class Repository(private val ctx: Context, private val db: AppDb = AppDb.get(ctx
                 else suggestions.take(Defaults.EPG_MATCH_SUGGESTIONS).filter { it.score >= Defaults.EPG_MATCH_MIN }
                     .takeIf { it.isNotEmpty() }?.let { channel to it }
             })
-            val published = matchReviews.updateAndGet { states ->
-                val state = states[key] ?: return@updateAndGet states
+            val published = updateMatchReviews { states ->
+                if (!isCurrentEpgConnection(s, key)) throw CancellationException("Source changed")
+                val state = states[key] ?: return@updateMatchReviews states
                 val remaining = if (state.handled.isEmpty()) reviewed
                     else AutoMatch(reviewed.sure, reviewed.unsure.filter { it.first.key !in state.handled })
                 states + (key to state.copy(running = false, result = remaining, error = errors.takeIf { it.isNotEmpty() }
@@ -954,7 +1390,7 @@ class Repository(private val ctx: Context, private val db: AppDb = AppDb.get(ctx
     /** What a settings file holds, as it is now: the source, settings, guide sources and every channel edit. */
     suspend fun backup(): Backup = io {
         Backup(
-            source = source, settings = settings, guides = epg.sourceRows(), channels = user.dump(),
+            registry = sources.value, settings = settings, guides = epg.sourceRows(), channels = user.dump(),
             library = libraryUser.dump(), watched = libraryUser.watched(),
         )
     }
@@ -973,20 +1409,87 @@ class Repository(private val ctx: Context, private val db: AppDb = AppDb.get(ctx
      * guides download again), channel edits replaced in one transaction. The caller then refreshes the source.
      */
     suspend fun restore(b: Backup) = withContext(Dispatchers.IO) {
-        epgLock.withLock {
-            db.runInTransaction {
-                b.guides?.let(epg::replaceSources)
-                b.channels?.let(user::replace)
-                b.library?.let(libraryUser::replace)
-                b.watched?.let(libraryUser::replaceWatched)
-                epg.rebind()
+        managementLock.withLock {
+            val previous = sources.value
+            val restored = b.registry?.let { state ->
+                // Password-free exports omit the legacy cache hash, but imported item keys must stay unprefixed.
+                state.copy(entries = state.entries.map { entry ->
+                    if (entry.legacyUserKey != null && entry.legacyCacheKey == null) entry.copy(legacyCacheKey = entry.id) else entry
+                })
+            } ?: b.source?.let { connection ->
+                // Version 1 keys were not namespaced: retain their aliases when importing on a fresh install too.
+                val primary = previous.primary
+                val name = if (connection is Source.M3u) "M3U" else "Xtream"
+                val entry = SourceEntry(id = primary?.id ?: java.util.UUID.randomUUID().toString(),
+                    name = primary?.name ?: name, label = primary?.label ?: name, source = connection,
+                    legacyCacheKey = connection.cacheKey(), legacyUserKey = connection.userKey())
+                if (primary == null) SourceRegistryState(listOf(entry), entry.id, SourceScope.One(entry.id))
+                else previous.copy(entries = previous.entries.map { if (it.id == primary.id) entry else it })
             }
-        }
-        b.settings?.let { settings = it }
-        if (b.channels != null) lastGroup = ChannelGroup.All // a collection id it named is gone
-        b.source?.let {
-            source = it
-            if (b.passwordMissing) prefs.edit().putBoolean("passwordMissing", true).apply()
+            val oldIds = previous.entries.map { it.id }
+            try {
+                oldIds.forEach { stopSource(it) }
+                importLock.withLock { libraryLock.withLock { epgLock.withLock {
+                    db.runInTransaction {
+                        val others = if (b.registry == null && b.source != null) previous.entries.filter { it.id != previous.primaryId } else emptyList()
+                        fun ownedCategory(key: String) = others.any { key.startsWith("${it.legacyUserKey ?: it.id}|") }
+                        val otherIds = others.map { it.id }
+                        val slots = otherIds.joinToString(",") { "?" }
+                        fun ownedChannel(key: String) = others.any { key.startsWith("${it.id}|") } || db.query(
+                            androidx.sqlite.db.SimpleSQLiteQuery("SELECT EXISTS(SELECT 1 FROM channel ch JOIN source s ON s.id = ch.sourceId WHERE s.savedAt IS NOT NULL AND s.sourceKey IN ($slots) AND ch.ckey = ?)",
+                                (otherIds + key).toTypedArray()),
+                        ).use { it.moveToFirst(); it.getInt(0) != 0 }
+                        fun ownedVod(key: String) = others.any { key.startsWith("${it.id}|") } || db.query(
+                            androidx.sqlite.db.SimpleSQLiteQuery("SELECT EXISTS(SELECT 1 FROM vod v JOIN library l ON l.id = v.libraryId WHERE l.savedAt IS NOT NULL AND l.sourceKey IN ($slots) AND v.ckey = ?)",
+                                (otherIds + key).toTypedArray()),
+                        ).use { it.moveToFirst(); it.getInt(0) != 0 }
+                        b.guides?.let(epg::replaceSources)
+                        b.channels?.let { saved ->
+                            val old = user.dump()
+                            user.replace(if (others.isEmpty()) saved else saved.copy(
+                                channels = saved.channels + old.channels.filter { ownedChannel(it.ckey) },
+                                categories = saved.categories + old.categories.filter { ownedCategory(it.ckey) },
+                                order = old.order.filterKeys(::ownedCategory) + saved.order,
+                                collections = saved.collections + old.collections.map { it.copy(channels = it.channels.filter(::ownedChannel)) }.filter { it.channels.isNotEmpty() },
+                            ))
+                        }
+                        b.library?.let { saved ->
+                            val old = libraryUser.dump()
+                            libraryUser.replace(if (others.isEmpty()) saved else saved.copy(
+                                items = saved.items + old.items.filter { ownedVod(it.vkey) },
+                                categories = saved.categories + old.categories.filter { ownedCategory(it.ckey) },
+                                order = old.order.filterKeys(::ownedCategory) + saved.order,
+                                collections = saved.collections + old.collections.map { it.copy(items = it.items.filter(::ownedVod)) }.filter { it.items.isNotEmpty() },
+                            ))
+                        }
+                        b.watched?.let { rows ->
+                            val saved = if (b.source != null && b.registry == null) rows.map { it.copy(sourceId = it.sourceId ?: restored?.primaryId) } else rows
+                            val kept = if (others.isEmpty()) emptyList() else libraryUser.watched().filter { row ->
+                                others.any { it.id == row.sourceId } || (row.sourceId == null && ownedVod(row.seriesKey ?: row.vkey)) }
+                            libraryUser.replaceWatched((saved + kept).distinctBy { it.vkey })
+                        }
+                        epg.rebind()
+                    }
+                    b.settings?.let { settings = it }
+                    if (b.channels != null) lastGroup = ChannelGroup.All
+                    if (restored != null) {
+                        registry.restore(restored)
+                        val edit = prefs.edit().putBoolean("passwordMissing", b.passwordMissing && b.registry == null)
+                        restored.entries.forEach { next ->
+                            val old = previous.entries.find { it.id == next.id } ?: return@forEach
+                            if (old.source != next.source || old.legacyUserKey != next.legacyUserKey ||
+                                (old.legacyCacheKey == null) != (next.legacyCacheKey == null)) {
+                                edit.putBoolean("refreshRequired:${next.id}", true)
+                            }
+                            if (old.source is Source.Xtream && old.source != next.source)
+                                edit.putBoolean("episodesDirty:${next.id}", true)
+                        }
+                        edit.apply()
+                        publishSources()
+                    }
+                    vodInfos.clear()
+                } } }
+            } finally { synchronized(sourceJobs) { unavailable.removeAll(oldIds.toSet()) } }
         }
     }
 
@@ -994,18 +1497,19 @@ class Repository(private val ctx: Context, private val db: AppDb = AppDb.get(ctx
      * Matches the saved channels of [s] against the logo database [logoSource] (or clears the matches when null)
      * and stores the result next to the channels. Returns (channels with a logo found, all channels).
      */
-    suspend fun matchLogos(s: Source, logoSource: String?): Pair<Int, Int> = withContext(Dispatchers.IO) {
-        val key = s.cacheKey()
+    suspend fun matchLogos(s: Source, logoSource: String?): Pair<Int, Int> = matchLogos(catalogueKey(s), logoSource)
+    suspend fun matchLogos(sourceId: String, logoSource: String?): Pair<Int, Int> = withContext(Dispatchers.IO) {
+        val key = sourceId
         val job = coroutineContext
         val index = logoSource?.let { LogoIndex.load(ctx, it, store.allChannels(key)) }
         store.applyAutoLogos(key) { ch -> job.ensureActive(); index?.find(ch) }
     }
 }
 
-private fun VodItem.watchRow() = Watch(key, VodKind.MOVIE, title = title, image = poster, watchedAt = 0)
+private fun VodItem.watchRow() = Watch(key, VodKind.MOVIE, title = title, image = poster, watchedAt = 0, sourceId = sourceId)
 
 private fun Episode.watchRow(series: VodItem) =
-    Watch(key, VodKind.SERIES, series.key, season, episode, series.title, title, image ?: series.poster, watchedAt = 0)
+    Watch(key, VodKind.SERIES, series.key, season, episode, series.title, title, image ?: series.poster, watchedAt = 0, sourceId = sourceId ?: series.sourceId)
 
 /** [seen] = the version the user last ran (null: none recorded, e.g. updated from 0.1, which didn't record it). */
 internal fun changelogDue(seen: String?, current: String, updated: Boolean): Boolean =

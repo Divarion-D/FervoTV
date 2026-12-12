@@ -63,7 +63,7 @@ data class CollectionChannel(val collectionId: Long, val ckey: String, val posit
 
 /** Watched channels (LIVE-010 "Недавние", LIVE-017 last channel, LIVE-018 previous channel). */
 @Entity(tableName = "recent", indices = [Index("watchedAt")])
-data class Recent(@PrimaryKey val ckey: String, val watchedAt: Long)
+data class Recent(@PrimaryKey val ckey: String, val watchedAt: Long, val sourceId: String? = null)
 
 /**
  * What "Вернуть как в плейлисте" (LIVE-015) would undo, as names for the user; [reordered] = categories with a manual
@@ -86,9 +86,9 @@ internal const val FAVORITE_MATCHES =
     JOIN channel_state f ON f.favorite IS NOT NULL
     JOIN channel m ON m.id = COALESCE(
         (SELECT MIN(c.id) FROM channel c WHERE c.sourceId = s.id AND c.ckey = f.ckey),
-        (SELECT MIN(c.id) FROM channel c WHERE c.sourceId = s.id AND c.matchName = f.favoriteMatch AND c.name = f.favoriteName),
-        (SELECT MIN(c.id) FROM channel c WHERE c.sourceId = s.id AND c.matchName = f.favoriteMatch))
-    WHERE s.sourceKey = :sourceKey AND s.savedAt IS NOT NULL"""
+        (SELECT MIN(c.id) FROM channel c WHERE c.sourceId = s.id AND c.matchName = f.favoriteMatch AND c.name = f.favoriteName AND NOT EXISTS (SELECT 1 FROM source owner WHERE owner.sourceKey = substr(f.ckey, 1, 36) AND owner.savedAt IS NOT NULL) AND NOT EXISTS (SELECT 1 FROM channel origin JOIN source os ON os.id = origin.sourceId WHERE os.savedAt IS NOT NULL AND origin.ckey = f.ckey)),
+        (SELECT MIN(c.id) FROM channel c WHERE c.sourceId = s.id AND c.matchName = f.favoriteMatch AND NOT EXISTS (SELECT 1 FROM source owner WHERE owner.sourceKey = substr(f.ckey, 1, 36) AND owner.savedAt IS NOT NULL) AND NOT EXISTS (SELECT 1 FROM channel origin JOIN source os ON os.id = origin.sourceId WHERE os.savedAt IS NOT NULL AND origin.ckey = f.ckey)))
+    WHERE (:sourceKey = '' OR s.sourceKey = :sourceKey) AND s.savedAt IS NOT NULL"""
 
 /** Keys of the saved source's channels that are favourites, with their place in "Избранное" (LIVE-013). */
 internal const val FAVORITES = "SELECT ckey, MIN(position) AS position FROM ($FAVORITE_MATCHES) GROUP BY ckey"
@@ -96,9 +96,9 @@ internal const val FAVORITES = "SELECT ckey, MIN(position) AS position FROM ($FA
 /** Favourites without a name get the one of their channel in the saved source (v3 → v4, an old settings file). */
 internal const val NAME_FAVORITES =
     """UPDATE channel_state SET
-    favoriteName = (SELECT c.name FROM channel c WHERE c.sourceId = (SELECT id FROM source WHERE savedAt IS NOT NULL)
+    favoriteName = (SELECT c.name FROM channel c WHERE c.sourceId IN (SELECT id FROM source WHERE savedAt IS NOT NULL)
         AND c.ckey = channel_state.ckey ORDER BY c.id LIMIT 1),
-    favoriteMatch = (SELECT NULLIF(c.matchName, '') FROM channel c WHERE c.sourceId = (SELECT id FROM source WHERE savedAt IS NOT NULL)
+    favoriteMatch = (SELECT NULLIF(c.matchName, '') FROM channel c WHERE c.sourceId IN (SELECT id FROM source WHERE savedAt IS NOT NULL)
         AND c.ckey = channel_state.ckey ORDER BY c.id LIMIT 1)
     WHERE favorite IS NOT NULL AND favoriteName IS NULL"""
 
@@ -223,8 +223,12 @@ abstract class UserDao {
     @Query("UPDATE collection_channel SET position = :position WHERE collectionId = :id AND ckey = :key")
     abstract fun setCollectionChannelPosition(id: Long, key: String, position: Int)
 
-    @Query("INSERT OR REPLACE INTO recent(ckey, watchedAt) VALUES (:key, :at)")
-    abstract fun watched(key: String, at: Long)
+    @Query("""INSERT OR REPLACE INTO recent(ckey, watchedAt, sourceId) VALUES (:key, :at,
+        COALESCE(:sourceId,
+            (SELECT CASE WHEN COUNT(DISTINCT s.sourceKey) = 1 THEN MIN(s.sourceKey) END FROM source s JOIN channel ch ON ch.sourceId = s.id
+             WHERE s.savedAt IS NOT NULL AND ch.ckey = :key),
+            (SELECT sourceId FROM recent WHERE ckey = :key)))""")
+    abstract fun watched(key: String, at: Long, sourceId: String?)
 
     @Query("DELETE FROM recent WHERE ckey NOT IN (SELECT ckey FROM recent ORDER BY watchedAt DESC LIMIT :keep)")
     abstract fun trimRecent(keep: Int)
@@ -235,6 +239,9 @@ abstract class UserDao {
     @Query("DELETE FROM recent")
     abstract fun clearRecent()
 
+    @Query("DELETE FROM recent WHERE sourceId = :sourceId")
+    abstract fun clearRecent(sourceId: String)
+
     /** Most recent first, only channels of the saved source. */
     @Query(
         """SELECT r.ckey FROM recent r WHERE EXISTS (SELECT 1 FROM channel ch WHERE ch.sourceId = $ACTIVE AND ch.ckey = r.ckey)
@@ -243,7 +250,7 @@ abstract class UserDao {
     abstract suspend fun recentKeys(sourceKey: String, limit: Int): List<String>
 
     @Query(
-        """SELECT r.ckey, r.watchedAt FROM recent r WHERE EXISTS (SELECT 1 FROM channel ch WHERE ch.sourceId = $ACTIVE AND ch.ckey = r.ckey)
+        """SELECT r.ckey, r.watchedAt, r.sourceId FROM recent r WHERE EXISTS (SELECT 1 FROM channel ch WHERE ch.sourceId = $ACTIVE AND ch.ckey = r.ckey)
         ORDER BY r.watchedAt DESC LIMIT :limit"""
     )
     abstract suspend fun recent(sourceKey: String, limit: Int): List<Recent>
@@ -426,8 +433,8 @@ class UserStore(private val db: AppDb) {
     /** Removes the channel from this collection only; a refresh of the source doesn't bring it back (LIVE-014). */
     fun removeFromCollection(id: Long, key: String) = dao.removeFromCollection(id, key)
 
-    fun watched(key: String, at: Long = System.currentTimeMillis()) = db.runInTransaction {
-        dao.watched(key, at)
+    fun watched(key: String, at: Long = System.currentTimeMillis(), sourceId: String? = null) = db.runInTransaction {
+        dao.watched(key, at, sourceId)
         dao.trimRecent(Defaults.RECENT_CHANNELS)
     }
 
@@ -441,6 +448,7 @@ class UserStore(private val db: AppDb) {
     /** HOME-013 «Удалить» / «Очистить историю» for channels: they leave «Недавние» too. */
     fun forgetRecent(keys: List<String>) = keys.chunked(500).forEach(dao::forgetRecent)
     fun clearRecent() = dao.clearRecent()
+    fun clearRecent(sourceId: String) = dao.clearRecent(sourceId)
 
     /** LIVE-015: what [reset] would undo for [category] (null = every category of the source). */
     fun edits(sourceKey: String, category: String?): Edits {

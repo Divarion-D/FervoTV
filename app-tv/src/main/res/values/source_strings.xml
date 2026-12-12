@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sources_title">Sources</string>
+    <string name="sources_add">Add source</string>
+    <string name="sources_edit">Edit source</string>
+    <string name="sources_empty">No sources yet</string>
+    <string name="sources_name">Source name</string>
+    <string name="sources_label">Short label</string>
+    <string name="sources_type_m3u">M3U / M3U8</string>
+    <string name="sources_type_xtream">Xtream Codes</string>
+    <string name="sources_identity">%1$s · %2$s</string>
+    <string name="sources_counts">Channels: %1$s · Films: %2$s · Series: %3$s</string>
+    <string name="sources_updated">Updated: %1$s</string>
+    <string name="sources_primary">Primary source</string>
+    <string name="sources_make_primary">Make primary</string>
+    <string name="sources_actions">Actions for %1$s</string>
+    <string name="sources_delete_title">Delete source?</string>
+    <string name="sources_delete_confirm">Delete “%1$s” and its catalogue? Other sources will be kept.</string>
+    <string name="sources_deleting">Deleting source…</string>
+    <string name="sources_delete_error">Could not delete the source. Try again.</string>
+    <string name="sources_saving">Saving source…</string>
+    <string name="sources_save_error">Could not save the source. Try again.</string>
+    <string name="sources_invalid_connection">Enter a valid HTTP(S) address (or choose an M3U file), login and headers without line breaks.</string>
+    <string name="sources_check">Check account</string>
+    <string name="sources_checking">Checking account…</string>
+    <string name="sources_check_error">Could not check the account. Check the connection and credentials, then try again.</string>
+    <string name="sources_expiry">Expires: %1$s</string>
+    <string name="sources_active">Active: %1$s</string>
+    <string name="sources_trial">Trial: %1$s</string>
+    <string name="sources_connections">Connections: %1$s / %2$s</string>
+    <string name="sources_yes">Yes</string>
+    <string name="sources_no">No</string>
+    <string name="sources_unknown">Unknown</string>
+    <string name="sources_all">All sources</string>
+    <string name="sources_scope_item">%1$s · Channels: %2$s</string>
+    <string name="sources_refresh_selected">Refresh selected source</string>
+    <string name="sources_refresh_all">Refresh all sources</string>
+    <string name="sources_refreshing">Updating sources…</string>
+</resources>

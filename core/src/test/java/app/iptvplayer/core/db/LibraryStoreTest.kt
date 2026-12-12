@@ -6,6 +6,8 @@ import app.iptvplayer.core.FakeServer
 import app.iptvplayer.core.Repository
 import app.iptvplayer.core.SyntheticVodM3u
 import app.iptvplayer.core.loadPage
+import app.iptvplayer.core.model.Channel
+import app.iptvplayer.core.model.EpisodeEntry
 import app.iptvplayer.core.model.ResumeMode
 import app.iptvplayer.core.model.SeriesView
 import app.iptvplayer.core.model.Settings
@@ -23,6 +25,7 @@ import app.iptvplayer.core.source.m3u.parseM3uEntries
 import app.iptvplayer.core.source.m3uSection
 import app.iptvplayer.core.usedHeap
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.After
@@ -38,6 +41,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import java.io.File
+import java.io.IOException
 
 /** The library (SRC-010/011/012/016, VOD-007…012, HOME-002/013): import through the repository from a local server. */
 @RunWith(RobolectricTestRunner::class)
@@ -52,6 +56,7 @@ class LibraryStoreTest {
     @Before
     fun open() {
         listOf("iptv", "settings", "series").forEach { ctx.getSharedPreferences(it, Context.MODE_PRIVATE).edit().clear().commit() }
+        listOf("", ".bak", ".new").forEach { File(ctx.filesDir, "sources.json$it").delete() }
         db = Room.databaseBuilder(ctx, AppDb::class.java, File(tmp.root, "t.db").path).allowMainThreadQueries().build()
         repo = Repository(ctx, db)
     }
@@ -186,12 +191,13 @@ http://h/s/x2.ts
         assertEquals(1, runBlocking { repo.load(s) })
         assertEquals(LibraryResult(1, 1, 2, 0, 0), (state() as LibraryState.Done).result)
         val film = all(s, MOVIE).single()
-        assertEquals("${srv.url}|u|movie|7" to "${srv.url}/movie/u/p/7.mkv", film.key to film.url)
+        val sourceId = repo.sources.value.primaryId!!
+        assertEquals("$sourceId|${srv.url}|u|movie|7" to "${srv.url}/movie/u/p/7.mkv", film.key to film.url)
 
         val show = all(s, SERIES).single()
         fun infoRequests() = srv.requests.count { "get_series_info" in it }
         val episodes = runBlocking { repo.episodes(s, show) }
-        assertEquals(listOf("${srv.url}|u|series|9|1|1" to "Пилот"), episodes.map { it.key to it.title })
+        assertEquals(listOf("$sourceId|${srv.url}|u|series|9|1|1" to "Пилот"), episodes.map { it.key to it.title })
         runBlocking { repo.episodes(s, show) }
         assertEquals(1, infoRequests()) // cached
 
@@ -287,6 +293,174 @@ http://h/s/x2.ts
 
     private fun importDirect(key: String = "k", items: List<VodEntry>) =
         LibraryStore(db).import(key, "u") { lib -> items.forEach(lib::item) }
+
+    @Test
+    fun importsKeepIndependentSourceSnapshotsAndEpisodes() {
+        val store = LibraryStore(db)
+        val movie = VodEntry(MOVIE, "movie", "Alpha", "Films", url = "http://a")
+        val series = VodEntry(SERIES, "series", "Show", "Series")
+        val local = Channel("Local S01E01", "http://a/1", "Series")
+        store.import("a", "a", savedAt = 10) { lib ->
+            lib.item(movie)
+            lib.item(series)
+            lib.item(series.copy(key = "gone", name = "Gone"))
+            lib.m3u(local, SERIES)
+        }
+        val aEpisode = EpisodeEntry("a/1", "series", 1, 1, "A", null, "http://a/1")
+        store.storeEpisodes("a", "series", listOf(aEpisode), at = 11)
+        store.storeEpisodes("a", "gone", listOf(aEpisode.copy(key = "gone/1", seriesKey = "gone")), at = 11)
+        store.import("b", "b", savedAt = 20) { lib ->
+            lib.item(movie.copy(name = "Beta", url = "http://b"))
+            lib.item(movie.copy(name = "Beta", category = "Other", url = "http://b"))
+            lib.item(series)
+        }
+        store.storeEpisodes("b", "series", listOf(aEpisode.copy(key = "b/1", name = "B", url = "http://b/1")), at = 21)
+        val bMovies = runBlocking { store.first(VodFilter("b", MOVIE, search = "beta"), 10) }
+        val bEpisodes = runBlocking { store.episodes("b", "series") }
+        assertEquals(2, bMovies.size)
+        assertEquals(10L, runBlocking { store.savedAt("a") })
+        val result = store.import("a", "a", savedAt = 30) { lib ->
+            lib.item(movie.copy(name = "Updated"))
+            lib.item(series)
+            lib.m3u(local.copy(name = "Local S01E02", url = "http://a/2", key = "http://a/2"), SERIES)
+            lib.flush()
+            assertEquals(listOf("Alpha"), runBlocking { store.first(VodFilter("a", MOVIE), 10) }.map { it.name })
+            assertEquals(bMovies, runBlocking { store.first(VodFilter("b", MOVIE), 10) })
+        }
+        assertEquals(LibraryResult(1, 2, 0, 1, 1), result)
+        assertEquals(30L, runBlocking { store.savedAt("a") })
+        assertEquals(20L, runBlocking { store.savedAt("b") })
+        assertEquals(10L, runBlocking { store.first(VodFilter("a", MOVIE), 10) }.single().added)
+        assertTrue(runBlocking { store.first(VodFilter("a", MOVIE, search = "alpha"), 10) }.isEmpty())
+        assertEquals(listOf("Updated"), runBlocking { store.first(VodFilter("a", MOVIE, search = "updated"), 10) }.map { it.title })
+        assertEquals(bMovies, runBlocking { store.first(VodFilter("b", MOVIE, search = "beta"), 10) })
+        assertEquals(listOf("a/1"), runBlocking { store.episodes("a", "series") }.map { it.key })
+        assertEquals(11L, runBlocking { store.episodesAt("a", "series") })
+        assertEquals(bEpisodes, runBlocking { store.episodes("b", "series") })
+        assertEquals(21L, runBlocking { store.episodesAt("b", "series") })
+        assertTrue(runBlocking { store.episodes("a", "gone") }.isEmpty())
+        val localKey = runBlocking { store.first(VodFilter("a", SERIES, search = "local"), 10) }.single().key
+        assertEquals(listOf("http://a/2"), runBlocking { store.episodes("a", localKey) }.map { it.key })
+        assertEquals(30L, runBlocking { store.episodesAt("a", localKey) })
+        assertEquals(2, rows("library"))
+        assertEquals(6, rows("vod"))
+        assertEquals(6, rows("vod_fts"))
+        assertEquals(3, rows("episode"))
+    }
+
+    @Test
+    fun failedAndCancelledImportsKeepAllAcceptedSnapshots() {
+        val store = LibraryStore(db)
+        for (key in listOf("a", "b")) store.import(key, key, savedAt = 42) {
+            it.item(VodEntry(MOVIE, "$key/movie", key, "Films"))
+        }
+        for (key in listOf("b", "new")) {
+            for (error in listOf(IOException("failure"), CancellationException("cancelled"))) {
+                val failure = runCatching {
+                    store.import(key, key) { lib ->
+                        lib.item(VodEntry(SERIES, "partial", "Partial", "Series"))
+                        lib.episode(EpisodeEntry("partial/1", "partial", 1, 1, "Partial", null, "http://partial"))
+                        lib.flush()
+                        throw error
+                    }
+                }
+                assertEquals(error, failure.exceptionOrNull())
+                for (accepted in listOf("a", "b")) {
+                    assertEquals(42L, runBlocking { store.savedAt(accepted) })
+                    assertEquals(listOf(accepted), runBlocking { store.first(VodFilter(accepted, MOVIE, search = accepted), 10) }.map { it.title })
+                }
+                assertNull(runBlocking { store.savedAt("new") })
+                assertEquals(2, rows("library"))
+                assertEquals(2, rows("vod_fts"))
+                assertEquals(0, rows("episode"))
+            }
+        }
+        val abandoned = db.library().insertLibrary(LibraryRow(sourceKey = "a", savedAt = null))
+        store.Import(abandoned, "a", null, 50, {}).apply {
+            item(VodEntry(SERIES, "partial", "Partial", "Series"))
+            episode(EpisodeEntry("partial/1", "partial", 1, 1, "Partial", null, "http://partial"))
+            flush()
+        }
+        store.import("b", "b", savedAt = 84) { it.item(VodEntry(MOVIE, "b/movie", "b", "Films")) }
+        assertTrue(db.library().unfinished().isEmpty())
+        assertEquals(42L, runBlocking { store.savedAt("a") })
+        assertEquals(2, rows("vod"))
+        assertEquals(2, rows("vod_fts"))
+        assertEquals(0, rows("episode"))
+    }
+
+    @Test
+    fun failedCommitRollsBackCarriedEpisodes() {
+        val store = LibraryStore(db)
+        for (key in listOf("a", "b")) {
+            store.import(key, key, savedAt = 42) { it.item(VodEntry(SERIES, "series", key, "Series")) }
+            store.storeEpisodes(key, "series", listOf(EpisodeEntry("$key/1", "series", 1, 1, key, null, "http://$key")), at = 43)
+        }
+        db.openHelper.writableDatabase.execSQL("""CREATE TEMP TRIGGER fail_delete BEFORE DELETE ON library
+            WHEN OLD.sourceKey = 'a' AND OLD.savedAt IS NOT NULL BEGIN SELECT RAISE(ABORT, 'injected commit failure'); END""")
+        try {
+            assertThrows(android.database.sqlite.SQLiteException::class.java) {
+                store.import("a", "a", savedAt = 84) { it.item(VodEntry(SERIES, "series", "Updated", "Series")) }
+            }
+        } finally {
+            db.openHelper.writableDatabase.execSQL("DROP TRIGGER fail_delete")
+        }
+        for (key in listOf("a", "b")) {
+            assertEquals(42L, runBlocking { store.savedAt(key) })
+            assertEquals(43L, runBlocking { store.episodesAt(key, "series") })
+            assertEquals(listOf("$key/1"), runBlocking { store.episodes(key, "series") }.map { it.key })
+        }
+        assertEquals(2, rows("library"))
+        assertEquals(2, rows("vod_fts"))
+        assertEquals(2, rows("episode"))
+    }
+
+    @Test
+    fun deletingSourceKeepsOtherCatalogEpisodesAndUserData() {
+        val store = LibraryStore(db)
+        val user = LibraryUser(db)
+        for (key in listOf("a", "b")) {
+            store.import(key, key, savedAt = 42) {
+                it.item(VodEntry(MOVIE, "$key/movie", key, "Films"))
+                it.item(VodEntry(SERIES, "$key/series", "Show", "Series"))
+            }
+            store.storeEpisodes(key, "$key/series", listOf(EpisodeEntry("$key/1", "$key/series", 1, 1, key, null, "http://$key")), at = 43)
+            user.setFavorite("$key/movie", true)
+            user.rename("$key/movie", "My $key")
+            user.renameCategory(key, MOVIE, "Films", "My films")
+            user.addToCollection(user.createCollection(MOVIE, key), "$key/movie")
+            user.savePosition(Watch("$key/1", SERIES, seriesKey = "$key/series", title = "Show", watchedAt = 10), 30_000, 600_000)
+        }
+        val before = user.dump()
+        val history = user.watched()
+        val bMovies = runBlocking { store.first(VodFilter("b", MOVIE, search = "b"), 10) }
+        val bEpisodes = runBlocking { store.episodes("b", "b/series") }
+        assertEquals(1, bMovies.size)
+        db.library().insertLibrary(LibraryRow(sourceKey = "a", savedAt = null))
+        store.delete("a")
+        store.delete("a")
+        store.delete("missing")
+        assertNull(runBlocking { store.savedAt("a") })
+        assertTrue(db.library().snapshots("a").isEmpty())
+        assertEquals(0, store.count(VodFilter("a", MOVIE)))
+        assertTrue(runBlocking { store.episodes("a", "a/series") }.isEmpty())
+        assertEquals(42L, runBlocking { store.savedAt("b") })
+        assertEquals(bMovies, runBlocking { store.first(VodFilter("b", MOVIE, search = "b"), 10) })
+        assertEquals(bEpisodes, runBlocking { store.episodes("b", "b/series") })
+        assertEquals(43L, runBlocking { store.episodesAt("b", "b/series") })
+        assertEquals(before, user.dump())
+        assertEquals(history, user.watched())
+        assertEquals(1, rows("library"))
+        assertEquals(2, rows("vod_category"))
+        assertEquals(2, rows("vod"))
+        assertEquals(2, rows("vod_fts"))
+        assertEquals(1, rows("episode"))
+    }
+
+    private fun rows(table: String) = db.openHelper.readableDatabase.query("SELECT COUNT(*) FROM $table").use {
+        it.moveToFirst()
+        it.getInt(0)
+    }
 
     @Test
     fun sortsSearchAndHiding() {

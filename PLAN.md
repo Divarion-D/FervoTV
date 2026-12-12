@@ -34,7 +34,7 @@ files: [core/src/main/java/app/iptvplayer/core/Repository.kt, core/src/main/java
   tech: `core/src/main/java/app/iptvplayer/core/source/PlaylistCache.kt`; `core/src/main/java/app/iptvplayer/core/Repository.kt` (`load`, `recognize`, `episodes`)
 - [ ] Combine multiple provider accounts in one library {#ingestion-multiple-providers}
   from: roadmap
-  tech: intent is `SRC-013`–`SRC-015` in `docs/spec/90-roadmap.md`; current `Repository.kt` exposes one active `Source`, not a combined source set
+  tech: `SRC-013`–`SRC-015`: implemented UUID registry, independent catalogues, shared All/One, source-aware actions, account checks and settings recovery; acceptance remains partial. Evidence and remaining checks: `docs/P4_MULTI_SOURCE_CHECKS.md`; phase P4 is not closed.
 
 ## Preserve catalogs and viewing state {#persistence}
 

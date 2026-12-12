@@ -27,7 +27,7 @@ import kotlinx.coroutines.flow.conflate
 
 /**
  * One row per import of a playlist source. [savedAt] is null while the import is still running: its channels are
- * written but not shown. Finishing an import sets [savedAt] and deletes every other row (one saved source, as before).
+ * written but not shown. Finishing an import replaces only the previous snapshot of the same [SourceRow.sourceKey].
  */
 @Entity(tableName = "source", indices = [Index("sourceKey")])
 data class SourceRow(
@@ -98,7 +98,7 @@ data class ChannelFts(
 )
 
 /** A provider category: [name] is the provider's (what filters use), [title] the user's name for it, if renamed. */
-data class CategoryCount(val name: String, val count: Int, val title: String = name, val hidden: Boolean = false)
+data class CategoryCount(val name: String, val count: Int, val title: String = name, val hidden: Boolean = false, val sourceId: String? = null)
 
 @Dao
 abstract class PlaylistDao {
@@ -119,8 +119,8 @@ abstract class PlaylistDao {
     @Query("SELECT id FROM source WHERE sourceKey = :key AND savedAt IS NOT NULL")
     abstract fun activeSource(key: String): Long?
 
-    @Query("SELECT id FROM source WHERE id != :keep")
-    abstract fun otherSources(keep: Long): List<Long>
+    @Query("SELECT id FROM source WHERE sourceKey = :key")
+    abstract fun snapshots(key: String): List<Long>
 
     @Query("SELECT id FROM source WHERE savedAt IS NULL")
     abstract fun unfinishedSources(): List<Long>
@@ -150,13 +150,13 @@ abstract class PlaylistDao {
      * provider's. Without [withHidden], hidden and (by hiding their channels) emptied ones are left out.
      */
     @Query(
-        """SELECT cat.name AS name, COALESCE(cs.name, cat.name) AS title, COALESCE(cs.hidden, 0) AS hidden,
+        """SELECT (SELECT CASE WHEN sourceKey GLOB '????????-????-????-????-????????????' THEN sourceKey END FROM source WHERE id = cat.sourceId) AS sourceId, cat.name AS name, COALESCE(cs.name, cat.name) AS title, COALESCE(cs.hidden, 0) AS hidden,
         SUM(COALESCE(st.hidden, 0) = 0) AS count
         FROM category cat
         JOIN channel ch ON ch.sourceId = cat.sourceId AND ch.categoryId = cat.id
         LEFT JOIN channel_state st ON st.ckey = ch.ckey
         LEFT JOIN category_state cs ON cs.ckey = cat.ckey
-        WHERE cat.sourceId = (SELECT id FROM source WHERE sourceKey = :key AND savedAt IS NOT NULL)
+        WHERE cat.sourceId IN (SELECT id FROM source WHERE (:key = '' OR sourceKey = :key) AND savedAt IS NOT NULL)
         GROUP BY cat.id HAVING :withHidden OR (COALESCE(cs.hidden, 0) = 0 AND SUM(COALESCE(st.hidden, 0) = 0) > 0)
         ORDER BY cs.position IS NULL, cs.position, cat.position"""
     )
@@ -165,7 +165,7 @@ abstract class PlaylistDao {
     /** Keyset pages over a source in id order, for passes over every channel (logo and guide matching). */
     @Query(
         """SELECT ch.id, ch.name, ch.url, cat.name AS `group`, ch.logo, ch.tvgId, ch.autoLogo, ch.ckey AS `key`,
-        ch.number, ch.archiveDays, ch.userAgent, ch.referer, ch.drmLicenseUrl, ch.drmScheme, ch.quality, ch.country, ch.radio
+        ch.number, ch.archiveDays, ch.userAgent, ch.referer, ch.drmLicenseUrl, ch.drmScheme, ch.quality, ch.country, ch.radio, (SELECT CASE WHEN sourceKey GLOB '????????-????-????-????-????????????' THEN sourceKey END FROM source WHERE id = ch.sourceId) AS sourceId
         FROM channel ch JOIN category cat ON cat.id = ch.categoryId
         WHERE ch.sourceId = :sourceId AND ch.id > :after ORDER BY ch.id LIMIT :limit"""
     )
@@ -205,7 +205,7 @@ data class ItemRow(
         LibraryRow::class, VodCategoryRow::class, VodRow::class, VodFts::class, EpisodeRow::class,
         VodState::class, VodCategoryState::class, VodOrder::class, VodCollection::class, VodCollectionItem::class, Watch::class,
     ],
-    version = 9,
+    version = 11,
 )
 abstract class AppDb : RoomDatabase() {
     abstract fun playlist(): PlaylistDao
@@ -219,7 +219,7 @@ abstract class AppDb : RoomDatabase() {
 
         fun get(ctx: Context): AppDb = instance ?: synchronized(this) {
             instance ?: Room.databaseBuilder(ctx.applicationContext, AppDb::class.java, "fervo.db")
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11)
                 .build().also { instance = it }
         }
     }
@@ -397,3 +397,21 @@ private val MIGRATION_1_2_SQL = listOf(
     "CREATE INDEX IF NOT EXISTS `index_programme_channelId_start` ON `programme` (`channelId`, `start`)",
     "CREATE TABLE IF NOT EXISTS `programme_stage` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `channel` TEXT NOT NULL, `start` INTEGER NOT NULL, `stop` INTEGER NOT NULL, `title` TEXT NOT NULL, `description` TEXT)",
 )
+
+/** History without a resolvable catalogue keeps null provenance until the registry adopts its snapshot. */
+val MIGRATION_9_10 = object : Migration(9, 10) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE watch ADD COLUMN sourceId TEXT")
+    }
+}
+
+/** Preserve recent-channel ownership after a channel disappears from its provider's next snapshot. */
+val MIGRATION_10_11 = object : Migration(10, 11) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE recent ADD COLUMN sourceId TEXT")
+        db.execSQL("""UPDATE recent SET sourceId = CASE
+            WHEN ckey GLOB '????????-????-????-????-????????????|*' THEN substr(ckey, 1, 36)
+            ELSE (SELECT CASE WHEN COUNT(DISTINCT s.sourceKey) = 1 THEN MIN(s.sourceKey) END FROM source s JOIN channel ch ON ch.sourceId = s.id
+                  WHERE s.savedAt IS NOT NULL AND ch.ckey = recent.ckey) END""")
+    }
+}
