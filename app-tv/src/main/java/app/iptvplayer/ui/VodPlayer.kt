@@ -117,6 +117,7 @@ fun VodPlayer(
     var position by remember { mutableLongStateOf(0L) }
     var duration by remember { mutableLongStateOf(0L) }
     var panel by remember { mutableStateOf(true) }
+    var focusControlsOnOpen by remember { mutableStateOf(false) }
     var panelTick by remember { mutableIntStateOf(0) } // any key restarts the hide timer
     var toolsOpen by remember { mutableStateOf(false) }
     var surfaceFocused by remember { mutableStateOf(true) }
@@ -172,6 +173,10 @@ fun VodPlayer(
     }
     LaunchedEffect(panel) {
         if (!panel) runCatching { focus.requestFocus() }
+        else if (focusControlsOnOpen) {
+            focusControlsOnOpen = false
+            controlsFocus.requestFocus()
+        }
     }
 
     val left = (duration - position).coerceAtLeast(0)
@@ -218,7 +223,12 @@ fun VodPlayer(
         when (a) {
             Action.Left -> seek(-seekStepMs)
             Action.Right -> seek(seekStepMs)
-            Action.Up, Action.Down, Action.Menu -> panel = true
+            Action.Up, Action.Down -> panel = true
+            Action.Menu -> {
+                // While paused, the first arrow from the video surface enters the controls.
+                if (!panel && tv && !state.paused) focusControlsOnOpen = true
+                panel = true
+            }
             Action.Ok -> when {
                 state.error != null -> player.retry()
                 countdown -> next?.let(::goTo)

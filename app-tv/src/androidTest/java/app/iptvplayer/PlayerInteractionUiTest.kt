@@ -1,11 +1,12 @@
 package app.iptvplayer
 
-import android.os.Build
-import android.content.Intent
+import android.accessibilityservice.AccessibilityServiceInfo
 import android.content.pm.PackageManager
+import android.os.Build
 import android.view.SurfaceView
 import android.view.View
 import android.view.WindowManager
+import android.view.accessibility.AccessibilityNodeInfo
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -143,10 +144,34 @@ class PlayerInteractionUiTest : PlayerDeviceScenario() {
                 before = actual.position
                 evidence("OS PiP entered position=$before paused=${actual.state.value.paused}")
             }
-            context.startActivity(Intent(activity.intent).setFlags(Intent.FLAG_ACTIVITY_NEW_TASK or
-                Intent.FLAG_ACTIVITY_REORDER_TO_FRONT or Intent.FLAG_ACTIVITY_SINGLE_TOP))
-            await(10_000) { !activity.isInPictureInPictureMode && activity.lifecycle.currentState.isAtLeast(
-                androidx.lifecycle.Lifecycle.State.RESUMED) }
+            val automation = instrumentation.uiAutomation
+            val service = automation.serviceInfo
+            val previousFlags = service.flags
+            try {
+                service.flags = previousFlags or AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS
+                automation.serviceInfo = service
+                val expand = AccessibilityNodeInfo.AccessibilityAction.ACTION_EXPAND
+                var pipControl: AccessibilityNodeInfo? = null
+                compose.waitUntil(5_000) {
+                    pipControl = automation.windows.firstOrNull { it.isInPictureInPictureMode }?.root
+                    pipControl?.actionList?.contains(expand) == true
+                }
+                assertTrue("Android did not expand the PiP window", pipControl!!.performAction(expand.id))
+            } finally {
+                service.flags = previousFlags
+                automation.serviceInfo = service
+            }
+            try {
+                await(10_000) { !activity.isInPictureInPictureMode && activity.lifecycle.currentState.isAtLeast(
+                    androidx.lifecycle.Lifecycle.State.RESUMED) }
+            } catch (failure: ComposeTimeoutException) {
+                compose.runOnUiThread {
+                    evidence("OS PiP return: inPip=${activity.isInPictureInPictureMode} " +
+                        "lifecycle=${activity.lifecycle.currentState} focused=${activity.hasWindowFocus()} " +
+                        "sameSession=${actual === field.get(activity)} position=${actual.position}")
+                }
+                throw failure
+            }
             scenario.onActivity { assertSame(activity, it) }
             await(5_000) { actual.position > before + 200 && !actual.state.value.paused && actual.state.value.error == null }
             compose.runOnUiThread {

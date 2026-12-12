@@ -5,7 +5,9 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
+import android.os.Bundle
 import android.os.Environment
+import android.os.ParcelFileDescriptor
 import android.provider.MediaStore
 import android.provider.DocumentsContract
 import android.os.Process
@@ -16,6 +18,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import app.iptvplayer.core.player.PlaybackLog
+import app.iptvplayer.ui.displayName
 import org.junit.Assert.*
 import org.junit.Assume.assumeTrue
 import org.junit.Test
@@ -24,7 +27,7 @@ import java.util.concurrent.atomic.AtomicReference
 
 @RunWith(AndroidJUnit4::class)
 class PlayerFilesUiTest : PlayerDeviceScenario() {
-    private fun pickerNode(predicate: (AccessibilityNodeInfo) -> Boolean): AccessibilityNodeInfo {
+    private fun pickerNode(control: String, predicate: (AccessibilityNodeInfo) -> Boolean): AccessibilityNodeInfo {
         val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
         fun find(node: AccessibilityNodeInfo?): AccessibilityNodeInfo? {
             if (node == null) return null
@@ -40,13 +43,38 @@ class PlayerFilesUiTest : PlayerDeviceScenario() {
             }
             SystemClock.sleep(100)
         }
-        error("BLOCKED: system DocumentsUI picker/control unavailable")
+        error("BLOCKED: system DocumentsUI did not expose $control")
     }
 
     private fun clickPicker(node: AccessibilityNodeInfo) {
         var target = node
         while (!target.isClickable) target = target.parent ?: error("Picker item is not clickable")
         assertTrue(target.performAction(AccessibilityNodeInfo.ACTION_CLICK))
+    }
+
+    private fun selectDocument(name: String) {
+        fun isDocument(node: AccessibilityNodeInfo) = node.isVisibleToUser &&
+            node.viewIdResourceName == "android:id/title" && node.text?.toString() == name
+
+        val item = pickerNode("the test document or search button") {
+            val id = it.viewIdResourceName?.substringAfterLast('/')
+            isDocument(it) || (it.isVisibleToUser && (id == "search_button" || id == "option_menu_search"))
+        }
+        val found = isDocument(item)
+        clickPicker(item)
+        if (found) return
+
+        val query = pickerNode("the search input") {
+            it.isEditable && it.viewIdResourceName?.endsWith(":id/search_src_text") == true
+        }
+        val text = Bundle().apply {
+            putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, name)
+        }
+        assertTrue(query.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, text))
+        val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
+        ParcelFileDescriptor.AutoCloseInputStream(automation.executeShellCommand("input keyevent KEYCODE_ENTER"))
+            .use { it.readBytes() }
+        clickPicker(pickerNode("the test document in search results", ::isDocument))
     }
 
     @Test fun systemSafCreatesOpensAndReopensSyntheticSubtitles() {
@@ -73,7 +101,7 @@ class PlayerFilesUiTest : PlayerDeviceScenario() {
                     .putExtra(DocumentsContract.EXTRA_INITIAL_URI,
                         DocumentsContract.buildRootUri("com.android.providers.downloads.documents", "downloads"))
                 compose.runOnUiThread { launcher.launch(create) }
-                clickPicker(pickerNode { it.viewIdResourceName == "android:id/button1" && it.isEnabled })
+                clickPicker(pickerNode("the save button") { it.viewIdResourceName == "android:id/button1" && it.isEnabled })
                 val createResult = returned()
                 created = createResult.data!!
                 val uri = created!!
@@ -81,11 +109,13 @@ class PlayerFilesUiTest : PlayerDeviceScenario() {
                 val body = if (extension == "srt") "1\n00:00:00,000 --> 00:01:00,000\nF29-SAF\n\n"
                     else "WEBVTT\n\n00:00.000 --> 01:00.000\nF29-SAF\n\n"
                 resolver.openOutputStream(uri, "wt")!!.bufferedWriter().use { it.write(body) }
+                val savedName = displayName(context, uri)
+                evidence("SAF $extension saved using ${uri.authority}")
                 repeat(2) {
                     val select = Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
                         .setType("*/*").putExtra(DocumentsContract.EXTRA_INITIAL_URI, uri)
                     compose.runOnUiThread { launcher.launch(select) }
-                    clickPicker(pickerNode { it.text?.toString() == name })
+                    selectDocument(savedName)
                     val opened = returned()
                     val selected = opened.data!!
                     assertTrue(opened.flags and Intent.FLAG_GRANT_READ_URI_PERMISSION != 0)
