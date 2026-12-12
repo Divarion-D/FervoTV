@@ -1,0 +1,125 @@
+package app.iptvplayer.webapi.sources
+
+import android.content.Context
+import androidx.room.Room
+import app.iptvplayer.core.Repository
+import app.iptvplayer.core.db.AppDb
+import app.iptvplayer.core.db.ChannelFilter
+import app.iptvplayer.core.model.Source
+import app.iptvplayer.core.model.SourceScope
+import java.util.concurrent.atomic.AtomicBoolean
+import java.io.File
+import java.net.ServerSocket
+import java.net.SocketException
+import kotlin.concurrent.thread
+import kotlinx.coroutines.*
+import org.json.JSONObject
+import org.junit.Assert.*
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
+class SourceImportTest {
+    @Test fun editAndRestartKeepOtherSourceAndSelectionWithCacheAndRetry() = runBlocking {
+        val context: Context = RuntimeEnvironment.getApplication()
+        fun clear() {
+            for (name in listOf("iptv", "settings", "series")) context.getSharedPreferences(name, 0).edit().clear().commit()
+            for (suffix in listOf("", ".bak", ".new")) File(context.filesDir, "sources.json$suffix").delete()
+        }
+        clear()
+        val db = Room.inMemoryDatabaseBuilder(context, AppDb::class.java).allowMainThreadQueries().build()
+        val server = ServerSocket(0)
+        val base = "http://127.0.0.1:${server.localPort}"
+        val failNext = AtomicBoolean(false)
+        val worker = thread {
+            try {
+                while (!server.isClosed) server.accept().use { socket ->
+                    val request = socket.getInputStream().bufferedReader().readLine().orEmpty()
+                    val path = request.substringAfter("GET ").substringBefore(' ')
+                    val body = when {
+                        path.startsWith("/player_api.php") && "action=" !in path -> """{"user_info":{"auth":1,"status":"Active","exp_date":"2000000000","is_trial":"0","active_cons":"1","max_connections":"2"}}"""
+                        "get_live_categories" in path -> """[{"category_id":"1","category_name":"News"}]"""
+                        "get_live_streams" in path -> """[{"stream_id":1,"name":"Xtream news","category_id":"1"}]"""
+                        path.startsWith("/player_api.php") -> "[]"
+                        else -> "#EXTM3U\n#EXTINF:-1,${path.substringAfter('/')}\n$base/stream.ts\n"
+                    }
+                    val status = if (path == "/broken.m3u" || failNext.getAndSet(false)) "503 Unavailable" else "200 OK"
+                    val bytes = body.toByteArray()
+                    socket.getOutputStream().write("HTTP/1.1 $status\r\nContent-Length: ${bytes.size}\r\nConnection: close\r\n\r\n".toByteArray() + bytes)
+                }
+            } catch (_: SocketException) { }
+        }
+        try {
+            var repo = Repository(context, db)
+            var api = SourceOperations(repo)
+            suspend fun call(op: String, args: JSONObject = JSONObject()) = requireNotNull(api.operations["source.$op"])(args)
+            suspend fun state() = call("state") as JSONObject
+            fun add(path: String) = JSONObject().put("connection", JSONObject().put("url", "$base/$path").put("type", "M3U")).put("title", path)
+            assertFalse(state().getBoolean("configured"))
+            failNext.set(true)
+            try {
+                call("add", add("a.m3u"))
+                fail("Expected failed first import")
+            } catch (_: java.io.IOException) { }
+            assertFalse(state().getBoolean("cached"))
+            assertTrue(state().getBoolean("pending"))
+            val a = repo.sources.value.entries.single().id
+            call("retry", JSONObject().put("sourceId", a))
+            call("add", add("a.m3u"))
+            assertEquals(a, repo.sources.value.entries.single().id)
+            call("add", add("b.m3u"))
+            val b = repo.sources.value.entries.last().id
+            call("select", JSONObject().put("sourceId", b))
+            call("primary", JSONObject().put("sourceId", b))
+            suspend fun other() = repo.channelPage(ChannelFilter(b), 0, 10).map { it.copy(channel = it.channel.copy(id = 0)) }
+            val otherBefore = other()
+            assertEquals(1, otherBefore.size)
+            try {
+                call("update", add("broken.m3u").put("sourceId", a))
+                fail("Expected failed import")
+            } catch (_: java.io.IOException) { }
+            assertTrue(state().getBoolean("cached"))
+            assertTrue(state().getBoolean("pending"))
+            assertEquals(1, repo.channelPage(ChannelFilter(a), 0, 10).size)
+            call("update", add("updated.m3u").put("sourceId", a))
+            assertFalse(state().getBoolean("pending"))
+            // Recreate both Repository and adapter: registry and All/One must come from persisted data.
+            repo = Repository(context, db)
+            api = SourceOperations(repo)
+            assertEquals(setOf(a, b), repo.sources.value.entries.map { it.id }.toSet())
+            assertEquals(b, state().getString("selected"))
+            assertEquals(b, state().getString("primaryId"))
+            assertEquals(otherBefore, other())
+            assertEquals("updated.m3u", repo.channelPage(ChannelFilter(a), 0, 10).single().channel.name)
+            call("refresh", JSONObject().put("sourceId", b))
+            assertEquals(otherBefore, other())
+            call("add", add("get.php?username=SENTINEL-user&password=SENTINEL-pass"))
+            val x = repo.sources.value.entries.last()
+            assertTrue(x.source is Source.Xtream)
+            val account = call("check", JSONObject().put("sourceId", x.id)) as JSONObject
+            assertEquals(2, account.getInt("maxConnections"))
+            assertTrue(account.getBoolean("active"))
+            assertTrue(repo.refreshSources(SourceScope.All).isEmpty())
+            val wire = state().toString() + account.toString()
+            assertFalse(wire.contains("http://"))
+            assertFalse(wire.contains("SENTINEL"))
+            try {
+                call("remove", JSONObject().put("sourceId", a))
+                fail("Removal needs confirmation")
+            } catch (_: IllegalArgumentException) { }
+            call("remove", JSONObject().put("sourceId", a).put("confirmed", true))
+            assertEquals(otherBefore, other())
+            call("select", JSONObject().put("sourceId", JSONObject.NULL))
+            assertTrue(state().isNull("selected"))
+        } finally {
+            server.close()
+            worker.join(3000)
+            db.close()
+            clear()
+        }
+    }
+}

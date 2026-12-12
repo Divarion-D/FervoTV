@@ -16,7 +16,7 @@ import app.iptvplayer.BuildConfig
 import app.iptvplayer.core.Repository
 import app.iptvplayer.core.db.ChannelFilter
 import app.iptvplayer.core.model.Channel
-import app.iptvplayer.core.model.Source
+import app.iptvplayer.webapi.sources.SourceOperations
 import app.iptvplayer.isTv
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -30,7 +30,7 @@ class DesignActivity : ComponentActivity() {
     private lateinit var web: WebView
     private val repo by lazy { Repository(applicationContext) }
     private val commands = Mutex()
-    private var importing = false
+    private val sourceApi by lazy { SourceOperations(repo) }
     private val channels = mutableMapOf<String, Channel>()
     private var port: WebMessagePort? = null
     private var fileChoice: ValueCallback<Array<Uri>>? = null
@@ -46,7 +46,7 @@ class DesignActivity : ComponentActivity() {
     }
     private val index by lazy { "$ORIGIN/index.html?host=android&mode=" + if (isTv()) "tv" else "mobile" }
     private val files by lazy {
-        setOf("index.html", "styles.css", "startup.js", "app.js", "playback.js", "demo-data.js") +
+        setOf("index.html", "styles.css", "startup.js", "app.js", "playback.js", "demo-data.js", "api/sources.js") +
             assets.list("assets").orEmpty().map { "assets/$it" }
     }
 
@@ -168,16 +168,9 @@ class DesignActivity : ComponentActivity() {
                             try {
                                 require(request.getInt("v") == 1)
                                 val op = request.getString("op")
-                                val value = if (op == "source.state") execute(request) else {
-                                    val startsImport = op == "source.add" || op == "source.retry"
-                                    check(!startsImport || !importing)
-                                    if (startsImport) importing = true
-                                    try {
-                                        commands.withLock { execute(request) }
-                                    } finally {
-                                        if (startsImport) importing = false
-                                    }
-                                }
+                                val sourceHandler = sourceApi.operations[op]
+                                val value = if (sourceHandler != null) sourceHandler(request.getJSONObject("args"))
+                                    else commands.withLock { execute(request) }
                                 reply.put("value", value)
                             } catch (e: CancellationException) {
                                 throw e
@@ -204,30 +197,6 @@ class DesignActivity : ComponentActivity() {
     }
 
     private suspend fun execute(request: JSONObject): Any = when (request.getString("op")) {
-        "source.state" -> {
-            // Repository.savedAt also takes the import lock; polling must not wait for the import.
-            if (importing) JSONObject().put("configured", true).put("pending", false).put("loading", true) else {
-                val entries = repo.sources.value.entries
-                JSONObject().put("configured", entries.isNotEmpty()).put("loading", false)
-                    .put("pending", entries.size == 1 && repo.savedAt(entries.first().id) == null)
-            }
-        }
-        "source.add" -> {
-            val value = request.getJSONObject("args").getString("url").trim()
-            val uri = Uri.parse(value)
-            require(value.length in 1..4096 && uri.scheme in setOf("http", "https") && !uri.host.isNullOrBlank())
-            val source = Source.M3u(value)
-            val primary = repo.sources.value.primary
-            val entry = when {
-                primary == null -> repo.addSource("M3U", "M3U", source)
-                primary.source == source -> primary
-                repo.sources.value.entries.size == 1 && primary.source is Source.M3u && repo.savedAt(primary.id) == null ->
-                    repo.updateSource(primary.id, primary.name, primary.label, source)
-                else -> throw IllegalArgumentException()
-            }
-            repo.loadSource(entry.id)
-        }
-        "source.retry" -> repo.loadSource(checkNotNull(repo.sources.value.primaryId))
         "catalog.channels" -> JSONArray().apply {
             val rows = repo.firstChannels(ChannelFilter(), 200)
             channels.clear()

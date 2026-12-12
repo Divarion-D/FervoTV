@@ -1,0 +1,101 @@
+# Источники готового сайта — FERVOTV-65
+
+Статус: **частично**, функциональная приёмка ограничена синтетическими фикстурами.
+Общие статусы фаз, roadmap и hardware-приёмка здесь не повышаются.
+
+## Требования и фактическое поведение
+
+- **SRC-001, SRC-003, SRC-012:** стартовая форма принимает HTTP(S) M3U/M3U8 или
+  Xtream (сервер, логин, пароль). M3U `get.php` проходит Repository.recognize;
+  подтверждённый аккаунт становится Xtream. Локальный файл остаётся доступен через
+  существующий переход в обычный интерфейс; нового файлового импорта в JS нет.
+- **SRC-004, SRC-007:** ошибка первого импорта оставляет сохранённую запись и предлагает
+  повтор без повторного ввода секрета. Потеря ответа переводит форму в чтение
+  состояния; `loading` опрашивается вне очереди изменения источников. Второй импорт
+  во время активной операции отклоняется до очереди. Наличие кэша хотя бы одного
+  источника открывает сайт, даже если другому требуется импорт.
+- **SRC-009:** редактор передаёт необязательные User-Agent/Referer. При правке
+  существующего подключения пустые поля сохраняют прежние значения. Заголовки
+  валидируются от управляющих символов; при распознавании Xtream сохраняются ядром.
+- **SRC-013:** существующие настройки/форма плейлиста подключены к реестру UUID:
+  список, название/метка/тип/счётчики/время обновления, add/update/remove/primary.
+  Удаление подтверждается существующим overlay сайта. Адреса и пароли не читаются
+  обратно в редактор и не входят в DTO. Правка без подключения сохраняет его,
+  правка подключения импортирует только выбранный источник. При ошибке старый
+  снимок доступен, запись помечена как требующая импорта.
+- **SRC-014:** All/One и основной источник сохраняются Repository. Выбор не
+  импортирует и не удаляет каталоги. Обновление одного/всех использует существующие
+  операции ядра; обновление всех продолжает обработку после ошибки одного.
+- **SRC-015:** проверка сохранённого Xtream возвращает только nullable active,
+  trial, expiry, active/max connections. Результат живёт в памяти документа.
+  Каталог при проверке аккаунта не импортируется.
+
+## Граница интеграции и контракт
+
+`webapi/sources/SourceOperations.kt` предоставляет карту операций действующему
+выделенному порту DesignActivity. Старые catalog.channels/favorite.set/app.classic
+сохраняют свой маршрут до подключения следующих доменов. api/sources.js работает
+через переданную функцию call; реестр и правила FERVOTV-50 не меняются.
+
+Add/update используют согласованные схемы `title,label,connection?`:
+M3U `{type:"M3U",url,userAgent?,referer?}`;
+Xtream `{type:"XTREAM",server,user,pass,hls?,userAgent?,referer?}`.
+Для стартовой формы оставлена совместимость с прежним `source.add:{url}`;
+`startup:true` разрешает заменить единственную незагруженную запись с сохранением
+UUID. Повтор одинакового подключения переиспользует запись.
+Ответ add/update — безопасная запись `{sourceId,title,label,type}`.
+Remove требует `{sourceId,confirmed:true}` и возвращает `{removed:true}`.
+Refresh принимает UUID или `null` для всех и возвращает `{savedAtMs}`.
+Select принимает UUID или `null` (All), возвращает состояние.
+Primary/check/retry принимают sourceId; retry без ID использует основной.
+
+State/list возвращают `{loading,configured,cached,pending,pendingSourceId,
+primaryId,selected,items}`. Items дополняют безопасную запись nullable полями
+`channels,movies,series,savedAt` и флагом pending. `savedAt` отражает настоящий кэш,
+а pending учитывает refreshRequired. Пока выполняется операция, чтение состояния
+отвечает `{loading:true}` без ожидания import lock. Таймаут не отменяет импорт.
+
+В app.js добавлены только точки вызова адаптера в существующих настройках,
+редакторе и overlay. Демо не подключается к API пользовательских данных;
+переходы в демо/обычный интерфейс сохранены. Секреты черновика не записываются
+в localStorage, sessionStorage или browser history.
+
+Общие `WebApi.kt`, api/contract.js, docs/spec/34-multiplatform.md,
+docs/spec/90-roadmap.md и сводный WEBVIEW_PILOT_API.md остаются финализатору эпики.
+При объединении доменов финализатору нужно подключить карту SourceOperations
+в общей точке регистрации вместо старых source.list/select и сохранить обход
+очереди для state/list и защиту от повторного импорта.
+
+## Проверки и evidence
+
+12.12.2026: **4/4 PASS** в source-import.test.js (headless Chromium),
+**1/1 PASS** в SourceImportTest (Robolectric, SDK 34; 7.660 с внутри JUnit).
+Scoped Android-прогон: exit 0, 80.583 с; Kotlin скомпилирован.
+Evidence: `.gradle/scoped-check/run-ihqo7oyt/result.json`,
+`app-tv/build/test-results/testDebugUnitTest/TEST-app.iptvplayer.webapi.sources.SourceImportTest.xml`.
+`node --check` изменённых JS/CJS и `git diff --check` — PASS.
+
+Обязательные проверки TASK: `tools/tests/source-import.test.js` (пустой профиль,
+ошибка/повтор, восстановление, два источника, правка/перезапуск, scope, подтверждение
+удаления, отделение демо, потеря ответа и ожидание окончания импорта) и `webapi/sources/SourceImportTest.kt` (настоящие
+Repository/Room и loopback HTTP; пересоздание Repository/адаптера с сохранённым
+реестром, правка одного источника и сохранность другого).
+
+Команды:
+
+```sh
+NODE_PATH=/home/divarion_d/.npm/_npx/9833c18b2d85bc59/node_modules \
+CHROMIUM_EXECUTABLE=/home/divarion_d/.cache/ms-playwright/chromium-1194/chrome-linux/chrome \
+node --test tools/tests/source-import.test.js
+make test-ui-host TEST_FILTER=app.iptvplayer.webapi.sources.SourceImportTest
+```
+
+В ограниченном окружении Android использует локальный init-script для writable
+user.home, debug-keystore и уже имеющихся Robolectric SDK; тест включает компиляцию
+изменённого Kotlin. Локальные логи: `.gradle/f65/source-import.log`,
+`.gradle/f65/native.log`, `.gradle/scoped-check/`.
+
+Остаток: физическое устройство/TV, реальная панель провайдера и аппаратный
+перезапуск процесса не проверялись. Показ каналов пока использует действующий
+catalog.channels (первые 200); его замена относится к адаптеру каталога.
+Полный прогон тестов, сравнение вёрстки и публикация пакетов пропущены по TASK.
