@@ -761,8 +761,8 @@ class Repository(private val ctx: Context, private val db: AppDb = AppDb.get(ctx
 
     suspend fun firstChannels(f: ChannelFilter, n: Int): List<ChannelItem> = withContext(Dispatchers.IO) { prepareSources(); store.first(scoped(f), n) }
 
-    suspend fun channelPage(f: ChannelFilter, offset: Long, n: Int): List<ChannelItem> = withContext(Dispatchers.IO) {
-        prepareSources(); store.slice(scoped(f), offset, n)
+    suspend fun channelPage(f: ChannelFilter, offset: Long, n: Int, searchCategories: Boolean = false): List<ChannelItem> = withContext(Dispatchers.IO) {
+        prepareSources(); store.slice(scoped(f), offset, n, searchCategories)
     }
 
     suspend fun channel(s: Source, key: String): ChannelItem? = withContext(Dispatchers.IO) { prepareSources(); store.channel(catalogueKey(s), key) }

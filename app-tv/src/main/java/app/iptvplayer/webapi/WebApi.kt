@@ -49,7 +49,7 @@ class WebApi(
             live.categories(it)
         }
         put("catalog.list") { page(it) }
-        put("search.list") { require(string(it, "query").isNotBlank()); page(it) }
+        put("search.list") { require(string(it, "query").isNotBlank()); page(it, searchCategories = true) }
         put("favorite.list") { page(it, favorites = true) }
         put("favorite.set") { args ->
             val row = resolve(string(args, "ref"))
@@ -147,7 +147,7 @@ class WebApi(
         }).put("selected", (state.scope as? SourceScope.One)?.sourceId ?: JSONObject.NULL)
     }
 
-    private suspend fun page(args: JSONObject, favorites: Boolean = false): JSONObject {
+    private suspend fun page(args: JSONObject, favorites: Boolean = false, searchCategories: Boolean = false): JSONObject {
         if (args.optString("kind", "live") != "live") throw Unsupported()
         val offset = integer(args, "offset", 0, 0, 9_007_199_254_740_991L)
         val limit = integer(args, "limit", 50, 1, WebApiContract.MAX_PAGE.toLong()).toInt()
@@ -158,7 +158,7 @@ class WebApi(
         val filter = ChannelFilter(sourceKey = (group as? ChannelGroup.Category)?.sourceId ?: sourceId,
             search = query, group = group)
         val rows = JSONArray()
-        val page = repo.channelPage(filter, offset, limit + 1)
+        val page = repo.channelPage(filter, offset, limit + 1, searchCategories)
         for (row in page.take(limit)) {
             currentCoroutineContext().ensureActive()
             val channel = row.channel

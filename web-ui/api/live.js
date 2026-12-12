@@ -53,14 +53,32 @@
       var result = categoryRequest;
       return result;
     }
-    function load(chosen, more, stale, playerIntent) {
+    function refreshCategories() {
+      var ticket = ++categoryEpoch, wanted = Math.max(100, data.liveCategories.length);
+      function read(offset, items) {
+        return api.call('catalog.categories', {kind: 'live', offset: offset, limit: 100}).then(function (page) {
+          if (ticket !== categoryEpoch) return;
+          items = items.concat(page.items);
+          if (page.nextOffset !== null && items.length < wanted) return read(page.nextOffset, items);
+          data.liveCategories = items;
+          live.nextCategory = page.nextOffset;
+          categoriesLoaded = true;
+        });
+      }
+      var result = read(0, []).then(function () {
+        if (categoryRequest === result) categoryRequest = null;
+      }, function (error) { if (categoryRequest === result) categoryRequest = null; throw error; });
+      categoryRequest = result;
+      return result;
+    }
+    function load(chosen, more, stale, playerIntent, refresh) {
       if (more && loading) return Promise.resolve();
       if (more && dirty) more = false;
       if (more && (loading || next === null)) return Promise.resolve();
       var ticket = more ? epoch : ++epoch;
       var wanted = chosen || filter, offset = more ? next : 0;
       loading = true;
-      return Promise.all([request(offset, wanted), categories(false)]).then(function (values) {
+      return Promise.all([request(offset, wanted), refresh ? refreshCategories() : categories(false)]).then(function (values) {
         if (ticket !== epoch || (playerIntent !== undefined && playerIntent !== intent)) {
           if (ticket === epoch) loading = false;
           return;
@@ -73,10 +91,16 @@
         next = page.nextOffset;
         dirty = false;
         loading = false;
+        live.readError = false;
         data.catalogAvailable = true;
         notify({stale: stale});
         return page;
-      }, function (error) { if (ticket === epoch) loading = false; throw error; });
+      }, function (error) {
+        if (ticket === epoch && (playerIntent === undefined || playerIntent === intent)) {
+          loading = false; live.readError = true; notify({readError: true, stale: stale});
+        }
+        throw error;
+      });
     }
     // Serialize presentation with open: rapid focus changes must not present an older channel last.
     function command(run) {
@@ -85,29 +109,47 @@
       return result;
     }
     function accept(value) { state = value; return value; }
-    function recover(error, owner) {
-      if (error.code !== 'UNKNOWN_REF' || owner !== intent) throw error;
+    function selection(ref, name) {
+      if (!collections[name] && !live.items.some(function (item) { return item.ref === ref; })) {
+        name = Object.keys(collections).filter(function (key) {
+          return collections[key].items.some(function (item) { return item.ref === ref; });
+        })[0];
+      }
+      var cache = collections[name];
+      return cache ? {name: name, cache: cache, ticket: cache.ticket, query: cache.query,
+        offset: Math.max(0, Math.floor(cache.items.map(function (item) { return item.ref; }).indexOf(ref) / 100) * 100)} : {epoch: epoch, filter: filter};
+    }
+    function current(selected) {
+      return selected.cache ? collections[selected.name] === selected.cache && selected.cache.ticket === selected.ticket : epoch === selected.epoch;
+    }
+    function reloadSelection(selected, playerIntent) {
+      if (!current(selected)) return Promise.resolve();
+      return selected.cache ? live.collect(selected.name, selected.query, false, true, playerIntent, selected.offset) :
+        load(selected.filter, false, true, playerIntent);
+    }
+    function recover(error, owner, selected) {
+      if (error.code !== 'UNKNOWN_REF' || owner !== intent || !current(selected)) throw error;
       var closing = live.close(), recoveryIntent = intent;
       return closing.catch(function () {}).then(function () {
         if (recoveryIntent !== intent) throw error;
-        return load(filter, false, true, recoveryIntent);
+        return reloadSelection(selected, recoveryIntent);
       }).then(function () { throw error; }, function () { throw error; });
     }
     var live = {
       items: [], collections: collections, currentFilter: 'all', nextCategory: null,
-      load: function (chosen) { return load(chosen, false); },
+      load: function (chosen) { return load(chosen, false, false, undefined, categoriesLoaded && (!chosen || chosen === filter)); },
       more: function () { return load(filter, true); },
       hasMore: function () { return dirty || next !== null; },
       onChange: function (fn) { notify = fn; },
       moreCategories: function () { return categories(true); },
-      collect: function (name, query, more, refresh) {
+      collect: function (name, query, more, refresh, playerIntent, refreshOffset) {
         var cache = collections[name];
-        query = name === 'search' ? (query || '').trim() : '';
+        query = name === 'search' ? (query || '').slice(0, 256).trim() : '';
         if (more && cache.pending) return cache.pending;
         if (more && cache.dirty) { more = false; refresh = true; }
         if (!more && !refresh && cache.query === query) return cache.pending || Promise.resolve();
         if (more && (cache.pending || cache.nextOffset === null)) return cache.pending || Promise.resolve();
-        var ticket = {}, offset = more ? cache.nextOffset : 0;
+        var ticket = {}, offset = more ? cache.nextOffset : (refreshOffset || 0);
         cache.ticket = ticket;
         if (cache.query !== query) cache.items = [];
         cache.query = query;
@@ -115,15 +157,18 @@
         var args = {kind: 'live', offset: offset, limit: 100};
         if (name === 'search') args.query = query;
         cache.pending = api.call(name === 'search' ? 'search.list' : 'favorite.list', args).then(function (page) {
-          if (collections[name] !== cache || cache.ticket !== ticket) return;
-          cache.items = more ? cache.items.concat(rows(page)) : rows(page);
+          if (collections[name] !== cache || cache.ticket !== ticket || (playerIntent !== undefined && playerIntent !== intent)) {
+            if (cache.ticket === ticket) { cache.pending = null; cache.dirty = true; }
+            return;
+          }
+          cache.items = more ? cache.items.concat(rows(page)) : cache.items.slice(0, offset).concat(rows(page));
           cache.nextOffset = page.nextOffset;
           cache.dirty = false;
           cache.pending = null;
           notify({collection: name});
           return page;
         }, function (error) {
-          if (collections[name] === cache && cache.ticket === ticket) {
+          if (collections[name] === cache && cache.ticket === ticket && (playerIntent === undefined || playerIntent === intent)) {
             cache.pending = null; cache.dirty = true; notify({collection: name});
           }
           throw error;
@@ -132,15 +177,15 @@
       },
       invalidate: function () {
         ++epoch; ++categoryEpoch;
-        loading = false; next = null; dirty = false; categoryRequest = null; categoriesLoaded = false;
+        loading = false; next = null; dirty = false; live.readError = false; categoryRequest = null; categoriesLoaded = false;
         live.items = []; live.currentFilter = filter = 'all'; live.nextCategory = null;
         data.liveCategories = []; data.catalogs.channels = []; data.catalogAvailable = false;
         Object.keys(collections).forEach(function (name) { collections[name] = {items: [], query: null}; });
         live.close().catch(function () {});
         notify({stale: true});
       },
-      open: function (ref, mode, bounds, muted) {
-        var ticket = ++intent;
+      open: function (ref, mode, bounds, muted, origin) {
+        var selected = selection(ref, origin), ticket = ++intent;
         return command(function () {
           if (ticket !== intent) return state;
           var args = {ref: ref};
@@ -149,7 +194,7 @@
             if (ticket !== intent) return state;
             return api.call('player.present', {mode: mode, bounds: bounds}).then(accept);
           });
-        }).catch(function (error) { return recover(error, ticket); });
+        }).catch(function (error) { return recover(error, ticket, selected); });
       },
       close: function () { ++intent; return command(function () { return api.call('player.close').then(accept); }); },
       state: function () { return state; },
@@ -162,8 +207,8 @@
       },
       pause: function (paused) { return command(function () { return api.call('player.setPaused', {paused: paused}).then(accept); }); }
     };
-    data.setFavorite = function (ref, enabled) {
-      var owner = epoch;
+    data.setFavorite = function (ref, enabled, origin) {
+      var owner = epoch, selected = selection(ref, origin), favoriteCache = collections.favorites, favoriteTicket = favoriteCache.ticket;
       return api.call('favorite.set', {ref: ref, enabled: enabled}).then(function () {
         var row = data.item('channels', ref);
         [live.items, data.catalogs.channels, collections.search.items, collections.favorites.items].forEach(function (list) {
@@ -172,16 +217,16 @@
           });
         });
         var refreshes = [];
-        if (filter === 'favorites') { dirty = true; refreshes.push(load(filter, false)); }
-        if (collections.favorites.query !== null) {
+        if (owner === epoch && filter === 'favorites') { dirty = true; refreshes.push(load(filter, false)); }
+        if (collections.favorites === favoriteCache && favoriteCache.ticket === favoriteTicket && favoriteCache.query !== null) {
           collections.favorites.dirty = true;
           refreshes.push(live.collect('favorites', '', false, true));
         }
         notify();
-        return Promise.all(refreshes).then(function () { return enabled; });
+        return Promise.all(refreshes).then(function () { return enabled; }, function () { return enabled; });
       }).catch(function (error) {
-        if (error.code !== 'UNKNOWN_REF' || owner !== epoch) throw error;
-        return load(filter, false, true).then(function () { throw error; }, function () { throw error; });
+        if (error.code !== 'UNKNOWN_REF') throw error;
+        return reloadSelection(selected).then(function () { throw error; }, function () { throw error; });
       });
     };
     data.live = live;

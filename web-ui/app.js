@@ -370,6 +370,7 @@
       categories.map(function (name, i) {
         return chip('channel-filter-' + i, 'filter', keys[i], name, page.filter === keys[i], i === 1 ? 'heart' : null);
       }).join('') + (data.live && data.live.nextCategory !== null ? control('live-categories-more', 'live-categories-more', 'Ещё категории', 'button chip') : '') + '</div>' +
+      (data.live && data.live.readError ? '<p role="status">Не удалось обновить список. Повторите загрузку.</p>' : '') +
       (channels.length ? '<div class="live-layout"><div class="live-list">' +
         '<div class="section-line"><h2>Каналы</h2><span>' + channelCount(channels.length) + '</span></div>' +
         '<div class="channel-scroller" id="channel-scroller" data-scroll="channels">' +
@@ -556,7 +557,7 @@
     var search = page.screen === 'search';
     return '<section class="screen screen-results">' + header(search ? 'Поиск' : 'Избранное', dateClock()) +
       (search ? '<div class="search-field">' + icon('search') + '<input id="search-input" type="search" ' +
-        'autocomplete="off" placeholder="Каналы, фильмы, сериалы" aria-label="Поиск по каталогам"' +
+        'autocomplete="off" placeholder="Каналы, фильмы, сериалы" aria-label="Поиск по каталогам"' + (data.live ? ' maxlength="256"' : '') +
         attr('value', page.query) + '></div>' : '') +
       '<div id="results" class="results" aria-live="polite">' + resultGroups(page) + '</div></section>';
   }
@@ -817,6 +818,8 @@
       attr('data-programme', entry.id) + attr('title', entry.title + ', ' + rangeLabel(entry)) + (extra || ''));
   }
 
+  function guideChannels(page) { return page.guideRows || catalogs.channels; }
+
   function mobileGuide(page, day) {
     var channel = data.item('channels', page.channel);
     var schedule = data.schedule(channel, day.start, day.end);
@@ -857,7 +860,7 @@
       scale += '<span class="guide-tick" style="left:' + guideX(point) + 'px">' + time(point) + '</span>';
     }
     var channelNames = '';
-    var rows = catalogs.channels.map(function (channel, rowIndex) {
+    var rows = guideChannels(page).map(function (channel, rowIndex) {
       var entries = data.schedule(channel, day.start, day.end);
       guide.rows.push(entries);
       channelNames += '<div class="guide-channel-label">' + logo(channel) + '<div><strong title="' +
@@ -885,7 +888,7 @@
   function guidePage(page) {
     var day = data.day(page.offset, now);
     page.renderedDay = day.start;
-    if (!catalogs.channels.length) return header('Телепрограмма', dateClock()) + empty('Нет каналов', 'Нет доступного расписания.', 'calendar');
+    if (!guideChannels(page).length) return header('Телепрограмма', dateClock()) + empty('Нет каналов', 'Нет доступного расписания.', 'calendar');
     return '<section class="screen screen-guide">' + header('Телепрограмма', dateClock()) +
       guideDateControls(page) + (tv ? timeGrid(page, day) : mobileGuide(page, day)) + '</section>';
   }
@@ -1152,7 +1155,7 @@
       if (width <= 0 || height <= 0) return;
       data.live.open(id, full ? 'full' : 'preview', {x: left / innerWidth, y: top / innerHeight,
         width: width / innerWidth, height: height / innerHeight,
-        background: getComputedStyle(document.documentElement).getPropertyValue('--bg').trim()}, settings.muted === true).then(nativeState, liveError);
+        background: getComputedStyle(document.documentElement).getPropertyValue('--bg').trim()}, settings.muted === true, frame().page.screen).then(nativeState, liveError);
     });
   }
 
@@ -1214,7 +1217,7 @@
     if (layer.type === 'channel') {
       return {
         label: 'Канал телепрограммы',
-        body: catalogs.channels.map(function (channel) {
+        body: guideChannels(frame().page).map(function (channel) {
           return dialogOption('guide-option-' + channel.id, 'pick-channel', channel.id,
             logo(channel) + '<span>' + esc(channel.title) + '</span>', frame().page.channel === channel.id);
         }).join('')
@@ -1356,7 +1359,7 @@
     if (!page || typeof page !== 'object' || Array.isArray(page)) return null;
     if (!sections.some(function (section) { return section.id === page.screen; }) &&
         page.screen !== 'movie' && page.screen !== 'show') return null;
-    if (page.screen === 'guide' && !catalogs.channels.length) return null;
+    if (page.screen === 'guide' && !guideChannels(page).length) return null;
     var route = { screen: page.screen };
     if (page.screen === 'movie' || page.screen === 'show') {
       if (typeof page.id !== 'string' || !/^[a-zA-Z0-9_-]{1,128}$/.test(page.id) ||
@@ -1532,7 +1535,7 @@
   function focusGuideEntry() {
     var page = frame().page;
     var channel = data.item('channels', page.channel);
-    var entries = guide.rows[catalogs.channels.indexOf(channel)] || [];
+    var entries = guide.rows[guideChannels(page).indexOf(channel)] || [];
     if (!entries.length) entries = guide.rows[0] || [];
     return focusProgramme(nearestProgramme(entries, guide.anchor), guide.anchor) || focusById('epg-now', false);
   }
@@ -1577,7 +1580,7 @@
     var key = contentKey(kind, id);
     var enabled = !isFavorite(kind, id);
     if (data.connected) {
-      data.setFavorite(id, enabled).then(function () { applyFavorite(kind, id, initiator, enabled); },
+      data.setFavorite(id, enabled, frame().page.screen).then(function () { applyFavorite(kind, id, initiator, enabled); },
         function () { tell('Не удалось сохранить избранное.'); });
     } else applyFavorite(kind, id, initiator, enabled);
   }
@@ -1663,7 +1666,7 @@
         break;
       case 'details': openPage(kind === 'movies' ? 'movie' : 'show', { id: id }, from); break;
       case 'favorite': toggleFavorite(kind, id, from); break;
-      case 'guide-for': openPage('guide', { channel: id }, from); break;
+      case 'guide-for': openPage('guide', { channel: id, guideRows: data.live ? data.live.items.slice() : null }, from); break;
       case 'guide-now': jumpToNow(); break;
       case 'choose-date': openLayer({ type: 'date' }, from); break;
       case 'choose-channel': openLayer({ type: 'channel' }, from); break;
@@ -2032,6 +2035,7 @@
       el('settings-grid').innerHTML = settingsCards(node.value);
     }
     if (node.id === 'search-input') {
+      if (data.live) node.value = node.value.slice(0, 256);
       frame().page.query = node.value;
       if (data.live) data.live.collect('search', node.value).catch(liveError);
       el('results').innerHTML = resultGroups(frame().page);

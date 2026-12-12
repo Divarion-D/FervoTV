@@ -49,11 +49,11 @@ test('refresh discards late pages and preserves shown cache on failure', async (
   f.pending[0].resolve(page([row('old')], 1)); f.pending[1].resolve(page([])); await first;
   const late = f.live.more();
   const refresh = f.live.load();
-  f.pending[3].resolve(page([row('new')])); await refresh;
+  f.pending[3].resolve(page([row('new')])); f.pending[4].resolve(page([])); await refresh;
   f.pending[2].resolve(page([row('stale')])); await late;
   assert.deepEqual(f.data.catalogs.channels.map(r => r.id), ['new']);
   const failed = f.live.load();
-  f.pending[4].reject(new Error('offline'));
+  f.pending[5].reject(new Error('offline')); f.pending[6].resolve(page([]));
   await assert.rejects(failed, /offline/);
   assert.deepEqual(f.data.catalogs.channels.map(r => r.id), ['new']);
 });
@@ -295,4 +295,110 @@ test('a newer favorites response updates the same row already cached by the live
   assert.equal(f.data.item('channels', 'same').favorite, true);
   assert.equal(f.data.catalogs.channels[0].title, 'Edited remotely');
   assert.equal(f.live.collections.favorites.items[0], f.live.items[0]);
+});
+
+test('UNKNOWN_REF refreshes its search collection and a repeated user choice uses the new ref', async () => {
+  const f = fixture();
+  const search = f.live.collect('search', 'News'); f.pending[0].resolve(page([row('old-ref')])); await search;
+  const old = f.live.open('old-ref', 'full', {}, false, 'search');
+  const rejected = assert.rejects(old, {code: 'UNKNOWN_REF'});
+  await tick(); f.pending[1].reject(Object.assign(new Error('UNKNOWN_REF'), {code: 'UNKNOWN_REF'}));
+  await tick(); f.pending[2].resolve({ref: null}); await tick();
+  assert.equal(f.pending[3].op, 'search.list'); assert.equal(f.pending[3].args.query, 'News');
+  f.pending[3].resolve(page([row('fresh-ref')])); await rejected;
+  assert.equal(f.live.collections.search.items[0].ref, 'fresh-ref');
+  assert.equal(f.data.item('channels', 'old-ref'), undefined);
+  const retry = f.live.open('fresh-ref', 'full', {}, false, 'search'); await tick();
+  assert.equal(f.pending[4].args.ref, 'fresh-ref');
+  f.pending[4].resolve({ref: 'fresh-ref', generation: 1}); await tick();
+  f.pending[5].resolve({ref: 'fresh-ref', generation: 1}); await retry;
+  assert.equal(f.live.state().ref, 'fresh-ref');
+  assert.equal(f.pending.some(p => p.op === 'catalog.list'), false);
+});
+
+test('UNKNOWN_REF rereads the originating second page of favorites', async () => {
+  const f = fixture(), first = Array.from({length: 100}, (_, i) => row('first-' + i));
+  const a = f.live.collect('favorites'); f.pending[0].resolve(page(first, 100)); await a;
+  const b = f.live.collect('favorites', '', true); f.pending[1].resolve(page([row('old-tail')])); await b;
+  const open = f.live.open('old-tail', 'full', {}, false, 'favorites');
+  const rejected = assert.rejects(open, {code: 'UNKNOWN_REF'});
+  await tick(); f.pending[2].reject(Object.assign(new Error('UNKNOWN_REF'), {code: 'UNKNOWN_REF'}));
+  await tick(); f.pending[3].resolve({ref: null}); await tick();
+  assert.equal(f.pending[4].op, 'favorite.list'); assert.equal(f.pending[4].args.offset, 100);
+  f.pending[4].resolve(page([row('fresh-tail')])); await rejected;
+  assert.equal(f.live.collections.favorites.items.length, 101);
+  assert.equal(f.live.collections.favorites.items[0].ref, 'first-0');
+  assert.equal(f.live.collections.favorites.items[100].ref, 'fresh-tail');
+});
+
+test('an obsolete opening cannot refresh a newer search query', async () => {
+  const f = fixture();
+  const search = f.live.collect('search', 'old'); f.pending[0].resolve(page([row('removed')])); await search;
+  const opening = f.live.open('removed', 'full', {}, false, 'search');
+  const rejected = assert.rejects(opening, {code: 'UNKNOWN_REF'}); await tick();
+  const newer = f.live.collect('search', 'new');
+  f.pending[1].reject(Object.assign(new Error('UNKNOWN_REF'), {code: 'UNKNOWN_REF'}));
+  f.pending[2].resolve(page([row('new-result')])); await newer; await rejected;
+  assert.equal(f.pending.length, 3);
+  assert.equal(f.live.collections.search.query, 'new');
+  assert.equal(f.live.collections.search.items[0].ref, 'new-result');
+});
+
+test('a favorite write does not cancel a category request started before its reply', async () => {
+  const f = fixture();
+  const first = f.live.load('favorites'); f.pending[0].resolve(page([{...row('saved'), favorite: true}])); f.pending[1].resolve(page([])); await first;
+  const save = f.data.setFavorite('saved', false);
+  const category = f.live.load('category:new');
+  f.pending[2].resolve(false); assert.equal(await save, false);
+  assert.equal(f.pending.length, 4, 'saving did not issue another favorite filter request');
+  f.pending[3].resolve(page([row('category-result')])); await category;
+  assert.equal(f.live.currentFilter, 'category:new');
+  assert.equal(f.live.items[0].ref, 'category-result');
+});
+
+test('a successful favorite write remains successful when rereading the active filter fails', async () => {
+  const f = fixture();
+  const first = f.live.load('favorites'); f.pending[0].resolve(page([{...row('saved'), favorite: true}], 100)); f.pending[1].resolve(page([])); await first;
+  const save = f.data.setFavorite('saved', false); f.pending[2].resolve(false); await tick();
+  f.pending[3].reject(Object.assign(new Error('offline'), {code: 'UNAVAILABLE'}));
+  assert.equal(await save, false);
+  assert.equal(f.live.items[0].favorite, false);
+  assert.equal(f.live.readError, true);
+  const retry = f.live.more(); assert.equal(f.pending[4].args.offset, 0);
+  f.pending[4].resolve(page([row('last')])); await retry;
+  assert.equal(f.live.readError, false);
+});
+
+test('a saved favorite is acknowledged separately from a failed collection refresh', async () => {
+  const f = fixture();
+  const first = f.live.collect('favorites'); f.pending[0].resolve(page([{...row('saved'), favorite: true}])); await first;
+  const save = f.data.setFavorite('saved', false, 'favorites'); f.pending[1].resolve(false); await tick();
+  f.pending[2].reject(new Error('offline'));
+  assert.equal(await save, false);
+  assert.equal(f.live.collections.favorites.dirty, true);
+  assert.equal(f.live.collections.favorites.items[0].favorite, false);
+});
+
+test('an explicit refresh reloads every already loaded category page', async () => {
+  const f = fixture(), cats = Array.from({length: 100}, (_, i) => ({ref: 'c' + i, title: 'old'}));
+  const first = f.live.load(); f.pending[0].resolve(page([row('old')])); f.pending[1].resolve(page(cats, 100)); await first;
+  const more = f.live.moreCategories(); f.pending[2].resolve(page([{ref: 'tail', title: 'old'}])); await more;
+  const refresh = f.live.load('all');
+  f.pending[3].resolve(page([row('new')]));
+  f.pending[4].resolve(page(cats.map(c => ({...c, title: 'new'})), 100)); await tick();
+  assert.equal(f.pending[5].args.offset, 100);
+  assert.equal(f.data.liveCategories[0].title, 'old', 'old categories stay until all replacement pages arrive');
+  f.pending[5].resolve(page([{ref: 'tail', title: 'new'}])); await refresh;
+  assert.equal(f.data.liveCategories.length, 101);
+  assert.ok(f.data.liveCategories.every(c => c.title === 'new'));
+  assert.equal(f.live.nextCategory, null);
+});
+
+test('long collection searches are bounded to the search.list contract', async () => {
+  const f = fixture();
+  const search = f.live.collect('search', 'я'.repeat(300));
+  assert.equal(f.pending[0].args.query.length, 256);
+  f.pending[0].resolve(page([])); await search;
+  assert.equal(f.live.collections.search.query.length, 256);
+  assert.equal(f.live.collections.search.dirty, false);
 });

@@ -77,11 +77,12 @@ class WebLiveUiTest {
                 PlaylistStore(AppDb.get(context)).import(id) { sink ->
                     repeat(125) { i ->
                         val url = "$base/live?channel=${if (i == 1) 0 else i}"
-                        sink.channel(Channel(if (i == 124) "Outside favorite" else "Same channel", url, if (i < 100) "News" else "Outside", logo = "$base/logo", key = "$id|$url", number = i + 1))
+                        sink.channel(Channel(when (i) { 0 -> "Первый"; 50 -> "Новости дня"; 100 -> "Новости в кино"; 124 -> "Outside favorite"; else -> "Same channel" }, url, if (i < 100) "Новости" else "Outside", logo = "$base/logo", key = "$id|$url", number = i + 1))
                     }
                 }
                 runBlocking {
                     repo.rename("$id|$base/live?channel=40", "Edited channel")
+                    repo.renameCategory(id, "Новости", "Текущие новости")
                     repo.setFavorite(requireNotNull(repo.channelAt(ChannelFilter(sourceKey = id), 124)).channel, true)
                 }
                 ActivityScenario.launch(DesignActivity::class.java).use { scenario ->
@@ -123,6 +124,15 @@ class WebLiveUiTest {
                         fun call(op: String, args: JSONObject = JSONObject()): JSONObject = JSONObject(runBlocking {
                             api.reply(JSONObject().put("v", 1).put("id", (++requestId).toString()).put("op", op).put("args", args).toString())!!
                         }).getJSONObject("value")
+                        val byCategory = call("search.list", JSONObject().put("query", "Новости").put("limit", 100))
+                        assertEquals(100, byCategory.getJSONArray("items").length())
+                        assertEquals("Первый", byCategory.getJSONArray("items").getJSONObject(0).getString("title"))
+                        assertEquals(100, byCategory.getInt("nextOffset"))
+                        val categoryTail = call("search.list", JSONObject().put("query", "Новости").put("limit", 100).put("offset", 100))
+                        assertEquals(1, categoryTail.getJSONArray("items").length())
+                        assertEquals("Новости в кино", categoryTail.getJSONArray("items").getJSONObject(0).getString("title"))
+                        assertTrue(categoryTail.isNull("nextOffset"))
+                        assertEquals(100, call("search.list", JSONObject().put("query", "Текущие").put("limit", 100)).getJSONArray("items").length())
                         val firstRef = org.json.JSONTokener(js("FervoData.catalogs.channels[0].ref")).nextValue() as String
                         val opened = call("player.open", JSONObject().put("ref", firstRef))
                         assertTrue(opened.getBoolean("accepted"))
@@ -139,11 +149,27 @@ class WebLiveUiTest {
                         waitFor("FervoData.live.currentFilter.indexOf('category:') === 0")
                         js("document.getElementById('nav-search').click()")
                         waitFor("!!document.getElementById('search-input')")
+                        assertEquals("256", js("document.getElementById('search-input').maxLength"))
+                        js("document.getElementById('search-input').value='я'.repeat(300); document.getElementById('search-input').dispatchEvent(new Event('input',{bubbles:true}))")
+                        waitFor("FervoData.live.collections.search.query.length===256 && !FervoData.live.collections.search.pending")
+                        assertEquals("256", js("document.getElementById('search-input').value.length"))
+                        assertEquals("false", js("!!FervoData.live.collections.search.dirty"))
                         js("document.getElementById('search-input').value='Outside favorite'; document.getElementById('search-input').dispatchEvent(new Event('input',{bubbles:true}))")
                         waitFor("document.querySelectorAll('.result-open').length === 1 && document.getElementById('results').textContent.indexOf('Outside favorite') >= 0")
                         js("document.getElementById('nav-favorites').click()")
                         waitFor("document.querySelectorAll('.result-open').length === 1 && document.getElementById('results').textContent.indexOf('Outside favorite') >= 0")
                         js("document.getElementById('nav-channels').click()")
+                        waitFor("document.querySelectorAll('.channel-open').length === 100")
+                        js("document.getElementById('channel-filter-3').click()")
+                        waitFor("document.querySelectorAll('.channel-open').length === 25")
+                        js("window.guideRef=FervoData.live.items[24].ref; document.getElementById('ch-'+guideRef).focus()")
+                        waitFor("document.getElementById('preview-guide').getAttribute('data-id') === guideRef")
+                        js("document.getElementById('preview-guide').click()")
+                        waitFor("document.querySelectorAll('.guide-channel-label').length === 25")
+                        assertEquals("true", js("Array.from(document.querySelectorAll('.guide-channel-label')).some(n=>n.textContent.indexOf('Outside favorite')>=0)"))
+                        instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
+                        waitFor("!!document.getElementById('channel-filter-2')")
+                        js("document.getElementById('channel-filter-2').click()")
                         waitFor("document.querySelectorAll('.channel-open').length === 100")
                         for (theme in listOf("fjord", "pine", "plum")) {
                             js("document.documentElement.setAttribute('data-theme','$theme')")
@@ -206,7 +232,8 @@ class WebLiveUiTest {
                             .put("mode", "phone-forced-tv").put("api", android.os.Build.VERSION.SDK_INT).put("previewGeneration", preview.getInt("generation"))
                             .put("neighbourGeneration", neighbourGeneration).put("restoredRef", true).put("restoredFocus", true)
                             .put("restoredScroll", true).put("decodedImage", colored).put("themedPreview", true)
-                            .put("mutedNative", true).put("v1AcceptedAndDefaultBounds", true).put("independentSearchFavorites", true).toString())
+                            .put("mutedNative", true).put("v1AcceptedAndDefaultBounds", true).put("independentSearchFavorites", true)
+                            .put("categorySearchBeforePaging", true).put("guideSelectedChannel", true).put("boundedSearchInput", true).toString())
                     } finally {
                         js("var saved=$savedSettings; if(saved===null)localStorage.removeItem('fervo-tv.playlist.settings');else localStorage.setItem('fervo-tv.playlist.settings',saved)")
                         js("var saved=$savedNavigation; if(saved===null)localStorage.removeItem('fervo-tv.playlist.navigation');else localStorage.setItem('fervo-tv.playlist.navigation',saved)")
