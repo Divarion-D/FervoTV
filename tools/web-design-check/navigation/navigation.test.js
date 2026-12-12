@@ -104,6 +104,61 @@ test('reload restores native history and browser Back', async t => {
   await focused(page, 'home-watch');
 });
 
+test('reload after Back preserves browser Forward and history length', async t => {
+  const page = await site(t, 'mobile');
+  await page.locator('#nav-movies').tap();
+  await page.locator('#card-movies-neon').tap();
+  await page.goBack();
+  await page.locator('.screen-catalog').waitFor();
+  const length = await page.evaluate(() => history.length);
+  await page.reload();
+  await page.locator('.screen-catalog').waitFor();
+  await page.goForward();
+  await page.locator('#detail-back').waitFor();
+  assert.equal(await page.locator('#detail-favorite').getAttribute('data-id'), 'neon');
+  assert.equal(await page.evaluate(() => history.length), length);
+  await page.goBack();
+  await page.locator('.screen-catalog').waitFor();
+  await page.goForward();
+  await page.locator('#detail-back').waitFor();
+});
+
+test('reload keeps the current tab route despite another tab changing localStorage', async t => {
+  const page = await site(t, 'mobile');
+  await page.locator('#nav-movies').tap();
+  await page.locator('#card-movies-neon').tap();
+  const other = await page.context().newPage();
+  const errors = [];
+  other.on('pageerror', error => errors.push(error.name));
+  t.after(() => assert.deepEqual(errors, [], 'no second-tab errors'));
+  await other.clock.setFixedTime(new Date('2026-12-12T09:00:00Z'));
+  await other.goto('http://fervo.test/index.html?mode=mobile');
+  await other.locator('#nav-settings').tap();
+  await other.locator('.settings-grid').waitFor();
+  await page.reload();
+  await page.locator('#detail-back').waitFor();
+  assert.equal(await page.locator('#detail-favorite').getAttribute('data-id'), 'neon');
+  assert.equal(await other.locator('.settings-grid').isVisible(), true);
+});
+
+test('saving twenty routes bounds catalog lookups in a long session', async t => {
+  const page = await site(t, 'mobile');
+  const result = await page.evaluate(() => {
+    for (let i = 0; i < 25; i++) {
+      document.getElementById('nav-movies').click();
+      document.getElementById('card-movies-neon').click();
+    }
+    const item = window.FervoData.item;
+    let lookups = 0;
+    window.FervoData.item = function () { lookups++; return item.apply(this, arguments); };
+    document.getElementById('nav-settings').click();
+    return { lookups, saved: JSON.parse(localStorage.getItem('fervo-tv.navigation')) };
+  });
+  assert.equal(result.saved.routes.length, 20);
+  assert.ok(result.lookups <= 20, 'bounded lookups: ' + result.lookups);
+  t.diagnostic('Catalog lookups for the final transition: ' + result.lookups);
+});
+
 test('corrupt, expired, unknown and missing-content routes reset safely', async t => {
   const valid = { v: 1, at: Date.parse('2026-12-12T09:00:00Z'), routes: [{ screen: 'home' }, { screen: 'movies' }] };
   for (const navigation of ['{', 'null', '[]', JSON.stringify({ ...valid, v: 0 }),
@@ -152,6 +207,7 @@ test('saved routes exclude search, playlist credentials and modal layers', async
   await page.locator('#settings-tab-interface').tap();
   await page.locator('#setting-theme').tap();
   const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('fervo-tv.navigation')));
+  assert.deepEqual(await page.evaluate(() => history.state.navigation), saved);
   assert.ok(saved.routes.length <= 20);
   assert.equal(JSON.stringify(saved).includes('private-'), false);
   assert.deepEqual(saved.routes.at(-1), { screen: 'settings', settingsTab: 'interface' });

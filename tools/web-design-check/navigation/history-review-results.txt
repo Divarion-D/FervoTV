@@ -1,0 +1,27 @@
+✔ new document restores menu → card and Back without the old JS context (2105.64729ms)
+✔ reload restores native history and browser Back (1020.378317ms)
+✔ reload after Back preserves browser Forward and history length (856.294616ms)
+✔ reload keeps the current tab route despite another tab changing localStorage (1145.50469ms)
+✔ saving twenty routes bounds catalog lookups in a long session (756.631418ms)
+ℹ Catalog lookups for the final transition: 10
+✔ corrupt, expired, unknown and missing-content routes reset safely (4591.928997ms)
+✔ unavailable storage preserves current navigation and Back (687.084982ms)
+✔ guide route resets safely after its channel catalog becomes empty (414.656601ms)
+✔ saved routes exclude search, playlist credentials and modal layers (1121.041933ms)
+✔ focus visibility rejects clipping inside vertical and horizontal scrollers (738.017125ms)
+✔ touch: menu → scrolled movie card → Back restores focus and scroll (812.456002ms)
+✔ D-pad: rail → movies → card → Escape, host Back and browser history (1260.125795ms)
+✔ dialog: D-pad stays in overlay, Back restores initiating control (812.451484ms)
+✔ mobile: remove favorite directly in list keeps remaining film focused (683.232369ms)
+✔ mobile: remove selected favorite and final entry, keep usable focus (1139.594846ms)
+✔ mobile: Back after removing the initiating favorite has a visible fallback (986.521571ms)
+✔ tv: remove selected favorite and final entry, keep usable focus (757.850135ms)
+✔ tv: Back after removing the initiating favorite has a visible fallback (979.152406ms)
+ℹ tests 18
+ℹ suites 0
+ℹ pass 18
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 21814.386804
