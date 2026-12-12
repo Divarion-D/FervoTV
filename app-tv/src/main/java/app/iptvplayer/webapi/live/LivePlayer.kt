@@ -1,0 +1,75 @@
+package app.iptvplayer.webapi.live
+
+import app.iptvplayer.core.model.ChannelItem
+import app.iptvplayer.core.player.PlayerSession
+import app.iptvplayer.core.player.playItem
+import app.iptvplayer.webapi.WebApi
+import app.iptvplayer.webapi.WebApiOperation
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.json.JSONObject
+
+/** Same PlayerSession and surface for preview/full; changing presentation never prepares media. */
+internal class LivePlayer(private val player: PlayerSession, private val present: (JSONObject?) -> Unit) {
+    private var active: String? = null
+    private var generation = 0
+    private var previewBounds = JSONObject().put("x", 0).put("y", 0).put("width", 1).put("height", 0.4)
+
+    fun operations(resolve: suspend (String) -> ChannelItem): Map<String, WebApiOperation> = mapOf(
+        "player.open" to { args ->
+            val ref = WebApi.string(args, "ref")
+            require(!args.has("muted") || args.opt("muted") is Boolean)
+            val row = resolve(ref)
+            withContext(Dispatchers.Main.immediate) {
+                if (args.has("muted")) player.setMuted(args.getBoolean("muted"))
+                if (active != ref || player.state.value.error != null) {
+                    player.open(row.channel.playItem())
+                    active = ref
+                    generation++
+                }
+                state().put("accepted", true)
+            }
+        },
+        "player.state" to { withContext(Dispatchers.Main.immediate) { state() } },
+        "player.present" to { args ->
+            val mode = WebApi.string(args, "mode")
+            require(mode == "preview" || mode == "full")
+            val bounds = if (args.has("bounds")) args.getJSONObject("bounds") else if (mode == "full") {
+                JSONObject().put("x", 0).put("y", 0).put("width", 1).put("height", 1)
+            } else previewBounds
+            for (key in listOf("x", "y", "width", "height")) {
+                val value = bounds.get(key)
+                require(value is Number && value.toDouble().isFinite() && value.toDouble() in 0.0..1.0)
+            }
+            require(bounds.getDouble("width") > 0 && bounds.getDouble("height") > 0)
+            require(bounds.getDouble("x") + bounds.getDouble("width") <= 1.001 && bounds.getDouble("y") + bounds.getDouble("height") <= 1.001)
+            withContext(Dispatchers.Main.immediate) {
+                check(active != null)
+                if (mode == "preview") previewBounds = bounds
+                present(bounds)
+                state()
+            }
+        },
+        "player.setPaused" to { args ->
+            val paused = args.get("paused")
+            require(paused is Boolean)
+            withContext(Dispatchers.Main.immediate) { check(active != null); player.setPaused(paused); state() }
+        },
+        "player.close" to {
+            withContext(Dispatchers.Main.immediate) {
+                player.close()
+                active = null
+                present(null)
+                state()
+            }
+        },
+    )
+
+    private fun state(): JSONObject {
+        val state = player.state.value
+        return JSONObject().put("ref", active ?: JSONObject.NULL).put("generation", generation)
+            .put("positionMs", player.position.coerceAtLeast(0)).put("durationMs", player.duration.coerceAtLeast(0))
+            .put("paused", state.paused).put("buffering", state.buffering)
+            .put("error", state.error?.kind?.name ?: JSONObject.NULL)
+    }
+}

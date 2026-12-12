@@ -187,7 +187,7 @@ class WebRouteFallbackTest {
     }
 
     private fun web(activity: DesignActivity) =
-        activity.findViewById<android.view.ViewGroup>(android.R.id.content).getChildAt(0) as WebView
+        DesignActivity::class.java.getDeclaredField("web").apply { isAccessible = true }.get(activity) as WebView
 
     private fun assertComposeFallback(activity: DesignActivity) {
         val intent = shadowOf(activity).nextStartedActivity

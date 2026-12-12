@@ -20,6 +20,7 @@
   var railReturnFocus = null;
   var guide = null;
   var previewId = null;
+  var suppressPreview = false;
   var lastLive = null;
   var playback = null;
   var video = null;
@@ -214,7 +215,10 @@
     return !!(saved && !saved.complete && saved.position >= 0.5);
   }
 
-  function isFavorite(kind, id) { return !!favorites[contentKey(kind, id)]; }
+  function isFavorite(kind, id) {
+    if (data.live && kind === 'channels') { var row = data.item(kind, id); return !!(row && row.favorite); }
+    return !!favorites[contentKey(kind, id)];
+  }
 
   function favoriteButton(kind, item, id, extra) {
     var selected = isFavorite(kind, item.id);
@@ -232,7 +236,8 @@
 
   function logo(channel) {
     return '<span class="channel-logo tone-' + esc(channel.tone) + '" aria-hidden="true">' +
-      (channel.glyph ? icon(channel.glyph) : esc(channel.initials || channel.title.slice(0, 2).toUpperCase())) + '</span>';
+      (channel.logo ? '<img alt="" style="width:100%;height:100%;object-fit:contain"' + attr('src', channel.logo) + attr('data-logo-title', channel.title.slice(0, 2).toUpperCase()) + '>' :
+        (channel.glyph ? icon(channel.glyph) : esc(channel.initials || channel.title.slice(0, 2).toUpperCase()))) + '</span>';
   }
 
   function art(item, src, type, placeholder) {
@@ -339,6 +344,7 @@
   }
 
   function visibleChannels(page) {
+    if (data.live) return page.filter === 'favorites' ? data.live.items.filter(function (row) { return row.favorite; }) : data.live.items;
     return catalogs.channels.filter(function (channel) {
       if (page.filter === 'favorites') return isFavorite('channels', channel.id);
       return page.filter === 'all' || page.filter === channel.category;
@@ -346,26 +352,33 @@
   }
 
   function livePage(page) {
+    if (data.live) page.filter = data.live.currentFilter;
     var categories = ['Все каналы', 'Избранное', 'Природа', 'Кино', 'Познание', 'Музыка'];
     var keys = ['all', 'favorites', 'Природа', 'Кино', 'Познание', 'Музыка'];
     if (data.connected) {
       keys = ['all', 'favorites'];
-      catalogs.channels.forEach(function (c) { if (c.category && keys.indexOf(c.category) < 0) keys.push(c.category); });
-      categories = ['Все каналы', 'Избранное'].concat(keys.slice(2));
+      if (data.live) {
+        data.liveCategories.forEach(function (c) { keys.push('category:' + c.ref); });
+        categories = ['Все каналы', 'Избранное'].concat(data.liveCategories.map(function (c) { return c.title; }));
+      } else {
+        catalogs.channels.forEach(function (c) { if (c.category && keys.indexOf(c.category) < 0) keys.push(c.category); });
+        categories = ['Все каналы', 'Избранное'].concat(keys.slice(2));
+      }
     }
     var channels = visibleChannels(page);
     if (!channels.some(function (channel) { return channel.id === page.preview; })) {
       page.preview = channels.length ? channels[0].id : null;
     }
-    return '<section class="screen screen-live">' + header('Прямой эфир', dateClock()) +
+    return '<section class="screen screen-live">' + header('Прямой эфир', dateClock() + (data.live ? control('live-refresh', 'live-refresh', 'Обновить список', 'button') : '')) +
       '<div class="filter-strip" id="live-filters" data-scroll="filters" aria-label="Категории каналов">' +
       categories.map(function (name, i) {
         return chip('channel-filter-' + i, 'filter', keys[i], name, page.filter === keys[i], i === 1 ? 'heart' : null);
-      }).join('') + '</div>' +
+      }).join('') + (data.live && data.live.nextCategory !== null ? control('live-categories-more', 'live-categories-more', 'Ещё категории', 'button chip') : '') + '</div>' +
+      (data.live && data.live.readError ? '<p role="status">Не удалось обновить список. Повторите загрузку.</p>' : '') +
       (channels.length ? '<div class="live-layout"><div class="live-list">' +
         '<div class="section-line"><h2>Каналы</h2><span>' + channelCount(channels.length) + '</span></div>' +
         '<div class="channel-scroller" id="channel-scroller" data-scroll="channels">' +
-        channels.map(channelRow).join('') + '</div></div>' +
+        channels.map(channelRow).join('') + (data.live && data.live.hasMore() ? control('live-more', 'live-more', 'Ещё каналы', 'button') : '') + '</div></div>' +
         '<section class="preview tv-only" id="preview" data-scroll="preview" aria-label="Предпросмотр канала"></section></div>' :
         page.filter !== 'favorites' ? empty('Нет каналов', 'В этой категории пока нет каналов.', 'screen') : empty('В избранном пока пусто', 'Добавьте канал с помощью кнопки с сердцем.', 'heart')) + '</section>';
   }
@@ -393,7 +406,7 @@
     var show = data.onAir(channel, now).current;
     pane.innerHTML = '<div class="preview-frame">' + art(channel, channel.still, 'wide', 'Кадр недоступен') +
       '<div class="preview-shade"></div><div class="preview-top"><div class="live-tags">' +
-      liveTag() + '<span class="demo-tag">Демо</span></div>' +
+      liveTag() + (data.live ? '' : '<span class="demo-tag">Демо</span>') + '</div>' +
       favoriteButton('channels', channel, 'preview-favorite') + '</div>' +
       '<div class="preview-heading">' + logo(channel) + '<div><p>' + esc(channel.title) + '</p>' +
       '<h2 id="preview-title">' + (show ? esc(show.title) : 'Нет программы') + '</h2></div></div></div>' +
@@ -407,6 +420,7 @@
     if (previous) previous.classList.remove('is-previewed');
     var row = el('ch-' + id);
     if (row) row.classList.add('is-previewed');
+    if (data.live && !playerLayer && !suppressPreview) presentLive(id, false);
   }
 
   function posterItem(item, kind) {
@@ -524,23 +538,30 @@
       return empty('Что будем смотреть?', 'Введите название канала, фильма или сериала.', 'search');
     }
     var groups = Object.keys(labels).map(function (kind) {
-      var found = catalogs[kind].filter(function (item) {
-        return isSearch ? matchesSearch(item, query) : isFavorite(kind, item.id);
+      var cache = data.live && kind === 'channels' && data.live.collections[page.screen];
+      var items = cache ? (cache.query === (isSearch ? page.query.trim() : '') ? cache.items : []) : catalogs[kind];
+      var found = items.filter(function (item) {
+        return isSearch ? (cache ? true : matchesSearch(item, query)) : isFavorite(kind, item.id);
       });
       return found.length ? '<section class="result-group"><div class="section-line"><h2>' + labels[kind] +
         '</h2><span>' + found.length + '</span></div>' +
         found.map(function (item) { return groupResult(kind, item); }).join('') + '</section>' : '';
     }).join('');
-    return groups || (isSearch ?
+    var collection = data.live && data.live.collections[page.screen];
+    var more = collection && (collection.dirty || collection.nextOffset != null) ?
+      control('collection-more', 'collection-more', 'Ещё каналы', 'button') : '';
+    if (collection && collection.pending && !groups) return empty('Загрузка…', '', 'search');
+    if (collection && collection.dirty && !groups) return empty('Нет связи', 'Повторите загрузку каналов.', 'screen') + more;
+    return groups ? groups + more : (isSearch ?
       empty('Ничего не найдено', 'Попробуйте другое название или жанр.', 'search') :
-      page.filter !== 'favorites' ? empty('Нет каналов', 'В этой категории пока нет каналов.', 'screen') : empty('В избранном пока пусто', 'Отметьте сердцем каналы, фильмы или сериалы, чтобы найти их здесь.', 'heart'));
+      empty('В избранном пока пусто', 'Отметьте сердцем каналы, фильмы или сериалы, чтобы найти их здесь.', 'heart'));
   }
 
   function collectionPage(page) {
     var search = page.screen === 'search';
     return '<section class="screen screen-results">' + header(search ? 'Поиск' : 'Избранное', dateClock()) +
       (search ? '<div class="search-field">' + icon('search') + '<input id="search-input" type="search" ' +
-        'autocomplete="off" placeholder="Каналы, фильмы, сериалы" aria-label="Поиск по каталогам"' +
+        'autocomplete="off" placeholder="Каналы, фильмы, сериалы" aria-label="Поиск по каталогам"' + (data.live ? ' maxlength="256"' : '') +
         attr('value', page.query) + '></div>' : '') +
       '<div id="results" class="results" aria-live="polite">' + resultGroups(page) + '</div></section>';
   }
@@ -584,7 +605,7 @@
     }
     if (category === 'sources' && sources) return sources.rows();
     if (category === 'sources' && data.connected && window.fervoClassic) {
-      return settingValue('Каталог', data.connected ? 'Плейлист' : 'Демо', data.connected ? 'Первые 200 видимых каналов' : 'Встроенные примеры') +
+      return settingValue('Каталог', data.connected ? 'Плейлист' : 'Демо', data.connected ? 'Каналы подключённых источников' : 'Встроенные примеры') +
         control('open-classic', 'classic', 'Управление источниками в приложении', 'button button-accent') +
         (data.connected ? control('open-demo', 'demo', 'Посмотреть демо', 'button') : '');
     }
@@ -807,6 +828,8 @@
       attr('data-programme', entry.id) + attr('title', entry.title + ', ' + rangeLabel(entry)) + (extra || ''));
   }
 
+  function guideChannels(page) { return page.guideRows || catalogs.channels; }
+
   function mobileGuide(page, day) {
     var channel = data.item('channels', page.channel);
     var schedule = data.schedule(channel, day.start, day.end);
@@ -847,7 +870,7 @@
       scale += '<span class="guide-tick" style="left:' + guideX(point) + 'px">' + time(point) + '</span>';
     }
     var channelNames = '';
-    var rows = catalogs.channels.map(function (channel, rowIndex) {
+    var rows = guideChannels(page).map(function (channel, rowIndex) {
       var entries = data.schedule(channel, day.start, day.end);
       guide.rows.push(entries);
       channelNames += '<div class="guide-channel-label">' + logo(channel) + '<div><strong title="' +
@@ -873,9 +896,11 @@
   }
 
   function guidePage(page) {
+    var channels = guideChannels(page);
+    if (!channels.some(function (channel) { return channel.id === page.channel; })) page.channel = channels.length ? channels[0].id : null;
     var day = data.day(page.offset, now);
     page.renderedDay = day.start;
-    if (!catalogs.channels.length) return header('Телепрограмма', dateClock()) + empty('Нет каналов', 'Нет доступного расписания.', 'calendar');
+    if (!guideChannels(page).length) return header('Телепрограмма', dateClock()) + empty('Нет каналов', 'Нет доступного расписания.', 'calendar');
     return '<section class="screen screen-guide">' + header('Телепрограмма', dateClock()) +
       guideDateControls(page) + (tv ? timeGrid(page, day) : mobileGuide(page, day)) + '</section>';
   }
@@ -927,13 +952,16 @@
     previewId = null;
     markNavigation();
     main.classList.toggle('is-live', page.screen === 'channels');
+    if (data.live) document.documentElement.classList.toggle('native-preview', page.screen === 'channels' && tv);
     var catalogLoading = sources && sources.isLoadingCatalog();
+    if (data.live && !catalogLoading && data.catalogAvailable !== false && (page.screen === 'search' || page.screen === 'favorites')) data.live.collect(page.screen, page.query).catch(liveError);
     main.innerHTML = data.connected && (catalogLoading || data.catalogAvailable === false) && page.screen !== 'settings' ?
       empty(catalogLoading ? 'Обновляем каталог…' : 'Каталог недоступен', catalogLoading ?
         'Дождитесь завершения загрузки.' : 'Не удалось прочитать каналы. Повторите чтение в настройках источников.', 'retry') +
       control('catalog-sources', 'settings-tab', 'Источники', 'button', attr('data-value', 'sources')) : renderers[page.screen](page);
     main.scrollTop = 0;
     if (page.screen === 'channels' && tv && page.preview) renderPreview(page.preview);
+    else if (data.live && page.screen === 'channels' && !playerLayer) data.live.close().catch(liveError);
     if (page.screen === 'guide') {
       if (guide) {
         el('guide-scroll').addEventListener('scroll', syncGuide);
@@ -957,7 +985,7 @@
 
   function liveMedia(id) {
     var channel = data.item('channels', id);
-    return { title: channel.title, poster: channel.still, source: channel.source, channel: channel };
+    return { title: channel.title, poster: channel.still, source: channel.source || {}, channel: channel };
   }
 
   function vodMedia(layer) {
@@ -1091,6 +1119,7 @@
       if (playerLayer) {
         if (fullElement()) exitFull();
         playback.stop();
+        document.documentElement.classList.remove('native-full');
         player.hidden = true;
         playerLayer = null;
         playerMedia = null;
@@ -1100,7 +1129,14 @@
     if (!playback) {
       player.innerHTML = videoMarkup();
       video = el('media');
-      playback = window.FervoPlayback.create(video, positionStore, updatePlayer);
+      playback = data.live ? {
+        open: function () { presentLive(playerLayer.id, true); },
+        stop: function () { if (!tv || frame().page.screen !== 'channels') data.live.close().catch(liveError); },
+        toggle: function () { data.live.pause(!data.live.state().paused).then(nativeState, liveError); },
+        retry: function () { presentLive(playerLayer.id, true); },
+        snapshot: function () { return data.live.state(); },
+        flush: function () {}
+      } : window.FervoPlayback.create(video, positionStore, updatePlayer);
     }
     if (layer === playerLayer) return;
     if (!playerLayer) video.muted = settings.muted === true;
@@ -1109,10 +1145,34 @@
     if (playerMedia.channel) lastLive = layer.id;
     player.hidden = false;
     el('player-full').hidden = !(document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen);
-    el('player-label').innerHTML = (playerMedia.channel ? liveTag() : '') + '<span class="demo-tag">Демо</span>';
+    el('player-label').innerHTML = (playerMedia.channel ? liveTag() : '') + (data.live ? '' : '<span class="demo-tag">Демо</span>');
     playerControls(playerMedia);
+    if (data.live) { el('player-mute').hidden = true; el('player-full').hidden = true; }
     updatePlayerLabels();
     playback.open(playerMedia);
+  }
+
+  function liveError() { tell('Не удалось выполнить действие. Обновите список и повторите.'); }
+
+  function nativeState(state) {
+    if (playerLayer) updatePlayer({state: state.error ? 'error' : state.buffering ? 'loading' : 'playing',
+      position: state.positionMs / 1000, duration: state.durationMs / 1000, paused: state.paused, muted: false, subtitle: -1});
+  }
+
+  function presentLive(id, full) {
+    document.documentElement.classList.toggle('native-full', full);
+    requestAnimationFrame(function () {
+      if (full ? !playerLayer || playerLayer.id !== id : playerLayer || previewId !== id) return;
+      var target = full ? el('media') : main.querySelector('.preview-frame');
+      if (!target) return;
+      var rect = target.getBoundingClientRect();
+      var left = Math.max(0, rect.left), top = Math.max(0, rect.top);
+      var width = Math.min(innerWidth, rect.right) - left, height = Math.min(innerHeight, rect.bottom) - top;
+      if (width <= 0 || height <= 0) return;
+      data.live.open(id, full ? 'full' : 'preview', {x: left / innerWidth, y: top / innerHeight,
+        width: width / innerWidth, height: height / innerHeight,
+        background: getComputedStyle(document.documentElement).getPropertyValue('--bg').trim()}, settings.muted === true, frame().page.screen).then(nativeState, liveError);
+    });
   }
 
   function fullElement() { return document.fullscreenElement || document.webkitFullscreenElement; }
@@ -1174,7 +1234,7 @@
     if (layer.type === 'channel') {
       return {
         label: 'Канал телепрограммы',
-        body: catalogs.channels.map(function (channel) {
+        body: guideChannels(frame().page).map(function (channel) {
           return dialogOption('guide-option-' + channel.id, 'pick-channel', channel.id,
             logo(channel) + '<span>' + esc(channel.title) + '</span>', frame().page.channel === channel.id);
         }).join('')
@@ -1316,7 +1376,7 @@
     if (!page || typeof page !== 'object' || Array.isArray(page)) return null;
     if (!sections.some(function (section) { return section.id === page.screen; }) &&
         page.screen !== 'movie' && page.screen !== 'show') return null;
-    if (page.screen === 'guide' && !catalogs.channels.length) return null;
+    if (page.screen === 'guide' && !guideChannels(page).length) return null;
     var route = { screen: page.screen };
     if (page.screen === 'movie' || page.screen === 'show') {
       if (typeof page.id !== 'string' || !/^[a-zA-Z0-9_-]{1,128}$/.test(page.id) ||
@@ -1381,6 +1441,7 @@
     cursor = index;
     var current = frame();
     var nextPlayer = layerPlayer();
+    if (data.live && !nextPlayer && !playerLayer && (current.page.screen !== 'channels' || !tv)) data.live.close().catch(liveError);
     var leavingPlayer = !!playerLayer && !nextPlayer;
     if (leavingPlayer) showPlayer(null);
     if (before.page !== current.page || leavingPlayer || refreshOnBack) {
@@ -1491,7 +1552,7 @@
   function focusGuideEntry() {
     var page = frame().page;
     var channel = data.item('channels', page.channel);
-    var entries = guide.rows[catalogs.channels.indexOf(channel)] || [];
+    var entries = guide.rows[guideChannels(page).indexOf(channel)] || [];
     if (!entries.length) entries = guide.rows[0] || [];
     return focusProgramme(nearestProgramme(entries, guide.anchor), guide.anchor) || focusById('epg-now', false);
   }
@@ -1534,9 +1595,9 @@
 
   function toggleFavorite(kind, id, initiator) {
     var key = contentKey(kind, id);
-    var enabled = !favorites[key];
+    var enabled = !isFavorite(kind, id);
     if (data.connected) {
-      data.setFavorite(id, enabled).then(function () { applyFavorite(kind, id, initiator, enabled); },
+      data.setFavorite(id, enabled, frame().page.screen).then(function () { applyFavorite(kind, id, initiator, enabled); },
         function () { tell('Не удалось сохранить избранное.'); });
     } else applyFavorite(kind, id, initiator, enabled);
   }
@@ -1605,7 +1666,15 @@
         refreshOnBack = true;
         back();
         break;
+      case 'collection-more': data.live.collect(page.screen, page.query, true).catch(liveError); break;
+      case 'live-categories-more': data.live.moreCategories().catch(liveError); break;
+      case 'live-more': data.live.more().catch(liveError); break;
+      case 'live-refresh': data.live.load(page.filter).catch(liveError); break;
       case 'filter':
+        if (data.live && page.screen === 'channels') {
+          data.live.load(value).then(function () { page.filter = value; updatePage(from, false); }, liveError);
+          break;
+        }
         page.filter = value;
         updatePage(from, false);
         break;
@@ -1615,7 +1684,7 @@
         break;
       case 'details': openPage(kind === 'movies' ? 'movie' : 'show', { id: id }, from); break;
       case 'favorite': toggleFavorite(kind, id, from); break;
-      case 'guide-for': openPage('guide', { channel: id }, from); break;
+      case 'guide-for': openPage('guide', { channel: id, guideRows: data.live ? data.live.items.slice() : null }, from); break;
       case 'guide-now': jumpToNow(); break;
       case 'choose-date': openLayer({ type: 'date' }, from); break;
       case 'choose-channel': openLayer({ type: 'channel' }, from); break;
@@ -1626,7 +1695,6 @@
       case 'demo': sessionStorage.setItem('fervo.openDemo', '1'); location.reload(); break;
       case 'classic': window.fervoClassic(); break;
       case 'live':
-        if (data.connected) { tell('Эфир этого плейлиста пока доступен в обычном интерфейсе.'); break; }
         openLayer({ type: 'player', kind: 'live', id: id }, from); break;
       case 'movie': openLayer({ type: 'player', kind: 'movie', id: id }, from); break;
       case 'episode': openLayer({
@@ -1644,8 +1712,9 @@
       case 'pick-subtitles': playback.setSubtitle(Number(value)); back(); break;
       case 'next-episode': replacePlaying(playerMedia.next); break;
       case 'channel-step':
-        var channels = catalogs.channels;
-        var index = channels.indexOf(playerMedia.channel);
+        var channels = data.live ? (page.screen === 'channels' ? data.live.items :
+          ((page.screen === 'search' || page.screen === 'favorites') ? data.live.collections[page.screen].items : catalogs.channels)) : catalogs.channels;
+        var index = channels.map(function (row) { return row.id; }).indexOf(playerMedia.channel.id);
         var next = channels[(index + Number(value) + channels.length) % channels.length];
         replacePlaying({ type: 'player', kind: 'live', id: next.id });
         break;
@@ -1905,7 +1974,9 @@
     document.querySelector('meta[name="theme-color"]').content = themes[settings.theme].background;
     document.documentElement.className = (tv ? 'mode-tv' : 'mode-mobile') +
       (railExpanded ? ' rail-expanded' : '') +
-      (settings.shadows === false ? ' no-shadows' : '') + (settings.cover === true ? ' video-cover' : '');
+      (settings.shadows === false ? ' no-shadows' : '') + (settings.cover === true ? ' video-cover' : '') +
+      (data.live ? ' native-live' : '') + (data.live && playerLayer ? ' native-full' : '') +
+      (data.live && tv && frame().page.screen === 'channels' ? ' native-preview' : '');
   }
 
   document.addEventListener('click', function (event) {
@@ -1983,7 +2054,9 @@
       el('settings-grid').innerHTML = settingsCards(node.value);
     }
     if (node.id === 'search-input') {
+      if (data.live) node.value = node.value.slice(0, 256);
       frame().page.query = node.value;
+      if (data.live) data.live.collect('search', node.value).catch(liveError);
       el('results').innerHTML = resultGroups(frame().page);
     }
     if (node.id === 'player-seek') playback.seek(Number(node.value));
@@ -1991,6 +2064,7 @@
 
   document.addEventListener('error', function (event) {
     var node = event.target;
+    if (node.tagName === 'IMG' && node.hasAttribute('data-logo-title')) { node.parentNode.textContent = node.getAttribute('data-logo-title'); return; }
     if (node.tagName !== 'IMG' || !node.hasAttribute('data-fallback-title')) return;
     node.parentNode.classList.remove('has-art');
     node.parentNode.querySelector('.art-fallback span').textContent = node.getAttribute('data-fallback-title');
@@ -2034,6 +2108,33 @@
     applyFrame(cursor, true);
   });
 
+  if (data.live) {
+    data.live.onChange(function (change) {
+      catalogs = data.catalogs;
+      if (change && change.invalidated) {
+        var clearGuide = function (entry) {
+          if (entry.page.screen !== 'guide') return;
+          delete entry.page.guideRows;
+          entry.page.channel = null;
+          entry.layers = []; entry.focus = null; entry.scroll = null;
+        };
+        var trails = new Set([trail]);
+        Object.keys(historyFrames).forEach(function (key) { trails.add(historyFrames[key].trail); });
+        trails.forEach(function (savedTrail) { savedTrail.forEach(clearGuide); });
+      }
+      if (change && change.collection) {
+        if (frame().page.screen !== change.collection) return;
+        if (document.activeElement.id === 'search-input') { el('results').innerHTML = resultGroups(frame().page); return; }
+      }
+      suppressPreview = !!(change && change.stale);
+      if (!playerLayer) updatePage(document.activeElement.id, true);
+      suppressPreview = false;
+    });
+    setInterval(function () {
+      if (!document.hidden && data.live.state().ref) data.live.poll().then(nativeState, liveError);
+    }, 1000);
+  }
+
   window.addEventListener('resize', function () {
     var next = isTV();
     if (next !== tv || (guide && guide.scale !== (window.innerWidth >= 1600 ? 4.4 : 3.35))) {
@@ -2042,6 +2143,10 @@
       setMode();
       renderPage();
       if (!topLayer() && tv && !focusById(active, true)) focusNode(mainFocus(), true);
+    }
+    if (data.live) {
+      if (playerLayer) presentLive(playerLayer.id, true);
+      else if (tv && previewId) presentLive(previewId, false);
     }
   });
 

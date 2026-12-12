@@ -28,6 +28,7 @@ function registry() {
       if (op === 'catalog.categories') return {items: [{ref: 'category-' + selected, title: 'News'}], nextOffset: null};
       if (op === this.failLive) { this.failLive = null; throw Error('UNAVAILABLE'); }
       if (op === 'catalog.list' || op === 'favorite.list') {
+        if (this.catalogFailures > 0) { this.catalogFailures--; throw Error('UNAVAILABLE'); }
         assert.ok(!args.categoryRef || args.categoryRef === 'category-' + selected, 'category must belong to selected source');
         return {items: entries.filter(e => !selected || e.sourceId === selected).filter(e => e.savedAt && (op !== 'favorite.list' || e.favorite))
           .map(e => ({ref: 'channel-' + e.sourceId, sourceId: e.sourceId, title: e.title, number: 1, category: 'News', favorite: !!e.favorite})), nextOffset: null};
@@ -57,23 +58,13 @@ function registry() {
       return true;
     }};
 }
-async function site(t, fixture = registry(), options = {}) {
-  const assetRoot = options.w3 ? path.resolve(process.env.FERVO_W3_ROOT) : root;
+async function site(t, fixture = registry()) {
   const context = await browser.newContext({viewport: {width: 1280, height: 900}});
   t.after(() => context.close());
   await context.route('http://fervo.test/**', async route => {
-    const filename = path.resolve(assetRoot, '.' + new URL(route.request().url()).pathname);
-    assert.ok(filename.startsWith(assetRoot + path.sep));
-    let body = await fs.readFile(filename);
-    if (options.w3 && path.basename(filename) === 'index.html') body = Buffer.from(body.toString().replace('<script src="startup.js">', '<script src="api/live.js"></script><script src="startup.js">'));
-    if (options.w3 && path.basename(filename) === 'app.js') body = Buffer.concat([Buffer.from(`
-      window.FervoLive.create(window.FervoData, {call: function (op, args) {
-        return window.nativeRequest({op: op, args: args || {}}).then(function (reply) {
-          if (reply.error) throw new Error(reply.error);
-          return reply.value;
-        });
-      }});
-    `), body]);
+    const filename = path.resolve(root, '.' + new URL(route.request().url()).pathname);
+    assert.ok(filename.startsWith(root + path.sep));
+    const body = await fs.readFile(filename);
     await route.fulfill({body, contentType:
       ({'.html': 'text/html', '.css': 'text/css', '.js': 'application/javascript', '.svg': 'image/svg+xml'})[path.extname(filename)] || 'application/octet-stream'});
   });
@@ -342,35 +333,38 @@ test('opening channels during a pending source change shows progress until the r
 test('a connected live adapter reloads with its active filter instead of the legacy channel operation', async t => {
   const fixture = registry();
   for (const title of ['First', 'Second']) fixture.reply({op: 'source.add', args: {type: 'M3U', title}});
+  fixture.entries[1].favorite = true;
   const {page} = await site(t, fixture);
+  await page.waitForFunction(() => window.FervoData.live);
+  await page.evaluate(() => window.FervoData.live.load('favorites'));
   await settings(page);
   const legacyReads = fixture.requests.filter(r => r.op === 'catalog.channels').length;
   await page.evaluate(() => {
     window.liveLoads = [];
-    window.FervoData.live = {currentFilter: 'favorites', invalidate: function () { window.FervoData.catalogs.channels = []; this.currentFilter = 'all'; }, load: function (filter) {
+    const live = window.FervoData.live, load = live.load;
+    live.load = function (filter) {
       window.liveLoads.push(filter);
-      window.FervoData.catalogs.channels = [{id: 'live-ref', title: 'Live selected', category: 'News', number: 1, favorite: true}];
-      return Promise.resolve();
-    }};
+      return load(filter);
+    };
   });
   await page.locator('#source-select-source-1').click();
   await page.getByText('Готово', {exact: true}).waitFor();
   assert.deepEqual(await page.evaluate(() => window.liveLoads), ['all', 'favorites']);
   assert.equal(fixture.requests.filter(r => r.op === 'catalog.channels').length, legacyReads);
   await page.locator('#nav-favorites').click();
-  await page.locator('#result-channels-live-ref').waitFor();
+  await page.locator('#result-channels-channel-source-1').waitFor();
 });
 
 
 test('W3 source actions preserve filters and rebuild all live caches for the new scope',
-  {skip: !process.env.FERVO_W3_ROOT, timeout: 20000}, async t => {
+  {timeout: 20000}, async t => {
     const fixture = registry();
     for (const [type, title, favorite] of [['XTREAM', 'First', true], ['M3U', 'Second', false]]) {
       fixture.reply({op: 'source.add', args: {type, title}});
       fixture.entries.at(-1).favorite = favorite;
     }
     fixture.reply({op: 'source.select', args: {sourceId: 'source-0'}});
-    const {page} = await site(t, fixture, {w3: true});
+    const {page} = await site(t, fixture);
     await settings(page);
     await page.evaluate(() => window.FervoData.live.load('category:category-source-0'));
     const reads = () => fixture.requests.filter(r => /^(catalog|favorite)\./.test(r.op)).length;
@@ -444,12 +438,12 @@ test('W3 source actions preserve filters and rebuild all live caches for the new
 
 
 test('W3 a failed source-state read cannot revive an earlier live response',
-  {skip: !process.env.FERVO_W3_ROOT, timeout: 20000}, async t => {
+  {timeout: 20000}, async t => {
     const fixture = registry();
     for (const title of ['First', 'Second']) fixture.reply({op: 'source.add', args: {type: 'M3U', title}});
     fixture.entries[0].favorite = true;
     fixture.reply({op: 'source.select', args: {sourceId: 'source-0'}});
-    const {page} = await site(t, fixture, {w3: true});
+    const {page} = await site(t, fixture);
     await settings(page);
     await page.evaluate(() => window.FervoData.live.collect('favorites', ''));
     let release, enter;

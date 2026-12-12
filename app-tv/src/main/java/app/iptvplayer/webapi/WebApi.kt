@@ -1,8 +1,9 @@
 package app.iptvplayer.webapi
 
+import app.iptvplayer.webapi.live.LiveCatalog
 import app.iptvplayer.core.Repository
-import app.iptvplayer.core.db.ChannelFilter
 import app.iptvplayer.core.db.ChannelGroup
+import app.iptvplayer.core.db.ChannelFilter
 import app.iptvplayer.core.model.ChannelItem
 import app.iptvplayer.core.model.Source
 import app.iptvplayer.core.model.SourceScope
@@ -26,6 +27,9 @@ class WebApi(
     extensions: (suspend (String) -> ChannelItem) -> Map<String, WebApiOperation> = { emptyMap() },
 ) {
     private data class Identity(val sourceId: String, val key: String, val occurrence: Int, val source: Source)
+    private val live = LiveCatalog(repo)
+    fun logo(ref: String): ByteArray? = live.logo(ref)
+
     private val refs = LinkedHashMap<String, Identity>(16, .75f, true)
     private val commands = Mutex()
     private val running = ConcurrentHashMap<String, Deferred<Any>>()
@@ -40,18 +44,22 @@ class WebApi(
             repo.selectSources(if (id is String) SourceScope.One(id) else SourceScope.All)
             sources()
         }
+        put("catalog.categories") {
+            if (it.optString("kind", "live") != "live") throw Unsupported()
+            live.categories(it)
+        }
         put("catalog.list") { page(it) }
-        put("search.list") { require(string(it, "query").isNotBlank()); page(it) }
+        put("search.list") { require(string(it, "query").isNotBlank()); page(it, searchCategories = true) }
         put("favorite.list") { page(it, favorites = true) }
         put("favorite.set") { args ->
-            val row = resolve(args.getString("ref"))
+            val row = resolve(string(args, "ref"))
             val enabled = args.get("enabled")
             require(enabled is Boolean)
             repo.setFavorite(row.channel, enabled)
             enabled
         }
         put("epg.window") { args ->
-            val row = resolve(args.getString("ref"))
+            val row = resolve(string(args, "ref"))
             require(args.has("fromMs") && args.has("toMs"))
             val from = integer(args, "fromMs", 0, 0, 8_640_000_000_000_000L)
             val to = integer(args, "toMs", 0, from + 1, from + 86_400_000)
@@ -62,7 +70,7 @@ class WebApi(
             }
         }
         if (player != null && "player.open" !in registeredExtensions) put("player.open") { args ->
-            val row = resolve(args.getString("ref"))
+            val row = resolve(string(args, "ref"))
             withContext(Dispatchers.Main.immediate) { player.open(row.channel.playItem()) }
             JSONObject().put("ref", args.getString("ref")).put("accepted", true)
         }
@@ -139,26 +147,28 @@ class WebApi(
         }).put("selected", (state.scope as? SourceScope.One)?.sourceId ?: JSONObject.NULL)
     }
 
-    private suspend fun page(args: JSONObject, favorites: Boolean = false): JSONObject {
+    private suspend fun page(args: JSONObject, favorites: Boolean = false, searchCategories: Boolean = false): JSONObject {
         if (args.optString("kind", "live") != "live") throw Unsupported()
         val offset = integer(args, "offset", 0, 0, 9_007_199_254_740_991L)
         val limit = integer(args, "limit", 50, 1, WebApiContract.MAX_PAGE.toLong()).toInt()
-        val sourceId = if (args.has("sourceId")) args.getString("sourceId").also { require(repo.sourceFor(it) != null) } else ""
+        val sourceId = if (args.has("sourceId")) string(args, "sourceId").also { require(repo.sourceFor(it) != null) } else ""
         val query = if (args.has("query")) string(args, "query") else ""
         require(query.length <= 256)
-        val filter = ChannelFilter(sourceKey = sourceId, search = query,
-            group = if (favorites) ChannelGroup.Favorites else ChannelGroup.All)
+        val group = live.group(args, favorites)
+        val filter = ChannelFilter(sourceKey = (group as? ChannelGroup.Category)?.sourceId ?: sourceId,
+            search = query, group = group)
         val rows = JSONArray()
-        val page = repo.channelPage(filter, offset, limit + 1)
+        val page = repo.channelPage(filter, offset, limit + 1, searchCategories)
         for (row in page.take(limit)) {
             currentCoroutineContext().ensureActive()
             val channel = row.channel
             // Older saved M3U rows have no flag distinguishing the parser's URL-derived fallback name.
             val title = if (channel.name.isBlank() ||
                 channel.name == channel.url.substringBefore('?').substringAfterLast('/')) "Без названия" else channel.name
-            rows.put(JSONObject().put("ref", reference(row)).put("kind", "live")
+            val ref = reference(row)
+            rows.put(live.decorate(row, ref, JSONObject().put("ref", ref).put("kind", "live")
                 .put("sourceId", channel.sourceId).put("title", display(title))
-                .put("category", display(channel.group)).put("number", row.number).put("favorite", row.favorite))
+                .put("category", display(channel.group)).put("number", row.number).put("favorite", row.favorite)))
         }
         val next = offset + rows.length()
         if (page.size > limit && next > 9_007_199_254_740_991L) throw Unsupported()
@@ -187,16 +197,18 @@ class WebApi(
         } ?: throw UnknownRef()
     }
 
-    private fun integer(args: JSONObject, key: String, default: Long, min: Long, max: Long): Long {
-        val value = if (args.has(key)) args.get(key) else default
-        require(value is Int || value is Long)
-        return (value as Number).toLong().also { require(it in min..max) }
+    internal companion object {
+        fun integer(args: JSONObject, key: String, default: Long, min: Long, max: Long): Long {
+            val value = if (args.has(key)) args.get(key) else default
+            require(value is Int || value is Long)
+            return (value as Number).toLong().also { require(it in min..max) }
+        }
+
+        fun string(args: JSONObject, key: String): String = (args.opt(key) as? String) ?: throw IllegalArgumentException()
+
+        fun display(value: String) = value.replace(Regex("(?i)[a-z][a-z0-9+.-]*://\\S+"), "[address]").take(512)
     }
-
-    private fun string(args: JSONObject, key: String): String = (args.opt(key) as? String) ?: throw IllegalArgumentException()
-
-    private fun display(value: String) = value.replace(Regex("(?i)[a-z][a-z0-9+.-]*://\\S+"), "[address]").take(512)
-    private class UnknownRef : Exception()
+    internal class UnknownRef : Exception()
     private class Unsupported : Exception()
     private class RequestCancelled : Exception()
 }

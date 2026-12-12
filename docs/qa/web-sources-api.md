@@ -55,7 +55,7 @@
   операции ядра; обновление всех продолжает обработку после ошибки одного.
   При каждой замене каталога избранное пересобирается из row.favorite.
   Перед изменением каталога или выбора старые строки сразу помечаются недоступными.
-  Отказ source.state или catalog.channels сохраняет этот статус до успешного
+  Отказ source.state, catalog.list или favorite.list сохраняет этот статус до успешного
   повторного чтения; настройки источников остаются доступны. Пока запрос выполняется,
   сайт показывает «Обновляем каталог…»; сообщение об ошибке появляется после отказа.
 - **SRC-015:** проверка сохранённого Xtream возвращает только nullable active,
@@ -65,11 +65,14 @@
 
 ## Граница интеграции и контракт
 
-`webapi/sources/SourceOperations.kt` предоставляет карту операций действующему
-выделенному порту DesignActivity. Старые catalog.channels/favorite.set/app.classic
-сохраняют свой маршрут до подключения следующих доменов. api/sources.js работает
+После объединения W3 `DesignActivity` направляет все операции из карты
+`webapi/sources/SourceOperations.kt` в адаптер источников, включая source.list/select.
+Чтение state/list обходит очередь мутаций; защита от повторного импорта сохранена.
+Остальные доменные операции идут через WebApi с LiveCatalog/LivePlayer;
+app.classic остаётся локальным переходом. Старый catalog.channels удалён из хоста,
+избранное и воспроизведение используют непрозрачный ref. api/sources.js работает
 через переданную функцию call; реестр и правила FERVOTV-50 не меняются.
-Если подключён data.live из FERVOTV-66, callback перезагрузки сначала вызывает
+Штатный Android bootstrap создаёт data.live из FERVOTV-66. Callback перезагрузки сначала вызывает
 live.invalidate() сразу после сохранения фильтра, до изменения источника или
 чтения состояния. Это очищает категории/collections и отбрасывает запоздалые ответы,
 даже если последующий source.state завершается ошибкой. Перед загрузкой каталог
@@ -77,14 +80,13 @@ live.invalidate() сразу после сохранения фильтра, д�
 Home/Guide, а при прежнем фильтре favorites выполняется live.load('favorites').
 Категории прежнего источника сбрасываются на all. Состояние загрузки сохраняется
 до завершения обоих шагов; ошибка второго шага не показывает промежуточный каталог,
-повтор сохраняет намерение восстановить favorites. Затем обновляются общие строки/избранное. Без адаптера
-используется прежний catalog.channels. Дополнительная W3 JS-фикстура использует настоящий api/live.js FERVOTV-66 из
-39e8340e794f8a06b22f4e0adba62ab9966aab69 и объединённый app.js обеих веток.
-Единственный конфликт renderPage разрешён в локальной копии сохранением native-preview,
-collect из FERVOTV-66 и состояния каталога FERVOTV-65. Ветки не сливались; файлы соседа не
-менялись. Android/bootstrap/регистрация WebApi объединённой W3-базы остаются
-финализатору. Передача source.select → перечитывание реальным live-адаптером →
-новые категории/строки проверена с синтетическим API, а не с объединённым APK.
+повтор сохраняет намерение восстановить favorites. Затем обновляются общие строки/избранное.
+Сборка страницы подключает contract/client/live/sources до startup.js; отдельный
+объект реального каталога сохраняет изоляцию демо от запоздалого ответа.
+W3-сценарии source-import.test.js теперь используют реальные объединённые файлы
+web-ui/ без подстановки копии app.js или ручного создания live-адаптера.
+Проверка отображения источников и JS-стыка остаётся синтетическим API;
+она не доказывает аппаратную работу Android-порта и поверхности плеера.
 
 Add/update используют согласованные схемы `title,label,connection?`:
 M3U `{type:"M3U",url,userAgent?,referer?}`;
@@ -112,11 +114,35 @@ primaryId,selected,items}`. Items дополняют безопасную зап
 
 Общие `WebApi.kt`, api/contract.js, docs/spec/34-multiplatform.md,
 docs/spec/90-roadmap.md и сводный WEBVIEW_PILOT_API.md остаются финализатору эпики.
-При объединении доменов финализатору нужно подключить карту SourceOperations
-в общей точке регистрации вместо старых source.list/select и сохранить обход
-очереди для state/list и защиту от повторного импорта.
+В W3 карта SourceOperations уже подключена перед маршрутизацией в WebApi;
+обход очереди для state/list и защита от повторного импорта сохранены.
 
 ## Проверки и evidence
+
+Объединение W3, 13.12.2026: конфликты FERVOTV-66 сведены с уже влитыми
+FERVOTV-65/67. Статус остаётся **частично**.
+
+- **69/69 PASS**: `webview-rework.test.cjs`, `live.test.js`, `contract.test.js`.
+- **11/11 PASS**: `source-import.test.js` на реальных объединённых web-ui/,
+  включая обе W3-регрессии без FERVO_W3_ROOT и подстановки страниц.
+  Evidence: `.gradle/scoped-check/run-e78_yu9t/result.json`, exit 0.
+- `:app-tv:assembleDebug` выполнен; все семь подключённых HTML/JS файлов
+  в APK побайтно совпали с объединёнными исходниками. Kotlin и изменённые
+  тесты скомпилированы. После добавления нативной поверхности тест получает
+  WebView из поля хоста, а не предполагает, что это корневой View.
+- Android: SourceImportTest **1/1 PASS**, WebApiContractTest **8/8 PASS**,
+  WebRouteFallbackTest **11/13 PASS**. Два отказа oldAndroidUsesComposeWithoutCreatingWebView
+  произошли до выполнения сценария: в offline-кэше нет Robolectric SDK API 21/22.
+  Общий адресный Gradle-прогон имеет exit 1 и не считается полностью успешным.
+  Evidence: `.gradle/scoped-check/run-sf9b9q57/result.json` и
+  `app-tv/build/test-results/testDebugUnitTest/TEST-*.xml`.
+  Подпись debug и user.home перенесены локальным init-script в writable `.gradle/`;
+  первая попытка сборки остановилась на недоступном для записи ~/.android.
+
+Результат не повышает статусы фаз. Общие docs/spec/34-multiplatform.md и
+90-roadmap.md не менялись: это объединение доменов W3, итог всей эпики и
+аппаратная приёмка остаются финализатору. Полный suite, физическое устройство/TV,
+реальный провайдер и публикация пакетов не проверялись.
 
 Шестой круг, 13.12.2026: **11/11 PASS** source-import.test.js с прежней W3
 JS-фикстурой FERVOTV-66 39e8340; JS этого круга не менялся.
@@ -245,8 +271,7 @@ Repository/Room и loopback HTTP; пересоздание Repository/адапт
 NODE_PATH=/home/divarion_d/.npm/_npx/9833c18b2d85bc59/node_modules \
 CHROMIUM_EXECUTABLE=/home/divarion_d/.cache/ms-playwright/chromium-1194/chrome-linux/chrome \
 node --test tools/tests/source-import.test.js
-# Дополнительный W3 сценарий (локально подготовленные объединённые JS-ресурсы):
-FERVO_W3_ROOT="$PWD/.gradle/f65/w3/web-ui" node --test tools/tests/source-import.test.js
+# W3-сценарии входят в тот же файл и выполняются без FERVO_W3_ROOT.
 node --test tools/tests/webview-rework.test.cjs
 make test-ui-host TEST_FILTER=app.iptvplayer.webapi.sources.SourceImportTest
 ```
@@ -257,7 +282,7 @@ user.home, debug-keystore и уже имеющихся Robolectric SDK; тест
 `.gradle/f65/native.log`, `.gradle/scoped-check/`.
 
 Остаток: физическое устройство/TV, реальная панель провайдера и аппаратный
-перезапуск процесса не проверялись. Показ каналов пока использует действующий
-catalog.channels (первые 200) при отсутствии data.live. JS-стык live.load проверен
-на объединённой фикстуре; общий Android/bootstrap после слияния W3 не проверен.
+перезапуск процесса не проверялись. Показ каналов использует live.load и страницы
+catalog.list; избранное — favorite.list/set. JS-стык проверяется на объединённых
+ресурсах W3, аппаратная проверка общего Android/bootstrap после слияния W3 не выполнена.
 Полный прогон тестов, сравнение вёрстки и публикация пакетов пропущены по TASK.

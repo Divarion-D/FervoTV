@@ -255,9 +255,22 @@ class PlaylistStore(private val db: AppDb, private val clock: () -> Long = Syste
     /** The first [n] channels of the list, without their programmes (search results). */
     suspend fun first(f: ChannelFilter, n: Int): List<ChannelItem> = withContext(Dispatchers.IO) { rows(f, n, 0).map { it.item(null, null) } }
 
-    suspend fun slice(f: ChannelFilter, offset: Long, n: Int): List<ChannelItem> = withContext(Dispatchers.IO) {
+    suspend fun slice(f: ChannelFilter, offset: Long, n: Int, searchCategories: Boolean = false): List<ChannelItem> = withContext(Dispatchers.IO) {
         require(offset >= 0 && n in 1..101)
-        dao.items(f.query(ITEM_COLUMNS, order = true, limit = " LIMIT $n OFFSET $offset")).map { it.item(null, null) }
+        val categoryIds = if (searchCategories && searchText(f.search).isNotBlank()) matchingCategories(f) else emptyList()
+        dao.items(f.query(ITEM_COLUMNS, order = true, limit = " LIMIT $n OFFSET $offset", categoryIds = categoryIds)).map { it.item(null, null) }
+    }
+
+    private fun matchingCategories(f: ChannelFilter): List<Long> {
+        val keys = f.sourceKeys ?: f.sourceKey.takeIf { it.isNotEmpty() }?.let(::listOf)
+        val scope = if (keys == null) "" else " AND s.sourceKey IN (${keys.joinToString { "?" }.ifEmpty { "NULL" }})"
+        val sql = "SELECT cat.id, COALESCE(cs.name, cat.name) FROM category cat JOIN source s ON s.id = cat.sourceId" +
+            " LEFT JOIN category_state cs ON cs.ckey = cat.ckey WHERE s.savedAt IS NOT NULL$scope"
+        return db.query(SimpleSQLiteQuery(sql, keys.orEmpty().toTypedArray())).use { cursor ->
+            buildList {
+                while (cursor.moveToNext()) if (matchesWords(cursor.getString(1), f.search)) add(cursor.getLong(0))
+            }
+        }
     }
 
     /** Stable keys of an inclusive block in the filtered list (LIVE-012 range actions). */
@@ -561,11 +574,13 @@ private fun ChannelFilter.tables(): Array<String> =
  */
 private fun ChannelFilter.query(
     select: String, order: Boolean, where: String = "", whereArgs: List<Any> = emptyList(), limit: String = "",
-): SimpleSQLiteQuery = sql(select, order, where, whereArgs, limit).let { (sql, args) -> SimpleSQLiteQuery(sql, args.toTypedArray()) }
+    categoryIds: List<Long> = emptyList(),
+): SimpleSQLiteQuery = sql(select, order, where, whereArgs, limit, categoryIds).let { (sql, args) -> SimpleSQLiteQuery(sql, args.toTypedArray()) }
 
 /** [query] as SQL text and arguments, to be used inside a bigger query. */
 private fun ChannelFilter.sql(
     select: String, order: Boolean, where: String = "", whereArgs: List<Any> = emptyList(), limit: String = "",
+    categoryIds: List<Long> = emptyList(),
 ): Pair<String, List<Any>> {
     val args = ArrayList<Any>()
     fun favorites(): String {
@@ -625,7 +640,9 @@ private fun ChannelFilter.sql(
     if (guideOnly) sql.append(" AND ch.epgId IS NOT NULL")
     val words = searchText(search).split(' ').filter { it.isNotEmpty() }
     if (words.isNotEmpty()) {
-        sql.append(" AND ch.id IN (SELECT rowid FROM channel_fts WHERE channel_fts MATCH ?)")
+        // Only database Long IDs are inlined; user text remains a bound FTS argument.
+        val category = if (categoryIds.isEmpty()) "" else " OR ch.categoryId IN (${categoryIds.joinToString()})"
+        sql.append(" AND (ch.id IN (SELECT rowid FROM channel_fts WHERE channel_fts MATCH ?)$category)")
         args += words.joinToString(" ") { "$it*" }
     }
     sql.append(where)
