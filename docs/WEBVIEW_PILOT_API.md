@@ -1,5 +1,193 @@
 # Android WebView ↔ ядро Fervo TV. API пилота v1
 
+## Контракт данных приложения v1 — FERVOTV-63
+
+Это отдельный адаптер `:app-tv`, не расширение изолированного PoC ниже.
+Файлы: `web-ui/api/contract.js` (имена/лимиты), `client.js` (клиент и фасад),
+`app-tv/.../webapi/WebApiContract.kt`, `WebApi.kt` (Repository и регистрация).
+Существующие `startup.js`, `app.js`, `DesignActivity` и переход в Compose сохранены.
+**Статус: частично** для MPT-003/005/007/012: контракт и Android-адаптер реализованы,
+подключение нового диспетчера к доверенному порту и загрузка скриптов относятся к host/финализатору.
+Наличие этих файлов в assets само по себе не подключает API к запущенному сайту.
+
+### Конверт и совместимость
+
+```json
+{"v":1,"id":"12","op":"catalog.list","args":{"kind":"live","offset":0,"limit":50}}
+{"v":1,"id":"12","value":{"items":[{"ref":"random-private-uuid","kind":"live","sourceId":"registry-uuid","title":"News","category":"Live","number":1,"favorite":false}],"nextOffset":50}}
+{"v":1,"id":"13","error":"UNSUPPORTED"}
+```
+
+Запрос ≤8192 UTF-16 единиц; `id` — строка из 1–10 цифр, уникальная среди ожидающих
+запросов документа; `args` — объект. Нечитаемый/слишком большой конверт или неверный id
+отбрасывается без ответа. Неподдержанная версия, включая 0, получает `VERSION`, без
+исполнения операции. В v1 допустимы только добавочные поля/операции; смена значения или
+типа существующего поля требует новой версии. Клиент игнорирует ответы чужой версии/id.
+`hello` и `capabilities` возвращают `version`, `maxPage`, `catalogKinds:["live"]` и
+`operations:{имя:boolean}` для **всех** известных имён. Отсутствие возможности всегда
+означает `UNSUPPORTED`, а не пустые успешные данные. Неизвестная операция также unsupported.
+
+Ошибки: `VERSION`, `UNSUPPORTED`, `INVALID` (тип/границы/аргументы), `UNKNOWN_REF`
+(неизвестный, вытесненный, удалённый или сменивший подключение объект), `CANCELLED`,
+`UNAVAILABLE`. Никакие тексты исключений, ключи провайдера, адреса подключения,
+заголовки, пароли, DRM URL или media URL в JSON/лог адаптера не включаются.
+Публичные метаданные ограничены 512 символами; URL в названиях заменяются `[address]`.
+Изображения/лого пока не выдаются: их загрузчик требует отдельной доверенной границы.
+`sourceId` — UUID уже существующего реестра, а не cacheKey/userKey. Нового реестра нет.
+
+### Операции и фактическая поддержка
+
+| Область/операции | Аргументы и ответ v1 | Реализация в FERVOTV-63 |
+| --- | --- | --- |
+| `source.list` | `{}` → `{items:[{sourceId,title,label,type}],selected:UUID\|null}` | Repository; `null` означает All |
+| `source.select` | `{sourceId:UUID\|null}` → тот же список | Repository.selectSources; не импортирует/не удаляет данные |
+| `source.add/update/remove/refresh` | Резерв; схемы ниже | UNSUPPORTED |
+| `catalog.list` | `{kind?:"live",sourceId?:UUID,offset?:0,limit?:50,query?:""}` → `{items,nextOffset}` | Каналы через Repository.channelAt; limit 1–100, offset 0–1000000, query ≤256; movie/series unsupported |
+| `catalog.categories/episodes` | Резерв каталога/эпизодов | UNSUPPORTED |
+| `search.list` | Как catalog.list, непустой `query` обязателен | Поиск **каналов**, не общий поиск VOD/EPG |
+| `favorite.list` | Как catalog.list | Только избранные каналы |
+| `favorite.set` | `{ref,enabled:boolean}` → boolean | Через приватную пару sourceId/key в Repository |
+| `epg.window` | `{ref,fromMs,toMs}` → `[{fromMs,toMs,title}]` | Repository.schedule, epoch ms, окно >0 и ≤24 часов |
+| `epg.refresh` | Резерв обновления | UNSUPPORTED |
+| `history.list/remove`, `position.get/set` | Резерв истории/позиций | UNSUPPORTED |
+| `settings.get/set` | Резерв настроек | UNSUPPORTED; сырые preferences не экспортируются |
+| `player.open` | `{ref}` → `{ref,accepted:true}` | При переданном PlayerSession: актуальный Channel.playItem → PlayerSession.open на Main; иначе unsupported |
+| `player.close/state/present/seek/setPaused` | Резерв управления; состояния и координаты только через адаптер плеера | UNSUPPORTED |
+| `player.tracks/selectTrack` | Резерв списка/выбора дорожек | UNSUPPORTED |
+| `player.subscribe/unsubscribe` | Резерв подписок; выдаваемый адаптером subscription непрозрачен | UNSUPPORTED |
+| `request.cancel` | `{id:ID_другого_запроса}` → `{cancelled:boolean}` | Отмена активного/ожидающего Job, вне очереди команд |
+
+Схемы резервных операций фиксируются сейчас; таблица capabilities остаётся основанием
+для вызова. Реализация этих схем не подразумевается наличием имени операции:
+
+- `source.add`: `{title,label,connection}` → безопасная запись источника из source.list;
+  `source.update`: `{sourceId,title,label,connection?}` → такая же запись;
+  connection — `{type:"M3U",url,userAgent?,referer?}` либо
+  `{type:"XTREAM",server,user,pass,hls?,userAgent?,referer?}`. Это секретный **вход**,
+  не DTO ответа/события. `source.remove:{sourceId}` → `{removed:true}`;
+  `source.refresh:{sourceId}` → `{savedAtMs}` после завершения импорта.
+- `catalog.categories:{kind,sourceId?,offset?,limit?}` → страница
+  `{items:[{ref,sourceId,title,count}],nextOffset}`; category ref также приватен.
+  `catalog.episodes:{ref,offset?,limit?}` → страница элементов
+  `{ref,sourceId,kind:"episode",title,season,episode}` для ref сериала.
+  Общие movie/series DTO сохраняют обязательные ref/sourceId/kind/title и добавляют
+  `category`, `favorite`, `year?`, `progress?`; media/poster URL не добавляются.
+- `history.list:{offset?,limit?,kind?}` → страница
+  `{ref,sourceId,kind,title,positionMs,durationMs,watched,atMs}`;
+  `history.remove:{ref}` → `{removed:true}`. `position.get:{ref}` →
+  `{positionMs,durationMs,watched}`; `position.set:{ref,positionMs,durationMs}` → тот же
+  DTO с фактическим результатом правил ядра. Значения времени — неотрицательные целые
+  миллисекунды, JSON safe integer; ref исчезнувшего объекта получает UNKNOWN_REF.
+- `settings.get:{}` → `{values:{key:value},writable:[key]}`;
+  `settings.set:{values:{key:value}}` → такой же DTO. Только явно опубликованные
+  безопасные ключи; неизвестные ключи/типы дают INVALID, секретные preferences и
+  подключения не относятся к settings. При частичной реализации `writable` точно
+  перечисляет разрешённые записи; остальные отклоняются целиком до изменения.
+- `epg.refresh:{sourceId}` → `{savedAtMs}`; `player.state:{}` →
+  `{ref:ref|null,generation,positionMs,durationMs,paused,buffering,error:code|null}`;
+  `player.close:{}` → такое же состояние после сохранения позиции;
+  `player.present:{mode:"preview"|"full"}`, `player.seek:{positionMs}`,
+  `player.setPaused:{paused:boolean}` → такое же состояние. Изменение present не
+  меняет generation и не переоткрывает поток.
+- `player.tracks:{}` → `{generation,items:[{ref,kind:"audio"|"video"|"subtitle",
+  title,language,selected}]}`; `player.selectTrack:{ref,generation}` → тот же DTO.
+  Track ref действует только в своей generation; выбор из прежней получает UNKNOWN_REF.
+  `player.subscribe:{events:["player.state",...]}` → `{subscription}`;
+  `player.unsubscribe:{subscription}` → `{removed:boolean}`. При отсутствии поддержки
+  хотя бы одного запрошенного события подписка целиком получает UNSUPPORTED.
+
+Без `sourceId` каталог следует текущему All/One Repository; явный UUID выбирает
+каталог этого зарегистрированного источника. Страница не выгружает весь каталог.
+Изменение каталога/порядка между страницами требует перечитать с offset=0; это не
+snapshot-cursor. На странице одинаковые названия и повторения имеют разные ref.
+`favorite.list` сохраняет правило ядра: повторения одного ключа показываются один раз;
+избранное другого активного источника не смешивается с ним.
+Приватная таблица хранит sourceId, исходный key, occurrence и подключение; ref случайный,
+не hash URL/пароля. Ref стабилен в пределах документа, пока остаётся среди последних
+2048 использованных объектов; между документами его хранить нельзя. Перед действием
+канал перечитывается из Repository и проверяется прежнее подключение.
+
+`player.open.accepted` подтверждает передачу намерения в ядро, не кадр/звук/SurfaceView.
+Повторное открытие того же PlayItem сохраняет поведение PlayerSession. Адаптер не
+создаёт движок, не меняет поверхность, маршрут возврата или lifecycle. Видеотрафик
+идёт через ядро Android напрямую; новая JS-сеть/прокси не добавляется.
+
+Отмена кооперативна: исходный запрос получает `CANCELLED`, если Job ещё исполнялся;
+после завершения `cancelled:false`. Отмена не откатывает уже записанную транзакцию и не
+означает закрытие уже открытого плеера. Timeout клиента (15 с) завершает только ожидание,
+не команду; для остановки ожидания/работы до timeout вызови `promise.cancel()`.
+Закрытие документа отменяет родительский lifecycleScope и уничтожает экземпляр API;
+клиент `dispose()` освобождает таймеры и отклоняет ожидающие Promise.
+
+Формат будущего события: `{v:1,event:"player.state"|"player.tracks"|"player.error",
+subscription:"opaque",sequence:0,value:{...}}`; sequence монотонен в рамках подписки,
+ref/track-ref непрозрачны, сырой engine error/URL запрещён. `client.onEvent(listener)`
+возвращает функцию отписки локального обработчика; нативная подписка появляется только
+после реализации/advertise `player.subscribe`. Сейчас событий Android-адаптера нет.
+
+### Подключение и ownership следующих волн
+
+Единственная точка регистрации — `WebApi.adapters` в `WebApi.kt`: базовые операции
+собраны там, необязательные передаются `extensions:Map<String,WebApiOperation>`.
+Неизвестные имена и замена базового обработчика отклоняются при создании; для
+`player.open` разрешён явно переданный полный player-адаптер вместо базового live-only.
+Обработчики получают валидированный объект args, сами проверяют типы/границы и выдают
+только безопасный DTO; исключения преобразует диспетчер. `hello/capabilities/cancel`
+зарезервированы диспетчером. Выполнение команд последовательное, отмена вне очереди.
+
+Host создаёт `WebApi(repo, player?, extensions)` **на документ**, запускает каждый
+`reply(raw)` отдельной дочерней coroutine lifecycleScope и отправляет непустой ответ
+только в исходный ещё действующий порт. Общий mutex вокруг reply запрещён: он заблокирует
+cancel. Origin, allowlist assets, main-frame, SurfaceView и закрытие порта остаются у host.
+Скрипты подключаются в порядке `api/contract.js`, `api/client.js`; после появления порта:
+
+```js
+var client = FervoApi.create(function (raw) { port.postMessage(raw); });
+port.onmessage = function (event) { client.receive(event.data); };
+FervoApi.connect(window.FervoData, client);
+// Контроллер существующего экрана, затем его обычный render:
+window.FervoData.loadPage({kind: 'live', limit: 50});
+```
+
+Фасад обновляет существующий `FervoData.catalogs.channels`, оставляет id=ref для
+существующих render-функций, даёт `setFavorite/openPlayer/api.call`; экранов-копий нет.
+Автоматический запуск в demo запрещён: connect выполняет host-контроллер только для
+подключённого режима, до запуска render. Connect ставит `connected=true` и очищает
+demo-каталоги/home перед чтением реальных страниц. Старые `source.state/retry`, `catalog.channels`,
+`app.classic` остаются в старом host; новый протокол их не перехватывает. Особенно
+`favorite.set({id,...})` старого сайта и новая `{ref,...}` требуют явной маршрутизации
+host при миграции. Не направлять весь старый трафик в новый диспетчер без этой привязки.
+
+Чтобы следующие задачи не правили одни файлы, доменные реализации добавляют отдельными
+файлами: `SourceOperations.kt` / `api/sources.js`, `CatalogOperations.kt` / `api/catalog.js`,
+`EpgOperations.kt` / `api/epg.js`, `LibraryOperations.kt` / `api/library.js`,
+`UserOperations.kt` / `api/user.js`, `PlayerOperations.kt` / `api/player.js`.
+Общие `WebApi.kt`, `WebApiContract.kt`, `api/contract.js`, host, подключение скриптов и
+вызовы app.js сводит один финализатор; подзадачи передают ему карты операций.
+SourceRegistry/Repository принадлежат FERVOTV-50. Общие `34-multiplatform.md` и
+`90-roadmap.md` в этой задаче не меняются по ownership эпики.
+
+### Проверки и остаток FERVOTV-63
+
+Обязательные адресные проверки: `WebApiContractTest.kt`,
+`node --test web-ui/tests/api/contract.test.js`, `node --check` изменённых JS,
+`:app-tv:compileDebugKotlin` (также входит в зависимость адресного host-теста).
+**Проверки задачи закрыты, 12.12.2026:** Kotlin-компиляция PASS;
+`WebApiContractTest` — **5 PASS**, 0 failures/errors/skipped (22.717 с внутри JUnit).
+Последний scoped-прогон — exit 0, 176.096 с, 2 выполненные задачи/44 up-to-date;
+локальное evidence: `.gradle/scoped-check/run-ny3xlui4/result.json`,
+`app-tv/build/test-results/testDebugUnitTest/TEST-app.iptvplayer.webapi.WebApiContractTest.xml`.
+JS-контракт — **6 PASS**, включая совпадение имён с Kotlin, две записи с одинаковым
+названием из разных источников, версии, неизвестный ref, отмену, события и отделение demo;
+`node --check` трёх новых JS — PASS. Лог: `.gradle/scoped-check/web-api-js.log`.
+Android-тест использует реальный Repository/Room и записывающий PlaybackEngine;
+проверяет переданный PlayItem и заголовки каждого вхождения, изоляцию избранного,
+All/One, пределы страниц/EPG и отмену активного/ожидающего запроса. Для прямого seed Room
+фикстура сохраняет штатные ключи `sourceId|rawKey` и явно выбирает All.
+Открытый остаток: реальный порт/host и render-вызовы, VOD/эпизоды/общий поиск,
+история/позиции/настройки, player events/tracks/surface/lifecycle принадлежат следующим
+волнам. Это не приёмка MPT целиком, не hardware/кадровая приёмка и не замер paging.
+
 ## Перенос FERVOTV-60
 
 Комплект перенесён из локальной ветки `feature/webview-core-pilot`: `b48cfe7478a746e2eebf790bdbb36973fc577699` и `8f486ecd1353db3c70d4087ec1a4c46b461282c3`, база `49d529c4ecb645f5605180a1d96382968aa1f718`. Начальный комплект `web-ui/**`, Android-оболочка и `poc/webview/**` перенесён из этого среза. Последующее обновление дизайна описано ниже. Опциональное подключение `:webview-pilot` в `settings.gradle.kts` сохраняет воспроизводимость исходного PoC. Материалы проверки комплектации APK и тест загрузчика принадлежат FERVOTV-61; они не входят в этот перенос.

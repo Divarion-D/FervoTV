@@ -1,0 +1,171 @@
+package app.iptvplayer.webapi
+
+import android.content.Context
+import android.view.View
+import androidx.room.Room
+import app.iptvplayer.core.Repository
+import app.iptvplayer.core.db.AppDb
+import app.iptvplayer.core.db.PlaylistStore
+import app.iptvplayer.core.model.Channel
+import app.iptvplayer.core.model.Source
+import app.iptvplayer.core.model.SourceScope
+import app.iptvplayer.core.player.*
+import java.io.File
+import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.MutableStateFlow
+import org.json.JSONObject
+import org.junit.After
+import org.junit.Assert.*
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
+class WebApiContractTest {
+    private val context: Context = RuntimeEnvironment.getApplication()
+    private lateinit var db: AppDb
+    private lateinit var repo: Repository
+    private lateinit var api: WebApi
+    private val engine = RecordingEngine()
+    private lateinit var player: PlayerSession
+    private var sequence = 0
+    private val ids = mutableListOf<String>()
+
+    private fun clear() {
+        for (name in listOf("iptv", "settings", "series")) context.getSharedPreferences(name, 0).edit().clear().commit()
+        for (suffix in listOf("", ".bak", ".new")) File(context.filesDir, "sources.json$suffix").delete()
+    }
+
+    @Before fun setup() = runBlocking {
+        clear()
+        db = Room.inMemoryDatabaseBuilder(context, AppDb::class.java).allowMainThreadQueries().build()
+        repo = Repository(context, db)
+        for (i in 1..2) {
+            val entry = repo.addSource("Provider $i https://account/SENTINEL-$i", "P$i", Source.M3u("https://account/SENTINEL-$i"))
+            ids += entry.id
+            withContext(Dispatchers.IO) {
+                PlaylistStore(db).import(entry.id) { sink ->
+                    repeat(2) { occurrence -> sink.channel(Channel("Same news", "https://stream/SENTINEL-stream", "News",
+                        key = "${entry.id}|https://stream/SENTINEL-stream", userAgent = "Agent-$i-$occurrence")) }
+                }
+            }
+        }
+        repo.selectSources(SourceScope.All)
+        player = PlayerSession { engine }
+        api = WebApi(repo, player)
+    }
+
+    @After fun teardown() { player.release(); db.close(); clear() }
+
+    private fun request(op: String, args: JSONObject = JSONObject(), id: String = (++sequence).toString(), v: Int = 1) =
+        JSONObject().put("v", v).put("id", id).put("op", op).put("args", args).toString()
+
+    private suspend fun call(op: String, args: JSONObject = JSONObject()) = JSONObject(requireNotNull(api.reply(request(op, args))))
+
+    @Test fun boundedPagesKeepSourcesOccurrencesAndPrivateRefsSeparate() = runBlocking {
+        val first = call("catalog.list", JSONObject().put("limit", 1)).getJSONObject("value")
+        val firstRef = first.getJSONArray("items").getJSONObject(0).getString("ref")
+        assertEquals(1, first.getInt("nextOffset"))
+        val page = call("catalog.list").getJSONObject("value")
+        val rows = page.getJSONArray("items")
+        assertEquals(4, rows.length())
+        assertTrue(page.isNull("nextOffset"))
+        assertEquals(firstRef, rows.getJSONObject(0).getString("ref"))
+        assertEquals(4, (0 until rows.length()).map { rows.getJSONObject(it).getString("ref") }.toSet().size)
+        assertEquals(ids.toSet(), (0 until rows.length()).map { rows.getJSONObject(it).getString("sourceId") }.toSet())
+        val wire = page.toString() + call("source.list").toString()
+        assertFalse(wire.contains("SENTINEL"))
+        assertFalse(wire.contains("https://"))
+        for (index in 0 until rows.length()) {
+            val row = rows.getJSONObject(index)
+            assertTrue(call("player.open", JSONObject().put("ref", row.getString("ref"))).getJSONObject("value").getBoolean("accepted"))
+            assertEquals(repo.channelAt(app.iptvplayer.core.db.ChannelFilter(), index)!!.channel.playItem(), engine.item)
+        }
+        call("favorite.set", JSONObject().put("ref", firstRef).put("enabled", true))
+        val selected = rows.getJSONObject(0).getString("sourceId")
+        assertTrue(repo.channel(selected, "$selected|https://stream/SENTINEL-stream")!!.favorite)
+        val other = ids.first { it != selected }
+        assertFalse(repo.channel(other, "$other|https://stream/SENTINEL-stream")!!.favorite)
+        assertEquals(1, call("favorite.list").getJSONObject("value").getJSONArray("items").length())
+        assertEquals("INVALID", call("catalog.list", JSONObject().put("limit", 101)).getString("error"))
+        assertEquals("INVALID", call("catalog.list", JSONObject().put("offset", 1.5)).getString("error"))
+    }
+
+    @Test fun selectionAndSearchUseRepositoryWithoutDeletingOtherCatalogues() = runBlocking {
+        call("source.select", JSONObject().put("sourceId", ids[1]))
+        val rows = call("search.list", JSONObject().put("query", "Same")).getJSONObject("value").getJSONArray("items")
+        assertEquals(2, rows.length())
+        assertEquals(ids[1], rows.getJSONObject(0).getString("sourceId"))
+        call("source.select", JSONObject().put("sourceId", JSONObject.NULL))
+        assertEquals(4, call("catalog.list").getJSONObject("value").getJSONArray("items").length())
+    }
+
+    @Test fun epgWindowIsBoundedAndUsesAnIssuedRef() = runBlocking {
+        val ref = call("catalog.list").getJSONObject("value").getJSONArray("items").getJSONObject(0).getString("ref")
+        val args = JSONObject().put("ref", ref).put("fromMs", 1000).put("toMs", 2000)
+        assertEquals(0, call("epg.window", args).getJSONArray("value").length())
+        assertEquals("INVALID", call("epg.window", args.put("toMs", 1000)).getString("error"))
+        assertEquals("INVALID", call("epg.window", args.put("toMs", 86_401_001)).getString("error"))
+        assertEquals("UNKNOWN_REF", call("epg.window", args.put("ref", "missing")).getString("error"))
+    }
+
+    @Test fun versionUnsupportedAndUnknownRefsAreExplicitAndSanitized() = runBlocking {
+        assertEquals("VERSION", JSONObject(api.reply(request("hello", v = 0))!!).getString("error"))
+        assertEquals("UNSUPPORTED", call("catalog.episodes").getString("error"))
+        assertEquals("UNSUPPORTED", call("catalog.list", JSONObject().put("kind", "movie")).getString("error"))
+        assertEquals("UNSUPPORTED", call("unknown").getString("error"))
+        assertEquals("UNKNOWN_REF", call("player.open", JSONObject().put("ref", "https://SENTINEL")).getString("error"))
+        assertNull(api.reply("{}"))
+        assertNull(api.reply("x".repeat(8193)))
+        val flags = call("capabilities").getJSONObject("value").getJSONObject("operations")
+        assertTrue(flags.getBoolean("player.open"))
+        assertFalse(flags.getBoolean("player.tracks"))
+        val noPlayer = WebApi(repo)
+        val hello = JSONObject(noPlayer.reply(request("hello"))!!).getJSONObject("value")
+        assertFalse(hello.getJSONObject("operations").getBoolean("player.open"))
+        val ref = call("catalog.list").getJSONObject("value").getJSONArray("items").getJSONObject(0).getString("ref")
+        val sourceId = call("catalog.list").getJSONObject("value").getJSONArray("items").getJSONObject(0).getString("sourceId")
+        repo.updateSource(sourceId, "Updated", "U", Source.M3u("https://changed/SENTINEL"))
+        assertEquals("UNKNOWN_REF", call("player.open", JSONObject().put("ref", ref)).getString("error"))
+    }
+
+    @Test fun cancellationInterruptsActiveAndQueuedRequestsAndReleasesQueue() = runBlocking {
+        val entered = CompletableDeferred<Unit>()
+        var queuedRan = false
+        api = WebApi(repo, extensions = mapOf(
+            "history.list" to { entered.complete(Unit); awaitCancellation() },
+            "settings.get" to { queuedRan = true; JSONObject() },
+        ))
+        val active = async { api.reply(request("history.list", id = "100")) }
+        entered.await()
+        val queued = async(start = CoroutineStart.UNDISPATCHED) { api.reply(request("settings.get", id = "101")) }
+        val cancel = call("request.cancel", JSONObject().put("id", "101"))
+        assertTrue(cancel.getJSONObject("value").getBoolean("cancelled"))
+        assertEquals("CANCELLED", JSONObject(queued.await()!!).getString("error"))
+        assertFalse(queuedRan)
+        call("request.cancel", JSONObject().put("id", "100"))
+        assertEquals("CANCELLED", JSONObject(active.await()!!).getString("error"))
+        assertFalse(call("request.cancel", JSONObject().put("id", "100")).getJSONObject("value").getBoolean("cancelled"))
+        assertTrue(call("source.list").has("value"))
+    }
+
+    private class RecordingEngine : PlaybackEngine {
+        var item: PlayItem? = null
+        override val state = MutableStateFlow(PlaybackState())
+        override val position = 0L
+        override val duration = 0L
+        override fun play(item: PlayItem) { this.item = item }
+        override fun retry() = Unit
+        override fun pause() = Unit
+        override fun resume() = Unit
+        override fun setMuted(muted: Boolean) = Unit
+        override fun seekTo(ms: Long) = Unit
+        override fun stop() = Unit
+        override fun setVideoView(view: View?) = Unit
+        override fun release() = Unit
+    }
+}

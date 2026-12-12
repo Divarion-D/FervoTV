@@ -1,0 +1,96 @@
+(function (root, factory) {
+  'use strict';
+  if (typeof module === 'object' && module.exports) module.exports = factory(require('./contract.js'));
+  else root.FervoApi = factory(root.FervoApiContract);
+}(this, function (contract) {
+  'use strict';
+  function failure(code) { var error = new Error(code); error.code = code; return error; }
+  function create(send, options) {
+    options = options || {};
+    var pending = Object.create(null), sequence = 0, closed = false, listeners = [];
+    function finish(id, reply) {
+      var entry = pending[id];
+      if (!entry) return;
+      delete pending[id];
+      clearTimeout(entry.timer);
+      if (reply.error) entry.reject(failure(reply.error)); else entry.resolve(reply.value);
+    }
+    function call(op, args) {
+      var id = String(++sequence), promise;
+      promise = new Promise(function (resolve, reject) {
+        if (closed) { reject(failure('UNAVAILABLE')); return; }
+        if (contract.operations.indexOf(op) < 0) { reject(failure('UNSUPPORTED')); return; }
+        if (sequence > 9999999999 || (args !== undefined && (args === null || typeof args !== 'object' || Array.isArray(args)))) {
+          reject(failure('INVALID')); return;
+        }
+        var raw;
+        try { raw = JSON.stringify({v: contract.version, id: id, op: op, args: args || {}}); }
+        catch (error) { reject(failure('INVALID')); return; }
+        if (raw.length > contract.maxRequest) { reject(failure('TOO_LARGE')); return; }
+        pending[id] = {resolve: resolve, reject: reject, timer: setTimeout(function () {
+          finish(id, {error: 'TIMEOUT'});
+        }, options.timeoutMs || 15000)};
+        try { send(raw); } catch (error) { finish(id, {error: 'UNAVAILABLE'}); }
+      });
+      promise.id = id;
+      promise.cancel = function () {
+        if (!pending[id]) return Promise.resolve({cancelled: false});
+        // Keep the original pending until the host confirms completion or cancellation.
+        return call('request.cancel', {id: id});
+      };
+      return promise;
+    }
+    return {
+      call: call,
+      receive: function (raw) {
+        var reply;
+        try { reply = typeof raw === 'string' ? JSON.parse(raw) : raw; } catch (error) { return; }
+        if (!reply || reply.v !== contract.version) return;
+        if (reply.event && contract.events.indexOf(reply.event) >= 0 && typeof reply.subscription === 'string' &&
+            typeof reply.sequence === 'number' && reply.sequence >= 0 && reply.sequence <= 9007199254740991 &&
+            Math.floor(reply.sequence) === reply.sequence && reply.value && typeof reply.value === 'object') {
+          listeners.slice().forEach(function (listener) { listener(reply); });
+          return;
+        }
+        if (typeof reply.id !== 'string' || !Object.prototype.hasOwnProperty.call(pending, reply.id)) return;
+        if (typeof reply.error !== 'string' && !Object.prototype.hasOwnProperty.call(reply, 'value')) return;
+        finish(reply.id, reply);
+      },
+      onEvent: function (listener) {
+        listeners.push(listener);
+        return function () { var i = listeners.indexOf(listener); if (i >= 0) listeners.splice(i, 1); };
+      },
+      dispose: function () {
+        closed = true;
+        Object.keys(pending).forEach(function (id) { finish(id, {error: 'UNAVAILABLE'}); });
+        listeners = [];
+      }
+    };
+  }
+  // Bind to the existing data object; render functions keep consuming its catalogues.
+  function connect(data, client) {
+    data.connected = true;
+    data.catalogs.channels = [];
+    data.catalogs.movies = [];
+    data.catalogs.series = [];
+    data.home = {feature: null, picks: []};
+    data.api = client;
+    data.loadPage = function (args) {
+      return client.call('catalog.list', args).then(function (page) {
+        var kind = (args && args.kind) || 'live';
+        var name = {live: 'channels', movie: 'movies', series: 'series'}[kind];
+        if (!name) throw failure('UNSUPPORTED');
+        var rows = page.items.map(function (row) {
+          return {id: row.ref, ref: row.ref, sourceId: row.sourceId, title: row.title,
+            number: row.number, category: row.category, favorite: row.favorite, programmes: [], tone: 'gold'};
+        });
+        data.catalogs[name] = args && args.offset ? data.catalogs[name].concat(rows) : rows;
+        return page;
+      });
+    };
+    data.setFavorite = function (ref, enabled) { return client.call('favorite.set', {ref: ref, enabled: enabled}); };
+    data.openPlayer = function (ref) { return client.call('player.open', {ref: ref}); };
+    return data;
+  }
+  return {create: create, connect: connect};
+}));
