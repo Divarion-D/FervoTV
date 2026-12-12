@@ -13,6 +13,7 @@ const repo = path.resolve(__dirname, '../../../..');
 const scripts = ['web-ui/api/contract.js', ...['store', 'transport', 'parsers', 'api'].map(name => `platforms/webos/data/${name}.js`)];
 const sentinel = 'synthetic-private-70';
 const epgSecret = 'private-epg/70';
+const rawEpgSecret = 'pr%69vate%2fEpG%3a70+value';
 let server, origin, provider, remote, browser, tls, tlsOrigin, certificates;
 const requests = [];
 const rotatingHeaders = new Set();
@@ -70,6 +71,7 @@ before(async () => {
     if (url.pathname === '/invalid') { res.end('#EXTM3U\n#EXTINF:-1,Unfinished'); return; }
     if (url.pathname === '/double-extinf') { res.end(playlist('Staging', 110) + '#EXTINF:-1,Missing URL\n#EXTINF:-1,Next\nhttps://media.invalid/next.m3u8\n'); return; }
     if (url.pathname === '/epg-secret') { res.end(playlist(epgSecret + ' ' + encodeURIComponent(epgSecret))); return; }
+    if (url.pathname === '/raw-epg-secret') { res.end(playlist(rawEpgSecret).replace(/group-title="General"/g, 'group-title="' + rawEpgSecret + '"')); return; }
     if (url.pathname === '/header-secret') {
       res.end(playlist(epgSecret).replace('#EXTM3U', `#EXTM3U x-tvg-url="${remote}/epg?token=${encodeURIComponent(epgSecret)}"`)); return;
     }
@@ -524,16 +526,21 @@ test('episode load markers are pruned with stale generations and leave other sou
 
 test('public fields redact raw query values and mixed-case percent escapes', async t => {
   const f = await fixture(t);
-  const raw = 'pr%69vate%2fEpG%3a70+value';
+  const raw = rawEpgSecret;
   const decoded = 'private/EpG:70 value';
   const variants = [raw, raw.replace(/%[0-9a-f]{2}/gi, text => text.toUpperCase()),
     decoded, encodeURIComponent(decoded), encodeURIComponent(decoded).replace(/%[0-9a-f]{2}/gi, text => text.toLowerCase())];
   const s = await f.call('source.add', {title: variants.join(' '), label: raw, connection: {
-    type: 'M3U', url: remote + '/allowed', epgUrl: remote + '/epg?token=' + raw
+    type: 'M3U', url: remote + '/raw-epg-secret', epgUrl: remote + '/epg?token=' + raw
   }});
   assert.ok(s.sourceId);
+  const row = (await f.call('catalog.list')).items[0];
+  await f.call('favorite.set', {ref: row.ref, enabled: true});
+  await f.call('position.set', {ref: row.ref, positionMs: 12000, durationMs: 120000});
   await f.reopen();
-  const safe = JSON.stringify([s, await f.call('source.list')]);
+  const safe = JSON.stringify([s, await f.call('source.list'), await f.call('catalog.list'),
+    await f.call('catalog.categories'), await f.call('favorite.list'), await f.call('history.list'),
+    await f.call('search.list', {query: '[private]'})]);
   for (const variant of variants) assert.ok(!safe.includes(variant));
 });
 
@@ -675,4 +682,35 @@ test('legacy user records migrate once without dropping episode progress or reta
     };
   }));
   assert.ok(!serialized.includes(oldPass)); assert.ok(!serialized.includes('snapshotConnection'));
+});
+
+test('unattributed legacy user records stay unbound instead of inheriting the active account', async t => {
+  const f = await fixture(t), oldPass = 'unattributed-synthetic-pass';
+  const old = {type: 'XTREAM', server: remote + '/old', user: 'old-user', pass: oldPass};
+  const s = await f.call('source.add', {connection: old});
+  const series = (await f.call('catalog.list', {kind: 'series'})).items[0];
+  await f.call('catalog.episodes', {ref: series.ref});
+  const row = await f.page.evaluate(async id => {
+    const saved = await store.get('sources', id);
+    return store.get('rows', [id, saved.generation, 'episode', '7', 0]);
+  }, s.sourceId);
+  await f.call('source.update', {sourceId: s.sourceId, connection: {type: 'XTREAM', server: remote + '/next', user: 'next-user', pass: 'next-pass'}});
+  await f.page.evaluate(async ({id, row}) => {
+    await store.put('users', {key: [id, 'episode:7'], sourceId: id, identity: 'episode:7', kind: 'episode',
+      favorite: true, favoriteIndex: 1, position: {positionMs: 15000, durationMs: 120000, watched: false}, atMs: 1, snapshot: row});
+    await store.transaction(['meta'], 'readwrite', tx => tx.objectStore('meta').delete('user-account-v1'));
+  }, {id: s.sourceId, row});
+  await f.reopen();
+  const show = (await f.call('catalog.list', {kind: 'series'})).items[0];
+  const part = (await f.call('catalog.episodes', {ref: show.ref})).items[0];
+  assert.deepEqual(part.progress, {positionMs: 0, durationMs: 0, watched: false});
+  assert.equal(part.favorite, false);
+  assert.equal((await f.call('history.list')).items.length, 0);
+  assert.equal((await f.call('favorite.list', {kind: 'episode'})).items.length, 0);
+  await f.call('position.set', {ref: part.ref, positionMs: 30000, durationMs: 120000});
+  const legacy = await f.page.evaluate(id => store.get('users', [id, 'episode:7']), s.sourceId);
+  assert.equal(legacy.account, undefined); assert.equal(legacy.position.positionMs, 15000);
+  assert.equal(legacy.favorite, true); assert.ok(!JSON.stringify(legacy).includes(oldPass));
+  await f.reopen();
+  assert.equal((await f.call('history.list')).items[0].positionMs, 30000);
 });

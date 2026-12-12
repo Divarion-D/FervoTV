@@ -108,17 +108,19 @@
               if (!entry) { tx.objectStore('meta').put(true, 'user-account-v1'); return; }
               var user = entry.value, s = sources[user.sourceId];
               if (!user.account && s && s.connection) {
-                var c = s.connection;
-                if (user.snapshotConnection) {
-                  var previous = JSON.parse(user.snapshotConnection);
-                  c = {type: previous[0], user: previous[2]};
-                  c[previous[0] === 'M3U' ? 'url' : 'server'] = previous[1];
-                }
-                user.account = accountKey(c); user.key = [user.sourceId, user.account, user.identity];
                 if (user.snapshot && (user.position || user.favorite)) user.snapshot = snapshot(user.snapshot);
                 else delete user.snapshot;
-                delete user.snapshotConnection;
-                entry.delete(); users.put(user);
+                if (user.snapshotConnection) {
+                  var previous = JSON.parse(user.snapshotConnection);
+                  var c = {type: previous[0], user: previous[2]};
+                  c[previous[0] === 'M3U' ? 'url' : 'server'] = previous[1];
+                  user.account = accountKey(c); user.key = [user.sourceId, user.account, user.identity];
+                  delete user.snapshotConnection;
+                  entry.delete(); users.put(user);
+                } else {
+                  // No ownership evidence: retain the legacy record without exposing it through an active account.
+                  entry.update(user);
+                }
               }
               entry.continue();
             };

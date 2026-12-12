@@ -114,8 +114,10 @@ active generation и принадлежность аккаунту. Для M3U �
 Прежние users-записи мигрируют атомарно один раз (meta `user-account-v1`), без нового
 обхода при каждом старте. При наличии прежнего snapshotConnection используется его
 provider/account, а пароль и URL из снимка удаляются. Записи без этих сведений
-привязываются к active connection на момент миграции: утраченную принадлежность уже
-смешанных старых данных восстановить по одному числовому provider ID невозможно.
+остаются без привязки под прежним ключом: position/favorite и безопасные метаданные
+сохраняются, но не выдаются активному аккаунту и не перезаписываются его новыми данными.
+Подставлять active connection вместо отсутствующих сведений нельзя. Подтверждённую
+принадлежность уже смешанных старых данных восстановить по одному provider ID невозможно.
 
 Query сейчас **префикс названия** (`capabilities.searchMode:title-prefix`),
 общий word/ranking corpus остаётся следующей работе по поиску. Категории Xtream пока
@@ -152,7 +154,7 @@ node --test platforms/webos/tests/data/recovery.test.js
 for file in platforms/webos/data/*.js platforms/webos/tests/data/recovery.test.js; do node --check "$file" || exit; done
 ```
 
-**26/26 PASS** после второго раунда доработки по двум ревью, headless Google Chrome `/usr/bin/google-chrome`, настоящие
+**26/26 PASS** на 6efd453 после второго раунда доработки по двум ревью, headless Google Chrome `/usr/bin/google-chrome`, настоящие
 IndexedDB/Fetch/MessageChannel. В этом же файле Acorn проверяет ES5 каждого runtime JS.
 Все данные синтетические; HTTP/CORS и недоверенный TLS обслуживают локальные фикстуры.
 Подтверждены обрыв после первой пачки, staging cleanup, перекрывающиеся ID,
@@ -167,6 +169,12 @@ LG storage. Попытки вызвать настоящую квоту CDP over
 `.task-conveyor/task/F70-recovery.log` и `F70-quota.log` локально.
 Текущий прогон доработки: `.task-conveyor/task/F70-rework-recovery.log`.
 Второй раунд: `.task-conveyor/task/F70-round2-recovery.log`.
+
+Уточнение арбитра к текущей доработке: **4/4 PASS** — только изменённые raw-token и
+legacy-migration сценарии плюс ES5 runtime; неизменённые проверки не повторялись.
+Команда: `node --test --test-name-pattern='changed runtime JS|raw query values|legacy user records' platforms/webos/tests/data/recovery.test.js`.
+Evidence: `.task-conveyor/task/F70-arbiter-followup.log`. В файле теперь 27 сценариев;
+полный повтор этого файла после уточнения не выполнялся. Адресный node --check — PASS.
 
 Все замечания REWORK.md обработаны в пределах MPT-005/006/007/012:
 
@@ -188,12 +196,17 @@ LG storage. Попытки вызвать настоящую квоту CDP over
 
 | Замечание | Исправление и evidence в recovery.test.js |
 | --- | --- |
-| Токен с `%2f` (P0/A0) | Маскируются raw query values и варианты регистра percent escapes, включая смешанное кодирование и `+`; source.list после рестарта без токена. |
+| Токен с `%2f` (P0/A0) | Маскируются raw query values и варианты регистра percent escapes, включая смешанное кодирование и `+`; после рестарта проверены source.list, catalog.list/categories, search.list, favorite.list и history.list. |
 | Чужой прогресс при совпадении ID (P1/A0) | Все users-ключи и чтения привязаны к provider/account; проверены два provider и два логина, запись нового прогресса и возврат к прежнему аккаунту. |
 | Проверка старой подписки (P1/A0) | source.check выбирает pendingConnection; после отказа импорта возвращает статус/срок/лимит нового аккаунта, сохраняя active cache. |
 | Отключённый XMLTV (P1/A0) | Проверены исчезновение обнаруженного URL, смена явного URL и его удаление; epg.window пустое до нового импорта EPG. |
 | Пароль в снимке (P2/A1) | В users нет старого пароля/URL/ключа строки; снимок удаляется без history/favorite, сохраняется для favorite и использует новый пароль при media handoff. |
 | История при ротации пароля (A1) | Пароль не часть принадлежности Xtream; проверены refresh/restart без открытия сериала, сохранность позиции и одноразовая миграция старого снимка. |
+
+Дополнение по уточнению арбитра: регрессия без snapshotConnection воспроизводит старую
+запись с ID 7 и новый аккаунт с тем же ID. Миграция не приписывает старую запись новому
+аккаунту; его position/favorite/history пусты до собственной записи. Старые данные
+сохранены отдельно, пароль удалён из снимка, новая запись не меняет старую позицию.
 
 Общие `docs/spec/34-multiplatform.md` и `90-roadmap.md` не изменены: по EPIC.md
 ими владеет финализатор, который перенесёт эти ID, evidence и открытый остаток после
