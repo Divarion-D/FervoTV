@@ -68,9 +68,73 @@ test('old replies cannot finish a v1 request; errors are explicit', async () => 
   f.client.dispose();
 });
 
+test('reloading a nonzero offset replaces its range and a shorter final page removes the stale tail', async () => {
+  const f = fixture();
+  const data = api.connect({catalogs: {}}, f.client);
+  const row = ref => ({ref, sourceId: 'source', kind: 'live', title: 'Same news'});
+  let loading = data.loadPage({limit: 2});
+  f.respond(f.sent.at(-1), {items: [row('a'), row('b')], nextOffset: 2});
+  await loading;
+  loading = data.loadPage({offset: 2, limit: 2});
+  f.respond(f.sent.at(-1), {items: [row('c'), row('d')], nextOffset: null});
+  await loading;
+  loading = data.loadPage({offset: 2, limit: 2});
+  f.respond(f.sent.at(-1), {items: [row('c-new'), row('d-new')], nextOffset: null});
+  await loading;
+  assert.deepEqual(data.catalogs.channels.map(item => item.ref), ['a', 'b', 'c-new', 'd-new']);
+  loading = data.loadPage({offset: 2, limit: 2});
+  f.respond(f.sent.at(-1), {items: [row('c-last')], nextOffset: null});
+  await loading;
+  assert.deepEqual(data.catalogs.channels.map(item => item.ref), ['a', 'b', 'c-last']);
+  loading = data.loadPage({offset: 9007199254740991, limit: 2});
+  f.respond(f.sent.at(-1), {items: [], nextOffset: null});
+  await loading;
+  assert.equal(data.catalogs.channels.length, 3);
+  f.client.dispose();
+});
+
+test('an evicted ref refreshes its page among 2049 rows before a new action without opening a different channel', async () => {
+  const available = new Set(), calls = [];
+  let generation = 0;
+  const client = {call: async (op, args) => {
+    calls.push({op, args});
+    if (op === 'catalog.list') {
+      const offset = args.offset || 0;
+      const items = Array.from({length: Math.min(args.limit, 2049 - offset)}, (_, index) => {
+        const ref = `ref-${offset + index}-${generation}`;
+        available.add(ref);
+        if (available.size > 2048) available.delete(available.values().next().value);
+        return {ref, sourceId: 'source', kind: 'live', title: `Channel ${offset + index}`};
+      });
+      return {items, nextOffset: offset + items.length < 2049 ? offset + items.length : null};
+    }
+    if (!available.has(args.ref)) throw Object.assign(new Error('UNKNOWN_REF'), {code: 'UNKNOWN_REF'});
+    return {ref: args.ref, accepted: true};
+  }};
+  const data = api.connect({catalogs: {}}, client);
+  const firstArgs = {offset: 0, limit: 100};
+  await data.loadPage(firstArgs);
+  firstArgs.offset = 2000; // Recovery must keep the original request, rather than this caller's mutable object.
+  for (let offset = 100; offset < 2049; offset += 100) await data.loadPage({offset, limit: 100});
+  const oldRef = data.catalogs.channels[0].ref;
+  generation++;
+  await assert.rejects(data.openPlayer(oldRef), {code: 'UNKNOWN_REF'});
+  assert.equal(data.catalogs.channels.length, 2049);
+  assert.equal(data.catalogs.channels[0].ref, 'ref-0-1');
+  assert.equal(calls.filter(call => call.op === 'player.open').length, 1);
+  assert.equal((await data.openPlayer(data.catalogs.channels[0].ref)).accepted, true);
+  // The same recovery applies to favorites; it never mutates a replacement channel automatically.
+  available.delete(data.catalogs.channels[0].ref);
+  generation++;
+  await assert.rejects(data.setFavorite(data.catalogs.channels[0].ref, true), {code: 'UNKNOWN_REF'});
+  assert.equal(data.catalogs.channels[0].ref, 'ref-0-2');
+  assert.equal(calls.filter(call => call.op === 'favorite.set').length, 1);
+});
+
 test('cancel correlates both responses, including an already completed target', async () => {
   const f = fixture();
-  const request = f.client.call('catalog.list');
+  const data = api.connect({catalogs: {}}, f.client);
+  const request = data.openPlayer('private-a');
   const rejected = assert.rejects(request, {code: 'CANCELLED'});
   const cancel = request.cancel();
   assert.equal(f.sent[1].op, 'request.cancel');

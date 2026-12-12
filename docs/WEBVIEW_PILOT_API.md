@@ -32,6 +32,9 @@
 `UNAVAILABLE`. Никакие тексты исключений, ключи провайдера, адреса подключения,
 заголовки, пароли, DRM URL или media URL в JSON/лог адаптера не включаются.
 Публичные метаданные ограничены 512 символами; URL в названиях заменяются `[address]`.
+Сохранённое M3U-имя, совпадающее с последним сегментом media URL (fallback парсера),
+выдаётся как «Без названия». В старых строках нет признака происхождения имени:
+это консервативная защита также для явно заданного имени, совпадающего с таким сегментом.
 Изображения/лого пока не выдаются: их загрузчик требует отдельной доверенной границы.
 `sourceId` — UUID уже существующего реестра, а не cacheKey/userKey. Нового реестра нет.
 
@@ -42,7 +45,7 @@
 | `source.list` | `{}` → `{items:[{sourceId,title,label,type}],selected:UUID\|null}` | Repository; `null` означает All |
 | `source.select` | `{sourceId:UUID\|null}` → тот же список | Repository.selectSources; не импортирует/не удаляет данные |
 | `source.add/update/remove/refresh` | Резерв; схемы ниже | UNSUPPORTED |
-| `catalog.list` | `{kind?:"live",sourceId?:UUID,offset?:0,limit?:50,query?:""}` → `{items,nextOffset}` | Каналы через Repository.channelAt; limit 1–100, offset 0–1000000, query ≤256; movie/series unsupported |
+| `catalog.list` | `{kind?:"live",sourceId?:UUID,offset?:0,limit?:50,query?:""}` → `{items,nextOffset}` | Repository.channelPage одним запросом читает limit+1 строк; limit 1–100, offset — неотрицательный JSON safe integer, query — строка ≤256; movie/series unsupported |
 | `catalog.categories/episodes` | Резерв каталога/эпизодов | UNSUPPORTED |
 | `search.list` | Как catalog.list, непустой `query` обязателен | Поиск **каналов**, не общий поиск VOD/EPG |
 | `favorite.list` | Как catalog.list | Только избранные каналы |
@@ -56,6 +59,13 @@
 | `player.tracks/selectTrack` | Резерв списка/выбора дорожек | UNSUPPORTED |
 | `player.subscribe/unsubscribe` | Резерв подписок; выдаваемый адаптером subscription непрозрачен | UNSUPPORTED |
 | `request.cancel` | `{id:ID_другого_запроса}` → `{cancelled:boolean}` | Отмена активного/ожидающего Job, вне очереди команд |
+
+`request.cancel.args.id` проверяется как строка до поиска Job: числа не приводятся к
+строкам и не отменяют совпавший запрос. `epg.window` требует обе границы `fromMs/toMs`.
+Для offset снят искусственный предел 1000000: и вход, и nextOffset имеют один диапазон
+0–9007199254740991, без сужения до Int. Продолжение вне JSON safe integer получает
+UNSUPPORTED вместо невалидного nextOffset. Пакетное чтение добавляет только read-only
+методы Repository.channelPage/PlaylistStore.slice; импорт и правила реестра не меняются.
 
 Схемы резервных операций фиксируются сейчас; таблица capabilities остаётся основанием
 для вызова. Реализация этих схем не подразумевается наличием имени операции:
@@ -106,6 +116,12 @@ snapshot-cursor. На странице одинаковые названия и 
 не hash URL/пароля. Ref стабилен в пределах документа, пока остаётся среди последних
 2048 использованных объектов; между документами его хранить нельзя. Перед действием
 канал перечитывается из Repository и проверяется прежнее подключение.
+Повторная загрузка ненулевого offset заменяет диапазон строк, не добавляет дубли;
+последняя укоротившаяся страница удаляет старый хвост. При UNKNOWN_REF на open/favorite
+фасад перечитывает страницу этого объекта и сохраняет остальные загруженные страницы,
+затем отклоняет исходное действие с UNKNOWN_REF. Контроллер должен перерисовать данные
+и предложить повторить выбор. Автоматического действия по новой позиции нет: каталог
+мог измениться, а прежний приватный ref больше не доказывает тождество объекта.
 
 `player.open.accepted` подтверждает передачу намерения в ядро, не кадр/звук/SurfaceView.
 Повторное открытие того же PlayItem сохраняет поведение PlayerSession. Адаптер не
@@ -128,7 +144,23 @@ ref/track-ref непрозрачны, сырой engine error/URL запрещё
 ### Подключение и ownership следующих волн
 
 Единственная точка регистрации — `WebApi.adapters` в `WebApi.kt`: базовые операции
-собраны там, необязательные передаются `extensions:Map<String,WebApiOperation>`.
+собраны там, необязательные передаются фабрикой
+`extensions:(suspend(String)->ChannelItem)->Map<String,WebApiOperation>`.
+Фабрика получает `resolveChannel` именно текущего документа. Операция расширения
+вызывает его внутри обработчика, сохраняя проверку источника/подключения/occurrence;
+неизвестный или чужой ref получает обычный UNKNOWN_REF диспетчера. Ключи/URL остаются
+только у доверенного нативного обработчика. Например:
+
+```kotlin
+WebApi(repo, extensions = { resolveChannel -> mapOf(
+    "player.open" to { args ->
+        val row = resolveChannel(args.getString("ref"))
+        withContext(Dispatchers.Main.immediate) { player.open(row.channel.playItem()) }
+        JSONObject().put("ref", args.getString("ref")).put("accepted", true)
+    }
+) })
+```
+
 Неизвестные имена и замена базового обработчика отклоняются при создании; для
 `player.open` разрешён явно переданный полный player-адаптер вместо базового live-only.
 Обработчики получают валидированный объект args, сами проверяют типы/границы и выдают
@@ -163,8 +195,9 @@ host при миграции. Не направлять весь старый т
 `EpgOperations.kt` / `api/epg.js`, `LibraryOperations.kt` / `api/library.js`,
 `UserOperations.kt` / `api/user.js`, `PlayerOperations.kt` / `api/player.js`.
 Общие `WebApi.kt`, `WebApiContract.kt`, `api/contract.js`, host, подключение скриптов и
-вызовы app.js сводит один финализатор; подзадачи передают ему карты операций.
-SourceRegistry/Repository принадлежат FERVOTV-50. Общие `34-multiplatform.md` и
+вызовы app.js сводит один финализатор; подзадачи передают ему фабрики карт операций.
+Реестр и multi-source правила Repository принадлежат FERVOTV-50; здесь добавлено
+только ограниченное пакетное чтение. Общие `34-multiplatform.md` и
 `90-roadmap.md` в этой задаче не меняются по ownership эпики.
 
 ### Проверки и остаток FERVOTV-63
@@ -187,6 +220,30 @@ All/One, пределы страниц/EPG и отмену активного/о
 Открытый остаток: реальный порт/host и render-вызовы, VOD/эпизоды/общий поиск,
 история/позиции/настройки, player events/tracks/surface/lifecycle принадлежат следующим
 волнам. Это не приёмка MPT целиком, не hardware/кадровая приёмка и не замер paging.
+
+### Доработка обоих AI-ревью FERVOTV-63, 12.12.2026
+
+Все девять замечаний исправлены и проверены. MPT-003/005/007/012 по-прежнему
+**частично** выполнены: исправления контракта не закрывают общий перенос/host/железо.
+
+- Утечка fallback-имён M3U закрыта на границе DTO, включая уже сохранённые строки.
+  Контракт строго проверяет query и id отмены, требует обе границы EPG, принимает
+  продолжение страницы за прежним пределом 1000000 без сужения Long до Int.
+- Фасад заменяет диапазон повторно загруженной страницы, убирает устаревший хвост,
+  обновляет страницу вытесненного ref среди 2049 строк, сохраняя id/cancel исходного
+  Promise. После UNKNOWN_REF нужен повторный выбор; автоматическое действие по
+  потенциально другой строке исключено.
+- Расширение player.open разрешает ref через фабрику текущего документа. Порция
+  каталога с look-ahead читается одним SQL, что проверено QueryCallback реального Room.
+
+`:app-tv:compileDebugKotlin` и адресный `WebApiContractTest` — **PASS**, 8 тестов,
+0 failures/errors/skipped, 14.281 с JUnit. Scoped-прогон — exit 0, 353.801 с,
+`.gradle/scoped-check/run-f2pabnzd/result.json`; JUnit-файл —
+`app-tv/build/test-results/testDebugUnitTest/TEST-app.iptvplayer.webapi.WebApiContractTest.xml`.
+`node --test web-ui/tests/api/contract.test.js` — **8 PASS**,
+`.gradle/scoped-check/web-api-js-rework.log`. `node --check` изменённых
+`api/client.js` и `tests/api/contract.test.js` — **PASS**.
+Полный прогон, публикация, чужие маршруты и повторная сверка Projects пропущены по TASK.
 
 ## Перенос FERVOTV-60
 

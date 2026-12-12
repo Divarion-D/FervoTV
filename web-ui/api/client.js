@@ -69,27 +69,57 @@
   }
   // Bind to the existing data object; render functions keep consuming its catalogues.
   function connect(data, client) {
+    var locations = Object.create(null);
     data.connected = true;
     data.catalogs.channels = [];
     data.catalogs.movies = [];
     data.catalogs.series = [];
     data.home = {feature: null, picks: []};
     data.api = client;
-    data.loadPage = function (args) {
-      return client.call('catalog.list', args).then(function (page) {
-        var kind = (args && args.kind) || 'live';
+    function loadPage(args, refresh) {
+      var request = {};
+      Object.keys(args || {}).forEach(function (key) { request[key] = args[key]; });
+      return client.call('catalog.list', request).then(function (page) {
+        var kind = request.kind || 'live';
         var name = {live: 'channels', movie: 'movies', series: 'series'}[kind];
         if (!name) throw failure('UNSUPPORTED');
         var rows = page.items.map(function (row) {
           return {id: row.ref, ref: row.ref, sourceId: row.sourceId, title: row.title,
             number: row.number, category: row.category, favorite: row.favorite, programmes: [], tone: 'gold'};
         });
-        data.catalogs[name] = args && args.offset ? data.catalogs[name].concat(rows) : rows;
+        var offset = request.offset || 0;
+        var catalog = data.catalogs[name];
+        if (!offset && !refresh) {
+          catalog.forEach(function (row) { delete locations[row.ref]; });
+          catalog = data.catalogs[name] = [];
+        }
+        rows.forEach(function (row, index) {
+          if (catalog[offset + index]) delete locations[catalog[offset + index].ref];
+          catalog[offset + index] = row;
+          locations[row.ref] = request;
+        });
+        if (page.nextOffset === null) {
+          catalog.slice(offset + rows.length).forEach(function (row) { delete locations[row.ref]; });
+          catalog.length = Math.min(catalog.length, offset + rows.length);
+        }
         return page;
       });
-    };
-    data.setFavorite = function (ref, enabled) { return client.call('favorite.set', {ref: ref, enabled: enabled}); };
-    data.openPlayer = function (ref) { return client.call('player.open', {ref: ref}); };
+    }
+    function action(op, args) {
+      var pending = client.call(op, args);
+      var result = pending.catch(function (error) {
+        var page = locations[args.ref];
+        if (error.code !== 'UNKNOWN_REF' || !page) throw error;
+        // A changed catalogue may put another channel at this offset: refresh, then require a new user action.
+        return loadPage(page, true).then(function () { throw error; });
+      });
+      result.id = pending.id;
+      result.cancel = pending.cancel;
+      return result;
+    }
+    data.loadPage = function (args) { return loadPage(args, false); };
+    data.setFavorite = function (ref, enabled) { return action('favorite.set', {ref: ref, enabled: enabled}); };
+    data.openPlayer = function (ref) { return action('player.open', {ref: ref}); };
     return data;
   }
   return {create: create, connect: connect};

@@ -3,14 +3,18 @@ package app.iptvplayer.webapi
 import android.content.Context
 import android.view.View
 import androidx.room.Room
+import androidx.room.RoomDatabase
 import app.iptvplayer.core.Repository
 import app.iptvplayer.core.db.AppDb
 import app.iptvplayer.core.db.PlaylistStore
 import app.iptvplayer.core.model.Channel
 import app.iptvplayer.core.model.Source
 import app.iptvplayer.core.model.SourceScope
+import app.iptvplayer.core.source.m3u.parseM3u
 import app.iptvplayer.core.player.*
 import java.io.File
+import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.Executor
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.json.JSONObject
@@ -34,6 +38,7 @@ class WebApiContractTest {
     private lateinit var player: PlayerSession
     private var sequence = 0
     private val ids = mutableListOf<String>()
+    private val catalogueQueries = CopyOnWriteArrayList<String>()
 
     private fun clear() {
         for (name in listOf("iptv", "settings", "series")) context.getSharedPreferences(name, 0).edit().clear().commit()
@@ -42,7 +47,10 @@ class WebApiContractTest {
 
     @Before fun setup() = runBlocking {
         clear()
-        db = Room.inMemoryDatabaseBuilder(context, AppDb::class.java).allowMainThreadQueries().build()
+        db = Room.inMemoryDatabaseBuilder(context, AppDb::class.java).allowMainThreadQueries()
+            .setQueryCallback(RoomDatabase.QueryCallback { sql, _ ->
+                if (sql.startsWith("SELECT ch.id AS id,")) catalogueQueries += sql
+            }, Executor { it.run() }).build()
         repo = Repository(context, db)
         for (i in 1..2) {
             val entry = repo.addSource("Provider $i https://account/SENTINEL-$i", "P$i", Source.M3u("https://account/SENTINEL-$i"))
@@ -102,12 +110,74 @@ class WebApiContractTest {
         assertEquals(ids[1], rows.getJSONObject(0).getString("sourceId"))
         call("source.select", JSONObject().put("sourceId", JSONObject.NULL))
         assertEquals(4, call("catalog.list").getJSONObject("value").getJSONArray("items").length())
+        for (op in listOf("catalog.list", "search.list")) {
+            for (query in listOf(7, true, JSONObject.NULL, JSONObject())) {
+                assertEquals("INVALID", call(op, JSONObject().put("query", query)).getString("error"))
+            }
+        }
+    }
+
+    @Test fun aPageAndItsContinuationUseOneCatalogueQueryAndAcceptOffsetsPastOneMillion() = runBlocking {
+        catalogueQueries.clear()
+        val first = call("catalog.list", JSONObject().put("limit", 3)).getJSONObject("value")
+        assertEquals(3, first.getLong("nextOffset"))
+        assertEquals(1, catalogueQueries.size)
+        val last = call("catalog.list", JSONObject().put("offset", first.getLong("nextOffset")).put("limit", 3)).getJSONObject("value")
+        assertEquals(1, last.getJSONArray("items").length())
+        assertTrue(last.isNull("nextOffset"))
+        assertEquals(0, call("catalog.list", JSONObject().put("offset", 1_000_001)).getJSONObject("value").getJSONArray("items").length())
+        assertTrue(call("catalog.list", JSONObject().put("offset", 9_007_199_254_740_991L)).has("value"))
+        assertEquals("INVALID", call("catalog.list", JSONObject().put("offset", 9_007_199_254_740_992L)).getString("error"))
+    }
+
+    @Test fun savedM3uFallbackNamesNeverExposeStreamTokens() = runBlocking {
+        val parsed = parseM3u("""#EXTM3U
+            https://stream/SECRET-BARE?token=SECRET-QUERY
+            #EXTINF:-1,
+            https://stream/SECRET-EMPTY
+            #EXTINF:-1 tvg-name="News",
+            https://stream/SECRET-TVG
+            #EXTINF:-1,Named channel
+            https://stream/SECRET-NAMED
+        """.trimIndent())
+        assertEquals("SECRET-BARE", parsed[0].name)
+        withContext(Dispatchers.IO) {
+            PlaylistStore(db).import(ids[0]) { sink ->
+                for (channel in parsed) sink.channel(channel.copy(key = "${ids[0]}|${channel.key}"))
+            }
+        }
+        repo = Repository(context, db)
+        api = WebApi(repo, player)
+        val page = call("catalog.list", JSONObject().put("sourceId", ids[0])).getJSONObject("value")
+        val rows = page.getJSONArray("items")
+        assertEquals(listOf("Без названия", "Без названия", "News", "Named channel"),
+            (0 until rows.length()).map { rows.getJSONObject(it).getString("title") })
+        assertFalse(page.toString().contains("SECRET"))
+    }
+
+    @Test fun playerExtensionResolvesCurrentDocumentRefsAndKeepsSourceIdentity() = runBlocking {
+        var sourceId: String? = null
+        api = WebApi(repo, player, extensions = { resolveChannel -> mapOf(
+            "player.open" to { args ->
+                val row = resolveChannel(args.getString("ref"))
+                sourceId = row.channel.sourceId
+                withContext(Dispatchers.Main.immediate) { player.open(row.channel.playItem()) }
+                JSONObject().put("ref", args.getString("ref")).put("accepted", true)
+            },
+        ) })
+        val row = call("catalog.list", JSONObject().put("sourceId", ids[1])).getJSONObject("value").getJSONArray("items").getJSONObject(0)
+        assertTrue(call("player.open", JSONObject().put("ref", row.getString("ref"))).getJSONObject("value").getBoolean("accepted"))
+        assertEquals(ids[1], sourceId)
+        assertEquals("Agent-2-0", engine.item!!.headers["User-Agent"])
+        assertEquals("UNKNOWN_REF", call("player.open", JSONObject().put("ref", "other-document")).getString("error"))
     }
 
     @Test fun epgWindowIsBoundedAndUsesAnIssuedRef() = runBlocking {
         val ref = call("catalog.list").getJSONObject("value").getJSONArray("items").getJSONObject(0).getString("ref")
         val args = JSONObject().put("ref", ref).put("fromMs", 1000).put("toMs", 2000)
         assertEquals(0, call("epg.window", args).getJSONArray("value").length())
+        assertEquals("INVALID", call("epg.window", JSONObject().put("ref", ref).put("toMs", 1000)).getString("error"))
+        assertEquals("INVALID", call("epg.window", JSONObject().put("ref", ref).put("fromMs", 1000)).getString("error"))
         assertEquals("INVALID", call("epg.window", args.put("toMs", 1000)).getString("error"))
         assertEquals("INVALID", call("epg.window", args.put("toMs", 86_401_001)).getString("error"))
         assertEquals("UNKNOWN_REF", call("epg.window", args.put("ref", "missing")).getString("error"))
@@ -136,13 +206,18 @@ class WebApiContractTest {
     @Test fun cancellationInterruptsActiveAndQueuedRequestsAndReleasesQueue() = runBlocking {
         val entered = CompletableDeferred<Unit>()
         var queuedRan = false
-        api = WebApi(repo, extensions = mapOf(
+        api = WebApi(repo, extensions = { mapOf(
             "history.list" to { entered.complete(Unit); awaitCancellation() },
             "settings.get" to { queuedRan = true; JSONObject() },
-        ))
+        ) })
         val active = async { api.reply(request("history.list", id = "100")) }
         entered.await()
         val queued = async(start = CoroutineStart.UNDISPATCHED) { api.reply(request("settings.get", id = "101")) }
+        for (target in listOf(100, 101)) {
+            assertEquals("INVALID", call("request.cancel", JSONObject().put("id", target)).getString("error"))
+        }
+        assertFalse(active.isCompleted)
+        assertFalse(queued.isCompleted)
         val cancel = call("request.cancel", JSONObject().put("id", "101"))
         assertTrue(cancel.getJSONObject("value").getBoolean("cancelled"))
         assertEquals("CANCELLED", JSONObject(queued.await()!!).getString("error"))

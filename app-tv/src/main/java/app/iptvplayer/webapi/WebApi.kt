@@ -23,12 +23,13 @@ typealias WebApiOperation = suspend (JSONObject) -> Any
 class WebApi(
     private val repo: Repository,
     player: PlayerSession? = null,
-    extensions: Map<String, WebApiOperation> = emptyMap(),
+    extensions: (suspend (String) -> ChannelItem) -> Map<String, WebApiOperation> = { emptyMap() },
 ) {
     private data class Identity(val sourceId: String, val key: String, val occurrence: Int, val source: Source)
     private val refs = LinkedHashMap<String, Identity>(16, .75f, true)
     private val commands = Mutex()
     private val running = ConcurrentHashMap<String, Deferred<Any>>()
+    private val registeredExtensions = extensions(::resolve)
     // The only registration point. Later waves supply exact reserved operations, without replacing core handlers.
     private val adapters: Map<String, WebApiOperation> = buildMap {
         put("source.list") { sources() }
@@ -40,7 +41,7 @@ class WebApi(
             sources()
         }
         put("catalog.list") { page(it) }
-        put("search.list") { require(it.getString("query").isNotBlank()); page(it) }
+        put("search.list") { require(string(it, "query").isNotBlank()); page(it) }
         put("favorite.list") { page(it, favorites = true) }
         put("favorite.set") { args ->
             val row = resolve(args.getString("ref"))
@@ -51,6 +52,7 @@ class WebApi(
         }
         put("epg.window") { args ->
             val row = resolve(args.getString("ref"))
+            require(args.has("fromMs") && args.has("toMs"))
             val from = integer(args, "fromMs", 0, 0, 8_640_000_000_000_000L)
             val to = integer(args, "toMs", 0, from + 1, from + 86_400_000)
             JSONArray().apply {
@@ -59,12 +61,12 @@ class WebApi(
                 }
             }
         }
-        if (player != null && "player.open" !in extensions) put("player.open") { args ->
+        if (player != null && "player.open" !in registeredExtensions) put("player.open") { args ->
             val row = resolve(args.getString("ref"))
             withContext(Dispatchers.Main.immediate) { player.open(row.channel.playItem()) }
             JSONObject().put("ref", args.getString("ref")).put("accepted", true)
         }
-        for ((op, handler) in extensions) {
+        for ((op, handler) in registeredExtensions) {
             require(op in WebApiContract.operations && op !in this && op !in setOf("hello", "capabilities", "request.cancel"))
             put(op, handler)
         }
@@ -88,7 +90,7 @@ class WebApi(
                         for (name in WebApiContract.operations) put(name, name in adapters || name in setOf("hello", "capabilities", "request.cancel"))
                     })
                 "request.cancel" -> {
-                    val target = args.getString("id")
+                    val target = string(args, "id")
                     require(target != id && target.matches(Regex("[0-9]{1,10}")))
                     val job = running[target]?.takeIf { it.isActive }
                     job?.cancel()
@@ -139,25 +141,29 @@ class WebApi(
 
     private suspend fun page(args: JSONObject, favorites: Boolean = false): JSONObject {
         if (args.optString("kind", "live") != "live") throw Unsupported()
-        val offset = integer(args, "offset", 0, 0, 1_000_000).toInt()
+        val offset = integer(args, "offset", 0, 0, 9_007_199_254_740_991L)
         val limit = integer(args, "limit", 50, 1, WebApiContract.MAX_PAGE.toLong()).toInt()
         val sourceId = if (args.has("sourceId")) args.getString("sourceId").also { require(repo.sourceFor(it) != null) } else ""
-        val query = args.optString("query", "")
+        val query = if (args.has("query")) string(args, "query") else ""
         require(query.length <= 256)
         val filter = ChannelFilter(sourceKey = sourceId, search = query,
             group = if (favorites) ChannelGroup.Favorites else ChannelGroup.All)
         val rows = JSONArray()
-        // shortcut: bounded per-row Repository queries; use a batch page when Repository exposes one.
-        for (index in offset until offset + limit) {
+        val page = repo.channelPage(filter, offset, limit + 1)
+        for (row in page.take(limit)) {
             currentCoroutineContext().ensureActive()
-            val row = repo.channelAt(filter, index) ?: break
+            val channel = row.channel
+            // Older saved M3U rows have no flag distinguishing the parser's URL-derived fallback name.
+            val title = if (channel.name.isBlank() || (repo.sourceFor(channel.sourceId) is Source.M3u &&
+                channel.name == channel.url.substringBefore('?').substringAfterLast('/'))) "Без названия" else channel.name
             rows.put(JSONObject().put("ref", reference(row)).put("kind", "live")
-                .put("sourceId", row.channel.sourceId).put("title", display(row.channel.name))
-                .put("category", display(row.channel.group)).put("number", row.number).put("favorite", row.favorite))
+                .put("sourceId", channel.sourceId).put("title", display(title))
+                .put("category", display(channel.group)).put("number", row.number).put("favorite", row.favorite))
         }
         val next = offset + rows.length()
+        if (page.size > limit && next > 9_007_199_254_740_991L) throw Unsupported()
         return JSONObject().put("items", rows).put("nextOffset",
-            if (rows.length() == limit && repo.channelAt(filter, next) != null) next else JSONObject.NULL)
+            if (page.size > limit) next else JSONObject.NULL)
     }
 
     private fun reference(row: ChannelItem): String {
@@ -186,6 +192,8 @@ class WebApi(
         require(value is Int || value is Long)
         return (value as Number).toLong().also { require(it in min..max) }
     }
+
+    private fun string(args: JSONObject, key: String): String = (args.opt(key) as? String) ?: throw IllegalArgumentException()
 
     private fun display(value: String) = value.replace(Regex("(?i)[a-z][a-z0-9+.-]*://\\S+"), "[address]").take(512)
     private class UnknownRef : Exception()
