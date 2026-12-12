@@ -133,6 +133,40 @@ test('pages loaded during a first-page refresh survive its successful replacemen
   f.client.dispose();
 });
 
+test('moved refs survive tail-first refresh and truncation of their former positions', async () => {
+  for (const [before, after] of [
+    [['A', 'B', 'C', 'D'], ['B', 'C', 'D', 'E']],
+    [['A', 'B', 'C', 'D', 'E', 'F'], ['B', 'C', 'E']]
+  ]) {
+    const f = fixture(), data = api.connect({catalogs: {}}, f.client);
+    const row = ref => ({ref, sourceId: 'source', title: ref});
+    for (let offset = 0; offset < before.length; offset += 2) {
+      const loading = data.loadPage({offset, limit: 2});
+      f.respond(f.sent.at(-1), {items: before.slice(offset, offset + 2).map(row),
+        nextOffset: offset + 2 < before.length ? offset + 2 : null});
+      await loading;
+    }
+    const refresh = data.loadPage({limit: 2}), firstRequest = f.sent.at(-1);
+    const tail = data.loadPage({offset: 2, limit: 2}), tailRequest = f.sent.at(-1);
+    f.respond(tailRequest, {items: after.slice(2).map(row), nextOffset: null});
+    await tail;
+    f.respond(firstRequest, {items: after.slice(0, 2).map(row), nextOffset: 2});
+    await refresh;
+    assert.deepEqual(data.catalogs.channels.map(item => item.ref), after);
+    assert.equal(new Set(data.catalogs.channels.map(item => item.ref)).size, after.length);
+    const action = data.openPlayer(after[2]);
+    const rejected = assert.rejects(action, {code: 'UNKNOWN_REF'});
+    f.respond(f.sent.at(-1), undefined, 'UNKNOWN_REF');
+    await Promise.resolve();
+    assert.equal(f.sent.at(-1).op, 'catalog.list');
+    assert.equal(f.sent.at(-1).args.offset, 2);
+    f.respond(f.sent.at(-1), {items: after.slice(2).map(row), nextOffset: null});
+    await rejected;
+    assert.deepEqual(data.catalogs.channels.map(item => item.ref), after);
+    f.client.dispose();
+  }
+});
+
 test('sequential pages extend the published array without rebuilding its prefix', async () => {
   const f = fixture(), data = api.connect({catalogs: {}}, f.client);
   const row = ref => ({ref, sourceId: 'source', title: ref});

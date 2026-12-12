@@ -120,7 +120,9 @@
           });
         }
         rows.forEach(function (row, index) {
-          if (cache.rows[offset + index]) delete locations[cache.rows[offset + index].ref];
+          var previous = cache.rows[offset + index];
+          var location = previous && locations[previous.ref];
+          if (location && location.position === offset + index) delete locations[previous.ref];
           cache.rows[offset + index] = row;
           locations[row.ref] = {request: request, selection: selection, name: name, position: offset + index};
         });
@@ -131,7 +133,8 @@
           if (page.nextOffset === null) {
             Object.keys(cache.rows).forEach(function (position) {
               if (Number(position) >= offset + rows.length) {
-                delete locations[cache.rows[position].ref];
+                var location = locations[cache.rows[position].ref];
+                if (location && location.position === Number(position)) delete locations[cache.rows[position].ref];
                 delete cache.rows[position];
               }
             });
