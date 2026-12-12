@@ -45,7 +45,7 @@ async function main() {
     output = physical.toString('utf8');
     const parentFile = path.resolve(output, 'parent-file');
     fs.writeFileSync(parentFile, 'occupied', { flag: 'wx' });
-    if (process.argv.includes('--create-parent-only')) return;
+    if (process.argv[4] === '--create-parent-only') return;
 
     const childOutput = path.join(temporary, 'child-output');
     const childCreated = await run([__filename, original, childOutput, '--create-parent-only']);
@@ -133,7 +133,7 @@ async function main() {
       symbolicParent: { existingExitCode: collision.code, error: collision.stderr.trim(),
         existingFilePreserved: true, newOutputInPhysicalParent: true, noLexicalOutputCreated: true }
     };
-    if (process.argv.includes('--paths-only')) {
+    if (process.argv[4] === '--paths-only') {
       console.log(JSON.stringify(summary, null, 2));
       return;
     }
