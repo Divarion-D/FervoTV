@@ -1,0 +1,19 @@
+{
+  "fixture": "isolated temp copy, FERVOTV-66 index.html + api/live.js; other inputs from task branch",
+  "siblingRevision": "6017660b0898cc1b9e7d50f58e83a18a45a0aaa6",
+  "entryScripts": [
+    "demo-data.js",
+    "playback.js",
+    "api/contract.js",
+    "api/client.js",
+    "api/live.js",
+    "startup.js"
+  ],
+  "buildExit": 0,
+  "contentVerification": "PASS: every extracted app file matches staging, no missing/extra files",
+  "allowlistVerification": "PASS: resources match tools/resources.json plus local entry scripts",
+  "scopedTest": "node --test --test-name-pattern \"^entry script dependencies\" platforms/webos/tests/player/adapter.test.js",
+  "testExit": 0,
+  "result": "PASS: inherited api/live.js copied before symlink checks; api.js and api/client.js coexist; offline fixture menu opens",
+  "hardware": "NOT TESTED; no merge or foreign API acceptance"
+}
