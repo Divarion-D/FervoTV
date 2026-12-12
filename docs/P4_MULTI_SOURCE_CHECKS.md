@@ -7,9 +7,10 @@
 
 ## Проверяемые исходники
 
-Основа — `epic/FERVOTV-50`, `f640519f34ad6748c829bdf0211ac7a4805da1d8`, поверх неё
-доработки по запросу владельца в коммите с этим отчётом. Runner записывал базовый HEAD до коммита;
-проверенный код дополнительно закреплён манифестом, а не только SHA базы.
+Код исправлений — `233bd32b45457c115cb6872aa75de775b30fa3c9` в `epic/FERVOTV-50`,
+основа — `f640519f34ad6748c829bdf0211ac7a4805da1d8`. Host и сборки выполнялись до коммита,
+поэтому runner записывал базовый HEAD; финальные device-прогоны записали `233bd32`.
+Один манифест ниже закрепляет проверенные исходники; последующее обновление отчёта меняет только документы.
 Манифест 270 Kotlin/resource/build-файлов: `.gradle/epic-rework/source-manifest.sha256`,
 SHA-256 `995d4fc80904e32f1c51aa353319eed28096c228b4d5c51f5c6c413c73077702`.
 Локальные `.gradle`-артефакты доступны на проверявшем хосте; они не являются частью Git.
@@ -104,7 +105,7 @@ output.log и сырой instrumentation output (command-5.log); сводка `.
 SHA обоих APK и манифест исходников повторно сверены сразу после основной матрицы — не изменились.
 Её манифест (`source-manifest-sources-matrix.sha256`) имеет SHA-256
 `cdfff62449a142b9de1e459331fc46451c97107c310cc18ec34e9da1001c8e2f`.
-### Дополнительные Settings-проверки и текущий блокер
+### Дополнительные Settings-проверки и история исправления фикстуры
 
 После исходной матрицы SettingsUiTest переведён с одиночного Backup.source на реестр. На промежуточном
 AndroidTest `c576bcdc393e4bbdef92dfa43847a4bd6ee3b5c5971024ffb1380e7974704503`
@@ -119,12 +120,31 @@ Settings: `run-2hphzi4m` (exit 1 / 17.794 с) и `run-xejstw9m` (exit 1 / 19.827
 её новый host-тест проверяет доступ через Repository к 24 каналам, фильму, сериалу, четырём эпизодам
 и сохранённым позициям без импорта. Все перечисленные device-прогоны завершились с чистой уборкой.
 
-Повтор Settings UI на финальном комплекте **BLOCKED**: `run-u9xw1ahy`, exit 1 / 0.081 с,
+Первая попытка повтора Settings UI на финальном комплекте была **BLOCKED**: `run-u9xw1ahy`, exit 1 / 0.081 с,
 ADB `device not found`; `adb devices -l` пуст. Выполнено 0 тестов: это не PASS и не новый
 assertion FAIL сценария. live_descendants=[], cleanup_errors=[]; установки и запуска приложения не было.
-После подключения прежнего телефона остаются два Settings-метода в phone и три Sources-метода
-отдельно в phone / phone-forced-tv на финальном комплекте. Предыдущие PASS сохранены как история;
-они не объявляются проверкой исправленной общей фикстуры на устройстве.
+После подключения прежнего телефона все назначенные повторы завершены; временный блокер снят.
+
+### Финальная матрица после исправления общей UiFixtures, 12.12.2026
+
+Все восемь вызовов использовали финальную пару APK из таблицы выше и код `233bd32`.
+Каждый метод запускался отдельно штатным runner-ом с deadline 300 и serial-lock.
+
+| Класс / метод | phone | phone forced-TV |
+| --- | --- | --- |
+| `SettingsUiTest.importsSyntheticDocumentThroughSettingsWithCancelAndError` | PASS, exit 0, 18.357 с, `run-quwkd4zc` | Не назначено |
+| `SettingsUiTest.syntheticSettingsFileRestoresHistoryFavoritesAndHidesXtreamPassword` | PASS, exit 0, 8.591 с, `run-rdotz9i5` | Не назначено |
+| `SourcesUiTest.manageSourcesPreservesOtherProvider` | PASS, exit 0, 21.927 с, `run-n9974ptb` | PASS, exit 0, 26.183 с, `run-ssgnq4g4` |
+| `SourcesUiTest.globalScopeSurvivesRestartWithoutImport` | PASS, exit 0, 12.224 с, `run-qrwo1aa0` | PASS, exit 0, 13.326 с, `run-egtdm3lu` |
+| `SourcesUiTest.accountCheckDoesNotImport` | PASS, exit 0, 11.818 с, `run-paunc2zb` | PASS, exit 0, 14.065 с, `run-_bgfn16x` |
+
+Итого 8/8 PASS, 0 FAIL/errors/skip. Evidence `.gradle/scoped-check/<run>/{output.log,result.json}`,
+сводка `.gradle/epic-rework/device-final-matrix.json`. Для каждого лога сверены точный метод,
+expectedMode и `OK (1 test)`; live_descendants=[], cleanup_errors=[]. После матрицы `pidof`
+обоих тестовых пакетов пуст; SHA обоих APK и всех 270 исходников не изменились.
+Settings-проверка проходит отмену picker, отмену подтверждения, ошибку повреждённого файла и успешное
+восстановление с запросом отсутствующего пароля. Внешний picker перехвачен тестовым monitor;
+это не проверка настоящего системного выбора файла или его поведения при пересоздании Activity.
 
 Это телефон с программным вводом, не аппаратный TV и не кадровый замер.
 
@@ -132,8 +152,8 @@ assertion FAIL сценария. live_descendants=[], cleanup_errors=[]; уст�
 физический TV и пульт, Recall между источниками из LIVE-018, целевые каталоги/300 МБ EPG,
 кадровые и аппаратные критерии FERVOTV-32. Прежние статусы этих требований не повышались.
 Полные make check/test/ci-release, эмуляторы, публикация, мерж и деплой не выполнялись.
-Все семь замечаний имеют исправления в коде/документах; device-подтверждение после последнего изменения
-остаётся открытым. До повторного чистого финального ревью эпика не принята.
+Все семь замечаний имеют исправления в коде/документах и адресные подтверждения.
+До повторного чистого финального ревью эпика не принята.
 
 ## История
 
