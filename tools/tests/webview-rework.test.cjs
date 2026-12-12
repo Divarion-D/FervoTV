@@ -53,11 +53,13 @@ function startup(reply) {
   for (const id of ['shell', 'setup', 'playlist-form', 'playlist-url', 'setup-status', 'import-playlist', 'demo-mode', 'classic-mode']) {
     nodes[id] = {value: '', disabled: false, focus() {}};
   }
-  const window = {FervoData: {catalogs: {}}, addEventListener: (name, fn) => events[name] = fn};
+  const window = {FervoData: {catalogs: {}}, FervoApi: require('../../web-ui/api/client.js'),
+    FervoLive: require('../../web-ui/api/live.js'), addEventListener: (name, fn) => events[name] = fn};
   load('web-ui/startup.js', {window, ...timers, location: {search: '?host=android'},
     sessionStorage: {getItem: () => null}, document: {getElementById: id => nodes[id],
       createElement: () => ({}), body: {appendChild() {}}}});
   const port = {postMessage(raw) {
+    if (raw === 'fervo-design-ready-v1') return;
     const request = JSON.parse(raw);
     requests.push(request);
     const response = reply(request, requests.length);
@@ -107,13 +109,13 @@ test('URL and serialized-message limits reject before posting source.add', async
   assert.equal(ui.requests.filter(request => request.op === 'source.add').length, 0);
 });
 
-for (const failedOperation of ['source.state', 'catalog.channels']) {
+for (const failedOperation of ['source.state', 'catalog.list']) {
   test(`retry after ${failedOperation} fails reads the saved catalogue without a URL`, async () => {
     let failed = false;
     const ui = startup(request => {
       if (request.op === failedOperation && !failed) { failed = true; return {error: 'UNAVAILABLE'}; }
       if (request.op === 'source.state') return {value: {configured: true, pending: false, loading: false}};
-      if (request.op === 'catalog.channels') return {value: []};
+      if (request.op === 'catalog.list' || request.op === 'catalog.categories') return {value: {items: [], nextOffset: null}};
       assert.fail('Unexpected import: ' + request.op);
     });
     await flush();
@@ -132,7 +134,7 @@ test('an import timeout polls native progress and never starts a duplicate impor
   const ui = startup(request => {
     if (request.op === 'source.add') { began = loading = true; return null; }
     if (request.op === 'source.state') return {value: {configured: began, pending: false, loading}};
-    if (request.op === 'catalog.channels') return {value: []};
+    if (request.op === 'catalog.list' || request.op === 'catalog.categories') return {value: {items: [], nextOffset: null}};
     assert.fail('Unexpected operation: ' + request.op);
   });
   await flush();

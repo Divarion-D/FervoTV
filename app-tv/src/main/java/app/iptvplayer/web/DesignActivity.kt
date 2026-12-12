@@ -6,6 +6,15 @@ import android.net.Uri
 import android.os.Bundle
 import android.os.Build
 import android.view.ViewGroup
+import android.view.TextureView
+import android.view.View
+import android.widget.FrameLayout
+import android.graphics.Color
+import app.iptvplayer.core.player.ExoEngine
+import app.iptvplayer.core.player.PlayerSession
+import app.iptvplayer.webapi.WebApi
+import app.iptvplayer.webapi.live.LivePlayer
+import kotlin.math.roundToInt
 import android.webkit.*
 import androidx.activity.ComponentActivity
 import androidx.activity.addCallback
@@ -14,15 +23,12 @@ import androidx.lifecycle.lifecycleScope
 import app.iptvplayer.MainActivity
 import app.iptvplayer.BuildConfig
 import app.iptvplayer.core.Repository
-import app.iptvplayer.core.db.ChannelFilter
-import app.iptvplayer.core.model.Channel
 import app.iptvplayer.core.model.Source
 import app.iptvplayer.isTv
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import org.json.JSONArray
 import org.json.JSONObject
 
 /** Host for the complete packaged website. Only the local top document receives a port. */
@@ -31,7 +37,30 @@ class DesignActivity : ComponentActivity() {
     private val repo by lazy { Repository(applicationContext) }
     private val commands = Mutex()
     private var importing = false
-    private val channels = mutableMapOf<String, Channel>()
+    private val session by lazy { PlayerSession(repo.playerMemory) { ExoEngine(this, window = window) } }
+    private var api: WebApi? = null
+    private lateinit var frame: FrameLayout
+    private lateinit var surface: TextureView
+    private var bounds: JSONObject? = null
+
+    private fun present(value: JSONObject?) {
+        bounds = value
+        surface.visibility = if (value == null) View.GONE else View.VISIBLE
+        if (value == null || frame.width == 0 || frame.height == 0) return
+        val width = (value.getDouble("width") * frame.width).roundToInt().coerceAtLeast(1)
+        val height = (value.getDouble("height") * frame.height).roundToInt().coerceAtLeast(1)
+        val aspect = session.state.value.aspect.takeIf { it.isFinite() && it > 0 } ?: (16f / 9)
+        val w = minOf(width, (height * aspect).roundToInt()).coerceAtLeast(1)
+        val h = minOf(height, (w / aspect).roundToInt()).coerceAtLeast(1)
+        val params = FrameLayout.LayoutParams(w, h).apply {
+            leftMargin = (value.getDouble("x") * frame.width).roundToInt() + (width - w) / 2
+            topMargin = (value.getDouble("y") * frame.height).roundToInt() + (height - h) / 2
+        }
+        val old = surface.layoutParams as? FrameLayout.LayoutParams
+        if (old == null || old.width != w || old.height != h || old.leftMargin != params.leftMargin || old.topMargin != params.topMargin) surface.layoutParams = params
+        val color = value.optString("background")
+        if (color.matches(Regex("#[0-9a-fA-F]{6}"))) frame.setBackgroundColor(Color.parseColor(color))
+    }
     private var port: WebMessagePort? = null
     private var fileChoice: ValueCallback<Array<Uri>>? = null
     private var leaving = false
@@ -46,7 +75,7 @@ class DesignActivity : ComponentActivity() {
     }
     private val index by lazy { "$ORIGIN/index.html?host=android&mode=" + if (isTv()) "tv" else "mobile" }
     private val files by lazy {
-        setOf("index.html", "styles.css", "startup.js", "app.js", "playback.js", "demo-data.js") +
+        setOf("index.html", "styles.css", "startup.js", "app.js", "playback.js", "demo-data.js", "api/contract.js", "api/client.js", "api/live.js") +
             assets.list("assets").orEmpty().map { "assets/$it" }
     }
 
@@ -72,7 +101,14 @@ class DesignActivity : ComponentActivity() {
     }
 
     private fun openWeb(savedInstanceState: Bundle?) {
+        frame = FrameLayout(this).also { it.setBackgroundColor(Color.rgb(31, 27, 24)) }
+        surface = TextureView(this).also { it.visibility = View.GONE }
+        frame.addView(surface)
+        session.setVideoView(surface)
         web = WebView(this)
+        web.setBackgroundColor(Color.TRANSPARENT)
+        lifecycleScope.launch { session.state.collect { present(bounds) } }
+        frame.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> present(bounds) }
         web.settings.apply {
             javaScriptEnabled = true
             domStorageEnabled = true
@@ -103,6 +139,12 @@ class DesignActivity : ComponentActivity() {
                 !request.isForMainFrame || request.method != "GET" || request.url.toString() != index
             override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse {
                 val path = request.url.encodedPath.orEmpty().removePrefix("/")
+                if (request.method == "GET" && request.url.scheme == "https" &&
+                    request.url.encodedAuthority == Uri.parse(ORIGIN).authority && path.startsWith("live-logo/")) {
+                    val image = api?.logo(path.removePrefix("live-logo/"))
+                    return WebResourceResponse("image/png", null, if (image == null) 404 else 200,
+                        if (image == null) "Missing" else "OK", emptyMap(), image?.inputStream())
+                }
                 if (request.method != "GET" || request.url.scheme != "https" ||
                     request.url.encodedAuthority != Uri.parse(ORIGIN).authority || path !in files) {
                     return WebResourceResponse("text/plain", "utf-8", 403, "Denied", emptyMap(), null)
@@ -132,6 +174,9 @@ class DesignActivity : ComponentActivity() {
                 fileChoice = null
                 port?.close()
                 port = null
+                session.close()
+                present(null)
+                api = WebApi(repo, session, extensions = LivePlayer(session, ::present)::operations)
             }
 
             override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
@@ -164,6 +209,11 @@ class DesignActivity : ComponentActivity() {
                         val id = request.opt("id") as? String ?: return
                         if (!id.matches(Regex("[0-9]{1,10}"))) return
                         lifecycleScope.launch {
+                            if (request.optString("op") !in setOf("source.state", "source.add", "source.retry", "app.classic")) {
+                                val reply = api?.reply(raw) ?: return@launch
+                                if (sender === port) withWeb { sender.postMessage(WebMessage(reply)) }
+                                return@launch
+                            }
                             val reply = JSONObject().put("v", 1).put("id", id)
                             try {
                                 require(request.getInt("v") == 1)
@@ -191,7 +241,8 @@ class DesignActivity : ComponentActivity() {
                 view.postWebMessage(WebMessage("fervo-design-v1", arrayOf(ends[1])), Uri.parse(ORIGIN))
             }
         }
-        setContentView(web)
+        frame.addView(web, FrameLayout.LayoutParams(-1, -1))
+        setContentView(frame)
         web.postDelayed(startupTimeout, 15000)
         // shortcut: restore browser history only; restore SPA routes when the site exposes a state contract.
         val restored = savedInstanceState?.getBundle("web")?.let { web.restoreState(it) }
@@ -228,24 +279,6 @@ class DesignActivity : ComponentActivity() {
             repo.loadSource(entry.id)
         }
         "source.retry" -> repo.loadSource(checkNotNull(repo.sources.value.primaryId))
-        "catalog.channels" -> JSONArray().apply {
-            val rows = repo.firstChannels(ChannelFilter(), 200)
-            channels.clear()
-            for (row in rows) {
-                val ref = "channel-" + row.channel.id
-                channels[ref] = row.channel
-                put(JSONObject().put("id", ref).put("title", row.channel.name)
-                    .put("number", row.number).put("category", row.channel.group).put("favorite", row.favorite))
-            }
-        }
-        "favorite.set" -> {
-            val args = request.getJSONObject("args")
-            val channel = requireNotNull(channels[args.getString("id")])
-            val enabled = args.get("enabled")
-            require(enabled is Boolean)
-            repo.setFavorite(channel, enabled)
-            enabled
-        }
         "app.classic" -> {
             returnToCompose()
             true
@@ -282,11 +315,13 @@ class DesignActivity : ComponentActivity() {
 
     override fun onPause() {
         if (::web.isInitialized && !leaving) withWeb { web.onPause() }
+        session.background()
         super.onPause()
     }
 
     override fun onResume() {
         super.onResume()
+        session.foreground()
         if (::web.isInitialized && !leaving) withWeb { web.onResume() }
     }
 
@@ -306,6 +341,7 @@ class DesignActivity : ComponentActivity() {
 
     override fun onDestroy() {
         releaseWeb()
+        session.release()
         super.onDestroy()
     }
 

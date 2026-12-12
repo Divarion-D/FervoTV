@@ -1592,3 +1592,10 @@ html[data-theme]:not([data-theme="graphite"]) {
 #playlist-form > * { margin-bottom: 1rem; }
 #playlist-url { font: inherit; padding: .8em; width: 100%; color: inherit; background: #302925; border: 1px solid #aa998b; border-radius: .6em; }
 #setup :focus { outline: 3px solid #ffa640; }
+
+/* Native playback stays below the existing DOM controls. */
+.native-preview body, .native-full body, .native-live .preview, .native-full .player { background: transparent; }
+.native-live .preview-frame .art-wide { visibility: hidden; }
+.native-live .preview-body { background: var(--surface); }
+.native-full .shell { visibility: hidden; }
+.native-full #media { visibility: hidden; }

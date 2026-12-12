@@ -7,7 +7,7 @@
   var url = document.getElementById('playlist-url');
   var status = document.getElementById('setup-status');
   var submit = document.getElementById('import-playlist');
-  var retry = false, checking = false, started = false, port, sequence = 0, pending = {};
+  var retry = false, checking = false, started = false, port, apiClient, realData, sequence = 5000000000, pending = {};
   function call(op, args) {
     return new Promise(function (resolve, reject) {
       if (!port) { reject(new Error('NO_HOST')); return; }
@@ -26,19 +26,10 @@
       catch (error) { pending[id]({error: 'UNAVAILABLE'}); }
     });
   }
-  function launch(rows) {
+  function launch(data) {
     if (started) return;
     started = true;
-    if (rows) {
-      var data = window.FervoData;
-      rows.forEach(function (row) { row.programmes = []; row.tone = 'gold'; });
-      data.catalogs.channels = rows;
-      data.catalogs.movies = [];
-      data.catalogs.series = [];
-      data.home = {feature: null, picks: []};
-      data.connected = true;
-      data.setFavorite = function (id, enabled) { return call('favorite.set', {id: id, enabled: enabled}); };
-    }
+    if (data) window.FervoData = data;
     setup.hidden = true;
     shell.hidden = false;
     var script = document.createElement('script');
@@ -54,6 +45,19 @@
   document.getElementById('demo-mode').onclick = function () { launch(); };
   document.getElementById('classic-mode').onclick = window.fervoClassic;
   var timeout = setTimeout(function () { status.textContent = 'Нет связи с приложением. Доступен просмотр демо.'; }, 8000);
+  function loadLive() {
+    if (!realData) {
+      realData = {};
+      Object.keys(window.FervoData).forEach(function (key) { realData[key] = window.FervoData[key]; });
+      realData.connected = true;
+      realData.catalogs = {channels: [], movies: [], series: []};
+      realData.home = {feature: null, picks: []};
+      realData.item = function (kind, id) { return realData.catalogs[kind].filter(function (row) { return row.id === id; })[0]; };
+      window.FervoLive.create(realData, apiClient);
+    }
+    return realData.live.load('all').then(function () { launch(realData); });
+  }
+
   function showForm(state) {
     if (started) return;
     if (sessionStorage.getItem('fervo.openDemo') === '1') {
@@ -67,7 +71,7 @@
       return;
     }
     retry = state.pending;
-    if (state.configured && !retry) return call('catalog.channels').then(launch);
+    if (state.configured && !retry) return loadLive();
     checking = false;
     url.required = !retry;
     submit.formNoValidate = false;
@@ -98,10 +102,12 @@
     if (port || event.data !== 'fervo-design-v1' || event.ports.length !== 1) return;
     clearTimeout(timeout);
     port = event.ports[0];
+    apiClient = window.FervoApi.create(function (raw) { port.postMessage(raw); });
     port.onmessage = function (event) {
       var r;
       try { r = JSON.parse(event.data); } catch (error) { return; }
       if (!r || r.v !== 1) return;
+      apiClient.receive(r);
       var finish = pending[r.id];
       if (finish) finish(r);
     };
@@ -122,7 +128,7 @@
     status.textContent = 'Загрузка плейлиста…';
     call(retry && !address ? 'source.retry' : 'source.add', {url: address}).then(function () {
       url.value = '';
-      return call('catalog.channels');
-    }).then(launch).catch(function () { readState(true); });
+      return loadLive();
+    }).catch(function () { readState(true); });
   };
 }());

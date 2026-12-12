@@ -771,6 +771,11 @@ class Repository(private val ctx: Context, private val db: AppDb = AppDb.get(ctx
 
     suspend fun channelByNumber(s: Source, number: Int): Channel? = withContext(Dispatchers.IO) { prepareSources(); store.channelByNumber(catalogueKey(s), number) }
 
+    fun categories(sourceId: String, withHidden: Boolean = false): Flow<List<CategoryCount>> = sourceState.flatMapLatest {
+        withContext(Dispatchers.IO) { prepareSources() }
+        store.categories(entry(sourceId).id, withHidden).map { rows -> rows.map { it.copy(sourceId = sourceId) } }
+    }
+
     fun categories(withHidden: Boolean = false): Flow<List<CategoryCount>> = sourceState.flatMapLatest {
         withContext(Dispatchers.IO) { prepareSources() }
         val flows = selectedIds().map { store.categories(it, withHidden) }
