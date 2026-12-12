@@ -1,21 +1,28 @@
-# FERVOTV-67: checks, 2026-12-12
+# FERVOTV-67: checks after both reviews, 2026-12-12
 
 - `node --check platforms/webos/player/adapter.js` — PASS.
-- `node --check platforms/webos/app/bootstrap.js` — PASS.
-- `node --check platforms/webos/tests/player/adapter.test.js` — PASS.
 - `node --check platforms/webos/tools/build.cjs` — PASS.
+- `node --check platforms/webos/tests/player/adapter.test.js` — PASS.
 - `node platforms/webos/tools/build.cjs` — PASS; clean staging,
-  pinned ares-package 3.2.6, extracted IPK verified, final JS ES5 and CSS parsed.
+  pinned ares-package 3.2.6, extracted IPK verified against staging and explicit
+  `tools/resources.json`, final JS ES5 and CSS parsed.
+- Build ran with three temporary, unlisted synthetic sentinels:
+  `web-ui/f67-review-private.m3u`, `web-ui/assets/f67-review-private.js`,
+  `platforms/webos/app/f67-review-private.json`. None entered staging or the IPK;
+  all three were removed after the build. No real playlist/credential was used.
 - `CHROMIUM_EXECUTABLE=/opt/google/chrome/chrome node --test platforms/webos/tests/player/adapter.test.js`
-  — PASS, 5/5. Linux headless Chrome 159.0.8154.58, offline file:// staging.
+  — PASS, 8/8. Linux headless Chrome 159.0.8154.58, offline file:// staging.
+- Regressions: seek below zero / above duration clamps to the film boundary;
+  a genuine unseekable gap remains blocked; malformed open followed by audio
+  selection does not throw or reload; packaged inventory matches the allowlist.
+- Browser player regression: paused at 6 seconds, clicked −10, confirmed 0:00.
+  Injected repeated media error 4, confirmed the same retry button remains focused,
+  pressed Enter and observed a new load. Back restored the original launch button.
+  The injected error waits for seek completion to avoid unrelated late canplay.
 - MP4 H.264/AAC — advancing time and decoded frames confirmed; exact measurements
-  in `runtime-report.json`. Pointer focus and Back to the player launch control passed;
-  root Back calls the platform exit path.
+  in `runtime-report.json`. Pointer focus and root platform exit passed.
 - HLS v3 / TS / H.264/AAC — host MIME probe positive but file:// media load returned
   error 4, correctly mapped to UNSUPPORTED. **Native LG HLS playback is NOT TESTED.**
-- Initial bundled Chromium 141 run rejected the MP4 demo with media error 4 despite
-  its positive generic MP4 MIME probe. The successful playback run used installed
-  Google Chrome, with an isolated headless profile. No GUI was opened.
 
 **Slice status: частично.** Packaging and host checks passed; installation, actual
 Magic Remote, native LG video/audio/tracks, Chromium 38 execution and old CSS layout

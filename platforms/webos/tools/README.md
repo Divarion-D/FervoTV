@@ -20,12 +20,16 @@ Alternatively pass `CHROMIUM_EXECUTABLE=/absolute/path/to/chrome` to the scoped
 Node test. The browser must decode the H.264/AAC demo; a Chromium build without
 proprietary codecs will fail this playback assertion, even if its MIME probe passes. The browser always runs headless. No full test suite is needed.
 
-`build.cjs` removes only `platforms/webos/build/`, copies all runtime resources
-from `web-ui/` (excluding its tests), adds the platform manifest/icon/adapter and
+`build.cjs` removes only `platforms/webos/build/`, copies the shared UI and platform
+files explicitly listed in `tools/resources.json`, adds the adapter/license and
 runs pinned `ares-package --no-minify`. The only shared resource transformation
 is insertion of two classic script tags in the packaged `index.html`, immediately
 before the unchanged `startup.js`. All other shared resources are byte-identical.
 No external server, CDN, font, API or service worker is needed for startup.
+Local files outside the allowlist (including playlists or files inside `assets/`
+and platform `app/`) are never copied. New runtime assets must be added explicitly;
+missing listed files or symlinked resources fail the build. Both staging and the
+extracted IPK are checked against the declared inventory.
 
 Outputs, intentionally ignored by Git:
 
@@ -70,16 +74,20 @@ reported seekable ranges; audio is source alternatives, subtitles external WebVT
 DRM, arbitrary HTTP headers, subtitle offsets, PiP and multistream are unsupported.
 A successful MIME probe does **not** certify the stream's codec/model/firmware.
 DOM media error 4 becomes `UNSUPPORTED`; other media errors stay retryable.
-The existing status element explains unsupported content without opening another
-screen. Hiding the app flushes the current position and pauses; returning does
+The existing status heading explains unsupported content without replacing its
+retry button or the remote's focus. Seeking past either end clamps to the finite
+film boundary before checking seekable ranges. Audio selection after an invalid
+open is ignored safely. Hiding the app flushes the current position and pauses; returning does
 not autoplay. Presentation/fullscreen keeps the same video element and source.
 Channel preview in this shared UI is a still image, not a second video decoder.
 
 ## Synthetic HLS/VOD scenario
 
 The ordinary demo film plays packaged `assets/demo.mp4` (H.264/AAC). The scoped
-headless test requires advancing time and decoded frames, then Back to the exact
-launch button; an offline UI launch alone cannot pass playback.
+headless test requires advancing time and decoded frames, rewinds from six seconds
+to zero, preserves the focused retry button through repeated codec errors and
+activates it with Enter, then checks Back to the exact launch button. An offline
+UI launch alone cannot pass playback.
 
 `app/fixtures/live.m3u8` is a four-second finite HLS/TS fixture derived solely from
 the shared synthetic `assets/live.mp4`, without external addresses. Regenerate:
@@ -120,10 +128,10 @@ hashes after any source change.
 |---|---|---|
 | MPT-002 | IPK packaging and experimental compatibility identified separately | TV installation, accepted models and store delivery unverified |
 | MPT-004 | All final JS ES5 AST; final CSS parse and fallback inventory | Chromium 38 runtime, CSS layout and firmware APIs unverified |
-| MPT-008 | Shared DOM adapter, native probes, VOD/unsupported checks, synthetic HLS contract | Native LG HLS/TS, codec/audio/tracks and hardware matrix unverified |
+| MPT-008 | Shared DOM adapter, VOD boundary seek, codec-error retry/focus, native probes and synthetic HLS contract | Native LG HLS/TS, codec/audio/tracks and hardware matrix unverified |
 | MPT-009 | Same shared UI; host pointer/Back and launch focus restore | Physical DPAD/Magic Remote/IME and frame criteria unverified |
 | MPT-010 | Independent app metadata/IPK, no privileges or store action | Store QA/legal/signing/account acceptance unverified |
-| MPT-011 | Pinned tooling, clean staging, verified IPK contents, offline host startup | Device/emulator acceptance unverified |
+| MPT-011 | Pinned tooling, explicit resource allowlist, verified IPK contents, offline host startup | Device/emulator acceptance unverified |
 
 The task owns no documents under `docs/spec/`: the shared MPT/roadmap phase status
 is intentionally unchanged for the epic finalizer. This scoped report preserves

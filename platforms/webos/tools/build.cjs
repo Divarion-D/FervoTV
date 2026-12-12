@@ -13,6 +13,7 @@ const repo = path.resolve(platform, '../..');
 const output = path.join(platform, 'build');
 const stage = path.join(output, 'app');
 const shared = path.join(repo, 'web-ui');
+const allowlist = require('./resources.json');
 const hash = body => createHash('sha256').update(body).digest('hex');
 
 function files(dir, prefix = '') {
@@ -21,6 +22,11 @@ function files(dir, prefix = '') {
     const name = prefix + entry.name;
     return entry.isDirectory() ? files(path.join(dir, entry.name), name + '/') : [name];
   });
+}
+function resource(root, name) {
+  const file = path.join(root, name);
+  assert.equal(fs.realpathSync(file), file, 'Packaged resources must not use symlinks: ' + name);
+  return fs.readFileSync(file);
 }
 function write(name, body) {
   fs.mkdirSync(path.dirname(path.join(stage, name)), { recursive: true });
@@ -59,8 +65,8 @@ function compatibility(dir) {
 fs.rmSync(output, { recursive: true, force: true });
 fs.mkdirSync(stage, { recursive: true });
 const resources = [];
-for (const name of files(shared).filter(name => !name.startsWith('tests/'))) {
-  const original = fs.readFileSync(path.join(shared, name));
+for (const name of allowlist.shared) {
+  const original = resource(shared, name);
   let body = original;
   if (name === 'index.html') {
     const anchor = '  <script src="startup.js"></script>';
@@ -72,11 +78,14 @@ for (const name of files(shared).filter(name => !name.startsWith('tests/'))) {
   resources.push({ file: name, sourceSha256: hash(original), packagedSha256: hash(body),
     change: name === 'index.html' ? 'insert webOS hooks before unchanged startup' : 'byte-identical' });
 }
-for (const name of files(path.join(platform, 'app'))) {
-  write(name === 'bootstrap.js' ? 'webos/bootstrap.js' : name, fs.readFileSync(path.join(platform, 'app', name)));
+for (const name of allowlist.app) {
+  write(name === 'bootstrap.js' ? 'webos/bootstrap.js' : name, resource(path.join(platform, 'app'), name));
 }
 write('webos/adapter.js', fs.readFileSync(path.join(platform, 'player/adapter.js')));
 write('LICENSE', fs.readFileSync(path.join(repo, 'LICENSE')));
+const expected = allowlist.shared.concat(allowlist.app.map(name => name === 'bootstrap.js' ?
+  'webos/bootstrap.js' : name), ['webos/adapter.js', 'LICENSE']).sort((a, b) => a.localeCompare(b));
+assert.deepEqual(files(stage), expected, 'Only explicitly allowlisted runtime resources may be packaged');
 const stagedCompatibility = compatibility(stage);
 // APPDATA keeps CLI metadata local without changing the developer's home or devices.
 const cli = path.join(__dirname, 'node_modules/.bin/ares-package');
@@ -107,6 +116,7 @@ try {
 const report = { app: info.id, version: info.version, cli: require('@webos-tools/cli/package.json').version,
   ipk: ipks[0], ipkSha256: hash(fs.readFileSync(ipk)), bytes: fs.statSync(ipk).size,
   contentVerification: 'PASS: every extracted app file matches staging, no missing/extra files',
+  allowlistVerification: 'PASS: shared and platform resources match tools/resources.json',
   resources, compatibility: finalCompatibility };
 fs.writeFileSync(path.join(output, 'package-report.json'), JSON.stringify(report, null, 2) + '\n');
 console.log('IPK verified:', ipk, report.bytes, 'bytes');

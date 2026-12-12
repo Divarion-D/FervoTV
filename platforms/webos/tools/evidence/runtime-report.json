@@ -8,10 +8,12 @@
   "offlineStart": "PASS",
   "pointer": "PASS",
   "back": "PASS",
+  "rewindAtSixSeconds": "PASS: -10 reaches 0",
+  "codecErrorRetryFocus": "PASS: same button, Enter retries",
   "vod": {
     "format": "MP4 / H.264 + AAC (synthetic assets/demo.mp4)",
-    "position": 0.327461,
-    "decodedFrames": 12,
+    "position": 0.325637,
+    "decodedFrames": 13,
     "duration": 48,
     "width": 854,
     "height": 480

@@ -46,7 +46,8 @@
         var status = root.document.getElementById('player-status');
         if (status) {
           status.hidden = false;
-          status.textContent = 'Не поддерживается на этом устройстве: ' + (state.error.reason || 'формат или кодек видео');
+          var message = status.querySelector('strong') || status.appendChild(root.document.createElement('strong'));
+          message.textContent = 'Не поддерживается на этом устройстве: ' + (state.error.reason || 'формат или кодек видео');
         }
       }
     }
@@ -78,7 +79,8 @@
       base.open(media);
     }
     function seek(position) {
-      if (failure || !isFinite(position)) return;
+      if (failure || !isFinite(position) || !isFinite(video.duration)) return;
+      position = Math.min(video.duration, Math.max(0, position));
       for (var i = 0; i < video.seekable.length; i += 1) {
         if (position >= video.seekable.start(i) && position <= video.seekable.end(i)) {
           base.seek(position); return;
@@ -96,9 +98,7 @@
       seek: seek,
       mute: base.mute,
       setAudio: function (index) {
-        var track = current && current.source.audio && current.source.audio[index];
-        if (!track || failure) return;
-        base.setAudio(index);
+        if (!failure) base.setAudio(index);
       },
       setSubtitle: function (index) { if (!failure) base.setSubtitle(index); },
       flush: base.flush,

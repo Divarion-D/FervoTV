@@ -11,7 +11,9 @@ const repo = path.resolve(platform, '../..');
 
 function fixture(hls = true) {
   const events = {}, documentEvents = {}, saved = {}, states = [];
-  const status = { hidden: true, textContent: '' };
+  const message = { textContent: '' };
+  const status = { hidden: true, querySelector: () => message,
+    get textContent() { return message.textContent; } };
   const document = { hidden: false, getElementById: () => status,
     createElement: () => ({ track: {} }),
     addEventListener: (name, fn) => { documentEvents[name] = fn; } };
@@ -53,7 +55,8 @@ test('native HLS probe and VOD retain shared lifecycle, tracks, resume and bound
   f.adapter.seek(12);
   assert.equal(f.video.currentTime, 12);
   f.adapter.seek(31);
-  assert.equal(f.video.currentTime, 12);
+  assert.equal(f.video.currentTime, 30);
+  f.adapter.seek(12);
   f.adapter.setAudio(1);
   assert.equal(f.video.src, 'assets/demo-ambient.mp4');
   f.events.loadedmetadata();
@@ -71,6 +74,40 @@ test('native HLS probe and VOD retain shared lifecycle, tracks, resume and bound
   const loads = f.video.loads;
   f.adapter.snapshot(); // Reading/presenting the same video must not load it again.
   assert.equal(f.video.loads, loads);
+});
+
+test('seek clamps both film boundaries before checking seekable ranges', () => {
+  const f = fixture();
+  f.adapter.open(vod());
+  f.events.loadedmetadata();
+  f.video.currentTime = 6;
+  f.adapter.seek(f.video.currentTime - 10);
+  assert.equal(f.video.currentTime, 0);
+  f.video.currentTime = 26;
+  f.adapter.seek(f.video.currentTime + 10);
+  assert.equal(f.video.currentTime, 30);
+  f.video.seekable = { length: 1, start: () => 10, end: () => 20 };
+  f.video.currentTime = 12;
+  f.adapter.seek(5);
+  assert.equal(f.video.currentTime, 12, 'a real unseekable gap still cannot be selected');
+  f.adapter.seek(Infinity);
+  f.adapter.seek(NaN);
+  f.video.duration = Infinity;
+  f.adapter.seek(15);
+  assert.equal(f.video.currentTime, 12);
+});
+
+test('audio selection after a malformed open or stop does not throw or reload', () => {
+  const f = fixture();
+  for (const media of [{}, null, { source: {} }]) {
+    f.adapter.open(media);
+    assert.equal(f.adapter.snapshot().error.code, 'UNSUPPORTED');
+    const loads = f.video.loads;
+    assert.doesNotThrow(() => f.adapter.setAudio(0));
+    assert.equal(f.video.loads, loads);
+  }
+  f.adapter.stop();
+  assert.doesNotThrow(() => f.adapter.setAudio(0));
 });
 
 test('unsupported HLS, DRM and headers stop the old stream with an actionable error', () => {
@@ -121,6 +158,19 @@ test('backgrounding saves position and pauses; visibility does not autoplay', ()
   assert.equal(f.video.paused, true);
 });
 
+test('packaged inventory contains exactly the explicit shared and platform resources', () => {
+  const allowlist = require('../../tools/resources.json');
+  const report = JSON.parse(fs.readFileSync(path.join(platform, 'build/package-report.json')));
+  assert.deepEqual(report.resources.map(row => row.file), allowlist.shared);
+  function files(dir, prefix = '') {
+    return fs.readdirSync(dir, { withFileTypes: true }).flatMap(entry => entry.isDirectory() ?
+      files(path.join(dir, entry.name), prefix + entry.name + '/') : [prefix + entry.name]);
+  }
+  const expected = [...allowlist.shared, ...allowlist.app.map(name => name === 'bootstrap.js' ?
+    'webos/bootstrap.js' : name), 'webos/adapter.js', 'LICENSE'];
+  assert.deepEqual(files(path.join(platform, 'build/app')).sort(), expected.sort());
+});
+
 test('clean packaged UI starts offline, Magic pointer/Back work, MP4 decodes, HLS is reported honestly', { timeout: 45000 }, async t => {
   const browser = await chromium.launch({ headless: true,
     ...(process.env.CHROMIUM_EXECUTABLE ? { executablePath: process.env.CHROMIUM_EXECUTABLE } : {}),
@@ -167,6 +217,30 @@ test('clean packaged UI starts offline, Magic pointer/Back work, MP4 decodes, HL
     position: video.currentTime, decodedFrames: video.getVideoPlaybackQuality().totalVideoFrames,
     duration: video.duration, width: video.videoWidth, height: video.videoHeight
   }));
+  await page.locator('#media').evaluate(v => { v.pause(); v.currentTime = 6; });
+  await page.waitForFunction(() => document.getElementById('media').currentTime === 6);
+  await page.locator('#player-rewind').click();
+  await page.waitForFunction(() => {
+    const v = document.getElementById('media');
+    return v.currentTime === 0 && !v.seeking;
+  });
+  await page.evaluate(() => {
+    const v = document.getElementById('media');
+    const load = v.load;
+    window.retryLoads = 0;
+    v.load = function () { window.retryLoads++; return load.call(this); };
+    Object.defineProperty(v, 'error', { configurable: true, value: { code: 4 } });
+    v.dispatchEvent(new Event('error'));
+    window.retryButton = document.getElementById('player-retry');
+    v.dispatchEvent(new Event('error'));
+  });
+  await page.locator('#player-retry').waitFor();
+  assert.equal(await page.evaluate(() => document.activeElement === window.retryButton &&
+    document.getElementById('player-retry') === window.retryButton), true);
+  assert.match(await page.locator('#player-status strong').textContent(), /Не поддерживается/);
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(() => window.retryLoads > 0);
+  await page.locator('#media').evaluate(v => { delete v.error; });
   await page.evaluate(() => document.dispatchEvent(new KeyboardEvent('keydown', { keyCode: 461, bubbles: true, cancelable: true })));
   await page.waitForFunction(id => document.getElementById('player').hidden && document.activeElement.id === id, returnId);
   assert.equal(await page.evaluate(() => window.platformExits), 0);
@@ -216,6 +290,7 @@ test('clean packaged UI starts offline, Magic pointer/Back work, MP4 decodes, HL
     executable: process.env.CHROMIUM_EXECUTABLE || 'Playwright bundled Chromium',
     browser: browser.version(), engine: 'DOM HTMLVideoElement', physicalTV: 'NOT TESTED',
     oldRuntime: 'Chromium 38 NOT TESTED', offlineStart: 'PASS', pointer: 'PASS', back: 'PASS',
+    rewindAtSixSeconds: 'PASS: -10 reaches 0', codecErrorRetryFocus: 'PASS: same button, Enter retries',
     vod: evidence, hls: { ...hlsResult, webosNative: 'NOT TESTED' }, unsupported: 'PASS' };
   fs.writeFileSync(path.join(platform, 'build/runtime-report.json'), JSON.stringify(report, null, 2) + '\n');
   console.log(JSON.stringify(report));
