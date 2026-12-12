@@ -1,0 +1,169 @@
+package app.iptvplayer.web
+
+import android.content.Intent
+import android.net.Uri
+import android.os.Bundle
+import android.webkit.*
+import androidx.activity.ComponentActivity
+import androidx.lifecycle.lifecycleScope
+import app.iptvplayer.MainActivity
+import app.iptvplayer.core.Repository
+import app.iptvplayer.core.db.ChannelFilter
+import app.iptvplayer.core.model.Channel
+import app.iptvplayer.core.model.Source
+import app.iptvplayer.isTv
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import org.json.JSONArray
+import org.json.JSONObject
+
+/** Debug launcher for the complete packaged website. Only the local top document receives a port. */
+class DesignActivity : ComponentActivity() {
+    private lateinit var web: WebView
+    private val repo by lazy { Repository(applicationContext) }
+    private val commands = Mutex()
+    private val channels = mutableMapOf<String, Channel>()
+    private var port: WebMessagePort? = null
+    private val index by lazy { "$ORIGIN/index.html?host=android&mode=" + if (isTv()) "tv" else "mobile" }
+    private val files by lazy {
+        setOf("index.html", "styles.css", "startup.js", "app.js", "playback.js", "demo-data.js") +
+            assets.list("assets").orEmpty().map { "assets/$it" }
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        web = WebView(this)
+        web.settings.apply {
+            javaScriptEnabled = true
+            domStorageEnabled = true
+            allowFileAccess = false
+            allowContentAccess = false
+        }
+        web.webViewClient = object : WebViewClient() {
+            override fun shouldOverrideUrlLoading(view: WebView, url: String) = url != index
+            override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest) =
+                !request.isForMainFrame || request.method != "GET" || request.url.toString() != index
+            override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse {
+                val path = request.url.encodedPath.orEmpty().removePrefix("/")
+                if (request.method != "GET" || request.url.scheme != "https" ||
+                    request.url.encodedAuthority != Uri.parse(ORIGIN).authority || path !in files) {
+                    return WebResourceResponse("text/plain", "utf-8", 403, "Denied", emptyMap(), null)
+                }
+                val mime = when (path.substringAfterLast('.')) {
+                    "html" -> "text/html"
+                    "js" -> "application/javascript"
+                    "css" -> "text/css"
+                    "svg" -> "image/svg+xml"
+                    "jpg" -> "image/jpeg"
+                    "woff" -> "font/woff"
+                    "mp4" -> "video/mp4"
+                    "vtt" -> "text/vtt"
+                    else -> "text/plain"
+                }
+                return WebResourceResponse(mime, null, 200, "OK", mapOf("Content-Security-Policy" to
+                    "default-src 'self'; style-src 'self' 'unsafe-inline'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'"), assets.open(path))
+            }
+
+            override fun onPageStarted(view: WebView, url: String, favicon: android.graphics.Bitmap?) {
+                port?.close()
+                port = null
+            }
+
+            override fun onPageFinished(view: WebView, url: String) {
+                if (url != index || view.url != index || port != null) return
+                val ends = view.createWebMessageChannel()
+                port = ends[0]
+                ends[0].setWebMessageCallback(object : WebMessagePort.WebMessageCallback() {
+                    override fun onMessage(sender: WebMessagePort, message: WebMessage) {
+                        val raw = message.data ?: return
+                        if (raw.length > 8192) return
+                        val request = runCatching { JSONObject(raw) }.getOrNull() ?: return
+                        val id = request.opt("id") as? String ?: return
+                        if (!id.matches(Regex("[0-9]{1,10}"))) return
+                        lifecycleScope.launch {
+                            val reply = JSONObject().put("v", 1).put("id", id)
+                            try {
+                                require(request.getInt("v") == 1)
+                                val value = commands.withLock { execute(request) }
+                                reply.put("value", value)
+                            } catch (e: CancellationException) {
+                                throw e
+                            } catch (e: Exception) {
+                                reply.put("error", if (e is IllegalArgumentException) "INVALID" else "UNAVAILABLE")
+                            }
+                            if (sender === port) sender.postMessage(WebMessage(reply.toString()))
+                        }
+                    }
+                })
+                view.postWebMessage(WebMessage("fervo-design-v1", arrayOf(ends[1])), Uri.parse(ORIGIN))
+            }
+        }
+        setContentView(web)
+        web.loadUrl(index)
+        web.requestFocus()
+    }
+
+    private suspend fun execute(request: JSONObject): Any = when (request.getString("op")) {
+        "source.state" -> {
+            val entries = repo.sources.value.entries
+            JSONObject().put("configured", entries.isNotEmpty())
+                .put("pending", entries.size == 1 && repo.savedAt(entries.first().id) == null)
+        }
+        "source.add" -> {
+            val value = request.getJSONObject("args").getString("url").trim()
+            val uri = Uri.parse(value)
+            require(value.length in 1..4096 && uri.scheme in setOf("http", "https") && !uri.host.isNullOrBlank())
+            val source = Source.M3u(value)
+            val primary = repo.sources.value.primary
+            val entry = when {
+                primary == null -> repo.addSource("M3U", "M3U", source)
+                primary.source == source -> primary
+                repo.sources.value.entries.size == 1 && primary.source is Source.M3u && repo.savedAt(primary.id) == null ->
+                    repo.updateSource(primary.id, primary.name, primary.label, source)
+                else -> throw IllegalArgumentException()
+            }
+            repo.loadSource(entry.id)
+        }
+        "source.retry" -> repo.loadSource(checkNotNull(repo.sources.value.primaryId))
+        "catalog.channels" -> JSONArray().apply {
+            val rows = repo.firstChannels(ChannelFilter(), 200)
+            channels.clear()
+            for (row in rows) {
+                val ref = "channel-" + row.channel.id
+                channels[ref] = row.channel
+                put(JSONObject().put("id", ref).put("title", row.channel.name)
+                    .put("number", row.number).put("category", row.channel.group).put("favorite", row.favorite))
+            }
+        }
+        "favorite.set" -> {
+            val args = request.getJSONObject("args")
+            val channel = requireNotNull(channels[args.getString("id")])
+            val enabled = args.get("enabled")
+            require(enabled is Boolean)
+            repo.setFavorite(channel, enabled)
+            enabled
+        }
+        "app.classic" -> {
+            startActivity(Intent(this, MainActivity::class.java).putExtra("compose", true))
+            finish()
+            true
+        }
+        else -> throw IllegalArgumentException()
+    }
+
+    @Deprecated("Web history handles nested pages before Activity exit")
+    override fun onBackPressed() {
+        web.evaluateJavascript("window.fervoBack && window.fervoBack()") { if (it != "true") finish() }
+    }
+
+    override fun onDestroy() {
+        port?.close()
+        port = null
+        web.destroy()
+        super.onDestroy()
+    }
+
+    private companion object { const val ORIGIN = "https://appassets.androidplatform.net" }
+}

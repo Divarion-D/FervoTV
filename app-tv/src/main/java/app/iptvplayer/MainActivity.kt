@@ -260,6 +260,12 @@ class MainActivity : ComponentActivity() {
         val repo = Repository(applicationContext)
         // Android 13+: the language may have been changed in the system's app settings (UI-022).
         platformLanguage(this)?.let { if (it != repo.settings.language) repo.settings = repo.settings.copy(language = it) }
+        if (BuildConfig.BUILD_TYPE == "debug" && Build.VERSION.SDK_INT >= 23 &&
+            !intent.getBooleanExtra("compose", false)) {
+            startActivity(Intent(this, app.iptvplayer.web.DesignActivity::class.java))
+            finish()
+            return
+        }
         showApp(repo)
         // The root Surface paints the whole screen anyway: a window background under it is one more full-screen fill per frame.
         window.setBackgroundDrawable(null)
