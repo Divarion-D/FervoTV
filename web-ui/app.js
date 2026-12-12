@@ -886,6 +886,8 @@
   }
 
   function guidePage(page) {
+    var channels = guideChannels(page);
+    if (!channels.some(function (channel) { return channel.id === page.channel; })) page.channel = channels.length ? channels[0].id : null;
     var day = data.day(page.offset, now);
     page.renderedDay = day.start;
     if (!guideChannels(page).length) return header('Телепрограмма', dateClock()) + empty('Нет каналов', 'Нет доступного расписания.', 'calendar');
@@ -2092,6 +2094,16 @@
   if (data.live) {
     data.live.onChange(function (change) {
       catalogs = data.catalogs;
+      if (change && change.invalidated) {
+        var clearGuide = function (entry) {
+          if (entry.page.screen !== 'guide') return;
+          delete entry.page.guideRows;
+          entry.page.channel = null;
+          entry.layers = []; entry.focus = null; entry.scroll = null;
+        };
+        trail.forEach(clearGuide);
+        Object.keys(historyFrames).forEach(function (key) { historyFrames[key].trail.forEach(clearGuide); });
+      }
       if (change && change.collection) {
         if (frame().page.screen !== change.collection) return;
         if (document.activeElement.id === 'search-input') { el('results').innerHTML = resultGroups(frame().page); return; }

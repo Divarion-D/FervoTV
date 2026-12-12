@@ -316,7 +316,7 @@ test('UNKNOWN_REF refreshes its search collection and a repeated user choice use
   assert.equal(f.pending.some(p => p.op === 'catalog.list'), false);
 });
 
-test('UNKNOWN_REF rereads the originating second page of favorites', async () => {
+test('UNKNOWN_REF rereads favorites from the beginning through the originating second page', async () => {
   const f = fixture(), first = Array.from({length: 100}, (_, i) => row('first-' + i));
   const a = f.live.collect('favorites'); f.pending[0].resolve(page(first, 100)); await a;
   const b = f.live.collect('favorites', '', true); f.pending[1].resolve(page([row('old-tail')])); await b;
@@ -324,8 +324,10 @@ test('UNKNOWN_REF rereads the originating second page of favorites', async () =>
   const rejected = assert.rejects(open, {code: 'UNKNOWN_REF'});
   await tick(); f.pending[2].reject(Object.assign(new Error('UNKNOWN_REF'), {code: 'UNKNOWN_REF'}));
   await tick(); f.pending[3].resolve({ref: null}); await tick();
-  assert.equal(f.pending[4].op, 'favorite.list'); assert.equal(f.pending[4].args.offset, 100);
-  f.pending[4].resolve(page([row('fresh-tail')])); await rejected;
+  assert.equal(f.pending[4].op, 'favorite.list'); assert.equal(f.pending[4].args.offset, 0);
+  f.pending[4].resolve(page(first, 100)); await tick();
+  assert.equal(f.pending[5].args.offset, 100);
+  f.pending[5].resolve(page([row('fresh-tail')])); await rejected;
   assert.equal(f.live.collections.favorites.items.length, 101);
   assert.equal(f.live.collections.favorites.items[0].ref, 'first-0');
   assert.equal(f.live.collections.favorites.items[100].ref, 'fresh-tail');
@@ -401,4 +403,100 @@ test('long collection searches are bounded to the search.list contract', async (
   f.pending[0].resolve(page([])); await search;
   assert.equal(f.live.collections.search.query.length, 256);
   assert.equal(f.live.collections.search.dirty, false);
+});
+
+for (const outcome of ['success', 'failure']) {
+  test(`search recovery ${outcome} after player close releases pending and permits a fresh request`, async () => {
+    const f = fixture();
+    const first = f.live.collect('search', 'News'); f.pending[0].resolve(page([row('old')], 100)); await first;
+    const opening = f.live.open('old', 'full', {}, false, 'search');
+    const rejected = assert.rejects(opening, {code: 'UNKNOWN_REF'});
+    await tick(); f.pending[1].reject(Object.assign(new Error('UNKNOWN_REF'), {code: 'UNKNOWN_REF'}));
+    await tick(); f.pending[2].resolve({ref: null}); await tick();
+    assert.equal(f.pending[3].op, 'search.list');
+    const close = f.live.close(); await tick(); f.pending[4].resolve({ref: null}); await close;
+    if (outcome === 'failure') f.pending[3].reject(new Error('offline'));
+    else f.pending[3].resolve(page([row('discarded')]));
+    await rejected;
+    assert.equal(f.live.collections.search.pending, null);
+    assert.equal(f.live.collections.search.dirty, true);
+    assert.equal(f.live.collections.search.items[0].ref, 'old', 'obsolete playback recovery did not publish data');
+    const retry = f.live.collect('search', 'News', true);
+    assert.equal(f.pending[5].args.offset, 0);
+    f.pending[5].resolve(page([row('fresh')])); await retry;
+    assert.equal(f.live.collections.search.items[0].ref, 'fresh');
+  });
+
+  test(`live recovery ${outcome} after preview close releases loading and permits a fresh request`, async () => {
+    const f = fixture();
+    const first = f.live.load(); f.pending[0].resolve(page([row('old')], 100)); f.pending[1].resolve(page([])); await first;
+    const opening = f.live.open('old', 'preview', {});
+    const rejected = assert.rejects(opening, {code: 'UNKNOWN_REF'});
+    await tick(); f.pending[2].reject(Object.assign(new Error('UNKNOWN_REF'), {code: 'UNKNOWN_REF'}));
+    await tick(); f.pending[3].resolve({ref: null}); await tick();
+    const close = f.live.close(); await tick(); f.pending[5].resolve({ref: null}); await close;
+    if (outcome === 'failure') f.pending[4].reject(new Error('offline'));
+    else f.pending[4].resolve(page([row('discarded')]));
+    await rejected;
+    assert.equal(f.live.items[0].ref, 'old');
+    const retry = f.live.more();
+    assert.equal(f.pending[6].args.offset, 0);
+    f.pending[6].resolve(page([row('fresh')])); await retry;
+    assert.equal(f.live.items[0].ref, 'fresh');
+  });
+}
+
+test('a favorite deletion replaces in-flight pagination in both views regardless of reply order', async () => {
+  for (const view of ['live', 'collection']) for (const order of ['save-first', 'more-first']) {
+    const f = fixture();
+    const all = Array.from({length: 101}, (_, i) => ({...row('ref-' + i), favoriteGroup: 'key-' + i, favorite: true}));
+    const initial = view === 'live' ? f.live.load('favorites') : f.live.collect('favorites');
+    f.pending[0].resolve(page(all.slice(0, 100), 100));
+    if (view === 'live') f.pending[1].resolve(page([]));
+    await initial;
+    const start = f.pending.length;
+    const save = f.data.setFavorite('ref-0', false, view === 'collection' ? 'favorites' : 'channels');
+    const more = view === 'live' ? f.live.more() : f.live.collect('favorites', '', true);
+    assert.equal(f.pending[start + 1].args.offset, 100);
+    if (order === 'more-first') { f.pending[start + 1].resolve(page([all[100]])); await more; }
+    f.pending[start].resolve(false); await tick();
+    assert.equal(f.pending[start + 2].op, 'favorite.list', view + '/' + order);
+    assert.equal(f.pending[start + 2].args.offset, 0);
+    f.pending[start + 2].resolve(page(all.slice(1))); await save;
+    if (order === 'save-first') { f.pending[start + 1].resolve(page([])); await more; }
+    const items = view === 'live' ? f.live.items : f.live.collections.favorites.items;
+    assert.deepEqual(items.map(item => item.ref), all.slice(1).map(item => item.ref), view + '/' + order);
+    assert.equal(new Set(items.map(item => item.ref)).size, 100);
+    assert.equal(items.at(-1).ref, 'ref-100');
+    assert.equal(f.pending.filter(p => p.op === 'favorite.set').length, 1);
+  }
+});
+
+test('a moved search result is found on the refreshed first page without duplicating its neighbours', async () => {
+  const f = fixture(), first = Array.from({length: 100}, (_, i) => row('first-' + i));
+  const a = f.live.collect('search', 'News'); f.pending[0].resolve(page(first, 100)); await a;
+  const b = f.live.collect('search', 'News', true); f.pending[1].resolve(page([row('old-target'), row('neighbour')])); await b;
+  const opening = f.live.open('old-target', 'full', {}, false, 'search');
+  const rejected = assert.rejects(opening, {code: 'UNKNOWN_REF'});
+  await tick(); f.pending[2].reject(Object.assign(new Error('UNKNOWN_REF'), {code: 'UNKNOWN_REF'}));
+  await tick(); f.pending[3].resolve({ref: null}); await tick();
+  assert.equal(f.pending[4].args.offset, 0);
+  f.pending[4].resolve(page([row('new-target'), ...first.slice(0, 99)], 100)); await tick();
+  assert.equal(f.pending[5].args.offset, 100);
+  f.pending[5].resolve(page([first[99], row('neighbour')])); await rejected;
+  const items = f.live.collections.search.items;
+  assert.equal(items.length, 102);
+  assert.equal(new Set(items.map(item => item.ref)).size, 102);
+  assert.equal(items[0].ref, 'new-target');
+  assert.equal(items.some(item => item.ref === 'old-target'), false);
+});
+
+test('a non-advancing page fails once and releases the collection request', async () => {
+  const f = fixture();
+  const search = f.live.collect('search', 'News');
+  const rejected = assert.rejects(search, /INVALID_PAGE/);
+  f.pending[0].resolve(page([], 0)); await rejected;
+  assert.equal(f.pending.length, 1);
+  assert.equal(f.live.collections.search.pending, null);
+  assert.equal(f.live.collections.search.dirty, true);
 });

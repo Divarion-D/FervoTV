@@ -80,7 +80,7 @@
       loading = true;
       return Promise.all([request(offset, wanted), refresh ? refreshCategories() : categories(false)]).then(function (values) {
         if (ticket !== epoch || (playerIntent !== undefined && playerIntent !== intent)) {
-          if (ticket === epoch) loading = false;
+          if (ticket === epoch) { loading = false; dirty = true; }
           return;
         }
         var page = values[0];
@@ -96,8 +96,8 @@
         notify({stale: stale});
         return page;
       }, function (error) {
-        if (ticket === epoch && (playerIntent === undefined || playerIntent === intent)) {
-          loading = false; live.readError = true; notify({readError: true, stale: stale});
+        if (ticket === epoch) {
+          loading = false; dirty = dirty || !more; live.readError = true; notify({readError: true, stale: stale});
         }
         throw error;
       });
@@ -149,26 +149,41 @@
         if (more && cache.dirty) { more = false; refresh = true; }
         if (!more && !refresh && cache.query === query) return cache.pending || Promise.resolve();
         if (more && (cache.pending || cache.nextOffset === null)) return cache.pending || Promise.resolve();
-        var ticket = {}, offset = more ? cache.nextOffset : (refreshOffset || 0);
+        var ticket = {}, offset = more ? cache.nextOffset : 0;
+        var through = more ? offset : (refreshOffset || 0);
         cache.ticket = ticket;
         if (cache.query !== query) cache.items = [];
         cache.query = query;
         if (name === 'search' && !query) { cache.nextOffset = null; cache.pending = null; return Promise.resolve(); }
-        var args = {kind: 'live', offset: offset, limit: 100};
-        if (name === 'search') args.query = query;
-        cache.pending = api.call(name === 'search' ? 'search.list' : 'favorite.list', args).then(function (page) {
-          if (collections[name] !== cache || cache.ticket !== ticket || (playerIntent !== undefined && playerIntent !== intent)) {
-            if (cache.ticket === ticket) { cache.pending = null; cache.dirty = true; }
+        function latest() { return collections[name] === cache && cache.ticket === ticket; }
+        function wanted() { return latest() && (playerIntent === undefined || playerIntent === intent); }
+        function read(position, items) {
+          if (!wanted()) return Promise.resolve(null);
+          var args = {kind: 'live', offset: position, limit: 100};
+          if (name === 'search') args.query = query;
+          return api.call(name === 'search' ? 'search.list' : 'favorite.list', args).then(function (page) {
+            if (!wanted()) return null;
+            if (page.nextOffset !== null && (typeof page.nextOffset !== 'number' ||
+                Math.floor(page.nextOffset) !== page.nextOffset || page.nextOffset <= position || page.nextOffset > 9007199254740991)) throw new Error('INVALID_PAGE');
+            items = items.concat(page.items);
+            if (page.nextOffset !== null && page.nextOffset <= through) return read(page.nextOffset, items);
+            return {items: items, nextOffset: page.nextOffset};
+          });
+        }
+        cache.pending = read(offset, []).then(function (page) {
+          if (!page || !wanted()) {
+            if (latest()) { cache.pending = null; cache.dirty = true; }
             return;
           }
-          cache.items = more ? cache.items.concat(rows(page)) : cache.items.slice(0, offset).concat(rows(page));
+          cache.items = more ? cache.items.concat(rows(page)) : rows(page);
           cache.nextOffset = page.nextOffset;
           cache.dirty = false;
           cache.pending = null;
           notify({collection: name});
           return page;
         }, function (error) {
-          if (collections[name] === cache && cache.ticket === ticket && (playerIntent === undefined || playerIntent === intent)) {
+          // Playback can end while this request is pending; only its data owner controls cleanup.
+          if (latest()) {
             cache.pending = null; cache.dirty = true; notify({collection: name});
           }
           throw error;
@@ -182,7 +197,7 @@
         data.liveCategories = []; data.catalogs.channels = []; data.catalogAvailable = false;
         Object.keys(collections).forEach(function (name) { collections[name] = {items: [], query: null}; });
         live.close().catch(function () {});
-        notify({stale: true});
+        notify({stale: true, invalidated: true});
       },
       open: function (ref, mode, bounds, muted, origin) {
         var selected = selection(ref, origin), ticket = ++intent;
@@ -208,7 +223,7 @@
       pause: function (paused) { return command(function () { return api.call('player.setPaused', {paused: paused}).then(accept); }); }
     };
     data.setFavorite = function (ref, enabled, origin) {
-      var owner = epoch, selected = selection(ref, origin), favoriteCache = collections.favorites, favoriteTicket = favoriteCache.ticket;
+      var owner = epoch, selected = selection(ref, origin), favoriteCache = collections.favorites;
       return api.call('favorite.set', {ref: ref, enabled: enabled}).then(function () {
         var row = data.item('channels', ref);
         [live.items, data.catalogs.channels, collections.search.items, collections.favorites.items].forEach(function (list) {
@@ -218,7 +233,7 @@
         });
         var refreshes = [];
         if (owner === epoch && filter === 'favorites') { dirty = true; refreshes.push(load(filter, false)); }
-        if (collections.favorites === favoriteCache && favoriteCache.ticket === favoriteTicket && favoriteCache.query !== null) {
+        if (collections.favorites === favoriteCache && favoriteCache.query !== null) {
           collections.favorites.dirty = true;
           refreshes.push(live.collect('favorites', '', false, true));
         }

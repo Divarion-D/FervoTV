@@ -13,6 +13,8 @@ import app.iptvplayer.core.Repository
 import app.iptvplayer.core.db.ChannelFilter
 import app.iptvplayer.core.db.AppDb
 import app.iptvplayer.core.db.PlaylistStore
+import app.iptvplayer.core.model.Source
+import app.iptvplayer.core.model.SourceScope
 import app.iptvplayer.core.model.Channel
 import app.iptvplayer.webapi.WebApi
 import app.iptvplayer.web.DesignActivity
@@ -228,12 +230,30 @@ class WebLiveUiTest {
                             }
                         }
                         assertTrue("Native preview contains a decoded image", colored)
+                        js("document.getElementById('channel-filter-3').click()")
+                        waitFor("document.querySelectorAll('.channel-open').length === 25")
+                        js("document.getElementById('preview-guide').click()")
+                        waitFor("document.querySelectorAll('.guide-channel-label').length === 25")
+                        js("document.getElementById('nav-home').click()")
+                        waitFor("!!document.querySelector('.screen-home')")
+                        val activeRepo = activity.javaClass.getDeclaredMethod("getRepo").apply { isAccessible = true }.invoke(activity) as Repository
+                        val freshSource = runBlocking { activeRepo.addSource("Fresh source", "NEW", Source.M3u("$base/fresh.m3u")) }
+                        PlaylistStore(AppDb.get(context)).import(freshSource.id) { sink ->
+                            sink.channel(Channel("Fresh source channel", "$base/live?fresh", "Fresh", key = "${freshSource.id}|$base/live?fresh"))
+                        }
+                        runBlocking { activeRepo.selectSources(SourceScope.One(freshSource.id)) }
+                        js("FervoData.live.invalidate(); FervoData.live.load('all')")
+                        waitFor("FervoData.catalogs.channels.length===1 && FervoData.catalogs.channels[0].title==='Fresh source channel'")
+                        instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
+                        waitFor("document.querySelectorAll('.guide-channel-label').length === 1")
+                        assertEquals("true", js("document.querySelector('.guide-channel-label').textContent.indexOf('Fresh source channel')>=0"))
                         context.filesDir.resolve("web-live-check.json").writeText(JSONObject().put("deviceType", "phone")
                             .put("mode", "phone-forced-tv").put("api", android.os.Build.VERSION.SDK_INT).put("previewGeneration", preview.getInt("generation"))
                             .put("neighbourGeneration", neighbourGeneration).put("restoredRef", true).put("restoredFocus", true)
                             .put("restoredScroll", true).put("decodedImage", colored).put("themedPreview", true)
                             .put("mutedNative", true).put("v1AcceptedAndDefaultBounds", true).put("independentSearchFavorites", true)
-                            .put("categorySearchBeforePaging", true).put("guideSelectedChannel", true).put("boundedSearchInput", true).toString())
+                            .put("categorySearchBeforePaging", true).put("guideSelectedChannel", true).put("boundedSearchInput", true)
+                            .put("guideHistoryScopeReset", true).toString())
                     } finally {
                         js("var saved=$savedSettings; if(saved===null)localStorage.removeItem('fervo-tv.playlist.settings');else localStorage.setItem('fervo-tv.playlist.settings',saved)")
                         js("var saved=$savedNavigation; if(saved===null)localStorage.removeItem('fervo-tv.playlist.navigation');else localStorage.setItem('fervo-tv.playlist.navigation',saved)")
