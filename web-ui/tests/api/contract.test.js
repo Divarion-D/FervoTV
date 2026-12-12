@@ -93,6 +93,64 @@ test('reloading a nonzero offset replaces its range and a shorter final page rem
   f.client.dispose();
 });
 
+test('a failed first-page refresh keeps displayed pages for subsequent pagination', async () => {
+  const f = fixture(), data = api.connect({catalogs: {}}, f.client);
+  const row = ref => ({ref, sourceId: 'source', title: ref});
+  let loading = data.loadPage({limit: 2});
+  f.respond(f.sent.at(-1), {items: ['a', 'b'].map(row), nextOffset: 2});
+  await loading;
+  const displayed = data.catalogs.channels;
+  loading = data.loadPage({limit: 2});
+  const rejected = assert.rejects(loading, {code: 'UNAVAILABLE'});
+  f.respond(f.sent.at(-1), undefined, 'UNAVAILABLE');
+  await rejected;
+  assert.equal(data.catalogs.channels, displayed);
+  loading = data.loadPage({offset: 2, limit: 2});
+  f.respond(f.sent.at(-1), {items: ['c', 'd'].map(row), nextOffset: null});
+  await loading;
+  assert.deepEqual(data.catalogs.channels.map(item => item.ref), ['a', 'b', 'c', 'd']);
+  loading = data.loadPage({limit: 2});
+  f.respond(f.sent.at(-1), {items: ['a-new', 'b-new'].map(row), nextOffset: 2});
+  await loading;
+  assert.deepEqual(data.catalogs.channels.map(item => item.ref), ['a-new', 'b-new']);
+  f.client.dispose();
+});
+
+test('pages loaded during a first-page refresh survive its successful replacement', async () => {
+  const f = fixture(), data = api.connect({catalogs: {}}, f.client);
+  const row = ref => ({ref, sourceId: 'source', title: ref});
+  const initial = data.loadPage({limit: 2});
+  f.respond(f.sent[0], {items: ['a', 'b'].map(row), nextOffset: 2});
+  await initial;
+  const refresh = data.loadPage({limit: 2});
+  const tail = data.loadPage({offset: 2, limit: 2});
+  f.respond(f.sent[2], {items: ['c-new', 'd-new'].map(row), nextOffset: null});
+  await tail;
+  assert.deepEqual(data.catalogs.channels.map(item => item.ref), ['a', 'b', 'c-new', 'd-new']);
+  f.respond(f.sent[1], {items: ['a-new', 'b-new'].map(row), nextOffset: 2});
+  await refresh;
+  assert.deepEqual(data.catalogs.channels.map(item => item.ref), ['a-new', 'b-new', 'c-new', 'd-new']);
+  f.client.dispose();
+});
+
+test('sequential pages extend the published array without rebuilding its prefix', async () => {
+  const f = fixture(), data = api.connect({catalogs: {}}, f.client);
+  const row = ref => ({ref, sourceId: 'source', title: ref});
+  const initial = data.loadPage({limit: 2});
+  f.respond(f.sent[0], {items: ['a', 'b'].map(row), nextOffset: 2});
+  await initial;
+  const catalog = data.catalogs.channels, first = catalog[0];
+  for (const [offset, refs, nextOffset] of [[2, ['c', 'd'], 4], [4, ['e'], null]]) {
+    const loading = data.loadPage({offset, limit: 2});
+    f.respond(f.sent.at(-1), {items: refs.map(row), nextOffset});
+    await loading;
+    assert.equal(data.catalogs.channels, catalog);
+    assert.equal(catalog[0], first);
+  }
+  assert.deepEqual(catalog.map(item => item.ref), ['a', 'b', 'c', 'd', 'e']);
+  f.client.dispose();
+});
+
 test('an evicted ref refreshes its page among 2049 rows before a new action without opening a different channel', async () => {
   const available = new Set(), calls = [];
   let generation = 0;
@@ -154,6 +212,26 @@ test('invalid loadPage arguments do not issue a request or change the current ca
   for (const invalid of [false, 0, '', null, [], 'invalid']) await assert.rejects(data.loadPage(invalid), {code: 'INVALID'});
   assert.equal(f.sent.length, 1);
   assert.equal(data.catalogs.channels, current);
+  f.client.dispose();
+});
+
+test('kind is checked before property-key coercion and always fails through a Promise', async () => {
+  const f = fixture(), data = api.connect({catalogs: {}}, f.client);
+  const initial = data.loadPage();
+  f.respond(f.sent[0], {items: [{ref: 'current', sourceId: 'source', title: 'Current'}], nextOffset: null});
+  await initial;
+  const catalog = data.catalogs.channels;
+  for (const kind of [null, false, 0, {}, [], {toString: 0}, {toString() { throw new Error('coercion'); }}]) {
+    let loading;
+    assert.doesNotThrow(() => { loading = data.loadPage({kind}); });
+    await assert.rejects(loading, {code: 'INVALID'});
+  }
+  assert.equal(f.sent.length, 1);
+  assert.equal(data.catalogs.channels, catalog);
+  const valid = data.loadPage({kind: 'live'});
+  f.respond(f.sent[1], {items: [{ref: 'valid', sourceId: 'source', title: 'Valid'}], nextOffset: null});
+  await valid;
+  assert.equal(data.catalogs.channels[0].ref, 'valid');
   f.client.dispose();
 });
 

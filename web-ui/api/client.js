@@ -69,7 +69,7 @@
   }
   // Bind to the existing data object; render functions keep consuming its catalogues.
   function connect(data, client) {
-    var locations = Object.create(null), selections = Object.create(null);
+    var locations = Object.create(null), selections = Object.create(null), displayed = Object.create(null);
     data.connected = true;
     data.catalogs.channels = [];
     data.catalogs.movies = [];
@@ -82,7 +82,8 @@
       }
       var request = {};
       Object.keys(args || {}).forEach(function (key) { request[key] = args[key]; });
-      var kind = request.kind || 'live';
+      var kind = request.kind === undefined ? 'live' : request.kind;
+      if (typeof kind !== 'string') return Promise.reject(failure('INVALID'));
       var name = {live: 'channels', movie: 'movies', series: 'series'}[kind];
       if (typeof name !== 'string') return Promise.reject(failure('UNSUPPORTED'));
       var key;
@@ -93,7 +94,7 @@
       if (owner) {
         if (selection !== owner) return Promise.reject(failure('CANCELLED'));
       } else if (!selection || selection.key !== key || !offset) {
-        selection = selections[name] = {key: key, rows: Object.create(null)};
+        selection = selections[name] = {key: key};
       }
       return client.call('catalog.list', request).then(function (page) {
         if (selections[name] !== selection) throw failure('CANCELLED');
@@ -101,34 +102,57 @@
           return {id: row.ref, ref: row.ref, sourceId: row.sourceId, title: row.title,
             number: row.number, category: row.category, favorite: row.favorite, programmes: [], tone: 'gold'};
         });
-        data.catalogs[name].forEach(function (row) {
-          if (locations[row.ref] && locations[row.ref].selection !== selection) delete locations[row.ref];
-        });
-        rows.forEach(function (row, index) {
-          if (selection.rows[offset + index]) delete locations[selection.rows[offset + index].ref];
-          selection.rows[offset + index] = row;
-          locations[row.ref] = {request: request, selection: selection, name: name};
-        });
-        if (page.nextOffset === null) {
-          Object.keys(selection.rows).forEach(function (position) {
-            if (Number(position) >= offset + rows.length) {
-              delete locations[selection.rows[position].ref];
-              delete selection.rows[position];
+        var cache = displayed[name];
+        var replacing = !cache || cache.key !== key;
+        if (replacing) {
+          data.catalogs[name].forEach(function (row) { delete locations[row.ref]; });
+          cache = {key: key, rows: Object.create(null), catalog: [], end: 0};
+        }
+        var firstPage = !offset && !owner;
+        var append = !firstPage && !replacing && offset === cache.end;
+        if (firstPage && !replacing) {
+          Object.keys(cache.rows).forEach(function (position) {
+            var location = locations[cache.rows[position].ref];
+            if (!location || location.selection !== selection || location.position !== Number(position)) {
+              if (location && location.position === Number(position)) delete locations[cache.rows[position].ref];
+              delete cache.rows[position];
             }
           });
         }
-        data.catalogs[name] = Object.keys(selection.rows).sort(function (a, b) { return Number(a) - Number(b); })
-          .map(function (position) { return selection.rows[position]; });
+        rows.forEach(function (row, index) {
+          if (cache.rows[offset + index]) delete locations[cache.rows[offset + index].ref];
+          cache.rows[offset + index] = row;
+          locations[row.ref] = {request: request, selection: selection, name: name, position: offset + index};
+        });
+        if (append) {
+          cache.catalog.push.apply(cache.catalog, rows);
+          cache.end = offset + rows.length;
+        } else {
+          if (page.nextOffset === null) {
+            Object.keys(cache.rows).forEach(function (position) {
+              if (Number(position) >= offset + rows.length) {
+                delete locations[cache.rows[position].ref];
+                delete cache.rows[position];
+              }
+            });
+          }
+          var positions = Object.keys(cache.rows).sort(function (a, b) { return Number(a) - Number(b); });
+          cache.catalog = positions.map(function (position) { return cache.rows[position]; });
+          cache.end = positions.length ? Number(positions[positions.length - 1]) + 1 : 0;
+        }
+        displayed[name] = cache;
+        data.catalogs[name] = cache.catalog;
         return page;
       });
     }
     function action(op, args) {
       var location = locations[args.ref];
+      var owner = location && selections[location.name];
       var pending = client.call(op, args);
       var result = pending.catch(function (error) {
-        if (error.code !== 'UNKNOWN_REF' || !location || selections[location.name] !== location.selection) throw error;
+        if (error.code !== 'UNKNOWN_REF' || !owner || owner.key !== location.selection.key || selections[location.name] !== owner) throw error;
         // A changed catalogue may put another channel at this offset: refresh, then require a new user action.
-        return loadPage(location.request, location.selection).then(function () { throw error; }, function () { throw error; });
+        return loadPage(location.request, owner).then(function () { throw error; }, function () { throw error; });
       });
       result.id = pending.id;
       result.cancel = pending.cancel;
