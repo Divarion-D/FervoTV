@@ -285,7 +285,7 @@ internal fun App(repo: Repository, onLanguage: (String) -> Unit, onPlayer: (Play
     val registry by repo.sources.collectAsState()
     val summaries by remember(repo) { repo.sourceSummaries() }.collectAsState(emptyList())
     val source by rememberUpdatedState(registry.primary?.source)
-    var sourcesOpen by remember { mutableStateOf(repo.sources.value.entries.isEmpty()) }
+    var sourcesOpen by rememberSaveable { mutableStateOf(repo.sources.value.entries.isEmpty()) }
     var deferredPasswords by remember { mutableStateOf<Set<String>>(emptySet()) }
     val passwordEntry = registry.entries.firstOrNull { (it.source as? Source.Xtream)?.pass?.isBlank() == true && it.id !in deferredPasswords }
     val askPassword = passwordEntry != null

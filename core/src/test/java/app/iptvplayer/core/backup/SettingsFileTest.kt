@@ -23,6 +23,8 @@ import app.iptvplayer.core.model.StartScreen
 import app.iptvplayer.core.model.VodSort
 import app.iptvplayer.core.model.Source
 import app.iptvplayer.core.model.SourceRegistryState
+import app.iptvplayer.core.model.SourceEntry
+import app.iptvplayer.core.source.SourceRegistry
 import app.iptvplayer.core.model.SubtitleBackground
 import app.iptvplayer.core.model.SubtitleColor
 import app.iptvplayer.core.model.SubtitleFont
@@ -69,7 +71,10 @@ class SettingsFileTest {
     @After
     fun close() = dbs.forEach(AppDb::close)
 
-    private fun wipePrefs() = listOf("iptv", "settings").forEach { ctx.getSharedPreferences(it, Context.MODE_PRIVATE).edit().clear().commit() }
+    private fun wipePrefs() {
+        listOf("iptv", "settings").forEach { ctx.getSharedPreferences(it, Context.MODE_PRIVATE).edit().clear().commit() }
+        listOf("", ".bak", ".new").forEach { File(ctx.filesDir, "sources.json$it").delete() }
+    }
 
     private fun newDb(): AppDb = Room.databaseBuilder(ctx, AppDb::class.java, File(tmp.root, "${dbs.size}.db").path)
         .allowMainThreadQueries().build().also { dbs += it }
@@ -80,15 +85,18 @@ class SettingsFileTest {
         Channel("Кино", "http://iptv.example/live/demo/secret/3.ts", "Фильмы", key = "http://iptv.example|demo|3"),
     )
 
-    private fun importPlaylist(db: AppDb) =
-        PlaylistStore(db).import(account.cacheKey(), userKey = account.userKey()) { i -> playlist.forEach(i::channel) }
+    private fun importPlaylist(db: AppDb, sourceKey: String = account.cacheKey()) =
+        PlaylistStore(db).import(sourceKey, userKey = account.userKey()) { i -> playlist.forEach(i::channel) }
 
     /** An installation with every kind of edit. */
     private fun configured(): Repository = runBlocking {
         val db = newDb()
         importPlaylist(db)
+        importLibrary(db)
+        val entry = SourceEntry(name = "Fixture", label = "F", source = account,
+            legacyCacheKey = account.cacheKey(), legacyUserKey = account.userKey())
+        SourceRegistry(ctx).restore(SourceRegistryState(listOf(entry), entry.id))
         Repository(ctx, db).apply {
-            this.source = account
             settings = settings.copy(
                 playlistRefresh = PlaylistRefresh.EVERY_N_DAYS, refreshDays = 5, channelSort = ChannelSort.NAME,
                 logoSource = "https://logos.example/api", liveTiles = true, epgShift = 60, language = "en",
@@ -119,7 +127,6 @@ class SettingsFileTest {
             createCollection("Пустая")
 
             // Films and series (P2.1): edits, a collection and watching go to the file too.
-            importLibrary(db)
             val films = firstVod(VodFilter(account.cacheKey(), VodKind.MOVIE), 10)
             val show = firstVod(VodFilter(account.cacheKey(), VodKind.SERIES), 10).single()
             setVodFavorite(films[1].key, true)
@@ -133,7 +140,7 @@ class SettingsFileTest {
         }
     }
 
-    private fun importLibrary(db: AppDb) = LibraryStore(db).import(account.cacheKey(), account.userKey()) { lib ->
+    private fun importLibrary(db: AppDb, sourceKey: String = account.cacheKey()) = LibraryStore(db).import(sourceKey, account.userKey()) { lib ->
         lib.item(VodEntry(VodKind.MOVIE, "${account.userKey()}|movie|1", "Первый фильм", "Кино", "http://iptv.example/movie/demo/secret/1.mp4"))
         lib.item(VodEntry(VodKind.MOVIE, "${account.userKey()}|movie|2", "Второй фильм", "Кино", "http://iptv.example/movie/demo/secret/2.mp4"))
         lib.item(VodEntry(VodKind.SERIES, "${account.userKey()}|series|3", "Шоу", "Сериалы"))
@@ -194,9 +201,7 @@ class SettingsFileTest {
     fun roundTripGivesTheSameState() {
         val old = configured()
         val before = state(old)
-        val bytes = rezip(save(old, withPassword = true)) { name, text ->
-            if (name == "manifest.json") JSONObject(text).put("formatVersion", 1).toString() else text
-        }
+        val bytes = save(old, withPassword = true)
 
         val fresh = cleanInstall()
         restore(fresh, bytes)
@@ -204,12 +209,13 @@ class SettingsFileTest {
         assertFalse(fresh.passwordMissing)
 
         // The playlist downloads again: the edits land on its channels by their keys.
-        importPlaylist(dbs.last())
+        val sourceId = fresh.sources.value.primaryId!!
+        importPlaylist(dbs.last(), sourceId)
         val favorites = runBlocking {
-            loadPage { PlaylistStore(dbs.last()).itemSource(ChannelFilter(account.cacheKey(), ChannelGroup.Favorites), 0) }.data
+            loadPage { PlaylistStore(dbs.last()).itemSource(ChannelFilter(sourceId, ChannelGroup.Favorites), 0) }.data
         }
         assertEquals(listOf("Кино"), favorites.map { it.channel.name })
-        importLibrary(dbs.last())
+        importLibrary(dbs.last(), sourceId)
         val films = runBlocking { fresh.firstVod(VodFilter(account.cacheKey(), VodKind.MOVIE, VodGroup.Favorites), 10) }
         assertEquals(listOf("Второй фильм" to 120_000L), films.map { it.name to it.progress?.position })
     }
@@ -231,9 +237,10 @@ class SettingsFileTest {
         }
         val fresh = cleanInstall()
         restore(fresh, old)
-        importPlaylist(dbs.last())
+        val sourceId = fresh.sources.value.primaryId!!
+        importPlaylist(dbs.last(), sourceId)
         val favorites = runBlocking {
-            loadPage { PlaylistStore(dbs.last()).itemSource(ChannelFilter(account.cacheKey(), ChannelGroup.Favorites), 0) }.data
+            loadPage { PlaylistStore(dbs.last()).itemSource(ChannelFilter(sourceId, ChannelGroup.Favorites), 0) }.data
         }
         assertEquals(listOf("Кино"), favorites.map { it.channel.name }) // «Первый» is hidden
         // The download gave them their names: from now on they follow the user to another source too.
@@ -243,7 +250,7 @@ class SettingsFileTest {
     @Test
     fun passwordIsLeftOutUnlessAsked() {
         val bytes = save(configured(), withPassword = false)
-        assertFalse(String(entry(bytes, "source.json")).contains("secret"))
+        assertFalse(String(entry(bytes, "sources.json")).contains("secret"))
 
         val fresh = cleanInstall()
         restore(fresh, bytes)
@@ -260,7 +267,7 @@ class SettingsFileTest {
         assertEquals(FORMAT_VERSION, m.getInt("formatVersion"))
         assertEquals("0.2", m.getString("appVersion"))
         assertTrue(m.getString("createdAt").matches(Regex("""\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ""")))
-        assertEquals("""["source","settings","guide","channels","library","watched"]""", m.getJSONArray("parts").toString())
+        assertEquals("""["sources","settings","guide","channels","library","watched"]""", m.getJSONArray("parts").toString())
     }
 
     @Test

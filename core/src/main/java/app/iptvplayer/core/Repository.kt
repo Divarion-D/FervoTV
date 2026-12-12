@@ -257,6 +257,10 @@ class Repository(private val ctx: Context, private val db: AppDb = AppDb.get(ctx
             if (!sourcesPrepared) {
                 migrateLegacyCache(ctx.filesDir, store)
                 db.adoptSources(sources.value.entries)
+                for (entry in sources.value.entries) if (prefs.getBoolean("episodesDirty:${entry.id}", false)) {
+                    library.invalidateEpisodes(entry.id)
+                    prefs.edit().remove("episodesDirty:${entry.id}").apply()
+                }
                 sourcesPrepared = true
             }
         }
@@ -307,7 +311,10 @@ class Repository(private val ctx: Context, private val db: AppDb = AppDb.get(ctx
             }
             // Legacy preferences remain readable by W3 callers; catalogue identity never uses them.
             val e = prefs.edit().remove("passwordMissing")
-            if (primary != null && primary.source != value) e.putBoolean("refreshRequired:${primary.id}", true)
+            if (primary != null && primary.source != value) {
+                e.putBoolean("refreshRequired:${primary.id}", true)
+                if (primary.source is Source.Xtream) e.putBoolean("episodesDirty:${primary.id}", true)
+            }
             when (value) {
                 is Source.M3u -> e.putString("type", "m3u").putString("url", value.url)
                     .putString("userAgent", value.userAgent).putString("referer", value.referer)
@@ -356,7 +363,8 @@ class Repository(private val ctx: Context, private val db: AppDb = AppDb.get(ctx
                 registry.update(id, name, label, source).also {
                     if (previous != source) {
                         retiredConnections.add(previous)
-                        prefs.edit().putBoolean("refreshRequired:$id", true).apply()
+                        prefs.edit().putBoolean("refreshRequired:$id", true)
+                            .putBoolean("episodesDirty:$id", previous is Source.Xtream).apply()
                     }
                     if (sources.value.primaryId == id) prefs.edit().remove("passwordMissing").apply()
                     vodInfos.clear()
@@ -376,7 +384,7 @@ class Repository(private val ctx: Context, private val db: AppDb = AppDb.get(ctx
                     prepareSources()
                     db.runInTransaction { store.delete(id); library.delete(id) }
                     registry.remove(id)
-                    prefs.edit().remove("refreshRequired:$id").apply()
+                    prefs.edit().remove("refreshRequired:$id").remove("episodesDirty:$id").apply()
                     retiredConnections.add(previous)
                     publishSources()
                 } }
@@ -555,11 +563,8 @@ class Repository(private val ctx: Context, private val db: AppDb = AppDb.get(ctx
     private inline fun <reified E : Enum<E>> enumPref(key: String, default: E): E =
         settingsPrefs.getString(key, null)?.let { name -> enumValues<E>().find { it.name == name } } ?: default
 
-    /**
-     * BAK-011: the source came from a settings file without its Xtream password. True until the user sets the source
-     * (setting it clears the flag with the rest of the source); the app asks for the password instead of loading.
-     */
-    val passwordMissing: Boolean get() = prefs.getBoolean("passwordMissing", false)
+    /** BAK-011: every restored account needs its own usable password, including after a partial repair. */
+    val passwordMissing: Boolean get() = sources.value.entries.any { (it.source as? Source.Xtream)?.pass?.isBlank() == true }
 
     /** The list the live section was left on (LIVE-017); the channel is the most recent of [recentKeys]. */
     var lastGroup: ChannelGroup
@@ -931,11 +936,22 @@ class Repository(private val ctx: Context, private val db: AppDb = AppDb.get(ctx
         return prefs.getString("zapped:$sourceId", old)?.split('\n')?.filter { it.isNotEmpty() }.orEmpty()
     }
 
+    /** Last full-screen channel in the current selection, before the one-minute recent-history threshold. */
+    suspend fun lastZapped(): ChannelItem? = withContext(Dispatchers.IO) {
+        prepareSources()
+        val id = (sources.value.scope as? SourceScope.One)?.sourceId
+            ?: prefs.getString("lastZapSource", sources.value.primaryId)
+        if (id == null || id !in selectedIds()) null
+        else zapped(id).firstOrNull()?.let { store.channel(id, it) }
+    }
+
     /** A channel started playing in full screen; W3 passes its provenance explicitly. */
     fun zap(key: String) { sources.value.primaryId?.let { zap(it, key) } }
     fun zap(sourceId: String, key: String) {
         val list = zapped(sourceId)
-        if (list.firstOrNull() != key) prefs.edit().putString("zapped:$sourceId", (listOf(key) + list.take(1)).joinToString("\n")).apply()
+        prefs.edit().putString("lastZapSource", sourceId).apply {
+            if (list.firstOrNull() != key) putString("zapped:$sourceId", (listOf(key) + list.take(1)).joinToString("\n"))
+        }.apply()
     }
 
     /** LIVE-020: the last watched channels of [s] with the time each was watched, most recent first. */
@@ -1459,8 +1475,15 @@ class Repository(private val ctx: Context, private val db: AppDb = AppDb.get(ctx
                     if (restored != null) {
                         registry.restore(restored)
                         val edit = prefs.edit().putBoolean("passwordMissing", b.passwordMissing && b.registry == null)
-                        restored.entries.filter { next -> previous.entries.any { it.id == next.id && it.source != next.source } }
-                            .forEach { edit.putBoolean("refreshRequired:${it.id}", true) }
+                        restored.entries.forEach { next ->
+                            val old = previous.entries.find { it.id == next.id } ?: return@forEach
+                            if (old.source != next.source || old.legacyUserKey != next.legacyUserKey ||
+                                (old.legacyCacheKey == null) != (next.legacyCacheKey == null)) {
+                                edit.putBoolean("refreshRequired:${next.id}", true)
+                            }
+                            if (old.source is Source.Xtream && old.source != next.source)
+                                edit.putBoolean("episodesDirty:${next.id}", true)
+                        }
                         edit.apply()
                         publishSources()
                     }

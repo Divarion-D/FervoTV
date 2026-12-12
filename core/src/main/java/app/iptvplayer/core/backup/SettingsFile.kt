@@ -460,6 +460,7 @@ private fun readLibrary(j: JSONObject) = LibraryData(
 )
 
 private fun watchJson(w: Watch): JSONObject = JSONObject()
+    .putOpt("sourceId", w.sourceId)
     .put("key", w.vkey).put("kind", w.kind.name).putOpt("series", w.seriesKey).putOpt("season", w.season).putOpt("episode", w.episode)
     .put("title", w.title).putOpt("episodeTitle", w.episodeTitle).putOpt("image", w.image)
     .put("position", w.position).put("duration", w.duration).put("watched", w.watched).put("at", w.watchedAt)
@@ -477,4 +478,5 @@ private fun readWatch(j: JSONObject) = Watch(
     duration = j.optLong("duration").coerceAtLeast(0),
     watched = j.optBoolean("watched"),
     watchedAt = j.getLong("at"),
+    sourceId = j.optStringOrNull("sourceId")?.also { SourceScope.One(it) },
 )

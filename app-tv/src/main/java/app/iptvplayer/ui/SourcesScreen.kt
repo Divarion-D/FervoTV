@@ -82,8 +82,9 @@ fun SourcesRoute(repo: Repository, onBack: () -> Unit, onDeleting: suspend (Stri
     val state by repo.sources.collectAsState()
     val summaries by remember(repo) { repo.sourceSummaries() }.collectAsState(emptyList())
     val scope = rememberCoroutineScope()
-    var editing by remember { mutableStateOf(state.entries.isEmpty()) }
-    var entry by remember { mutableStateOf<SourceEntry?>(null) }
+    var editing by rememberSaveable { mutableStateOf(state.entries.isEmpty()) }
+    var editingId by rememberSaveable { mutableStateOf<String?>(null) }
+    val entry = state.entries.find { it.id == editingId }
     var saving by remember { mutableStateOf(false) }
     var saveFailed by remember { mutableStateOf(false) }
     var deleting by remember { mutableStateOf<String?>(null) }
@@ -118,7 +119,7 @@ fun SourcesRoute(repo: Repository, onBack: () -> Unit, onDeleting: suspend (Stri
                 val saved = if (old == null) repo.addSource(draft.name, draft.label, connection)
                     else repo.updateSource(draft.id, draft.name, draft.label, connection)
                 // Retry a failed first import as an edit of the same identity, never add another entry.
-                entry = saved
+                editingId = saved.id
                 if (old == null || old.source != saved.source || repo.savedAt(saved.id) == null) repo.loadSource(saved.id)
                 accounts = accounts - saved.id
                 editing = false
@@ -129,8 +130,8 @@ fun SourcesRoute(repo: Repository, onBack: () -> Unit, onDeleting: suspend (Stri
         } },
     ) else SourcesScreen(
         summaries, state.primaryId, isWideLayout(), accounts = accounts, deletingId = deleting, deleteFailed = deleteFailed, operationFailed = saveFailed,
-        onAdd = { draftJob?.cancel(); entry = null; draftAccount = SourceAccountState(); saveFailed = false; editing = true },
-        onEdit = { id -> draftJob?.cancel(); entry = state.entries.first { it.id == id }; draftAccount = SourceAccountState(); saveFailed = false; editing = true },
+        onAdd = { draftJob?.cancel(); editingId = null; draftAccount = SourceAccountState(); saveFailed = false; editing = true },
+        onEdit = { id -> draftJob?.cancel(); editingId = id; draftAccount = SourceAccountState(); saveFailed = false; editing = true },
         onCheck = { check(it) },
         onPrimary = { id -> scope.launch {
             try { repo.setPrimarySource(id) }
@@ -143,7 +144,7 @@ fun SourcesRoute(repo: Repository, onBack: () -> Unit, onDeleting: suspend (Stri
             try {
                 onDeleting(id)
                 repo.deleteSource(id)
-                if (repo.sources.value.entries.isEmpty()) { entry = null; editing = true }
+                if (repo.sources.value.entries.isEmpty()) { editingId = null; editing = true }
             } catch (e: CancellationException) { throw e }
             catch (_: Exception) { deleteFailed = true }
             finally { deleting = null }

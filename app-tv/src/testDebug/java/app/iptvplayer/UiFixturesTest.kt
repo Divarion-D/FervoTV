@@ -2,6 +2,7 @@ package app.iptvplayer
 
 import android.content.Context
 import androidx.room.Room
+import app.iptvplayer.core.Repository
 import app.iptvplayer.core.db.AppDb
 import app.iptvplayer.core.db.ChannelFilter
 import app.iptvplayer.core.db.LibraryStore
@@ -18,6 +19,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -79,6 +81,30 @@ class UiFixturesTest {
         assertEquals(4, first.episodeKeys.size)
         assertEquals(30_000L, first.moviePosition)
         assertEquals(15_000L, first.episodePosition)
+    }
+
+    @Test
+    fun contextFixtureOpensCachedCatalogueThroughRegistryWithoutImport() = runBlocking {
+        val context = object : android.content.ContextWrapper(RuntimeEnvironment.getApplication()) {
+            override fun getPackageName() = UI_TEST_PACKAGE
+        }
+        UiFixtures.withFixture(context, "http://127.0.0.1:8765", db) {
+            runBlocking {
+                val repo = Repository(context, db)
+                val entry = repo.sources.value.primary!!
+                assertNotNull(repo.savedAt(entry.id))
+                assertFalse(repo.refreshRequired(entry.id))
+                val channels = repo.firstChannels(ChannelFilter(entry.id), 100)
+                val movie = repo.firstVod(VodFilter(entry.id, VodKind.MOVIE), 10).single()
+                val series = repo.firstVod(VodFilter(entry.id, VodKind.SERIES), 10).single()
+                val episodes = repo.episodes(series)
+                assertEquals(24, channels.size)
+                assertTrue(channels.all { it.channel.sourceId == entry.id })
+                assertEquals(4, episodes.size)
+                assertEquals(30_000L, repo.watch(movie.key)?.position)
+                assertEquals(15_000L, repo.watch(episodes.first().key)?.position)
+            }
+        }
     }
 
     @Test

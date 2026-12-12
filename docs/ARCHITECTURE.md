@@ -217,19 +217,16 @@ SearchField переходит к редактированию только по
 ## Поток данных
 
 ```
-SetupScreen ──Source──▶ Repository.source (SharedPreferences "iptv")
-                              │
-App: LaunchedEffect(source) ──▶ Repository.load(source)  [Dispatchers.IO]
-                              ├─ M3u:    httpStream / ContentResolver ─▶ parseM3uEntries(reader) — по строке;
-                              │          m3uSection: эфир ─▶ PlaylistStore, фильм / серия ─▶ LibraryStore (тот же проход)
-                              └─ Xtream: loadXtream ─▶ player_api.php — get_live_streams по элементу;
-                                         после импорта каналов — фоном loadXtreamLibrary ─▶ LibraryStore (libraryState)
-                              ▼  каналы по одному
-                        PlaylistStore.import ──пачки по 1000, транзакции──▶ SQLite (fervo.db)
-                                                                              │ Flow / PagingData
-ChannelsScreen ◀── categories(source) (счётчики) + channels(ChannelFilter) ───┘
-                    фильтр = ключ источника + категория + поиск (FTS, debounce 250 мс)
-                    клик ──▶ PlayerScreen(число каналов, номер, channelAt(filter, i))
+SourcesRoute / SourceEditor ──sourceId──▶ Repository ──▶ SourceRegistry (AtomicFile sources.json)
+                                            │                └─ entries / primaryId / All|One
+                                            ├─ loadSource(id): M3U → эфир + VOD за один проход
+                                            └─ Xtream → эфир, затем фоновая видеотека по тому же ID
+                                            ▼
+                  PlaylistStore / LibraryStore → SQLite fervo.db → Flow / PagingData
+                  импорт заменяет только снимок этого sourceId; остальные каталоги сохраняются
+                                            ▼
+                  Live / Guide / VOD / Home / Search / History / избранное и подборки
+                  выбор All|One сужает запросы; элемент несёт sourceId для действий и playback
 ```
 
 - **Загрузка** запускается в `App` вне веток `when`, поэтому открытие и отмена редактора источника не перезагружают плейлист.
@@ -248,15 +245,15 @@ ChannelsScreen ◀── categories(source) (счётчики) + channels(Channe
 
 ### База данных (`core/db/`)
 
-Room 2.6 (SQLite), файл `fervo.db`, версия схемы **4**, схема каждой версии экспортируется в `core/schemas/` (каждое
+Room 2.6 (SQLite), файл `fervo.db`, версия схемы **11**, схема каждой версии экспортируется в `core/schemas/` (каждое
 изменение схемы — новая версия и миграция; разрушающего сброса нет: в базе пользовательские данные).
 
 Кэш источника (пересоздаётся каждым импортом):
 
 | Таблица | Столбцы | Индексы |
 |---|---|---|
-| `source` | `id`, `sourceKey` (= `Source.cacheKey()`), `savedAt` (null — импорт ещё идёт), `epgUrls` (адреса XMLTV из заголовка M3U, через `\n`) | `sourceKey` |
-| `category` | `id`, `sourceId`, `name`, `position` (порядок провайдера / первого появления), `ckey` (= `Source.userKey()` + `\|` + имя) | `(sourceId, name)` unique |
+| `source` | `id`, `sourceKey` (= устойчивый ID реестра; старый cacheKey переносится по явному алиасу), `savedAt` (null — импорт ещё идёт), `epgUrls` (адреса XMLTV из заголовка M3U, через `\n`) | `sourceKey` |
+| `category` | `id`, `sourceId`, `name`, `position` (порядок провайдера / первого появления), `ckey` (= ID реестра или сохранённый legacyUserKey + `\|` + имя) | `(sourceId, name)` unique |
 | `channel` | `id`, `sourceId`, `categoryId`, `position`, `name`, `url`, `logo`, `tvgId`, `autoLogo`, `ckey` (устойчивый ключ), `number` (`tvg-chno` / Xtream `num`), `archiveDays`, `epgId` (привязанный канал телегида), `matchName` (`matchName(name)`: по нему избранное находит канал в другом источнике) | `(sourceId, position)`, `(sourceId, categoryId, position)`, `(sourceId, ckey)`, `(sourceId, matchName)` |
 | `channel_fts` | FTS4, `rowid` = `channel.id`, `name` = `searchText(name)` | — |
 
@@ -268,7 +265,7 @@ Room 2.6 (SQLite), файл `fervo.db`, версия схемы **4**, схем�
 | `category_state` | `ckey` PK, `name`, `hidden`, `position` | LIVE-012, 013 (порядок категорий) |
 | `channel_order` | (`list` = `category.ckey`, `ckey`) PK, `position` | LIVE-013: свой порядок каналов в категории |
 | `collection`, `collection_channel` | `id`, `name`, `position`; (`collectionId`, `ckey`) PK, `position` | LIVE-014: подборки из любых каналов |
-| `recent` | `ckey` PK, `watchedAt` (индекс) | LIVE-010 «Недавние» и LIVE-020: канал попадает сюда после `RECENT_MIN_WATCH_MS` просмотра без перерыва; хранится `RECENT_CHANNELS` |
+| `recent` | `ckey` PK, `watchedAt` (индекс), nullable `sourceId` | LIVE-010 «Недавние» и LIVE-020: канал попадает сюда после `RECENT_MIN_WATCH_MS` просмотра без перерыва; хранится `RECENT_CHANNELS` |
 
 Телегид:
 
@@ -320,8 +317,8 @@ Room 2.6 (SQLite), файл `fervo.db`, версия схемы **4**, схем�
 
 - **Строка `source` — это один импорт.** Импорт создаёт новую строку с `savedAt = null` и пишет её категории и каналы
   пачками (`Defaults.IMPORT_BATCH_SIZE` = 1000 каналов на транзакцию). Экраны видят только строку с `savedAt`, поэтому
-  во время импорта показывают прежние каналы. В конце одна транзакция ставит `savedAt` и удаляет все остальные строки
-  (у приложения один сохранённый источник, как было с `playlist.tsv`). Ошибка, отмена или **пустой ответ** удаляют
+  во время импорта показывают прежние каналы. В конце одна транзакция ставит `savedAt` и удаляет предыдущие снимки
+  только того же `sourceKey`; каталоги других источников сохраняются. Ошибка, отмена или **пустой ответ** удаляют
   недописанный импорт — сохранённое не затирается; остатки импорта, прерванного гибелью процесса, удаляются перед следующим.
   Импорты (загрузка, перенос старого кэша) идут по одному (`Mutex` в `Repository`).
 - **Привязка к источнику**: запросы ищут каналы по `sourceKey`, другой URL или аккаунт Xtream их не подхватит.
@@ -405,7 +402,7 @@ Room 2.6 (SQLite), файл `fervo.db`, версия схемы **4**, схем�
 
 | Таблица | Столбцы | Индексы |
 |---|---|---|
-| `library` | `id`, `sourceKey` (= `Source.cacheKey()`), `savedAt` (null — импорт идёт) | `sourceKey` |
+| `library` | `id`, `sourceKey` (= устойчивый ID реестра; старый cacheKey переносится по явному алиасу), `savedAt` (null — импорт идёт) | `sourceKey` |
 | `vod_category` | `id`, `libraryId`, `kind` (`MOVIE` / `SERIES`), `name`, `position`, `ckey` (= `userKey|movie|имя` / `userKey|series|имя`) | `(libraryId, kind, name)` unique |
 | `vod` | фильмы и сериалы: `id`, `libraryId`, `categoryId`, `kind`, `position`, `name` (как у провайдера — подпись постера), `title` / `year` / `tags` (`cleanTitle`), `sortName`, `url` (у сериала null), `poster`, `backdrop`, `rating`, `added`, `plot`, `genre`, `ckey`, `episodesAt` | `(libraryId, kind, position)`, `(libraryId, categoryId, position)`, `(libraryId, ckey)`, `(libraryId, kind, sortName, position)`, `(libraryId, kind, added, position)` |
 | `vod_fts` | FTS4, `rowid` = `vod.id`, `name` = `searchText(name)` | — |
@@ -415,14 +412,15 @@ Room 2.6 (SQLite), файл `fervo.db`, версия схемы **4**, схем�
 в избранном), `vod_category_state` (`ckey`, `name`, `hidden`, `position`), `vod_order` (`list` = ключ категории, `vkey`,
 `position`), `vod_collection` (`id`, `kind`, `name`, `position`) + `vod_collection_item`, `watch` (`vkey`, `kind`,
 `seriesKey`/`season`/`episode` у эпизода, `title`/`episodeTitle`/`image` — снимок для истории без каталога, `position`,
-`duration`, `watched`, `watchedAt`).
+`duration`, `watched`, `watchedAt`, nullable `sourceId`).
 
-**Устойчивые ключи видеотеки:** M3U — фильм и эпизод: URL потока; сериал: `userKey|series|showKey(название шоу)`.
-Xtream — `server|user|movie|stream_id`, `server|user|series|series_id`, эпизод — `ключ сериала|сезон|серия` (ни пароль,
-ни контейнер в ключ не входят).
+**Устойчивые ключи видеотеки:** новые источники добавляют UUID к исходному ключу фильма/эпизода; M3U-сериал
+использует UUID в `userKey|series|showKey(название шоу)`. У мигрированного аккаунта остаются прежние ключи:
+M3U — URL фильма/эпизода и legacyUserKey сериала; Xtream — `server|user|movie|stream_id`,
+`server|user|series|series_id`, эпизод — `ключ сериала|сезон|серия`. Пароль и контейнер в ключ не входят.
 
 - **Импорт** — как у каналов: новая строка `library`, пачки по 1000 в транзакциях, в конце одна транзакция ставит
-  `savedAt` и удаляет прежние; ошибка или отмена удаляет недописанное. Пустая видеотека — нормальный итог. На каждую
+  `savedAt` и удаляет прежние снимки только этого источника; ошибка или отмена удаляет недописанное. Пустая видеотека — нормальный итог. На каждую
   пачку — один индексный запрос к прежней копии по ключам: дата первого появления переносится (`added` = дата провайдера,
   иначе когда ключ впервые появился в Fervo TV — сортировка «по дате добавления», VOD-003), считаются «добавлено /
   обновлено» (имя, URL, постер); «удалено» — одним запросом в конце. Итог — `LibraryResult`.
@@ -456,16 +454,26 @@ Xtream — `server|user|movie|stream_id`, `server|user|series|series_id`, эпи
 
 ### Хранение источника
 
-`SharedPreferences("iptv")`:
+`SourceRegistry` хранит `sources.json` через `AtomicFile` под общей блокировкой: UUID, название, метка,
+подключение и явные алиасы старого `cacheKey`/`userKey`, основной ID и сохранённый `SourceScope.All|One`.
+Пароль остаётся в приватном хранилище приложения открытым текстом. Первое чтение переносит прежний
+`SharedPreferences("iptv")`; сохранённый пустой реестр не запускает миграцию повторно.
 
-| ключ | значение |
-|---|---|
-| `type` | `"m3u"` или `"xtream"` |
-| `url` | для m3u: `http(s)://…` или `content://…` |
-| `server`, `user`, `pass`, `hls` | для xtream |
+`Repository.prepareSources` переносит старые снимки на UUID, сохраняет старые пользовательские ключи и
+заполняет происхождение истории только при однозначном владельце. Новые ключи элементов разделены UUID;
+совпадающие имена, URL и старые 32-битные хеши разных источников не объединяют каталоги. M3U-сериал
+использует UUID в userKey; мигрированные источники сохраняют legacyUserKey. `Channel`, `VodItem`,
+`Episode`, `Watch` и категории несут происхождение отдельно от имени и URL.
 
-Пароль хранится открытым текстом в приватном хранилище приложения.
+Изменение подключения сохраняет `refreshRequired:<id>`; для прежнего Xtream также `episodesDirty:<id>`.
+Перед выдачей данных ядро удаляет устаревшие URL эпизодов и их episodesAt, сохраняя Watch и позиции.
+Восстановление source-only копии требует импорта и при том же подключении, если поменялся режим ключей.
+Удаление останавливает задачи только этого ID, затем удаляет его снимки; общие EPG и пользовательские данные остаются.
+`lastZapSource` и `zapped:<id>` восстанавливают последний канал до минутного порога «Недавних» в текущем scope.
 
+Состояние открытого списка/редактора и ID редактируемой записи сохраняются через rememberSaveable вместе
+с полями формы; пересоздание Activity не превращает черновик второго источника обратно в список.
+[Результаты и границы приёмки P4](P4_MULTI_SOURCE_CHECKS.md).
 Локальный файл (`content://`) выбирается системным выбором документов, доступ закрепляется
 `takePersistableUriPermission`. Если доступа больше нет (файл удалён или перемещён, накопитель отключён, разрешение
 отозвано), `Repository.load` вместо `SecurityException` / `FileNotFoundException` даёт понятный текст с предложением
@@ -718,18 +726,20 @@ Back (пульт, кнопка, жест) ──▶ BackHandler
 
 ## Файл настроек (BAK-011)
 
-- Формат (`core/backup/SettingsFile.kt`) — тот же `.fervo`, что расширит BAK-001: ZIP, `manifest.json` (`format`,
-  `formatVersion` = 1, `appVersion`, `createdAt`, `parts`) и по JSON на часть: `source`, `settings`, `guide`, `channels`,
-  с P2.1 — `library` (правки фильмов и сериалов, их категорий, порядок, подборки) и `watched` (позиции, отметки, история);
-  версия формата та же — старые версии новые части пропускают.
-  Правки — по устойчивым ключам каналов и категорий; содержимое плейлиста, программа и картинки не сохраняются.
-- Чтение проверяет весь файл до применения: не ZIP / нет манифеста / чужой `format` → `BACKUP_FOREIGN`, оборванный, битый
-  JSON, часть из `parts` отсутствует → `BACKUP_CORRUPT`, `formatVersion` больше своего → `BACKUP_NEWER`; не больше 16 МБ.
-  Неизвестные части и поля пропускаются, отсутствующие поля — значения по умолчанию.
-- `Repository.restore`: источники телегида и правки каналов заменяются в одной транзакции (подборки получают новые id),
-  затем настройки и источник. Источники телегида новые — `App` скачивает их сразу; источник плейлиста тот же — его
-  обновляют, другой — загружается сам. Пароль Xtream без отметки «Сохранить и пароль» не пишется; после такого файла
-  `passwordMissing` держит экран источника с запросом пароля, пока источник не задан.
+- Формат (`core/backup/SettingsFile.kt`) — `.fervo`: ZIP, `manifest.json` (`format`, `formatVersion` = 2,
+  `appVersion`, `createdAt`, `parts`) и JSON-части `sources`, `settings`, `guide`, `channels`, `library`, `watched`.
+  `sources.json` сохраняет весь реестр, основной ID и All|One. Версия 1 с `source.json` по-прежнему читается;
+  читатель версии 1 не должен молча отбрасывать новый реестр. Каталоги, программа и картинки в файл не входят.
+- Чтение проверяет весь файл до применения: чужой формат → `BACKUP_FOREIGN`, оборванный ZIP/битый JSON,
+  отсутствующая часть, недопустимый реестр или одновременно source/sources → `BACKUP_CORRUPT`, более новая
+  версия → `BACKUP_NEWER`; предел 16 МБ. Отсутствующие части не меняются, неизвестные поля пропускаются.
+- Флаг «Сохранить и пароль» действует на каждый Xtream; без него исключён также password-derived legacyCacheKey.
+  M3U сохраняется как задан. Пустые пароли определяются отдельно для каждого аккаунта и переживают перезапуск.
+  `watched` сохраняет nullable sourceId, включая историю исчезнувших элементов; у старых записей неизвестное
+  происхождение остаётся null. Для source-only копии история относится к её единственному аккаунту.
+- Восстановление использует managementLock, останавливает старые операции и записывает реестр через SourceRegistry.
+  Правки/история/EPG заменяются транзакционно; восстановление старого единственного аккаунта сохраняет правки
+  других подключённых источников. При изменении подключения или режима ключей App переимпортирует нужный ID.
 - Интерфейс (`ui/SettingsFile.kt`): системное окно (`CreateDocument` / `OpenDocument`, любой тип — формат по содержимому);
   если его нет (`ActivityNotFoundException`) — «Загрузки»: Android 10+ через `MediaStore.Downloads` без разрешений,
   6–9 — папка с `WRITE_EXTERNAL_STORAGE`. Ограничение: на Android 11+ без окна видны только файлы, записанные этой

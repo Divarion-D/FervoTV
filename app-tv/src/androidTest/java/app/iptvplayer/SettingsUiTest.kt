@@ -35,6 +35,7 @@ import androidx.compose.ui.test.*
 import app.iptvplayer.core.Repository
 import app.iptvplayer.core.CoreException
 import app.iptvplayer.core.backup.writeBackup
+import app.iptvplayer.core.backup.Backup
 import app.iptvplayer.core.model.Source
 import app.iptvplayer.core.model.VodKind
 import app.iptvplayer.core.source.userKey
@@ -54,7 +55,7 @@ class SettingsUiTest {
     val compose = createAndroidComposeRule<MainActivity>()
 
     private fun tab(text: String) =
-        hasText(text) and SemanticsMatcher.keyIsDefined(SemanticsProperties.Selected)
+        (hasText(text) or hasContentDescription(text)) and SemanticsMatcher.keyIsDefined(SemanticsProperties.Selected)
 
     private fun channel(text: String) =
         hasText(text) and SemanticsMatcher.keyIsDefined(SemanticsActions.OnLongClick)
@@ -108,7 +109,7 @@ class SettingsUiTest {
         val key = "${repo.source!!.userKey()}|movie|multi"
         runBlocking { repo.setVodFavorite(key, true) }
         val original = runBlocking { repo.backup() }
-            .copy(source = Source.Xtream("http://127.0.0.1:8765", "f20-transfer", "synthetic-password"))
+            .withSource(Source.Xtream("http://127.0.0.1:8765", "f20-transfer", "synthetic-password"))
         val folder = File(context.cacheDir, "updates").apply { mkdirs() }
         val file = File.createTempFile("f20-settings-", ".fervo", folder)
         try {
@@ -179,12 +180,14 @@ class SettingsUiTest {
                 runBlocking {
                     repo.watch(key)?.position == 30_000L && repo.backup().library == original.library &&
                         repo.settings == original.settings &&
-                        repo.source == (original.source as Source.Xtream).copy(pass = "") && repo.passwordMissing
+                        Repository(context).source == (original.registry!!.primary!!.source as Source.Xtream).copy(pass = "") &&
+                        Repository(context).passwordMissing
                 }
             }
             assertEquals(original.settings, repo.settings)
-            assertEquals((original.source as Source.Xtream).copy(pass = ""), repo.source)
-            assertTrue(repo.passwordMissing) // Missing password must stop automatic provider loading.
+            val restored = Repository(context)
+            assertEquals((original.registry!!.primary!!.source as Source.Xtream).copy(pass = ""), restored.source)
+            assertTrue(restored.passwordMissing) // Missing password must stop automatic provider loading.
         } finally {
             check(file.delete() || !file.exists()) { "Cannot remove synthetic settings file" }
         }
@@ -216,13 +219,18 @@ class SettingsUiTest {
         } catch (_: CoreException) {
             assertEquals(beforeInvalid, repo.backup())
         }
-        val synthetic = original.copy(source = Source.Xtream("http://127.0.0.1:8765", "f20-user", "f20-password"))
+        val synthetic = original.withSource(Source.Xtream("http://127.0.0.1:8765", "f20-user", "f20-password"))
         val sanitized = ByteArrayOutputStream().also { writeBackup(it, synthetic, false, "F20-synthetic", 0) }.toByteArray()
         val noPassword = repo.readSettingsFile(sanitized.inputStream())
         assertTrue(noPassword.passwordMissing)
-        assertEquals("", (noPassword.source as Source.Xtream).pass)
+        assertEquals("", (noPassword.registry!!.primary!!.source as Source.Xtream).pass)
         val included = ByteArrayOutputStream().also { writeBackup(it, synthetic, true, "F20-synthetic", 0) }.toByteArray()
-        assertEquals("f20-password", (repo.readSettingsFile(included.inputStream()).source as Source.Xtream).pass)
+        assertEquals("f20-password", (repo.readSettingsFile(included.inputStream()).registry!!.primary!!.source as Source.Xtream).pass)
+    }
+
+    private fun Backup.withSource(source: Source.Xtream): Backup {
+        val state = requireNotNull(registry)
+        return copy(registry = state.copy(entries = state.entries.map { if (it.id == state.primaryId) it.copy(source = source) else it }))
     }
 
     private fun touchOpensSettingsGroupAndReturns() {

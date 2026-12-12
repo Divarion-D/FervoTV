@@ -390,6 +390,94 @@ class MultiSourceIntegrationTest {
         assertEquals("A settings file must preserve known origins without guessing unknown ones", watched, decoded.watched)
     }
 
+    @Test fun changedXtreamConnectionDiscardsEpisodeUrlsButKeepsPositions() = runBlocking {
+        for (change in listOf("update", "facade", "restore")) {
+            FakeServer { path -> 200 to when {
+                "get_series_info" in path -> """{"episodes":{"1":[{"id":"5","episode_num":1,"title":"Pilot","container_extension":"mkv"}]}}"""
+                "get_live_streams" in path -> """[{"name":"Live","stream_id":1}]"""
+                "get_series" in path && "get_series_categories" !in path -> """[{"name":"Show","series_id":9}]"""
+                "action=" in path -> "[]"
+                else -> """{"user_info":{"auth":1}}"""
+            } }.use { server ->
+                val old = Source.Xtream(server.url, "fixture", "old-pass")
+                val a = repo.addSource("A", "A", old)
+                repo.setPrimarySource(a.id)
+                repo.selectSources(SourceScope.One(a.id))
+                assertTrue(repo.refreshSources().isEmpty())
+                val series = repo.firstVod(VodFilter(a.id, VodKind.SERIES), 10).single()
+                val first = repo.episodes(series).single()
+                repo.savePosition(series, first, 20_000, 120_000)
+                val next = old.copy(pass = "new-pass")
+                when (change) {
+                    "update" -> repo.updateSource(a.id, a.name, a.label, next)
+                    "facade" -> repo.source = next
+                    else -> repo.restore(Backup(registry = repo.sources.value.copy(entries = repo.sources.value.entries.map {
+                        if (it.id == a.id) it.copy(source = next) else it
+                    })))
+                }
+                restart()
+                assertNull("$change must not expose an old credential URL", repo.episode(a.id, first.key))
+                assertEquals(20_000L, repo.watch(first.key)!!.position)
+                assertTrue(repo.refreshSources().isEmpty())
+                val again = repo.firstVod(VodFilter(a.id, VodKind.SERIES), 10).single()
+                val episode = repo.episodes(again).single()
+                assertEquals(first.key, episode.key)
+                assertEquals(20_000L, episode.progress!!.position)
+                assertEquals("${server.url}/series/fixture/new-pass/5.mkv", episode.url)
+            }
+        }
+    }
+
+    @Test fun legacyFileOnSameConnectionRequestsImportAndAppliesOriginalKeys() = runBlocking {
+        FakeServer { 200 to multiSourcePlaylist }.use { server ->
+            val source = Source.M3u("${server.url}/list.m3u")
+            val a = repo.addSource("A", "A", source)
+            val b = repo.addSource("B", "B", Source.M3u("${server.url}/other.m3u"))
+            repo.refreshSources(SourceScope.All)
+            val other = repo.firstVod(VodFilter(b.id, VodKind.MOVIE), 10)
+            val legacyKey = "http://stream/shared.mkv"
+            val file = encode(Backup(source = source, library = LibraryData(items = listOf(
+                VodState(legacyKey, name = "Restored title", favorite = 0),
+            ))))
+            repo.restore(repo.readSettingsFile(file.inputStream()))
+            restart()
+            assertNull(repo.savedAt(a.id))
+            assertTrue(repo.refreshRequired(a.id))
+            repo.loadSource(a.id)
+            val restored = repo.firstVod(VodFilter(a.id, VodKind.MOVIE), 10).single()
+            assertEquals(legacyKey, restored.key)
+            assertEquals("Restored title", restored.name)
+            assertTrue(restored.favorite)
+            assertFalse(repo.refreshRequired(a.id))
+            assertEquals(other, repo.firstVod(VodFilter(b.id, VodKind.MOVIE), 10))
+        }
+    }
+
+    @Test fun lastZapSurvivesRestartBeforeRecentThresholdAndRespectsScope() = runBlocking {
+        FakeServer { 200 to multiSourcePlaylist }.use { server ->
+            val a = repo.addSource("A", "A", Source.M3u("${server.url}/a"))
+            val b = repo.addSource("B", "B", Source.M3u("${server.url}/b"))
+            repo.refreshSources(SourceScope.All)
+            val ca = repo.firstChannels(ChannelFilter(a.id), 10).first().channel
+            val cb = repo.firstChannels(ChannelFilter(b.id), 10).first().channel
+            repo.selectSources(SourceScope.All)
+            repo.watched(ca.key)
+            repo.zap(b.id, cb.key)
+            restart()
+            assertEquals(cb.key, repo.lastZapped()!!.channel.key)
+            assertEquals(ca.key, repo.recentFlow().first().single().first.channel.key)
+            repo.selectSources(SourceScope.One(a.id))
+            assertNull(repo.lastZapped())
+            repo.zap(a.id, ca.key)
+            assertEquals(ca.key, repo.lastZapped()!!.channel.key)
+            repo.selectSources(SourceScope.All)
+            repo.zap(b.id, cb.key)
+            assertEquals(cb.key, repo.lastZapped()!!.channel.key)
+            repo.deleteSource(b.id)
+            assertNull(repo.lastZapped())
+        }
+    }
+
     @Test fun versionOneSettingsFileRestoresLegacySourceEditsAndPosition() = runBlocking {
         val source = Source.M3u("http://fixture.invalid/legacy")
         val bytes = encode(Backup(source = source, settings = Settings(language = "en"),
@@ -411,6 +499,6 @@ class MultiSourceIntegrationTest {
         assertEquals("en", repo.settings.language)
         assertEquals("Legacy edit", UserStore(db).channelState("legacy-channel")!!.name)
         assertEquals(20_000L, repo.watch("legacy-movie")!!.position)
-        assertNull(repo.watch("legacy-movie")!!.sourceId)
+        assertEquals(repo.sources.value.primaryId, repo.watch("legacy-movie")!!.sourceId)
     }
 }

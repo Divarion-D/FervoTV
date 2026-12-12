@@ -55,6 +55,27 @@
 | <a id="fervotv-48"></a>[FERVOTV-48 P1: принять избранное, порядок и правки после обновления](https://github.com/Divarion-D/FervoTV/issues/48) | [#43](#fervotv-43) | CLOSED | ✅ | [LIVE-008](11-live-tv.md#live-008-избранные-каналы), [LIVE-011](11-live-tv.md#live-011-контекстное-меню-канала), [LIVE-012](11-live-tv.md#live-012-скрытие-и-переименование), [LIVE-013](11-live-tv.md#live-013-ручной-порядок), [LIVE-014](11-live-tv.md#live-014-подборки-пользователя), [LIVE-015](11-live-tv.md#live-015-вернуть-как-в-плейлисте), [UI-011](30-ui-navigation.md#ui-011-контекстные-меню) | Назначенный phone touch метод A1 PASS после refresh/reset/cancel. |
 | <a id="fervotv-49"></a>[FERVOTV-49 P1: принять телегид, привязки и сдвиги на телефоне](https://github.com/Divarion-D/FervoTV/issues/49) | [#43](#fervotv-43) | CLOSED | 🟡 | [EPG-001](12-epg.md#epg-001-источники-телегида-xmltv), [EPG-002](12-epg.md#epg-002-телегид-xtream), [EPG-003](12-epg.md#epg-003-загрузка-и-хранение-программы), [EPG-004](12-epg.md#epg-004-привязка-каналов-к-телегиду), [EPG-005](12-epg.md#epg-005-автосопоставление-и-ручная-привязка), [EPG-006](12-epg.md#epg-006-сейчас-и-далее), [EPG-007](12-epg.md#epg-007-сдвиг-времени-телегида), [EPG-008](12-epg.md#epg-008-сетка-программы), [EPG-009](12-epg.md#epg-009-перемещение-по-сетке), [EPG-010](12-epg.md#epg-010-инструменты-сетки), [LIVE-007](11-live-tv.md#live-007-расписание-канала-рядом-с-превью), [UI-010](30-ui-navigation.md#ui-010-подсказки-кнопок) | В исходной проверке прошли два назначенных forced-TV метода. В повторе управляемая смена программы прошла, ручная привязка не прошла в обоих режимах. Для закрытия нужен устойчивый PASS привязки. [Прогон 03.12](91-verification.md#полный-телефонный-прогон-03122026) · [Чеклист](../../ADB_TEST_CHECKLIST.md#fervotv-49) |
 
+## Эпика FERVOTV-50: дополнение 11.12.2026
+
+Однократно прочитаны status/children через штатный task-source-cli (установленный task-conveyor;
+npx в этой среде не нашёл executable). Карточки не изменялись. Статус Projects эпики — In Progress;
+готовность функции **частично**, независимо от статусов дочерних карточек.
+
+| Задача | Волна | Projects | Объём |
+| --- | --- | --- | --- |
+| [FERVOTV-50](https://github.com/Divarion-D/FervoTV/issues/50) | Эпика | In Progress | SRC-013–015; [проверки и остаток](../P4_MULTI_SOURCE_CHECKS.md) |
+| [FERVOTV-51](https://github.com/Divarion-D/FervoTV/issues/51) | wave1 | In Testing | Реестр UUID и миграция |
+| [FERVOTV-52](https://github.com/Divarion-D/FervoTV/issues/52) | wave1 | Done | Независимые снимки каталогов |
+| [FERVOTV-53](https://github.com/Divarion-D/FervoTV/issues/53) | wave1 | Done | Read-only Xtream account API |
+| [FERVOTV-54](https://github.com/Divarion-D/FervoTV/issues/54) | wave2 | In Testing | Repository, SQL/Paging и происхождение |
+| [FERVOTV-55](https://github.com/Divarion-D/FervoTV/issues/55) | wave2 | Done | Компоненты управления и выбора |
+| [FERVOTV-56](https://github.com/Divarion-D/FervoTV/issues/56) | wave2 | In Testing | Codec реестра и выбора в .fervo |
+| [FERVOTV-57](https://github.com/Divarion-D/FervoTV/issues/57) | wave3 | In Testing | Интеграция экранов/восстановления |
+| [FERVOTV-58](https://github.com/Divarion-D/FervoTV/issues/58) | wave3 | In Testing | Сквозные core-тесты |
+
+У wave1 отсутствие метки означает первую волну; wave2/wave3 подтверждены метками children.
+Остальные строки ниже сохраняют исторический срез 03.12; глобальная доска повторно не пересчитывалась.
+
 ## Соответствие GitHub Projects и требований
 
 Проект содержит 220 карточек по продуктовым ID, семь карточек фаз и QA-UI-001. В таблице отмечены связи с отдельными Issues. Готовность в этом срезе не записывалась обратно на доску.
@@ -73,9 +94,9 @@
 | [SRC-010](10-sources.md#src-010-фильмы-и-сериалы-из-m3u) | [P2](90-roadmap.md#p2-видеотека-главная-поиск-история) | ✅ | Отдельное Issue не связано |
 | [SRC-011](10-sources.md#src-011-фильмы-и-сериалы-xtream) | [P2](90-roadmap.md#p2-видеотека-главная-поиск-история) | ⛔ | Отдельное Issue не связано |
 | [SRC-012](10-sources.md#src-012-распознавание-xtream-в-m3u-ссылке) | [P2](90-roadmap.md#p2-видеотека-главная-поиск-история) | 🟡 | Отдельное Issue не связано |
-| [SRC-013](10-sources.md#src-013-несколько-источников) | [P4](90-roadmap.md#p4-несколько-источников-архив-напоминания) | ⬜ | Отдельное Issue не связано |
-| [SRC-014](10-sources.md#src-014-показ-всех-источников-или-одного) | [P4](90-roadmap.md#p4-несколько-источников-архив-напоминания) | ⬜ | Отдельное Issue не связано |
-| [SRC-015](10-sources.md#src-015-проверка-аккаунта) | [P4](90-roadmap.md#p4-несколько-источников-архив-напоминания) | ⬜ | Отдельное Issue не связано |
+| [SRC-013](10-sources.md#src-013-несколько-источников) | [P4](90-roadmap.md#p4-несколько-источников-архив-напоминания) | 🟡 | [FERVOTV-50](https://github.com/Divarion-D/FervoTV/issues/50), подзадачи 51–58; [evidence и остаток](../P4_MULTI_SOURCE_CHECKS.md) |
+| [SRC-014](10-sources.md#src-014-показ-всех-источников-или-одного) | [P4](90-roadmap.md#p4-несколько-источников-архив-напоминания) | 🟡 | [FERVOTV-50](https://github.com/Divarion-D/FervoTV/issues/50), подзадачи 51–58; [evidence и остаток](../P4_MULTI_SOURCE_CHECKS.md) |
+| [SRC-015](10-sources.md#src-015-проверка-аккаунта) | [P4](90-roadmap.md#p4-несколько-источников-архив-напоминания) | 🟡 | [FERVOTV-50](https://github.com/Divarion-D/FervoTV/issues/50), подзадачи 51–58; [evidence и остаток](../P4_MULTI_SOURCE_CHECKS.md) |
 | [SRC-016](10-sources.md#src-016-импорт-в-фоне) | [P2](90-roadmap.md#p2-видеотека-главная-поиск-история) | 🟡 | Отдельное Issue не связано |
 | [SRC-017](10-sources.md#src-017-выбор-разделов-для-синхронизации) | [P4](90-roadmap.md#p4-несколько-источников-архив-напоминания) | ⬜ | Отдельное Issue не связано |
 | [SRC-018](10-sources.md#src-018-два-вида-пересинхронизации) | [P4](90-roadmap.md#p4-несколько-источников-архив-напоминания) | 🟡 | Отдельное Issue не связано |
@@ -387,7 +408,7 @@
 | [Завершать импорт и отмену без зависшего состояния](https://github.com/Divarion-D/FervoTV/blob/3e64295d1d7b4877bb97e4777a7712f56dbe0444/PLAN.md#L17) | ✅ | Явная связь отсутствует |
 | [Parse live and VOD entries from M3U and Xtream providers](https://github.com/Divarion-D/FervoTV/blob/3e64295d1d7b4877bb97e4777a7712f56dbe0444/PLAN.md#L27) | ✅ | Явная связь отсутствует |
 | [Cache provider responses and reload them through one repository API](https://github.com/Divarion-D/FervoTV/blob/3e64295d1d7b4877bb97e4777a7712f56dbe0444/PLAN.md#L29) | ✅ | Явная связь отсутствует |
-| [Combine multiple provider accounts in one library](https://github.com/Divarion-D/FervoTV/blob/3e64295d1d7b4877bb97e4777a7712f56dbe0444/PLAN.md#L31) | ⬜ | [SRC-013](10-sources.md#src-013-несколько-источников), [SRC-015](10-sources.md#src-015-проверка-аккаунта) |
+| [Combine multiple provider accounts in one library](https://github.com/Divarion-D/FervoTV/blob/3e64295d1d7b4877bb97e4777a7712f56dbe0444/PLAN.md#L31) | 🟡 | [SRC-013](10-sources.md#src-013-несколько-источников), [SRC-015](10-sources.md#src-015-проверка-аккаунта); [текущее evidence](../P4_MULTI_SOURCE_CHECKS.md) |
 | [Store channels, EPG, films and episodes with paging and full-text search](https://github.com/Divarion-D/FervoTV/blob/3e64295d1d7b4877bb97e4777a7712f56dbe0444/PLAN.md#L41) | ✅ | Явная связь отсутствует |
 | [Preserve favorites, edits, collections, history and resume positions](https://github.com/Divarion-D/FervoTV/blob/3e64295d1d7b4877bb97e4777a7712f56dbe0444/PLAN.md#L43) | ✅ | Явная связь отсутствует |
 | [Prove categories return exactly to the playlist](https://github.com/Divarion-D/FervoTV/blob/3e64295d1d7b4877bb97e4777a7712f56dbe0444/PLAN.md#L45) | ✅ | [LIVE-015](11-live-tv.md#live-015-вернуть-как-в-плейлисте) |

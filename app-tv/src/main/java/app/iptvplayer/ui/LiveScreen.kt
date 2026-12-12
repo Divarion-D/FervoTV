@@ -601,7 +601,8 @@ fun LiveScreen(
     LaunchedEffect(refocus, hasItems) {
         if (!refocus) return@LaunchedEffect
         if (!hasItems) return@LaunchedEffect
-        if (returnKey == null && settings.rememberLive) returnKey = repo.recentFlow().first().firstOrNull()?.first?.channel?.key
+        if (returnKey == null && settings.rememberLive) returnKey = repo.lastZapped()?.channel?.key
+            ?: repo.recentFlow().first().firstOrNull()?.first?.channel?.key
         val at = returnKey?.let { repo.indexOf(currentFilter, it) } ?: listTarget
         focusRow(at)
         refocus = false

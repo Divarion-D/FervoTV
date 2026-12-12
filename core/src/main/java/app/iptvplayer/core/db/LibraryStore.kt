@@ -270,7 +270,10 @@ abstract class LibraryDao {
     protected abstract fun deleteCategories(id: Long)
 
     @Query("DELETE FROM episode WHERE libraryId = :id")
-    protected abstract fun deleteAllEpisodes(id: Long)
+    abstract fun deleteAllEpisodes(id: Long)
+
+    @Query("UPDATE vod SET episodesAt = NULL WHERE libraryId = :id AND kind = 'SERIES'")
+    abstract fun clearEpisodesAt(id: Long)
 
     @Query("DELETE FROM library WHERE id = :id")
     protected abstract fun deleteLibraryRow(id: Long)
@@ -545,6 +548,11 @@ class LibraryStore(private val db: AppDb, private val clock: () -> Long = System
     suspend fun episodes(sourceKey: String, seriesKey: String): List<Episode> = dao.episodes(sourceKey, seriesKey).map { it.episode() }
 
     suspend fun episode(sourceKey: String, key: String): Episode? = dao.episode(sourceKey, key)?.episode()
+
+    /** A changed Xtream connection makes its saved episode URLs unusable; watch rows keep their keys and positions. */
+    fun invalidateEpisodes(sourceKey: String) = db.runInTransaction {
+        dao.snapshots(sourceKey).forEach { id -> dao.deleteAllEpisodes(id); dao.clearEpisodesAt(id) }
+    }
 
     /** When the episodes of a series were stored; null = never (Xtream: not opened yet). */
     suspend fun episodesAt(sourceKey: String, seriesKey: String): Long? = dao.episodesAt(sourceKey, seriesKey)

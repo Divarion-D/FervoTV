@@ -56,6 +56,7 @@ class LibraryStoreTest {
     @Before
     fun open() {
         listOf("iptv", "settings", "series").forEach { ctx.getSharedPreferences(it, Context.MODE_PRIVATE).edit().clear().commit() }
+        listOf("", ".bak", ".new").forEach { File(ctx.filesDir, "sources.json$it").delete() }
         db = Room.databaseBuilder(ctx, AppDb::class.java, File(tmp.root, "t.db").path).allowMainThreadQueries().build()
         repo = Repository(ctx, db)
     }
@@ -190,12 +191,13 @@ http://h/s/x2.ts
         assertEquals(1, runBlocking { repo.load(s) })
         assertEquals(LibraryResult(1, 1, 2, 0, 0), (state() as LibraryState.Done).result)
         val film = all(s, MOVIE).single()
-        assertEquals("${srv.url}|u|movie|7" to "${srv.url}/movie/u/p/7.mkv", film.key to film.url)
+        val sourceId = repo.sources.value.primaryId!!
+        assertEquals("$sourceId|${srv.url}|u|movie|7" to "${srv.url}/movie/u/p/7.mkv", film.key to film.url)
 
         val show = all(s, SERIES).single()
         fun infoRequests() = srv.requests.count { "get_series_info" in it }
         val episodes = runBlocking { repo.episodes(s, show) }
-        assertEquals(listOf("${srv.url}|u|series|9|1|1" to "Пилот"), episodes.map { it.key to it.title })
+        assertEquals(listOf("$sourceId|${srv.url}|u|series|9|1|1" to "Пилот"), episodes.map { it.key to it.title })
         runBlocking { repo.episodes(s, show) }
         assertEquals(1, infoRequests()) // cached
 

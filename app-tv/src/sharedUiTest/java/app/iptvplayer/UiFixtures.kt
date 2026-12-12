@@ -12,9 +12,13 @@ import app.iptvplayer.core.model.Channel
 import app.iptvplayer.core.model.EpisodeEntry
 import app.iptvplayer.core.model.PlaylistRefresh
 import app.iptvplayer.core.model.Source
+import app.iptvplayer.core.model.SourceEntry
+import app.iptvplayer.core.model.SourceRegistryState
+import app.iptvplayer.core.model.SourceScope
 import app.iptvplayer.core.model.VodEntry
 import app.iptvplayer.core.model.VodKind
 import app.iptvplayer.core.source.cacheKey
+import app.iptvplayer.core.source.SourceRegistry
 import app.iptvplayer.core.source.userKey
 import java.net.URI
 
@@ -81,6 +85,9 @@ internal object UiFixtures {
         }
         val db = database ?: AppDb.get(context)
         val source = seed(context.packageName, db, baseUrl)
+        val entry = SourceEntry(name = "M3U", label = "M3U", source = source,
+            legacyCacheKey = source.cacheKey(), legacyUserKey = source.userKey())
+        SourceRegistry(context).restore(SourceRegistryState(listOf(entry), entry.id, SourceScope.One(entry.id)))
         Repository(context, db).apply {
             this.source = source
             settings = settings.copy(

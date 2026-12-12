@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.room.Room
 import app.iptvplayer.core.Repository
 import app.iptvplayer.core.source.userKey
@@ -410,6 +411,54 @@ class SourceScopeUiTest {
             shown("Shared channel")
             assertEquals(SourceScope.One(f.b.id), f.repo.sources.value.scope)
             assertTrue("Starting a cached selection must not import an uncached primary", f.server.requests.isEmpty())
+        } finally { dispose() }
+    }
+
+    @Test fun appKeepsNewAndEditedSourceDraftsAfterStateRestoration() = fixture { f ->
+        val restoration = StateRestorationTester(compose)
+        fun field(id: Int) = compose.onNode(hasText(compose.activity.getString(id)) and hasSetTextAction())
+        try {
+            restoration.setContent { AppTheme { App(f.repo, {}, connectivity = kotlinx.coroutines.flow.flowOf(false), automaticUpdateCheck = false) } }
+            click(R.string.sources_title)
+            click(R.string.sources_add)
+            field(R.string.sources_name).performScrollTo().performTextReplacement("Draft C")
+            field(R.string.field_playlist_url).performScrollTo().performTextReplacement("content://fixture/draft")
+            restoration.emulateSavedInstanceStateRestore()
+            field(R.string.sources_name).assertTextContains("Draft C")
+            field(R.string.field_playlist_url).assertTextContains("content://fixture/draft")
+            click(R.string.cancel)
+            shown("Provider B")
+            compose.onNode(hasText("Provider B", substring = true) and hasClickAction()).performScrollTo().performClick()
+            field(R.string.sources_name).performScrollTo().performTextReplacement("Edited draft B")
+            field(R.string.field_password).performScrollTo().performTextReplacement("draft-password")
+            restoration.emulateSavedInstanceStateRestore()
+            field(R.string.sources_name).assertTextContains("Edited draft B")
+            field(R.string.field_login).assertTextContains("fixture")
+            field(R.string.field_password).assert(SemanticsMatcher.keyIsDefined(androidx.compose.ui.semantics.SemanticsProperties.Password))
+            assertTrue(f.server.requests.isEmpty())
+            click(R.string.save)
+            compose.waitUntil(10_000) {
+                f.repo.sources.value.entries.find { it.id == f.b.id }?.let {
+                    it.name == "Edited draft B" && (it.source as? Source.Xtream)?.pass == "draft-password"
+                } == true && f.repo.sourceLibraryStates.value[f.b.id] is LibraryState.Done
+            }
+            assertEquals(listOf(f.a.id, f.b.id), f.repo.sources.value.entries.map { it.id })
+        } finally { dispose() }
+    }
+
+    @Test fun appReimportsLegacyFileOnUnchangedPrimaryConnection() = fixture { f ->
+        val legacyKey = "${f.server.url}/shared-stream"
+        runBlocking {
+            f.repo.restore(app.iptvplayer.core.backup.Backup(source = f.a.source,
+                channels = UserData(channels = listOf(ChannelState(legacyKey, name = "Restored channel", favorite = 0)))))
+        }
+        f.repo.settings = f.repo.settings.copy(homeVisible = false)
+        try {
+            compose.setContent { AppTheme { App(f.repo, {}, connectivity = kotlinx.coroutines.flow.flowOf(false), automaticUpdateCheck = false) } }
+            shown("Restored channel")
+            assertTrue(runBlocking { f.repo.channel(f.a.id, legacyKey)!!.favorite })
+            assertFalse(f.repo.refreshRequired(f.a.id))
+            assertEquals(1, runBlocking { f.repo.channelCount(ChannelFilter(f.b.id)) })
         } finally { dispose() }
     }
 
