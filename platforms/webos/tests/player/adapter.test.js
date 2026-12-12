@@ -4,6 +4,8 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
+const os = require('node:os');
+const { spawnSync } = require('node:child_process');
 const { pathToFileURL } = require('node:url');
 const { chromium } = require('../../tools/node_modules/playwright');
 const platform = path.resolve(__dirname, '../..');
@@ -167,14 +169,76 @@ test('backgrounding saves position and pauses; visibility does not autoplay', ()
 test('packaged inventory contains exactly the explicit shared and platform resources', () => {
   const allowlist = require('../../tools/resources.json');
   const report = JSON.parse(fs.readFileSync(path.join(platform, 'build/package-report.json')));
-  assert.deepEqual(report.resources.map(row => row.file), allowlist.shared);
+  const sharedFiles = [...new Set(allowlist.shared.concat(report.entryScripts))];
+  assert.deepEqual(report.resources.map(row => row.file), sharedFiles);
   function files(dir, prefix = '') {
     return fs.readdirSync(dir, { withFileTypes: true }).flatMap(entry => entry.isDirectory() ?
       files(path.join(dir, entry.name), prefix + entry.name + '/') : [prefix + entry.name]);
   }
-  const expected = [...allowlist.shared, ...allowlist.app.map(name => name === 'bootstrap.js' ?
+  const expected = [...sharedFiles, ...allowlist.app.map(name => name === 'bootstrap.js' ?
     'webos/bootstrap.js' : name), 'webos/adapter.js', 'LICENSE'];
   assert.deepEqual(files(path.join(platform, 'build/app')).sort(), expected.sort());
+});
+
+test('entry script dependencies are packaged safely and fixed resources reject symlinks', { timeout: 60000 }, async t => {
+  const temporary = fs.mkdtempSync(path.join(os.tmpdir(), 'fervo-webos-build-test-'));
+  t.after(() => fs.rmSync(temporary, { recursive: true, force: true }));
+  const fixturePlatform = path.join(temporary, 'platforms/webos');
+  const fixtureTools = path.join(fixturePlatform, 'tools');
+  const allowlist = require('../../tools/resources.json');
+  function copy(root, name) {
+    const target = path.join(temporary, path.relative(repo, root), name);
+    fs.mkdirSync(path.dirname(target), { recursive: true });
+    fs.copyFileSync(path.join(root, name), target);
+  }
+  for (const name of allowlist.shared) copy(path.join(repo, 'web-ui'), name);
+  for (const name of allowlist.app) copy(path.join(platform, 'app'), name);
+  for (const name of ['tools/build.cjs', 'tools/resources.json', 'player/adapter.js']) copy(platform, name);
+  copy(repo, 'LICENSE');
+  fs.symlinkSync(path.join(platform, 'tools/node_modules'), path.join(fixtureTools, 'node_modules'), 'dir');
+  const sentinel = path.join(temporary, 'private-sentinel.js');
+  fs.writeFileSync(sentinel, 'window.privateSentinel = true;');
+  for (const name of ['LICENSE', 'platforms/webos/player/adapter.js']) {
+    const file = path.join(temporary, name);
+    const original = fs.readFileSync(file);
+    fs.unlinkSync(file);
+    fs.symlinkSync(sentinel, file);
+    const rejected = spawnSync(process.execPath, [path.join(fixtureTools, 'build.cjs')], { encoding: 'utf8', timeout: 20000 });
+    assert.equal(rejected.status, 1, name + ' symlink must stop the build');
+    assert.match(rejected.stderr, /Packaged resources must not use symlinks/);
+    fs.unlinkSync(file);
+    fs.writeFileSync(file, original);
+  }
+  const sourceScript = path.join(temporary, 'web-ui/api/sources.js');
+  fs.writeFileSync(sourceScript, 'window.FervoSources = {create: function () {return {synthetic: true};}};');
+  const index = path.join(temporary, 'web-ui/index.html');
+  const anchor = '  <script src="startup.js"></script>';
+  fs.writeFileSync(index, fs.readFileSync(index, 'utf8').replace(anchor,
+    '  <script src="./api/sources.js?v=fixture#dependency"></script>\n' + anchor));
+  const startup = path.join(temporary, 'web-ui/startup.js');
+  fs.writeFileSync(startup, 'window.fixtureSources = window.FervoSources.create();\n' + fs.readFileSync(startup, 'utf8'));
+  fs.writeFileSync(path.join(temporary, 'web-ui/private.m3u'), '#EXTM3U\nhttp://synthetic.invalid/private');
+  fs.writeFileSync(path.join(temporary, 'web-ui/assets/private.js'), 'window.privateSentinel = true;');
+  const built = spawnSync(process.execPath, [path.join(fixtureTools, 'build.cjs')], { encoding: 'utf8', timeout: 30000 });
+  assert.equal(built.status, 0, built.stderr + built.stdout);
+  const report = JSON.parse(fs.readFileSync(path.join(fixturePlatform, 'build/package-report.json')));
+  assert.ok(report.entryScripts.includes('api/sources.js'));
+  assert.ok(report.resources.some(row => row.file === 'api/sources.js' && row.sourceSha256 === row.packagedSha256));
+  const app = path.join(fixturePlatform, 'build/app');
+  assert.equal(fs.existsSync(path.join(app, 'private.m3u')), false);
+  assert.equal(fs.existsSync(path.join(app, 'assets/private.js')), false);
+  const browser = await chromium.launch({ headless: true,
+    ...(process.env.CHROMIUM_EXECUTABLE ? { executablePath: process.env.CHROMIUM_EXECUTABLE } : {}) });
+  t.after(() => browser.close());
+  const context = await browser.newContext({ offline: true });
+  t.after(() => context.close());
+  const page = await context.newPage();
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await page.goto(pathToFileURL(path.join(app, 'index.html')).href + '?mode=tv');
+  await page.locator('#nav-movies').waitFor({ timeout: 10000 });
+  assert.equal(await page.evaluate(() => window.fixtureSources.synthetic), true);
+  assert.deepEqual(errors, []);
 });
 
 test('clean packaged UI starts offline, Magic pointer/Back work, MP4 decodes, HLS is reported honestly', { timeout: 45000 }, async t => {

@@ -12,8 +12,8 @@
   "codecErrorRetryFocus": "PASS: same button, Enter retries",
   "vod": {
     "format": "MP4 / H.264 + AAC (synthetic assets/demo.mp4)",
-    "position": 0.323037,
-    "decodedFrames": 13,
+    "position": 0.324016,
+    "decodedFrames": 12,
     "duration": 48,
     "width": 854,
     "height": 480

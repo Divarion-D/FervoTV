@@ -25,6 +25,7 @@ function files(dir, prefix = '') {
 }
 function resource(root, name) {
   const file = path.join(root, name);
+  assert.ok(!path.isAbsolute(name) && file.startsWith(root + path.sep), 'Resource outside app root: ' + name);
   assert.equal(fs.realpathSync(file), file, 'Packaged resources must not use symlinks: ' + name);
   return fs.readFileSync(file);
 }
@@ -65,7 +66,19 @@ function compatibility(dir) {
 fs.rmSync(output, { recursive: true, force: true });
 fs.mkdirSync(stage, { recursive: true });
 const resources = [];
-for (const name of allowlist.shared) {
+const entryScripts = [];
+const entry = resource(shared, 'index.html').toString().replace(/<!--[\s\S]*?-->/g, '');
+// shortcut: entry script src attributes are quoted; use an HTML parser if complex markup is introduced.
+for (const tag of entry.matchAll(/<script\b[^>]*>/gi)) {
+  if (!/\ssrc\s*=/i.test(tag[0])) continue;
+  const match = /\ssrc\s*=\s*(["'])(.*?)\1/i.exec(tag[0]);
+  assert.ok(match, 'Entry script src must be quoted');
+  const name = match[2].split(/[?#]/)[0];
+  assert.ok(/^(?:\.\/)?[\w./-]+\.js$/.test(name), 'Entry scripts must be local JavaScript: ' + name);
+  entryScripts.push(path.normalize(name));
+}
+const sharedFiles = [...new Set(allowlist.shared.concat(entryScripts))];
+for (const name of sharedFiles) {
   const original = resource(shared, name);
   let body = original;
   if (name === 'index.html') {
@@ -81,9 +94,9 @@ for (const name of allowlist.shared) {
 for (const name of allowlist.app) {
   write(name === 'bootstrap.js' ? 'webos/bootstrap.js' : name, resource(path.join(platform, 'app'), name));
 }
-write('webos/adapter.js', fs.readFileSync(path.join(platform, 'player/adapter.js')));
-write('LICENSE', fs.readFileSync(path.join(repo, 'LICENSE')));
-const expected = allowlist.shared.concat(allowlist.app.map(name => name === 'bootstrap.js' ?
+write('webos/adapter.js', resource(platform, 'player/adapter.js'));
+write('LICENSE', resource(repo, 'LICENSE'));
+const expected = sharedFiles.concat(allowlist.app.map(name => name === 'bootstrap.js' ?
   'webos/bootstrap.js' : name), ['webos/adapter.js', 'LICENSE']).sort((a, b) => a.localeCompare(b));
 assert.deepEqual(files(stage), expected, 'Only explicitly allowlisted runtime resources may be packaged');
 const stagedCompatibility = compatibility(stage);
@@ -116,7 +129,8 @@ try {
 const report = { app: info.id, version: info.version, cli: require('@webos-tools/cli/package.json').version,
   ipk: ipks[0], ipkSha256: hash(fs.readFileSync(ipk)), bytes: fs.statSync(ipk).size,
   contentVerification: 'PASS: every extracted app file matches staging, no missing/extra files',
-  allowlistVerification: 'PASS: shared and platform resources match tools/resources.json',
+  allowlistVerification: 'PASS: resources match tools/resources.json plus local entry scripts',
+  entryScripts,
   resources, compatibility: finalCompatibility };
 fs.writeFileSync(path.join(output, 'package-report.json'), JSON.stringify(report, null, 2) + '\n');
 console.log('IPK verified:', ipk, report.bytes, 'bytes');

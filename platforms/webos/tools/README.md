@@ -21,22 +21,28 @@ Node test. The browser must decode the H.264/AAC demo; a Chromium build without
 proprietary codecs will fail this playback assertion, even if its MIME probe passes. The browser always runs headless. No full test suite is needed.
 
 `build.cjs` removes only `platforms/webos/build/`, copies the shared UI and platform
-files explicitly listed in `tools/resources.json`, adds the adapter/license and
+files listed in `tools/resources.json` plus local scripts explicitly referenced by
+`web-ui/index.html`, adds the adapter/license and
 runs pinned `ares-package --no-minify`. The only shared resource transformation
 is insertion of two classic script tags in the packaged `index.html`, immediately
 before the unchanged `startup.js`. All other shared resources are byte-identical.
 No external server, CDN, font, API or service worker is needed for startup.
-Local files outside the allowlist (including playlists or files inside `assets/`
-and platform `app/`) are never copied. New runtime assets must be added explicitly;
-missing listed files or symlinked resources fail the build. Both staging and the
-extracted IPK are checked against the declared inventory.
+Files outside the allowlist and entry script references (including local playlists
+and unrelated files inside `assets/` or platform `app/`) are never copied. Entry
+scripts use quoted relative `.js` paths; `./`, query strings and fragments are
+normalized. This includes a sibling feature adding `api/sources.js` to the entry
+without copying arbitrary files from its directory. Other new runtime assets must
+be added to the allowlist. Missing files, paths outside the source root and symlinks
+are rejected, including the fixed `LICENSE` and `player/adapter.js`. Both staging
+and the extracted IPK are checked against the declared inventory.
 
 Outputs, intentionally ignored by Git:
 
 - `platforms/webos/build/app.fervo.tv_0.1.0_all.ipk`
 - `platforms/webos/build/package-report.json`: source/package SHA-256 per resource,
   package size/hash, comparison of every extracted IPK app file, ES5 parse of
-  **all final JS** (including unreferenced API files), CSS parse/fallback inventory.
+  **all final JS** (including unreferenced API files), entry script inventory,
+  CSS parse/fallback inventory.
 - `platforms/webos/build/runtime-report.json`: actual host playback/input result.
 
 CLI metadata uses `build/cli-data/` through `APPDATA`; build does not replace
@@ -131,7 +137,7 @@ hashes after any source change.
 | MPT-008 | Shared DOM adapter, VOD boundary seek, codec-error retry/focus, native probes and synthetic HLS contract | Native LG HLS/TS, codec/audio/tracks and hardware matrix unverified |
 | MPT-009 | Same shared UI; host pointer/Back and launch focus restore | Physical DPAD/Magic Remote/IME and frame criteria unverified |
 | MPT-010 | Independent app metadata/IPK, no privileges or store action | Store QA/legal/signing/account acceptance unverified |
-| MPT-011 | Pinned tooling, explicit resource allowlist, verified IPK contents, offline host startup | Device/emulator acceptance unverified |
+| MPT-011 | Pinned tooling, allowlist plus entry scripts, symlink rejection, verified IPK contents, offline host startup | Device/emulator acceptance unverified |
 
 The task owns no documents under `docs/spec/`: the shared MPT/roadmap phase status
 is intentionally unchanged for the epic finalizer. This scoped report preserves
