@@ -7,7 +7,7 @@
   var url = document.getElementById('playlist-url');
   var status = document.getElementById('setup-status');
   var submit = document.getElementById('import-playlist');
-  var retry = false, started = false, port, sequence = 0, pending = {};
+  var retry = false, checking = false, started = false, port, sequence = 0, pending = {};
   function call(op, args) {
     return new Promise(function (resolve, reject) {
       if (!port) { reject(new Error('NO_HOST')); return; }
@@ -61,13 +61,38 @@
       launch();
       return;
     }
+    if (state.loading) {
+      status.textContent = 'Загрузка плейлиста продолжается…';
+      setTimeout(readState, 1000);
+      return;
+    }
     retry = state.pending;
     if (state.configured && !retry) return call('catalog.channels').then(launch);
+    checking = false;
     url.required = !retry;
+    submit.formNoValidate = false;
     submit.disabled = false;
     submit.textContent = retry ? 'Повторить загрузку' : 'Загрузить плейлист';
     status.textContent = retry ? 'Импорт не завершён. Оставьте адрес пустым для повтора. Для замены адреса M3U введите новый.' : '';
     (retry ? submit : url).focus();
+  }
+  function readState(failed) {
+    if (started) return;
+    checking = true;
+    url.required = false;
+    submit.formNoValidate = true;
+    submit.disabled = true;
+    submit.textContent = 'Повторить чтение';
+    return call('source.state').then(function (state) {
+      var result = showForm(state);
+      if (failed && !state.loading && !state.configured) {
+        status.textContent = 'Не удалось загрузить плейлист. Проверьте адрес и соединение.';
+      }
+      return result;
+    }).catch(function () {
+      submit.disabled = false;
+      status.textContent = 'Не удалось прочитать состояние или каталог. Нажмите «Повторить чтение».';
+    });
   }
   window.addEventListener('message', function (event) {
     if (port || event.data !== 'fervo-design-v1' || event.ports.length !== 1) return;
@@ -80,14 +105,12 @@
       var finish = pending[r.id];
       if (finish) finish(r);
     };
-    call('source.state').then(showForm).catch(function () {
-      submit.disabled = false;
-      status.textContent = 'Не удалось прочитать каталог. Можно повторить загрузку.';
-    });
+    readState();
   });
   form.onsubmit = function (event) {
     event.preventDefault();
     if (submit.disabled) return;
+    if (checking) { readState(); return; }
     var address = url.value.trim();
     if (address.length > 4096) {
       status.textContent = 'Адрес плейлиста не должен превышать 4096 символов.';
@@ -99,13 +122,6 @@
     call(retry && !address ? 'source.retry' : 'source.add', {url: address}).then(function () {
       url.value = '';
       return call('catalog.channels');
-    }).then(launch).catch(function () {
-      call('source.state').then(showForm).catch(function () {
-        submit.disabled = false;
-      }).then(function () {
-        submit.disabled = false;
-        status.textContent = 'Не удалось загрузить плейлист. Проверьте адрес и соединение.';
-      });
-    });
+    }).then(launch).catch(function () { readState(true); });
   };
 }());

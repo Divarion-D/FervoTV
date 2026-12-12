@@ -53,9 +53,10 @@ function startup(reply) {
   for (const id of ['shell', 'setup', 'playlist-form', 'playlist-url', 'setup-status', 'import-playlist', 'demo-mode', 'classic-mode']) {
     nodes[id] = {value: '', disabled: false, focus() {}};
   }
-  const window = {addEventListener: (name, fn) => events[name] = fn};
+  const window = {FervoData: {catalogs: {}}, addEventListener: (name, fn) => events[name] = fn};
   load('web-ui/startup.js', {window, ...timers, location: {search: '?host=android'},
-    sessionStorage: {getItem: () => null}, document: {getElementById: id => nodes[id]}});
+    sessionStorage: {getItem: () => null}, document: {getElementById: id => nodes[id],
+      createElement: () => ({}), body: {appendChild() {}}}});
   const port = {postMessage(raw) {
     const request = JSON.parse(raw);
     requests.push(request);
@@ -73,7 +74,9 @@ test('failed import and failed state refresh leave the form usable', async () =>
   ui.submit();
   await flush();
   assert.equal(ui.nodes['import-playlist'].disabled, false);
-  assert.match(ui.nodes['setup-status'].textContent, /Не удалось загрузить/);
+  assert.match(ui.nodes['setup-status'].textContent, /Повторить чтение/);
+  assert.equal(ui.nodes['playlist-url'].required, false);
+  assert.equal(ui.nodes['import-playlist'].formNoValidate, true);
 });
 
 test('silent replies time out and unlock retry, with no pending call required', async () => {
@@ -86,7 +89,9 @@ test('silent replies time out and unlock retry, with no pending call required', 
   ui.timers.fire(15000);
   await flush();
   assert.equal(ui.nodes['import-playlist'].disabled, false);
-  assert.match(ui.nodes['setup-status'].textContent, /Не удалось загрузить/);
+  assert.match(ui.nodes['setup-status'].textContent, /Повторить чтение/);
+  assert.equal(ui.nodes['playlist-url'].required, false);
+  assert.equal(ui.nodes['import-playlist'].formNoValidate, true);
 });
 
 test('URL and serialized-message limits reject before posting source.add', async () => {
@@ -100,4 +105,49 @@ test('URL and serialized-message limits reject before posting source.add', async
   await flush();
   assert.equal(ui.nodes['import-playlist'].disabled, false);
   assert.equal(ui.requests.filter(request => request.op === 'source.add').length, 0);
+});
+
+for (const failedOperation of ['source.state', 'catalog.channels']) {
+  test(`retry after ${failedOperation} fails reads the saved catalogue without a URL`, async () => {
+    let failed = false;
+    const ui = startup(request => {
+      if (request.op === failedOperation && !failed) { failed = true; return {error: 'UNAVAILABLE'}; }
+      if (request.op === 'source.state') return {value: {configured: true, pending: false, loading: false}};
+      if (request.op === 'catalog.channels') return {value: []};
+      assert.fail('Unexpected import: ' + request.op);
+    });
+    await flush();
+    assert.equal(ui.nodes['playlist-url'].value, '');
+    assert.equal(ui.nodes['playlist-url'].required, false);
+    assert.equal(ui.nodes['import-playlist'].disabled, false);
+    ui.submit();
+    await flush();
+    assert.equal(ui.nodes.setup.hidden, true);
+    assert.equal(ui.requests.filter(request => /^source\.(add|retry)$/.test(request.op)).length, 0);
+  });
+}
+
+test('an import timeout polls native progress and never starts a duplicate import', async () => {
+  let began = false, loading = false;
+  const ui = startup(request => {
+    if (request.op === 'source.add') { began = loading = true; return null; }
+    if (request.op === 'source.state') return {value: {configured: began, pending: false, loading}};
+    if (request.op === 'catalog.channels') return {value: []};
+    assert.fail('Unexpected operation: ' + request.op);
+  });
+  await flush();
+  ui.nodes['playlist-url'].value = 'https://fixture.invalid/slow.m3u';
+  ui.submit();
+  ui.timers.fire(120000);
+  await flush();
+  assert.equal(ui.nodes['import-playlist'].disabled, true);
+  assert.match(ui.nodes['setup-status'].textContent, /продолжается/);
+  ui.submit();
+  ui.timers.fire(1000);
+  await flush();
+  loading = false;
+  ui.timers.fire(1000);
+  await flush();
+  assert.equal(ui.nodes.setup.hidden, true);
+  assert.equal(ui.requests.filter(request => /^source\.(add|retry)$/.test(request.op)).length, 1);
 });

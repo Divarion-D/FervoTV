@@ -26,6 +26,7 @@ class DesignActivity : ComponentActivity() {
     private lateinit var web: WebView
     private val repo by lazy { Repository(applicationContext) }
     private val commands = Mutex()
+    private var importing = false
     private val channels = mutableMapOf<String, Channel>()
     private var port: WebMessagePort? = null
     private var fileChoice: ValueCallback<Array<Uri>>? = null
@@ -114,7 +115,17 @@ class DesignActivity : ComponentActivity() {
                             val reply = JSONObject().put("v", 1).put("id", id)
                             try {
                                 require(request.getInt("v") == 1)
-                                val value = commands.withLock { execute(request) }
+                                val op = request.getString("op")
+                                val value = if (op == "source.state") execute(request) else {
+                                    val startsImport = op == "source.add" || op == "source.retry"
+                                    check(!startsImport || !importing)
+                                    if (startsImport) importing = true
+                                    try {
+                                        commands.withLock { execute(request) }
+                                    } finally {
+                                        if (startsImport) importing = false
+                                    }
+                                }
                                 reply.put("value", value)
                             } catch (e: CancellationException) {
                                 throw e
@@ -135,9 +146,12 @@ class DesignActivity : ComponentActivity() {
 
     private suspend fun execute(request: JSONObject): Any = when (request.getString("op")) {
         "source.state" -> {
-            val entries = repo.sources.value.entries
-            JSONObject().put("configured", entries.isNotEmpty())
-                .put("pending", entries.size == 1 && repo.savedAt(entries.first().id) == null)
+            // Repository.savedAt also takes the import lock; polling must not wait for the import.
+            if (importing) JSONObject().put("configured", true).put("pending", false).put("loading", true) else {
+                val entries = repo.sources.value.entries
+                JSONObject().put("configured", entries.isNotEmpty()).put("loading", false)
+                    .put("pending", entries.size == 1 && repo.savedAt(entries.first().id) == null)
+            }
         }
         "source.add" -> {
             val value = request.getJSONObject("args").getString("url").trim()
