@@ -29,6 +29,7 @@ android {
     testBuildType = "uiTest"
 
     sourceSets {
+        getByName("debug").assets.srcDir(rootProject.file("web-ui"))
         getByName("testDebug").java.srcDir("src/sharedUiTest/java")
         getByName("androidTest").java.srcDir("src/sharedUiTest/java")
     }
