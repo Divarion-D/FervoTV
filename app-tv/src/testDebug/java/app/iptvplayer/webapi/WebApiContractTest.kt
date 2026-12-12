@@ -170,12 +170,26 @@ class WebApiContractTest {
         assertEquals(ids[1], sourceId)
         assertEquals("Agent-2-0", engine.item!!.headers["User-Agent"])
         assertEquals("UNKNOWN_REF", call("player.open", JSONObject().put("ref", "other-document")).getString("error"))
+        val opened = engine.item
+        val foreign = WebApi(repo, player)
+        val foreignRef = JSONObject(foreign.reply(request("catalog.list"))!!).getJSONObject("value")
+            .getJSONArray("items").getJSONObject(0).getString("ref")
+        assertEquals("UNKNOWN_REF", call("player.open", JSONObject().put("ref", foreignRef)).getString("error"))
+        repo.updateSource(ids[1], "Updated", "U", Source.M3u("https://changed/SENTINEL"))
+        assertEquals("UNKNOWN_REF", call("player.open", JSONObject().put("ref", row.getString("ref"))).getString("error"))
+        assertSame(opened, engine.item)
     }
 
     @Test fun epgWindowIsBoundedAndUsesAnIssuedRef() = runBlocking {
         val ref = call("catalog.list").getJSONObject("value").getJSONArray("items").getJSONObject(0).getString("ref")
         val args = JSONObject().put("ref", ref).put("fromMs", 1000).put("toMs", 2000)
         assertEquals(0, call("epg.window", args).getJSONArray("value").length())
+        for (boundary in listOf("fromMs", "toMs")) {
+            for (invalid in listOf("1000", true, 1.5, JSONObject.NULL)) {
+                val bad = JSONObject(args.toString()).put(boundary, invalid)
+                assertEquals("INVALID", call("epg.window", bad).getString("error"))
+            }
+        }
         assertEquals("INVALID", call("epg.window", JSONObject().put("ref", ref).put("toMs", 1000)).getString("error"))
         assertEquals("INVALID", call("epg.window", JSONObject().put("ref", ref).put("fromMs", 1000)).getString("error"))
         assertEquals("INVALID", call("epg.window", args.put("toMs", 1000)).getString("error"))
