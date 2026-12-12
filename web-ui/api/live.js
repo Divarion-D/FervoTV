@@ -240,7 +240,10 @@
           });
         });
         var refreshes = [];
-        if (owner === epoch && filter === 'favorites') { dirty = true; refreshes.push(load(filter, false)); }
+        if (filter === 'favorites') {
+          dirty = true;
+          if (owner === epoch) refreshes.push(load(filter, false));
+        }
         if (collections.favorites === favoriteCache && favoriteCache.query !== null) {
           collections.favorites.dirty = true;
           refreshes.push(live.collect('favorites', '', false, true));

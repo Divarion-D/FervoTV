@@ -562,25 +562,98 @@ test('failed writes and writes from an invalidated scope do not override returne
   assert.equal(f.live.collections.search.items[0].favorite, false);
 });
 
-test('catalog invalidation clears each shared guide trail only once', () => {
-  const fs = require('node:fs'), vm = require('node:vm');
-  const code = fs.readFileSync(require.resolve('../../app.js'), 'utf8');
-  const start = code.indexOf('      if (change && change.invalidated) {');
-  const end = code.indexOf('      if (change && change.collection)', start);
-  assert.ok(start >= 0 && end > start);
-  const entry = () => ({page: {screen: 'guide', channel: 'old', guideRows: [row('old')]}, layers: ['menu'], focus: 'old', scroll: 50});
-  const trail = [entry()], other = [entry()], historyFrames = {};
-  let visits = 0;
-  for (const list of [trail, other]) list.forEach = function (fn) { visits++; Array.prototype.forEach.call(this, fn); };
-  for (let i = 0; i < 100; i++) historyFrames[i] = {trail};
-  historyFrames.other = {trail: other};
-  vm.runInNewContext(code.slice(start, end), {change: {invalidated: true}, trail, historyFrames});
-  assert.equal(visits, 2);
-  for (const list of [trail, other]) {
-    assert.equal(list[0].page.guideRows, undefined);
-    assert.equal(list[0].page.channel, null);
-    assert.equal(list[0].layers.length, 0);
-    assert.equal(list[0].focus, null);
-    assert.equal(list[0].scroll, null);
+test('registered catalog change handler clears shared guide history once and Back uses fresh rows', () => {
+  const nodes = {}, clicks = {}, events = {}, states = [];
+  const node = id => nodes[id] || (nodes[id] = {
+    id, hidden: true, style: {}, innerHTML: '', classList: {add() {}, remove() {}, toggle() {}},
+    contains() { return true; }, querySelectorAll() { return []; }, querySelector() { return null; },
+    getClientRects() { return []; }, setAttribute() {}, removeAttribute() {}, addEventListener() {}
+  });
+  const history = {
+    state: null, pushState(state) { states.push(state); this.state = state; },
+    replaceState(state) { states[states.length ? states.length - 1 : 0] = state; this.state = state; }
+  };
+  const window = {innerWidth: 800, addEventListener(name, fn) { events[name] = fn; }};
+  const context = vm.createContext({window, history, location: {search: '?mode=mobile'},
+    navigator: {userAgent: ''}, localStorage: {getItem() { return null; }, setItem() {}},
+    setInterval() {}, setTimeout() {}, clearTimeout() {},
+    document: {getElementById: node, activeElement: node('active'), documentElement: node('html'),
+      querySelector() { return node('meta'); }, querySelectorAll() { return []; },
+      addEventListener(name, fn) { clicks[name] = fn; }}
+  });
+  vm.runInContext(fs.readFileSync(require.resolve('../../demo-data.js'), 'utf8'), context);
+  const data = window.FervoData;
+  let changed;
+  data.live = {items: data.catalogs.channels, onChange(fn) { changed = fn; }, close() { return Promise.resolve(); }};
+  vm.runInContext(fs.readFileSync(require.resolve('../../app.js'), 'utf8'), context);
+  const click = (action, value, id) => clicks.click({target: {id: 'action',
+    hasAttribute(name) { return name === 'data-action'; },
+    getAttribute(name) { return {'data-action': action, 'data-value': value, 'data-id': id}[name]; }
+  }});
+  for (let i = 0; i < 50; i++) {
+    click('guide-for', null, data.catalogs.channels[0].id);
+    click('navigate', 'home');
   }
+  assert.equal(states.length, 101);
+  const guideState = states[states.length - 2];
+  let visits = 0, visited;
+  context.visitTrail = list => { visits++; visited = list; };
+  vm.runInContext(`var originalForEach = Array.prototype.forEach;
+    Array.prototype.forEach = function (fn, self) {
+      if (this[0] && this[0].page) visitTrail(this);
+      return originalForEach.call(this, fn, self);
+    };`, context);
+  const fresh = {...data.catalogs.channels[0], id: 'fresh', title: 'Fresh source channel', programmes: []};
+  data.catalogs.channels = [fresh]; data.live.items = [fresh];
+  changed({invalidated: true, stale: true});
+  assert.equal(visits, 1);
+  const guides = visited.filter(entry => entry.page.screen === 'guide');
+  assert.equal(guides.length, 50);
+  for (const entry of guides) {
+    assert.equal(entry.page.guideRows, undefined);
+    assert.equal(entry.page.channel, null);
+    assert.equal(entry.layers.length, 0);
+    assert.equal(entry.focus, null);
+    assert.equal(entry.scroll, null);
+  }
+  history.state = guideState;
+  events.popstate({state: guideState});
+  assert.match(node('main').innerHTML, /Fresh source channel/);
+  assert.equal(guides.at(-1).page.channel, 'fresh');
 });
+
+for (const outcome of ['failure', 'success']) for (const order of ['save-first', 'category-first']) {
+  test(`favorite removal with category ${outcome}, ${order}, keeps the selected view and correct offset`, async () => {
+    const f = fixture();
+    const all = Array.from({length: 101}, (_, i) => ({...row('ref-' + i), favoriteGroup: 'key-' + i, favorite: true}));
+    const initial = f.live.load('favorites');
+    f.pending[0].resolve(page(all.slice(0, 100), 100)); f.pending[1].resolve(page([])); await initial;
+    const save = f.data.setFavorite('ref-0', false);
+    const category = f.live.load('category:new');
+    const loaded = outcome === 'failure' ? assert.rejects(category, /offline/) : category;
+    const replyCategory = () => {
+      if (outcome === 'failure') f.pending[3].reject(new Error('offline'));
+      else f.pending[3].resolve(page([row('category-row')], 100));
+    };
+    if (order === 'save-first') { f.pending[2].resolve(false); await save; replyCategory(); await loaded; }
+    else { replyCategory(); await loaded; f.pending[2].resolve(false); await save; }
+    assert.equal(f.pending.length, 4, 'saving did not supersede the newer category request');
+    const more = f.live.more();
+    if (outcome === 'failure') {
+      assert.equal(f.live.currentFilter, 'favorites');
+      assert.equal(f.pending[4].op, 'favorite.list');
+      assert.equal(f.pending[4].args.offset, 0);
+      f.pending[4].resolve(page(all.slice(1))); await more;
+      assert.deepEqual(f.live.items.map(item => item.ref), all.slice(1).map(item => item.ref));
+      assert.equal(f.live.items.length, 100);
+      assert.equal(f.live.items.at(-1).ref, 'ref-100');
+    } else {
+      assert.equal(f.live.currentFilter, 'category:new');
+      assert.equal(f.pending[4].args.categoryRef, 'new');
+      assert.equal(f.pending[4].args.offset, 100);
+      f.pending[4].resolve(page([row('category-more')])); await more;
+      assert.deepEqual(f.live.items.map(item => item.ref), ['category-row', 'category-more']);
+    }
+    assert.equal(f.pending.filter(p => p.op === 'favorite.set').length, 1);
+  });
+}
