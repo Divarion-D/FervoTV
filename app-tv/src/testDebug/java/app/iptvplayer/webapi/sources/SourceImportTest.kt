@@ -75,6 +75,8 @@ class SourceImportTest {
             assertFalse(api.sameOrigin(Uri.parse("http://i.invalid"), Uri.parse("https://i.invalid")))
             assertFalse(api.sameOrigin(Uri.parse("http://i.invalid:80"), Uri.parse("http://i.invalid:81")))
             assertTrue(api.sameOrigin(Uri.parse("http://[::1]"), Uri.parse("http://[::1]:80")))
+            assertTrue(api.sameOrigin(Uri.parse("http://tv_box.invalid"), Uri.parse("http://TV_BOX.invalid:80")))
+            assertTrue(api.sameOrigin(Uri.parse("http://tv%2Ebox.invalid"), Uri.parse("http://tv.box.invalid")))
             fun add(path: String) = JSONObject().put("connection", JSONObject().put("url", "$base/$path").put("type", "M3U")).put("title", path)
             assertFalse(state().getBoolean("configured"))
             failNext.set(true)
@@ -190,22 +192,29 @@ class SourceImportTest {
             assertEquals(repaired, Repository(context, db).sourceFor(x.id))
             assertTrue(repo.refreshSources(SourceScope.All).isEmpty())
             val registryBeforeBadAddress = repo.sources.value
-            val channelsBeforeBadAddress = repo.channelPage(ChannelFilter(x.id), 0, 10)
+            val channelsBeforeBadAddress = mapOf(x.id to repo.channelPage(ChannelFilter(x.id), 0, 10),
+                b to repo.channelPage(ChannelFilter(b), 0, 10))
             val requestsBeforeBadAddress = requests.size
-            for (type in listOf("XTREAM", "M3U")) {
+            val invalidHosts = listOf("${"b".repeat(64)}.invalid", "tv%20box.invalid", "tv%09box.invalid",
+                "tv%00box.invalid", "tv%7Fbox.invalid", "tv%23box.invalid", "tv%25box.invalid",
+                "tv%2Fbox.invalid", "tv%3Abox.invalid", "tv%3Fbox.invalid", "tv%40box.invalid",
+                "tv%5Bbox.invalid", "tv%5Cbox.invalid", "tv%5Dbox.invalid", "tv%E3%80%80box.invalid",
+                "[not-ipv6]", "[:::1]", "[::1%25zone]")
+            for (type in listOf("XTREAM", "M3U")) for (host in invalidHosts) {
+                val targetId = if (type == "M3U") b else x.id
                 val connection = JSONObject().put("type", type)
-                    .put(if (type == "XTREAM") "server" else "url", "http://${"b".repeat(64)}.invalid")
+                    .put(if (type == "XTREAM") "server" else "url", "http://$host/list.m3u")
                     .put("user", "new-user").put("pass", "new-pass")
                 try {
-                    call("update", JSONObject().put("sourceId", x.id).put("title", "Must not persist")
+                    call("update", JSONObject().put("sourceId", targetId).put("title", "Must not persist")
                         .put("label", "BAD").put("connection", connection))
                     fail("Invalid new host must not replace a working connection")
                 } catch (_: IllegalArgumentException) { }
                 assertEquals(registryBeforeBadAddress, repo.sources.value)
-                assertEquals(channelsBeforeBadAddress, repo.channelPage(ChannelFilter(x.id), 0, 10))
+                assertEquals(channelsBeforeBadAddress.getValue(targetId), repo.channelPage(ChannelFilter(targetId), 0, 10))
                 assertEquals(requestsBeforeBadAddress, requests.size)
             }
-            assertEquals(repaired, Repository(context, db).sourceFor(x.id))
+            assertEquals(registryBeforeBadAddress, Repository(context, db).sources.value)
             try {
                 call("remove", JSONObject().put("sourceId", a))
                 fail("Removal needs confirmation")

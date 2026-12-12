@@ -2,6 +2,7 @@ package app.iptvplayer.webapi.sources
 
 import android.net.Uri
 import java.net.IDN
+import java.net.URI
 import java.util.Locale
 import app.iptvplayer.core.Repository
 import app.iptvplayer.core.model.Source
@@ -155,7 +156,17 @@ class SourceOperations(private val repo: Repository) {
     internal fun sameOrigin(first: Uri, second: Uri) = first.scheme == second.scheme &&
         asciiHost(first) == asciiHost(second) && port(first) == port(second)
 
-    private fun asciiHost(uri: Uri) = IDN.toASCII(requireNotNull(uri.host)).lowercase(Locale.US)
+    private fun asciiHost(uri: Uri): String {
+        val host = requireNotNull(uri.host)
+        if (host.startsWith("[") && host.endsWith("]")) {
+            require('%' !in host && runCatching { URI("http://$host").host }.getOrNull() != null)
+            return host.lowercase(Locale.US)
+        }
+        return IDN.toASCII(host).lowercase(Locale.US).also { ascii ->
+            // Match HttpUrl's decoded DNS-host checks without rejecting valid IP literals.
+            require(ascii.isNotEmpty() && ascii.none { it.code <= 0x1f || it.code >= 0x7f || it in " #%/:?@[\\]" })
+        }
+    }
 
     private fun port(uri: Uri) = if (uri.port != -1) uri.port else if (uri.scheme == "https") 443 else 80
 
