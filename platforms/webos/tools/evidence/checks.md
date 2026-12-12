@@ -1,4 +1,25 @@
-# FERVOTV-67: third review follow-up, 2026-12-12
+# FERVOTV-67: fourth review follow-up, 2026-12-13
+
+Only the test assertion changed: it now independently requires
+`api/f67-entry.js` in `report.entryScripts`, in addition to checking packaged bytes.
+
+- `node --check platforms/webos/tests/player/adapter.test.js` — PASS (exit 0).
+- `CHROMIUM_EXECUTABLE=/opt/google/chrome/chrome node --test --test-name-pattern '^entry script dependencies' platforms/webos/tests/player/adapter.test.js`
+  — PASS (exit 0), **1/1**, runner duration **7271.015943 ms** (test body 5685.338736 ms).
+  Full output: `entry-script-results.txt`.
+- Separately, that selected scenario performs ares-package 3.2.6 and verification
+  of every extracted IPK file in its own temporary fixture — PASS (child exit 0).
+  Symlink refusals remain expected exit 1; unrelated files remain excluded; the
+  headless offline fixture menu opens without page errors.
+
+No production JavaScript, build logic or resource list changed. The previous
+9/9 scoped result, primary IPK resource report and MP4 playback evidence below
+remain applicable to the unchanged production sources; those passed checks were
+not repeated. No new hardware claim is made. MPT-002/004/008–011 remain частично
+as documented in `../README.md`; the test-only assertion does not change the scoped
+specification or FERVOTV-76 remainder.
+
+## Prior verification at 95fa9a1, 2026-12-12
 
 - `node --check platforms/webos/tools/build.cjs` — PASS (exit 0).
 - `node --check platforms/webos/tests/player/adapter.test.js` — PASS (exit 0).

@@ -227,6 +227,7 @@ test('entry script dependencies are packaged safely and fixed resources reject s
   const built = spawnSync(process.execPath, [path.join(fixtureTools, 'build.cjs')], { encoding: 'utf8', timeout: 30000 });
   assert.equal(built.status, 0, built.stderr + built.stdout);
   const report = JSON.parse(fs.readFileSync(path.join(fixturePlatform, 'build/package-report.json')));
+  assert.ok(report.entryScripts.includes('api/f67-entry.js'));
   for (const name of ['api.js', 'api/client.js', 'api/f67-entry.js']) {
     assert.ok(report.resources.some(row => row.file === name && row.sourceSha256 === row.packagedSha256));
   }
