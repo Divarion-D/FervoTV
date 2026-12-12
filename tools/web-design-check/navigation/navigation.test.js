@@ -321,6 +321,25 @@ test('Back crosses an expired-history reset without reversing direction', async 
   await page.waitForFunction(value => history.state.fervo === value && history.state.index === 0, original);
 });
 
+test('Back skips the current edited frame shared by restored entries', async t => {
+  const page = await site(t, 'mobile');
+  await page.locator('#nav-search').tap();
+  await page.locator('#search-input').fill('Грань света');
+  await page.locator('#result-channels-gran').tap();
+  await page.locator('#player-toggle').waitFor();
+  await page.reload();
+  await page.locator('#search-input').waitFor();
+  await page.goBack();
+  await page.locator('.screen-home').waitFor();
+  await page.goForward();
+  await page.locator('#search-input').waitFor();
+  await page.goForward();
+  await page.locator('#search-input').fill('Кадр 24');
+  await page.locator('#result-channels-kadr').waitFor();
+  await page.goBack();
+  await page.locator('.screen-home').waitFor();
+});
+
 test('Back after reloading the Home player keeps later navigation usable', async t => {
   const page = await site(t, 'mobile');
   await page.locator('#home-watch').tap();

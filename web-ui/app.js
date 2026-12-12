@@ -1992,7 +1992,8 @@
     var routes = cached ? cached.routes : readNavigation(state.navigation);
     if (routes && activeHistory && state.fervo === activeHistory.fervo &&
         state.index > 0 && state.index !== activeHistory.index && restoredFrame &&
-        (!cached || (cached.restored && !cached.trail[cached.cursor].modified)) &&
+        (!cached || cached.trail[cached.cursor] === frame() ||
+          (cached.restored && !cached.trail[cached.cursor].modified)) &&
         JSON.stringify(routes) === JSON.stringify(activeHistory.navigation.routes)) {
       // Discarded layers duplicate a page; a history boundary may produce no next popstate.
       var direction = state.index < activeHistory.index ? -1 : 1;
