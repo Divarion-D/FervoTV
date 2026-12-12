@@ -100,6 +100,24 @@ test('player receives the episode ref and UNKNOWN_REF never starts a replacement
   assert.deepEqual(calls, [{op: 'player.open', args: {ref: 'ep-2', muted: false}}, {op: 'player.close', args: undefined}]);
 });
 
+test('a late UNKNOWN_REF cannot reload a filter selected after playback began', async () => {
+  const calls = [];
+  const f = fixture((op, args) => {
+    calls.push({op, args});
+    return page([movie(args.categoryRef ? 'new' : 'old')]);
+  });
+  await f.library.load('movies');
+  let reject;
+  f.data.live = {open() { return new Promise((resolve, fail) => { reject = fail; }); }};
+  const opening = f.library.open('old', {}, false);
+  const failure = assert.rejects(opening, {code: 'UNKNOWN_REF'});
+  await f.library.load('movies', 'category:changed');
+  reject(Object.assign(new Error('gone'), {code: 'UNKNOWN_REF'}));
+  await failure;
+  assert.deepEqual(f.data.catalogs.movies.map(row => row.ref), ['new']);
+  assert.equal(calls.length, 2);
+});
+
 async function androidFiles() {
   const host = await fs.readFile(path.resolve(__dirname, '../../../app-tv/src/main/java/app/iptvplayer/web/DesignActivity.kt'), 'utf8');
   const list = /private val files by lazy\s*\{\s*setOf\(([\s\S]*?)\)\s*\+/.exec(host);
@@ -119,18 +137,20 @@ test('UNKNOWN_REF refreshes its catalogue and keeps playback closed until a new 
   let stale = false;
   const api = {call: async (op, args) => {
     calls.push({op, args});
-    if (op === 'catalog.list') return page([movie(stale ? 'replacement' : 'old')]);
+    if (op === 'catalog.list') return args.offset ? page([movie(stale ? 'replacement' : 'old')]) : page(Array.from({length: 100}, (_, i) => movie((stale ? 'new-' : 'prefix-') + i)), 100);
     if (op === 'player.open') { stale = true; throw Object.assign(new Error('gone'), {code: 'UNKNOWN_REF'}); }
     if (op === 'player.close') return {ref: null, generation: 0};
     assert.fail(op);
   }};
   liveCreate(data, api); const library = create(data, api);
-  await library.load('movies');
+  await library.load('movies'); await library.more('movies');
   await assert.rejects(library.open('old', {}, false), {code: 'UNKNOWN_REF'});
-  assert.deepEqual(data.catalogs.movies.map(row => row.ref), ['replacement']);
+  assert.equal(data.catalogs.movies.length, 101);
+  assert.equal(data.catalogs.movies[0].ref, 'new-0');
+  assert.equal(data.catalogs.movies[100].ref, 'replacement');
   assert.equal(data.item('movies', 'old'), undefined);
   assert.equal(calls.filter(call => call.op === 'player.open').length, 1);
-  assert.equal(calls.filter(call => call.op === 'catalog.list').length, 2);
+  assert.deepEqual(calls.filter(call => call.op === 'catalog.list').map(call => call.args.offset), [0, 100, 0, 100]);
 });
 
 for (const mode of ['mobile', 'tv']) test('season → episode → Back restores season and row (' + mode + ')', async t => {
@@ -173,7 +193,7 @@ for (const mode of ['mobile', 'tv']) test('season → episode → Back restores 
       else if (op === 'player.open') {
         save();
         const saved = host.positions[args.ref] || {};
-        value = host.state = {ref: args.ref, generation: host.state.generation + 1, positionMs: saved.positionMs || 0, durationMs: 600000, paused: false};
+        value = host.state = {ref: args.ref, generation: host.state.generation + 1, positionMs: saved.positionMs || 0, durationMs: 600000, paused: false, seekable: true};
       } else if (op === 'position.set') value = host.positions[args.ref] = {positionMs: args.positionMs, durationMs: args.durationMs, watched: false};
       else if (op === 'position.get') value = host.positions[args.ref] || {positionMs: 0, durationMs: 0, watched: false};
       else if (op === 'player.close') { save(); value = host.state = {...host.state, ref: null}; }
@@ -181,10 +201,13 @@ for (const mode of ['mobile', 'tv']) test('season → episode → Back restores 
       else if (op === 'player.present') value = host.state;
       else if (op === 'player.setPaused') value = host.state = {...host.state, paused: args.paused};
       else if (op === 'player.seek') {
-        if (!Number.isSafeInteger(args.positionMs) || args.positionMs < 0 || !host.state.ref) {
+        if (!Number.isSafeInteger(args.positionMs) || args.positionMs < 0) {
           port.port1.postMessage(JSON.stringify({v: 1, id: request.id, error: 'INVALID'})); return;
         }
-        value = host.state = {...host.state, positionMs: args.positionMs};
+        if (!host.state.ref || !host.state.seekable) {
+          port.port1.postMessage(JSON.stringify({v: 1, id: request.id, error: host.state.ref ? 'UNSUPPORTED' : 'UNAVAILABLE'})); return;
+        }
+        value = host.state = {...host.state, positionMs: Math.min(args.positionMs, host.state.durationMs)};
       }
       else if (op === 'favorite.set') value = args.enabled;
       else { port.port1.postMessage(JSON.stringify({v: 1, id: request.id, error: 'UNSUPPORTED'})); return; }
@@ -212,6 +235,10 @@ for (const mode of ['mobile', 'tv']) test('season → episode → Back restores 
   await browserPage.waitForFunction(() => window.testHost.state.positionMs === 70000);
   await browserPage.locator('#player-forward').click();
   await browserPage.waitForFunction(() => window.testHost.state.positionMs === 80000);
+  await browserPage.evaluate(() => { window.testHost.state.seekable = false; });
+  await browserPage.waitForFunction(() => document.getElementById('player-forward').disabled && document.getElementById('player-seek').disabled);
+  await browserPage.evaluate(() => { window.testHost.state.seekable = true; });
+  await browserPage.waitForFunction(() => !document.getElementById('player-forward').disabled);
   assert.equal(await browserPage.evaluate(() => window.FervoData.api.call('player.tracks').then(() => 'accepted', error => error.code)), 'UNSUPPORTED');
   await browserPage.evaluate(() => { window.testHost.state.positionMs = 180000; });
   await browserPage.waitForFunction(() => window.testHost.positions['ep-2'].positionMs === 180000);

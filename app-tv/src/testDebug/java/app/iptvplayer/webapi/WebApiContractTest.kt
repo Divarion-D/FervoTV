@@ -1,5 +1,12 @@
 package app.iptvplayer.webapi
 
+import android.net.Uri
+import android.webkit.WebResourceRequest
+import android.webkit.WebView
+import app.iptvplayer.BuildConfig
+import app.iptvplayer.web.DesignActivity
+import org.robolectric.Robolectric
+import org.robolectric.Shadows.shadowOf
 import android.content.Context
 import android.view.View
 import androidx.room.Room
@@ -208,6 +215,34 @@ class WebApiContractTest {
         assertEquals("UNKNOWN_REF", call("epg.window", args.put("ref", "missing")).getString("error"))
     }
 
+    @Test fun libraryScriptIsServedByTheActualHostAllowlist() {
+        assertTrue(BuildConfig.ENABLE_WEB_UI)
+        Robolectric.buildActivity(DesignActivity::class.java).create().use { host ->
+            val web = DesignActivity::class.java.getDeclaredField("web").apply { isAccessible = true }.get(host.get()) as WebView
+            val client = requireNotNull(shadowOf(web).webViewClient)
+            fun fetch(url: String, verb: String = "GET") = client.shouldInterceptRequest(web, object : WebResourceRequest {
+                override fun getUrl() = Uri.parse(url)
+                override fun isForMainFrame() = false
+                override fun isRedirect() = false
+                override fun hasGesture() = false
+                override fun getMethod() = verb
+                override fun getRequestHeaders() = emptyMap<String, String>()
+            })!!
+            val origin = "https://appassets.androidplatform.net"
+            val served = fetch("$origin/api/library.js?v=synthetic")
+            assertEquals(200, served.statusCode)
+            assertEquals("application/javascript", served.mimeType)
+            val expected = host.get().assets.open("api/library.js").bufferedReader().use { it.readText() }
+            assertEquals(expected, served.data.bufferedReader().use { it.readText() })
+            assertTrue(expected.contains("FervoLibrary"))
+            for (url in listOf("$origin/api/unlisted.js", "$origin/api/%6cibrary.js", "$origin/../api/library.js",
+                "https://foreign.invalid/api/library.js", "http://appassets.androidplatform.net/api/library.js")) {
+                assertEquals(403, fetch(url).statusCode)
+            }
+            assertEquals(403, fetch("$origin/api/library.js", "POST").statusCode)
+        }
+    }
+
     @Test fun libraryPagesFilterAndTwoEpisodePositionsKeepStablePrivateRefs() = runBlocking {
         suspend fun importLibrary() = withContext(Dispatchers.IO) {
             for (id in ids) LibraryStore(db).import(id, id) { sink ->
@@ -285,11 +320,17 @@ class WebApiContractTest {
         seed()
         val imported = call("catalog.list", args(0, 2)).getJSONObject("value").getJSONArray("items")
         assertEquals(refs, (0..1).map { imported.getJSONObject(it).getString("ref") })
+        // A saved M3U snapshot keeps its provenance even after changing the connection type.
+        repo.updateSource(id, "Synthetic account", "X", Source.Xtream("https://synthetic.invalid", "SYNTH-USER", "SYNTH-PASS"))
+        val cached = call("catalog.list", args(0, 4)).getJSONObject("value").getJSONArray("items")
+        assertEquals("Без названия", cached.getJSONObject(2).getString("title"))
+        assertEquals("Без названия", cached.getJSONObject(3).getString("title"))
+        assertFalse(cached.toString().contains("SECRET"))
     }
 
     @Test fun nativeSeekValidatesMillisecondsAndUnchangedSnapshotsDoNotRewriteHistory() = runBlocking {
         val saved = mutableListOf<Triple<String, Long, Long>>()
-        val adapter = LivePlayer(player, {}, libraryItem = { ref -> PlayItem("https://synthetic", live = false, key = ref) },
+        val adapter = LivePlayer(player, {}, libraryItem = { ref -> PlayItem("https://synthetic", live = ref == "live", key = ref) },
             savePosition = { ref, position, duration -> saved += Triple(ref, position, duration) })
         api = WebApi(repo, player, extensions = adapter::operations)
         assertTrue(call("capabilities").getJSONObject("value").getJSONObject("operations").getBoolean("player.seek"))
@@ -313,6 +354,23 @@ class WebApiContractTest {
         call("player.state")
         call("player.close")
         assertEquals(3, saved.size)
+        assertEquals("UNAVAILABLE", call("player.seek", JSONObject().put("positionMs", 1)).getString("error"))
+        call("player.open", JSONObject().put("ref", "film"))
+        engine.duration = 0
+        assertFalse(call("player.state").getJSONObject("value").getBoolean("seekable"))
+        assertEquals("UNSUPPORTED", call("player.seek", JSONObject().put("positionMs", 1000)).getString("error"))
+        engine.duration = 600000
+        val writesBeforeUnknownPosition = saved.size
+        engine.position = -1
+        call("player.state")
+        assertEquals(writesBeforeUnknownPosition, saved.size)
+        assertEquals("UNSUPPORTED", call("player.seek", JSONObject().put("positionMs", 1000)).getString("error"))
+        engine.position = 0
+        assertTrue(call("player.state").getJSONObject("value").getBoolean("seekable"))
+        assertEquals(600000L, call("player.seek", JSONObject().put("positionMs", 700000)).getJSONObject("value").getLong("positionMs"))
+        call("player.open", JSONObject().put("ref", "live"))
+        assertFalse(call("player.state").getJSONObject("value").getBoolean("seekable"))
+        assertEquals("UNSUPPORTED", call("player.seek", JSONObject().put("positionMs", 1000)).getString("error"))
     }
 
     @Test fun versionUnsupportedAndUnknownRefsAreExplicitAndSanitized() = runBlocking {

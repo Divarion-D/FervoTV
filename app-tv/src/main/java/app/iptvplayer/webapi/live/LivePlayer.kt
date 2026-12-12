@@ -71,7 +71,8 @@ internal class LivePlayer(
             val position = WebApi.integer(args, "positionMs", 0, 0, 9_007_199_254_740_991L)
             withContext(Dispatchers.Main.immediate) {
                 check(active != null)
-                player.seekTo(position)
+                if (!seekable()) throw WebApi.Unsupported()
+                player.seekTo(position.coerceAtMost(player.duration))
                 state()
             }
         },
@@ -89,17 +90,19 @@ internal class LivePlayer(
     suspend fun save() = saves.withLock {
         val snapshot = withContext(Dispatchers.Main.immediate) { Triple(active, player.position, player.duration) }
         val ref = snapshot.first
-        if (ref != null && snapshot.third > 0 && snapshot != lastSaved) {
+        if (ref != null && snapshot.second >= 0 && snapshot.third > 0 && snapshot != lastSaved) {
             savePosition(ref, snapshot.second, snapshot.third)
             lastSaved = snapshot
         }
     }
 
+    private fun seekable() = active != null && player.currentItem.value?.live == false && player.duration > 0 && player.position >= 0
+
     private fun state(): JSONObject {
         val state = player.state.value
         return JSONObject().put("ref", active ?: JSONObject.NULL).put("generation", generation)
             .put("positionMs", player.position.coerceAtLeast(0)).put("durationMs", player.duration.coerceAtLeast(0))
-            .put("paused", state.paused).put("buffering", state.buffering)
+            .put("seekable", seekable()).put("paused", state.paused).put("buffering", state.buffering)
             .put("error", state.error?.kind?.name ?: JSONObject.NULL)
     }
 }

@@ -61,7 +61,12 @@
       state.pending = api.call('catalog.list', args).then(function (page) {
         if (owner !== generation || ticket !== state.ticket) return;
         valid(page, offset);
-        state.items = more ? state.items.concat(page.items.map(row)) : page.items.map(row);
+        var rows = page.items.map(function (value) {
+          var item = row(value);
+          item.location = {filter: chosen, offset: offset};
+          return item;
+        });
+        state.items = more ? state.items.concat(rows) : rows;
         state.filter = chosen; state.next = page.nextOffset; state.pending = null;
         data.catalogs[name] = state.items;
         notify(name);
@@ -89,6 +94,7 @@
           var episode = row(value);
           episode.number = value.episode;
           episode.seriesRef = ref;
+          episode.offset = offset;
           season.episodes.push(episode);
           positions['episode:' + value.ref] = saved(value.progress);
         });
@@ -130,15 +136,36 @@
       open: function (ref, bounds, muted) {
         var item = cache[ref], name = item && item.kind === 'movie' ? 'movies' : 'series';
         var state = sections[name], ticket = state.ticket, owner = generation, intent = ++opening;
+        var parent = item && item.kind === 'episode' ? cache[item.seriesRef] : item;
+        var location = parent && parent.location, pending = !!state.pending;
+        function current() { return owner === generation && intent === opening && ticket === state.ticket; }
         return data.live.open(ref, 'full', bounds, muted, 'library').catch(function (error) {
-          if (error.code !== 'UNKNOWN_REF' || !item || owner !== generation || intent !== opening || ticket !== state.ticket) throw error;
+          if (error.code !== 'UNKNOWN_REF' || !item || !current() || pending || !location || location.filter !== state.filter) throw error;
           var refresh;
-          if (item.kind === 'episode' && cache[item.seriesRef]) {
-            cache[item.seriesRef].episodesLoaded = false;
-            refresh = episodes(item.seriesRef, false);
-          } else refresh = load(name, state.filter);
+          if (item.kind === 'episode' && parent) {
+            parent.episodesLoaded = false;
+            var readEpisodes = function (more) {
+              return episodes(item.seriesRef, more).then(function (value) {
+                if (!value || !current() || cache[item.seriesRef] !== parent) return;
+                if (parent.nextEpisode !== null && parent.nextEpisode <= item.offset && !parent.pending) return readEpisodes(true);
+                return value;
+              });
+            };
+            refresh = readEpisodes(false);
+          } else {
+            var readPage = function (more) {
+              var reading = load(name, location.filter, more);
+              ticket = state.ticket;
+              return reading.then(function (page) {
+                if (!page || !current()) return;
+                if (state.next !== null && state.next <= location.offset) return readPage(true);
+                return page;
+              });
+            };
+            refresh = readPage(false);
+          }
           return refresh.then(function (value) {
-            if (value && owner === generation && intent === opening) {
+            if (value && current()) {
               var rows = item.kind === 'episode' && cache[item.seriesRef] ? cache[item.seriesRef].seasons.reduce(function (all, season) { return all.concat(season.episodes); }, []) : state.items;
               if (!rows.some(function (row) { return row.ref === ref; })) delete cache[ref];
             }

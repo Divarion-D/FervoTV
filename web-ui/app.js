@@ -1178,6 +1178,10 @@
   function liveError() { tell('Не удалось выполнить действие. Обновите список и повторите.'); }
 
   function nativeState(state) {
+    ['player-seek', 'player-rewind', 'player-forward'].forEach(function (id) {
+      var button = el(id);
+      if (button) button.disabled = state.seekable !== true;
+    });
     if (library) library.readPosition(state.ref).catch(liveError);
     if (playerLayer) updatePlayer({state: state.error ? 'error' : state.buffering ? 'loading' : 'playing',
       position: state.positionMs / 1000, duration: state.durationMs / 1000, paused: state.paused, muted: false, subtitle: -1});

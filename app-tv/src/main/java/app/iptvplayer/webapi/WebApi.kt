@@ -220,6 +220,6 @@ class WebApi(
         fun display(value: String) = value.replace(Regex("(?i)[a-z][a-z0-9+.-]*://\\S+"), "[address]").take(512)
     }
     internal class UnknownRef : Exception()
-    private class Unsupported : Exception()
+    internal class Unsupported : Exception()
     private class RequestCancelled : Exception()
 }
