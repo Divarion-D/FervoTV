@@ -142,6 +142,17 @@ test('dialog: D-pad stays in overlay, Back restores initiating control', async t
   assert.equal(await page.locator('#overlay').isHidden(), true);
 });
 
+test('mobile: remove favorite directly in list keeps remaining film focused', async t => {
+  const page = await site(t, 'mobile', { 'movies:pesok': true, 'movies:neon': true });
+  await page.locator('#nav-favorites').tap();
+  const remove = page.locator('#result-favorite-movies-neon');
+  await remove.tap();
+  await page.locator('#result-movies-neon').waitFor({ state: 'detached' });
+  await focused(page, 'result-movies-pesok');
+  assert.deepEqual(await page.evaluate(() => JSON.parse(localStorage.getItem('fervo-tv.favorites'))),
+    { 'movies:pesok': true });
+});
+
 for (const mode of ['mobile', 'tv']) {
   test(mode + ': remove selected favorite and final entry, keep usable focus', async t => {
     const page = await site(t, mode, { 'movies:pesok': true, 'movies:neon': true });

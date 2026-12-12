@@ -347,5 +347,20 @@
     ],
     "fixtureCorrection": "Center the initial catalog card with native scrollIntoView; previous scrollIntoViewIfNeeded preparation left 1 CSS px clipped by main. No clipping tolerance was introduced.",
     "scope": "Only navigation tests, their results and assigned QA/evidence changed. Runtime app.js unchanged since 9096bd2. Existing resource/capture evidence retained; physical phone/TV and full suite not run."
+  },
+  "navigationRework2": {
+    "reviewItems": [
+      "P2 separate touch removal from a two-film favorites list",
+      "A2 preserve direct-list touch removal coverage"
+    ],
+    "command": "NODE_PATH=/home/divarion_d/.npm/_npx/9833c18b2d85bc59/node_modules CHROMIUM_EXECUTABLE=/home/divarion_d/.cache/ms-playwright/chromium-1194/chrome-linux/chrome node --test tools/web-design-check/navigation/navigation.test.js",
+    "exitCode": 0,
+    "tests": 9,
+    "passed": 9,
+    "failed": 0,
+    "testSha256": "84e02b9a6e06bac42b22c058c4e6a1734278c4fec2f3f132ef84cc1c3f876470",
+    "appSha256": "9e3adbfc1dcc193e52779ef42cddd8f22902daf9e78fb8a815f9a86fd136d032",
+    "check": "New independent mobile test taps remove directly in a two-film list, waits for neon removal, verifies pesok focus against viewport and all clipping ancestors and verifies only pesok remains in localStorage. All previous eight scenarios retained.",
+    "scope": "Only navigation tests, results and assigned QA/evidence changed. Runtime unchanged; previous resource/capture evidence retained. Physical devices and full suite not run."
   }
 }
