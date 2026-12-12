@@ -1,0 +1,543 @@
+(function (root) {
+  'use strict';
+  var data = root.FervoWebOSData, kinds = ['live', 'movie', 'series', 'episode'];
+  function own(object, key) { return Object.prototype.hasOwnProperty.call(object, key); }
+  function object(value) { return value && typeof value === 'object' && !Array.isArray(value); }
+  function string(value, max) {
+    if (typeof value !== 'string' || value.length > (max || 512)) throw data.error('INVALID');
+    return value;
+  }
+  function integer(value, fallback, min, max) {
+    if (value === undefined) value = fallback;
+    if (typeof value !== 'number' || !isFinite(value) || Math.floor(value) !== value || value < min || value > max) throw data.error('INVALID');
+    return value;
+  }
+  function display(value, connection) {
+    value = String(value || '').replace(/[a-z][a-z0-9+.-]*:\/\/\S+/gi, '[address]');
+    var secrets = [connection && connection.user, connection && connection.pass];
+    if (connection && connection.url) {
+      var url = data.address(connection.url);
+      url.searchParams.forEach(function (secret) { secrets.push(secret); });
+    }
+    secrets.forEach(function (secret) {
+      if (secret) {
+        value = value.split(secret).join('[private]');
+        value = value.split(encodeURIComponent(secret)).join('[private]');
+      }
+    });
+    return value.slice(0, 512);
+  }
+  function connection(input, previous) {
+    if (!data.streamingSupported()) throw data.error('UNSUPPORTED_STREAMING');
+    if (!object(input) || ['M3U', 'XTREAM'].indexOf(input.type) < 0) throw data.error('UNSUPPORTED_SOURCE');
+    var result = {type: input.type};
+    var url = data.address(input.type === 'M3U' ? input.url : input.server);
+    result[input.type === 'M3U' ? 'url' : 'server'] = url.href;
+    ['userAgent', 'referer'].forEach(function (key) {
+      result[key] = own(input, key) ? string(input[key], 4096) : previous && previous[key] || '';
+      if (/[\x00-\x1f\x7f]/.test(result[key])) throw data.error('INVALID');
+    });
+    if (input.headers && (!object(input.headers) || Object.keys(input.headers).length)) throw data.error('UNSUPPORTED_HEADERS');
+    if (result.userAgent || result.referer) throw data.error('UNSUPPORTED_HEADERS');
+    if (input.epgUrl) result.epgUrl = data.address(input.epgUrl).href;
+    else if (previous && previous.epgUrl) result.epgUrl = previous.epgUrl;
+    if (input.type === 'XTREAM') {
+      var same = previous && previous.type === 'XTREAM' && data.address(previous.server).origin === url.origin;
+      if (!same && (!own(input, 'user') || !own(input, 'pass'))) throw data.error('INVALID');
+      result.user = own(input, 'user') ? string(input.user) : previous.user;
+      result.pass = own(input, 'pass') ? string(input.pass) : previous.pass;
+      if (!result.user) throw data.error('INVALID');
+      result.hls = input.hls !== false;
+    }
+    return result;
+  }
+  function endpoint(c, action, seriesId) {
+    if (!data.streamingSupported()) throw data.error('UNSUPPORTED_STREAMING');
+    var url = new root.URL(c.server);
+    url.pathname = url.pathname.replace(/\/$/, '') + '/player_api.php'; url.search = ''; url.hash = '';
+    url.searchParams.set('username', c.user); url.searchParams.set('password', c.pass);
+    if (action) url.searchParams.set('action', action);
+    if (seriesId !== undefined) url.searchParams.set('series_id', seriesId);
+    return url.href;
+  }
+  data.create = function (store) {
+    var busy = false, tasks = Object.create(null), refs = Object.create(null), refKeys = Object.create(null), refOrder = [];
+    var queue = Promise.resolve();
+    var supported = ['source.state', 'source.list', 'source.select', 'source.add', 'source.update', 'source.remove',
+      'source.refresh', 'source.retry', 'source.primary', 'source.check', 'catalog.list', 'catalog.categories', 'catalog.episodes',
+      'search.list', 'favorite.list', 'favorite.set', 'position.get', 'position.set', 'history.list', 'history.remove',
+      'settings.get', 'settings.set', 'epg.window', 'epg.refresh'];
+    function source(id) {
+      string(id);
+      return store.get('sources', id).then(function (value) { if (!value) throw data.error('INVALID'); return value; });
+    }
+    function publicSource(s) {
+      return {sourceId: s.id, title: display(s.title, s.connection), label: display(s.label, s.connection), type: s.connection.type,
+        channels: s.counts ? s.counts.live : null, movies: s.counts ? s.counts.movie : null,
+        series: s.counts ? s.counts.series : null, savedAt: s.savedAt || null, pending: !!s.pending};
+    }
+    function state() {
+      return Promise.all([store.sources(), store.get('meta', 'scope')]).then(function (values) {
+        var sources = values[0], scope = values[1] || {};
+        var pending = sources.filter(function (s) { return s.pending; });
+        return {items: sources.map(publicSource), loading: busy, configured: !!sources.length,
+          cached: sources.some(function (s) { return !!s.generation; }), pending: !!pending.length,
+          pendingSourceId: pending.length ? pending[0].id : null, primaryId: scope.primaryId || null,
+          selected: scope.selected || null};
+      });
+    }
+    function scopeSources(args) {
+      return Promise.all([store.sources(), store.get('meta', 'scope')]).then(function (values) {
+        var chosen = own(args, 'sourceId') ? string(args.sourceId) : (values[1] || {}).selected;
+        var sources = values[0].filter(function (s) { return !chosen || s.id === chosen; });
+        if (chosen && !sources.length) throw data.error('INVALID');
+        return sources;
+      });
+    }
+    function reference(row) {
+      var key = JSON.stringify(row.key), ref = refKeys[key];
+      if (!ref) {
+        ref = data.id(); refs[ref] = row.key; refKeys[key] = ref; refOrder.push(ref);
+        if (refOrder.length > 2048) {
+          var old = refOrder.shift(); delete refKeys[JSON.stringify(refs[old])]; delete refs[old];
+        }
+      }
+      return ref;
+    }
+    function resolve(ref) {
+      string(ref);
+      if (!refs[ref]) return Promise.reject(data.error('UNKNOWN_REF'));
+      return Promise.all([store.get('rows', refs[ref]), store.get('sources', refs[ref][0])]).then(function (values) {
+        if (!values[0] || !values[1] || values[1].generation !== values[0].generation) throw data.error('UNKNOWN_REF');
+        return values[0];
+      });
+    }
+    function dto(row, user) {
+      return {ref: reference(row), sourceId: row.sourceId, kind: row.kind, title: row.title,
+        category: row.category || '', number: row.order + 1, favorite: !!(user && user.favorite),
+        favoriteGroup: reference({key: [row.sourceId, row.generation, 'favorite', row.identity]}),
+        season: row.season, episode: row.episode};
+    }
+    function userKey(row) { return [row.sourceId, row.identity]; }
+    function settings(args) {
+      var types = {theme: 'string', shadows: 'boolean', muted: 'boolean', cover: 'boolean'};
+      var values = args.values;
+      if (values !== undefined) {
+        if (!object(values) || Object.keys(values).some(function (key) {
+          return !own(types, key) || typeof values[key] !== types[key] ||
+            key === 'theme' && ['graphite', 'fjord', 'pine', 'plum'].indexOf(values[key]) < 0;
+        })) throw data.error('INVALID');
+      }
+      return store.get('meta', 'settings').then(function (saved) {
+        saved = saved || {theme: 'graphite', shadows: true, muted: false, cover: false};
+        Object.keys(values || {}).forEach(function (key) { saved[key] = values[key]; });
+        return (values ? store.put('meta', saved, 'settings') : Promise.resolve()).then(function () {
+          return {values: saved, writable: Object.keys(types)};
+        });
+      });
+    }
+    function importSource(s, task, epgOnly) {
+      task.committing = false;
+      var generation = data.id(), rows = [], counts = {live: 0, movie: 0, series: 0}, categories = Object.create(null), categoryCount = 0;
+      var c = s.connection, parser;
+      function flush() { var batch = rows; rows = []; return store.batch(batch); }
+      function emit(row) {
+        if (task.cancelled) throw data.error('CANCELLED');
+        row.sourceId = s.id; row.generation = generation;
+        row.key = [s.id, generation, row.kind, row.order];
+        if (row.url && row.title === row.url.split('?')[0].split('/').pop()) row.title = 'Без названия';
+        row.title = display(row.title, c) || 'Без названия'; row.category = display(row.category, c);
+        row.search = row.title.toLowerCase();
+        rows.push(row);
+        if (own(counts, row.kind)) {
+          counts[row.kind]++;
+          var key = JSON.stringify([row.kind, row.category]);
+          if (!categories[key]) {
+            if (categoryCount >= 4096) throw data.error('TOO_LARGE');
+            categories[key] = {kind: 'category-' + row.kind, title: row.category, count: 0, order: categoryCount++,
+              category: row.category, identity: key};
+          }
+          categories[key].count++;
+        }
+        if (rows.length >= 100) return flush();
+      }
+      function stream(url, makeParser) {
+        parser = makeParser(emit);
+        return data.transport(c, url, parser.feed, task);
+      }
+      function xtream(kind, action, field) {
+        var order = 0;
+        return stream(endpoint(c, action), function (write) {
+          return data.jsonArray(function (item) {
+            var id = item[field];
+            if (id === undefined || !/^[0-9]{1,20}$/.test(String(id))) throw data.error('INVALID_SOURCE');
+            var extension = kind === 'live' ? (c.hls ? 'm3u8' : 'ts') : item.container_extension || 'mp4';
+            if (!/^[a-z0-9]{1,10}$/i.test(extension)) throw data.error('UNSUPPORTED_SOURCE');
+            var url = new root.URL(c.server);
+            url.pathname = url.pathname.replace(/\/$/, '') + '/' + (kind === 'movie' ? 'movie' : 'live') + '/' +
+              encodeURIComponent(c.user) + '/' + encodeURIComponent(c.pass) + '/' + id + '.' + extension;
+            url.search = ''; url.hash = '';
+            return write({kind: kind, identity: kind + ':' + id, providerId: String(id), title: item.name,
+              category: String(item.category_id || ''), epgId: String(item.epg_channel_id || ''), order: order++,
+              url: kind === 'series' ? null : url.href});
+          });
+        });
+      }
+      var work;
+      if (epgOnly) {
+        var epgUrl = s.epgUrl || c.epgUrl;
+        if (c.type === 'XTREAM') epgUrl = endpoint(c).replace('/player_api.php?', '/xmltv.php?');
+        if (!epgUrl) return Promise.reject(data.error('UNSUPPORTED_SOURCE'));
+        work = stream(epgUrl, data.xmltv);
+      } else if (c.type === 'M3U') work = stream(c.url, data.m3u);
+      else work = xtream('live', 'get_live_streams', 'stream_id').then(function () {
+        return xtream('movie', 'get_vod_streams', 'stream_id');
+      }).then(function () { return xtream('series', 'get_series', 'series_id'); });
+      return work.then(function () {
+        if (!epgOnly && c.type === 'M3U' && parser.epgUrl()) s.epgUrl = data.address(parser.epgUrl()).href;
+        return Object.keys(categories).reduce(function (p, key) {
+          return p.then(function () { return emit(categories[key]); });
+        }, Promise.resolve());
+      }).then(flush).then(function () {
+        if (task.cancelled) throw data.error('CANCELLED');
+        task.committing = true;
+        // Only this final transaction publishes the complete generation. User edits live in another store.
+        if (epgOnly) s.epgGeneration = generation;
+        else { s.generation = generation; s.counts = counts; s.savedAt = Date.now(); s.pending = false; }
+        return store.put('sources', s);
+      }).then(function () {
+        return store.prune(s.id, s.generation, s.epgGeneration).catch(function () {});
+      }).then(function () { return {savedAtMs: epgOnly ? Date.now() : s.savedAt}; });
+    }
+    function page(args, mode) {
+      if (mode === 'favorites' || mode === 'history') return userPage(args, mode);
+      var kind = args.kind === undefined ? 'live' : string(args.kind), offset = integer(args.offset, 0, 0, 9007199254740991);
+      var limit = integer(args.limit, 50, 1, 100), query = args.query === undefined ? '' : string(args.query, 256).trim().toLowerCase();
+      if (kinds.indexOf(kind) < 0) throw data.error('UNSUPPORTED');
+      if (mode === 'search' && !query) throw data.error('INVALID');
+      var category, parent;
+      return Promise.all([scopeSources(args), args.categoryRef ? resolve(args.categoryRef) : null,
+        args.ref ? resolve(args.ref) : null]).then(function (values) {
+        category = values[1]; parent = values[2];
+        if (category && category.kind !== 'category-' + kind) throw data.error('UNKNOWN_REF');
+        if (parent && parent.kind !== 'series') throw data.error('UNKNOWN_REF');
+        var sources = values[0], items = [], skipped = 0;
+        return store.transaction(['rows', 'users'], 'readonly', function (tx, done) {
+          var index = 0;
+          function nextSource() {
+            if (index >= sources.length || items.length > limit) { done({items: items.slice(0, limit), nextOffset: items.length > limit ? offset + limit : null}); return; }
+            var s = sources[index++];
+            if (!s.generation || category && s.id !== category.sourceId || parent && s.id !== parent.sourceId) { nextSource(); return; }
+            var prefix = [s.id, s.generation, mode === 'categories' ? 'category-' + kind : kind];
+            var indexName = 'catalog', lower = prefix, upper = prefix.concat([[]]);
+            if (query && mode !== 'categories') {
+              indexName = 'title'; lower = prefix.concat([query]); upper = prefix.concat([query + '\uffff', []]);
+            } else if (parent) {
+              indexName = 'parent'; lower = [s.id, s.generation, parent.providerId]; upper = lower.concat([[]]);
+            } else if (category && mode !== 'categories') {
+              indexName = 'category'; lower = prefix.concat([category.category]); upper = prefix.concat([category.category, []]);
+            }
+            tx.objectStore('rows').index(indexName).openCursor(root.IDBKeyRange.bound(lower, upper)).onsuccess = function (e) {
+              var cursor = e.target.result;
+              if (!cursor) { nextSource(); return; }
+              var row = cursor.value;
+              if (category && row.category !== category.category || parent && row.parentId !== parent.providerId) { cursor.continue(); return; }
+              tx.objectStore('users').get(userKey(row)).onsuccess = function (event) {
+                var user = event.target.result;
+                if (skipped++ < offset) { cursor.continue(); return; }
+                var item = mode === 'categories' ? {ref: reference(row), sourceId: s.id, title: row.title, count: row.count} : dto(row, user);
+                items.push(item);
+                if (items.length > limit) { done({items: items.slice(0, limit), nextOffset: offset + limit}); return; }
+                cursor.continue();
+              };
+            };
+          }
+          nextSource();
+        });
+      });
+    }
+    function userPage(args, mode) {
+      var offset = integer(args.offset, 0, 0, 9007199254740991), limit = integer(args.limit, 50, 1, 100);
+      var kind = args.kind === undefined ? (mode === 'favorites' ? 'live' : null) : string(args.kind);
+      var query = args.query === undefined ? '' : string(args.query, 256).trim().toLowerCase();
+      if (kind !== null && kinds.indexOf(kind) < 0) throw data.error('UNSUPPORTED');
+      return scopeSources(args).then(function (sources) {
+        var active = Object.create(null);
+        sources.forEach(function (s) { active[s.id] = s; });
+        return store.transaction(['rows', 'users'], 'readonly', function (tx, done) {
+          var items = [], skipped = 0;
+          var range = mode === 'favorites' ? root.IDBKeyRange.only(1) : null;
+          tx.objectStore('users').index(mode).openCursor(range, mode === 'history' ? 'prev' : 'next').onsuccess = function (e) {
+            var cursor = e.target.result;
+            if (!cursor) { done({items: items, nextOffset: null}); return; }
+            var user = cursor.value, s = active[user.sourceId];
+            if (!s || !s.generation || kind && user.kind !== kind) { cursor.continue(); return; }
+            var prefix = [s.id, s.generation, user.kind, user.identity];
+            // Resolve one occurrence through the identity index, never scan the whole provider for favorites/history.
+            tx.objectStore('rows').index('identity').openCursor(root.IDBKeyRange.bound(prefix, prefix.concat([[]]))).onsuccess = function (event) {
+              var found = event.target.result;
+              if (!found || query && found.value.search.indexOf(query) !== 0) { cursor.continue(); return; }
+              if (skipped++ < offset) { cursor.continue(); return; }
+              var item = dto(found.value, user);
+              if (mode === 'history') {
+                Object.keys(user.position).forEach(function (key) { item[key] = user.position[key]; }); item.atMs = user.atMs;
+              }
+              items.push(item);
+              if (items.length > limit) { done({items: items.slice(0, limit), nextOffset: offset + limit}); return; }
+              cursor.continue();
+            };
+          };
+        });
+      });
+    }
+    function editUser(args, edit) {
+      return resolve(args.ref).then(function (row) {
+        return store.transaction(['users'], 'readwrite', function (tx, done) {
+          var users = tx.objectStore('users');
+          users.get(userKey(row)).onsuccess = function (event) {
+            var user = event.target.result || {key: userKey(row)};
+            user.sourceId = row.sourceId; user.kind = row.kind; user.identity = row.identity;
+            if (own(args, 'enabled')) user.favoriteIndex = args.enabled ? 1 : 0;
+            done(edit(user)); users.put(user);
+          };
+        });
+      });
+    }
+    function epg(args) {
+      var from = integer(args.fromMs, undefined, 0, 8640000000000000), to = integer(args.toMs, undefined, from + 1, from + 86400000);
+      return resolve(args.ref).then(function (row) {
+        return source(row.sourceId).then(function (s) {
+          if (!s.epgGeneration || !row.epgId) return [];
+          return store.transaction(['rows'], 'readonly', function (tx, done) {
+            var items = [], prefix = [s.id, s.epgGeneration, row.epgId];
+            tx.objectStore('rows').index('epg').openCursor(root.IDBKeyRange.bound(prefix.concat([from - 86400000]), prefix.concat([to]), false, true)).onsuccess = function (e) {
+              var cursor = e.target.result;
+              if (!cursor) { done(items); return; }
+              var p = cursor.value;
+              if (p.toMs > from) items.push({fromMs: p.fromMs, toMs: p.toMs, title: p.title});
+              if (items.length > 1000) { tx.abort(); return; }
+              cursor.continue();
+            };
+          });
+        });
+      });
+    }
+    function jsonObject(c, url, task) {
+      // shortcut: account/series detail is capped at 256 KiB; add object streaming if a supported provider exceeds it.
+      var body = '';
+      return data.transport(c, url, function (text) {
+        body += text;
+        if (body.length > 256 * 1024) throw data.error('TOO_LARGE');
+      }, task).then(function () {
+        var result;
+        try { result = JSON.parse(body); } catch (e) { throw data.error('INVALID_SOURCE'); }
+        if (!object(result)) throw data.error('INVALID_SOURCE');
+        return result;
+      });
+    }
+    function episodes(args, task) {
+      return resolve(args.ref).then(function (parent) {
+        if (parent.kind !== 'series') throw data.error('INVALID');
+        return source(parent.sourceId).then(function (s) {
+          if (s.connection.type !== 'XTREAM') throw data.error('UNSUPPORTED');
+          var key = ['episodes', s.id, s.generation, parent.providerId];
+          return store.get('meta', key).then(function (ready) {
+            if (ready) return;
+            return jsonObject(s.connection, endpoint(s.connection, 'get_series_info', parent.providerId), task).then(function (result) {
+              if (!object(result.episodes)) throw data.error('INVALID_SOURCE');
+              var rows = [], c = s.connection;
+              Object.keys(result.episodes).forEach(function (season) {
+                if (!Array.isArray(result.episodes[season])) throw data.error('INVALID_SOURCE');
+                result.episodes[season].forEach(function (item) {
+                  var id = String(item.id), ext = item.container_extension || 'mp4';
+                  if (!/^[0-9]{1,20}$/.test(id) || !/^[a-z0-9]{1,10}$/i.test(ext) || rows.length >= 1000) throw data.error('INVALID_SOURCE');
+                  var url = new root.URL(c.server);
+                  url.pathname = url.pathname.replace(/\/$/, '') + '/series/' + encodeURIComponent(c.user) + '/' + encodeURIComponent(c.pass) + '/' + id + '.' + ext;
+                  url.search = ''; url.hash = '';
+                  var title = display(item.title, c) || 'Без названия', order = rows.length;
+                  rows.push({key: [s.id, s.generation, 'episode', parent.providerId, order], sourceId: s.id, generation: s.generation,
+                    kind: 'episode', order: order, parentId: parent.providerId, identity: 'episode:' + id, title: title,
+                    search: title.toLowerCase(), url: url.href, season: integer(Number(season), 0, 0, 100000),
+                    episode: integer(Number(item.episode_num), 0, 0, 100000)});
+                });
+              });
+              if (task.cancelled) throw data.error('CANCELLED');
+              return store.transaction(['rows', 'meta'], 'readwrite', function (tx) {
+                rows.forEach(function (row) { tx.objectStore('rows').put(row); });
+                tx.objectStore('meta').put(true, key);
+              });
+            });
+          }).then(function () {
+            return page({kind: 'episode', sourceId: s.id, ref: args.ref, offset: args.offset, limit: args.limit});
+          });
+        });
+      });
+    }
+    function operate(op, args, task) {
+      if (op === 'source.state' || op === 'source.list') return state();
+      if (op === 'catalog.list') return page(args);
+      if (op === 'catalog.categories') return page(args, 'categories');
+      if (op === 'catalog.episodes') return episodes(args, task);
+      if (op === 'search.list') return page(args, 'search');
+      if (op === 'favorite.list') return page(args, 'favorites');
+      if (op === 'history.list') return page(args, 'history');
+      if (op === 'epg.window') return epg(args);
+      if (op === 'favorite.set') {
+        if (typeof args.enabled !== 'boolean') throw data.error('INVALID');
+        return editUser(args, function (user) { user.favorite = args.enabled; return user.favorite; });
+      }
+      if (op === 'position.get') return resolve(args.ref).then(function (row) {
+        return store.get('users', userKey(row)).then(function (user) { return user && user.position || {positionMs: 0, durationMs: 0, watched: false}; });
+      });
+      if (op === 'position.set') {
+        var duration = integer(args.durationMs, undefined, 0, 9007199254740991);
+        var position = integer(args.positionMs, undefined, 0, 9007199254740991);
+        return editUser(args, function (user) {
+          user.position = {positionMs: Math.min(position, duration), durationMs: duration, watched: duration > 0 && position >= duration};
+          user.atMs = Date.now(); return user.position;
+        });
+      }
+      if (op === 'history.remove') return editUser(args, function (user) { delete user.position; delete user.atMs; return {removed: true}; });
+      if (op === 'settings.get') return settings({});
+      if (op === 'settings.set') { if (!object(args.values)) throw data.error('INVALID'); return settings(args); }
+      if (op === 'source.check') return source(args.sourceId).then(function (s) {
+        if (s.connection.type !== 'XTREAM') throw data.error('UNSUPPORTED');
+        return jsonObject(s.connection, endpoint(s.connection), task).then(function (result) {
+          var info = result.user_info;
+          if (!object(info) || String(info.auth) !== '1') throw data.error('UNSUPPORTED_SOURCE');
+          function number(value) { var n = Number(value); return value != null && isFinite(n) && n >= 0 && Math.floor(n) === n ? n : null; }
+          return {active: info.status == null ? null : info.status === 'Active', trial: info.is_trial == null ? null : String(info.is_trial) === '1',
+            expiresAtEpochSeconds: number(info.exp_date), activeConnections: number(info.active_cons), maxConnections: number(info.max_connections)};
+        });
+      });
+      if (op === 'source.select' || op === 'source.primary') {
+        return (args.sourceId === null && op === 'source.select' ? Promise.resolve() : source(args.sourceId)).then(function () {
+          return store.get('meta', 'scope');
+        }).then(function (scope) {
+          scope = scope || {}; scope[op === 'source.select' ? 'selected' : 'primaryId'] = args.sourceId;
+          return store.put('meta', scope, 'scope');
+        }).then(state);
+      }
+      if (op === 'source.add' || op === 'source.update') {
+        return (op === 'source.update' ? source(args.sourceId) : store.sources().then(function (sources) {
+          if (sources.length >= 32) throw data.error('TOO_LARGE');
+          return {id: data.id(), title: 'Источник', label: '', pending: true};
+        })).then(function (s) {
+          var oldConnection = s.connection;
+          if (own(args, 'title')) s.title = string(args.title).trim();
+          if (own(args, 'label')) s.label = string(args.label);
+          if (!s.title) throw data.error('INVALID');
+          if (args.connection || args.url) {
+            s.connection = connection(args.connection || {type: 'M3U', url: args.url}, oldConnection);
+            s.pending = true;
+          } else if (!oldConnection) throw data.error('INVALID');
+          s.title = display(display(s.title, oldConnection), s.connection);
+          s.label = display(display(s.label, oldConnection), s.connection);
+          return store.put('sources', s).then(function () {
+            if (!oldConnection) return store.get('meta', 'scope').then(function (scope) {
+              if (!scope || !scope.primaryId) return store.put('meta', {primaryId: s.id, selected: s.id}, 'scope');
+            });
+          }).then(function () {
+            if (!args.connection && !args.url) return;
+            return importSource(s, task);
+          }).then(function () { return publicSource(s); });
+        });
+      }
+      if (op === 'source.refresh' || op === 'source.retry' || op === 'epg.refresh') {
+        var selected = op === 'source.retry' && !own(args, 'sourceId') ? store.get('meta', 'scope').then(function (scope) {
+          return source(scope && scope.primaryId).then(function (s) { return [s]; });
+        }) : scopeSources(args.sourceId === null ? {} : args);
+        return selected.then(function (sources) {
+          // Explicit refresh-all ignores the current One selection.
+          return args.sourceId === null ? store.sources() : sources;
+        }).then(function (sources) {
+          var failed;
+          return sources.reduce(function (p, s) {
+            return p.then(function () { return importSource(s, task, op === 'epg.refresh').catch(function (e) { failed = e; }); });
+          }, Promise.resolve()).then(function () { if (failed) throw failed; return {savedAtMs: Date.now()}; });
+        });
+      }
+      if (op === 'source.remove') {
+        if (args.confirmed !== true) throw data.error('INVALID');
+        return source(args.sourceId).then(function (s) {
+          return store.transaction(['sources', 'meta', 'users', 'rows'], 'readwrite', function (tx) {
+            tx.objectStore('sources').delete(s.id);
+            tx.objectStore('meta').get('scope').onsuccess = function (e) {
+              var scope = e.target.result || {};
+              if (scope.selected === s.id) scope.selected = null;
+              if (scope.primaryId === s.id) scope.primaryId = null;
+              tx.objectStore('meta').put(scope, 'scope');
+            };
+            ['rows', 'users'].forEach(function (name) {
+              tx.objectStore(name).openCursor(root.IDBKeyRange.bound([s.id], [s.id, []])).onsuccess = function (e) {
+                var cursor = e.target.result;
+                if (cursor) { cursor.delete(); cursor.continue(); }
+              };
+            });
+            tx.objectStore('meta').openCursor(root.IDBKeyRange.bound(['episodes', s.id], ['episodes', s.id, []])).onsuccess = function (e) {
+              var cursor = e.target.result;
+              if (cursor) { cursor.delete(); cursor.continue(); }
+            };
+          });
+        }).then(function () { return {removed: true}; });
+      }
+      throw data.error('UNSUPPORTED');
+    }
+    function call(op, args, task) {
+      if (args === undefined) args = {};
+      if (!object(args)) return Promise.reject(data.error('INVALID'));
+      if (op === 'hello' || op === 'capabilities') {
+        var operations = {};
+        root.FervoApiContract.operations.concat(supported).forEach(function (name) {
+          operations[name] = supported.indexOf(name) >= 0 || ['hello', 'capabilities', 'request.cancel'].indexOf(name) >= 0;
+        });
+        return Promise.resolve({version: 1, maxPage: 100, catalogKinds: ['live', 'movie', 'series'], operations: operations,
+          network: {direct: true, corsRequired: true, requestHeaders: false, streamingRequired: true,
+            streamingSupported: data.streamingSupported(), hardwareVerified: false}, searchMode: 'title-prefix'});
+      }
+      if (supported.indexOf(op) < 0) return Promise.reject(data.error('UNSUPPORTED'));
+      task = task || {};
+      var mutation = /^source\.(add|update|remove|refresh|retry|select|primary)$|^epg\.refresh$|^settings\.set$|^favorite\.set$|^position\.set$|^history\.remove$|^catalog\.episodes$/.test(op);
+      function run() { if (task.cancelled) throw data.error('CANCELLED'); return operate(op, args, task); }
+      if (!mutation) return Promise.resolve().then(run);
+      var importing = /^source\.(add|update|refresh|retry)$|^epg\.refresh$/.test(op);
+      if (importing && busy) return Promise.reject(data.error('BUSY'));
+      if (importing) busy = true;
+      var pending = queue.then(run);
+      queue = pending.then(function () {}, function () {});
+      return pending.then(function (value) { if (importing) busy = false; return value; }, function (e) { if (importing) busy = false; throw e; });
+    }
+    return {
+      call: call,
+      // Only a trusted playback adapter may resolve a URL. Never return this object through reply().
+      media: function (ref) { return resolve(ref).then(function (row) { return {key: ref, source: {src: row.url}}; }); },
+      reply: function (raw) {
+        var request;
+        try { if (typeof raw !== 'string' || raw.length > 8192) return Promise.resolve(null); request = JSON.parse(raw); } catch (e) { return Promise.resolve(null); }
+        if (!object(request) || typeof request.id !== 'string' || !/^[0-9]{1,10}$/.test(request.id)) return Promise.resolve(null);
+        var response = {v: 1, id: request.id}, task = {};
+        var pending;
+        if (request.v !== 1) pending = Promise.reject(data.error('VERSION'));
+        else if (!object(request.args) || typeof request.op !== 'string' || tasks[request.id]) pending = Promise.reject(data.error('INVALID'));
+        else if (request.op === 'request.cancel') {
+          if (typeof request.args.id !== 'string' || !/^[0-9]{1,10}$/.test(request.args.id) || request.args.id === request.id) {
+            pending = Promise.reject(data.error('INVALID'));
+          } else {
+            var target = tasks[request.args.id];
+            if (target && !target.committing) { target.cancelled = true; if (target.abort) target.abort(); }
+            pending = Promise.resolve({cancelled: !!target && !target.committing});
+          }
+        } else { tasks[request.id] = task; pending = call(request.op, request.args, task); }
+        return pending.then(function (value) { response.value = value; }, function (e) {
+          var code = e.code || 'UNAVAILABLE';
+          response.error = /^(VERSION|UNSUPPORTED|INVALID|UNKNOWN_REF|CANCELLED|UNAVAILABLE)$/.test(code) ? code :
+            /^UNSUPPORTED/.test(code) || code === 'NETWORK_CORS_TLS' ? 'UNSUPPORTED' : 'UNAVAILABLE';
+          if (response.error !== code) response.reason = code;
+        }).then(function () {
+          if (tasks[request.id] === task) delete tasks[request.id];
+          return JSON.stringify(response);
+        });
+      }
+    };
+  };
+}(window));

@@ -1,0 +1,327 @@
+'use strict';
+const {test, before, after} = require('node:test');
+const assert = require('node:assert/strict');
+const http = require('node:http');
+const https = require('node:https');
+const fs = require('node:fs');
+const path = require('node:path');
+const os = require('node:os');
+const {execFileSync} = require('node:child_process');
+const {chromium} = require('../../tools/node_modules/playwright');
+const acorn = require('../../tools/node_modules/acorn');
+const repo = path.resolve(__dirname, '../../../..');
+const scripts = ['web-ui/api/contract.js', ...['store', 'transport', 'parsers', 'api'].map(name => `platforms/webos/data/${name}.js`)];
+const sentinel = 'synthetic-private-70';
+let server, origin, provider, remote, browser, tls, tlsOrigin, certificates;
+const requests = [];
+function playlist(prefix = 'News', count = 3) {
+  return '#EXTM3U\n' + Array.from({length: count}, (_, i) =>
+    `#EXTINF:-1 tvg-id="same" group-title="General",${prefix} ${i}\nhttps://media.invalid/channel/${i}.m3u8\n`).join('');
+}
+function listen(handler) {
+  return new Promise(resolve => {
+    const instance = http.createServer(handler);
+    instance.listen(0, '127.0.0.1', () => resolve(instance));
+  });
+}
+before(async () => {
+  certificates = fs.mkdtempSync(path.join(os.tmpdir(), 'fervo-data-tls-'));
+  execFileSync('openssl', ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days', '1',
+    '-subj', '/CN=localhost', '-keyout', path.join(certificates, 'key.pem'), '-out', path.join(certificates, 'cert.pem')], {stdio: 'ignore'});
+  tls = https.createServer({key: fs.readFileSync(path.join(certificates, 'key.pem')), cert: fs.readFileSync(path.join(certificates, 'cert.pem'))}, (req, res) => {
+    res.setHeader('Access-Control-Allow-Origin', '*'); res.end(playlist());
+  });
+  await new Promise(resolve => tls.listen(0, '127.0.0.1', resolve));
+  tlsOrigin = `https://127.0.0.1:${tls.address().port}`;
+  provider = await listen((req, res) => {
+    const url = new URL(req.url, 'http://fixture.invalid');
+    requests.push({path: url.pathname, userAgent: req.headers['user-agent'], referer: req.headers.referer});
+    if (url.pathname !== '/deny') res.setHeader('Access-Control-Allow-Origin', '*');
+    if (url.pathname === '/redirect') { res.writeHead(302, {Location: '/allowed'}); res.end(); return; }
+    res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+    if (url.pathname === '/interrupted' || url.pathname === '/slow') {
+      res.write(playlist('Staging', 110));
+      const timer = setTimeout(() => {
+        if (url.pathname === '/interrupted') res.destroy(); else res.end(playlist('Tail', 110).split('\n').slice(1).join('\n'));
+      }, url.pathname === '/slow' ? 10000 : 150);
+      res.on('close', () => clearTimeout(timer));
+      return;
+    }
+    if (url.pathname === '/xmltv.php' || url.pathname === '/epg') {
+      res.end('<?xml version="1.0"?><tv><channel id="same"><display-name>News</display-name></channel>' +
+        '<programme channel="same" start="20261213080000 +0300" stop="20261213090000 +0300"><title>Morning</title></programme></tv>'); return;
+    }
+    if (url.pathname === '/dtd') { res.end('<!DOCTYPE tv [<!ENTITY x SYSTEM "file:///private">]><tv></tv>'); return; }
+    if (url.pathname === '/player_api.php') {
+      const action = url.searchParams.get('action');
+      const records = {
+        get_live_streams: [{stream_id: 7, name: 'News', category_id: 1, epg_channel_id: 'same'}],
+        get_vod_streams: [{stream_id: 7, name: 'Film', category_id: 1, container_extension: 'mp4'}],
+        get_series: [{series_id: 7, name: 'Series', category_id: 1}],
+        get_series_info: {episodes: {1: [{id: '7', title: 'Episode', episode_num: 1, container_extension: 'mp4'}]}}
+      };
+      res.end(JSON.stringify(records[action] || {user_info: {auth: 1, status: 'Active', active_cons: '1', max_connections: '2', exp_date: '1900000000'}})); return;
+    }
+    if (url.pathname === '/invalid') { res.end('#EXTM3U\n#EXTINF:-1,Unfinished'); return; }
+    if (url.pathname === '/duplicates') { const row = playlist().split('\n').slice(1, 3).join('\n') + '\n'; res.end('#EXTM3U\n' + row + row); return; }
+    res.end(playlist('News', url.pathname === '/many' ? 225 : 3));
+  });
+  remote = `http://127.0.0.1:${provider.address().port}`;
+  server = await listen((req, res) => {
+    const file = new URL(req.url, 'http://fixture.invalid').pathname.slice(1);
+    if (file === 'bridge.html') {
+      res.setHeader('Content-Type', 'text/html');
+      res.end('<div id="shell"></div><div id="setup"><form id="playlist-form">' +
+        '<select id="startup-type"><option value="M3U">M3U</option></select><div id="startup-account">' +
+        '<input id="startup-user"><input id="startup-password"></div><input id="playlist-url">' +
+        '<button id="import-playlist">Import</button></form><p id="setup-status"></p>' +
+        '<button id="demo-mode">Demo</button><button id="classic-mode">Classic</button></div>' +
+        scripts.concat(['web-ui/api/client.js', 'web-ui/api/live.js', 'web-ui/api/sources.js', 'web-ui/demo-data.js',
+          'platforms/webos/data/bootstrap.js', 'web-ui/startup.js']).map(name => `<script src="/${name}"></script>`).join('')); return;
+    }
+    if (file === 'app.js') { res.end('window.FervoAppStarted = true;'); return; }
+    if (!file) {
+      res.setHeader('Content-Type', 'text/html');
+      res.end(scripts.map(name => `<script src="/${name}"></script>`).join('')); return;
+    }
+    if (scripts.includes(file) || ['platforms/webos/data/bootstrap.js', 'web-ui/api/client.js', 'web-ui/api/live.js',
+      'web-ui/api/sources.js', 'web-ui/demo-data.js', 'web-ui/startup.js'].includes(file)) {
+      res.setHeader('Content-Type', 'text/javascript'); res.end(fs.readFileSync(path.join(repo, file))); return;
+    }
+    res.writeHead(404); res.end();
+  });
+  origin = `http://127.0.0.1:${server.address().port}`;
+  browser = await chromium.launch({headless: true, executablePath: process.env.CHROMIUM_EXECUTABLE || '/usr/bin/google-chrome'});
+});
+after(async () => {
+  if (browser) await browser.close();
+  for (const instance of [server, provider, tls]) if (instance) await new Promise(resolve => instance.close(resolve));
+  if (certificates) fs.rmSync(certificates, {recursive: true, force: true});
+});
+async function fixture(t) {
+  const context = await browser.newContext();
+  t.after(() => context.close());
+  const page = await context.newPage();
+  await page.goto(origin);
+  const name = 'recovery-' + Math.random();
+  await page.evaluate(async name => {
+    window.store = await FervoWebOSData.open(name); window.api = FervoWebOSData.create(store);
+  }, name);
+  const call = (op, args = {}) => page.evaluate(async ({op, args}) => {
+    try { return await api.call(op, args); } catch (e) { return {error: e.code}; }
+  }, {op, args});
+  const add = async (url = remote + '/allowed', title = 'Provider') => call('source.add', {title, connection: {type: 'M3U', url}});
+  const reopen = async () => {
+    await page.evaluate(() => store.close());
+    await page.reload();
+    await page.evaluate(async name => { window.store = await FervoWebOSData.open(name); window.api = FervoWebOSData.create(store); }, name);
+  };
+  return {page, call, add, reopen, context};
+}
+
+test('changed runtime JS has ES5 syntax; parser framing handles byte-sized chunks', async t => {
+  for (const name of ['store', 'transport', 'parsers', 'api', 'bootstrap']) {
+    acorn.parse(fs.readFileSync(path.join(repo, `platforms/webos/data/${name}.js`), 'utf8'), {ecmaVersion: 5});
+  }
+  const f = await fixture(t);
+  const result = await f.page.evaluate(async () => {
+    const rows = [], json = FervoWebOSData.jsonArray(row => rows.push(row));
+    const text = JSON.stringify([{name: 'escaped \\" } [ {', nested: [1, {}]}, {name: 'Two'}]);
+    for (const ch of text) await json.feed(ch, false);
+    await json.feed('', true);
+    let bad;
+    try { await FervoWebOSData.jsonArray(() => {}).feed('[{},]', true); } catch (e) { bad = e.code; }
+    return {rows, bad};
+  });
+  assert.equal(result.rows.length, 2);
+  assert.equal(result.rows[1].name, 'Two');
+  assert.equal(result.bad, 'INVALID_SOURCE');
+});
+
+test('overlapping IDs stay isolated; favorites, positions and settings survive document restart', async t => {
+  const f = await fixture(t);
+  const a = await f.add(remote + '/allowed?password=' + sentinel, 'First');
+  const b = await f.add(remote + '/allowed?other=1', 'Second');
+  assert.ok(a.sourceId && b.sourceId && a.sourceId !== b.sourceId);
+  assert.match(a.sourceId, /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+  await f.call('source.select', {sourceId: null});
+  const items = (await f.call('catalog.list')).items;
+  assert.equal(items.length, 6);
+  const first = items.find(row => row.sourceId === a.sourceId), second = items.find(row => row.sourceId === b.sourceId);
+  assert.notEqual(first.ref, second.ref);
+  assert.notEqual(first.favoriteGroup, second.favoriteGroup);
+  assert.equal(await f.call('favorite.set', {ref: first.ref, enabled: true}), true);
+  assert.deepEqual(await f.call('position.set', {ref: first.ref, positionMs: 12000, durationMs: 60000}), {positionMs: 12000, durationMs: 60000, watched: false});
+  assert.equal((await f.call('settings.set', {values: {theme: 'pine', muted: true}})).values.theme, 'pine');
+  const safe = JSON.stringify([await f.call('source.list'), items, await f.call('history.list'), await f.call('settings.get')]);
+  assert.ok(!safe.includes(sentinel));
+  assert.ok(!safe.includes('https://media.invalid'));
+  await f.reopen();
+  assert.deepEqual(await f.call('position.get', {ref: first.ref}), {error: 'UNKNOWN_REF'});
+  const restored = (await f.call('catalog.list', {sourceId: a.sourceId})).items[0];
+  assert.equal(restored.favorite, true);
+  assert.equal((await f.call('position.get', {ref: restored.ref})).positionMs, 12000);
+  assert.equal((await f.call('catalog.list', {sourceId: b.sourceId})).items[0].favorite, false);
+  assert.equal((await f.call('settings.get')).values.muted, true);
+  assert.deepEqual(await f.call('settings.set', {values: {pass: sentinel}}), {error: 'INVALID'});
+  await f.call('source.remove', {sourceId: a.sourceId, confirmed: true});
+  assert.equal((await f.call('catalog.list', {sourceId: b.sourceId})).items.length, 3);
+});
+
+test('interrupted import never publishes staging; reopen reclaims it and retains edits', async t => {
+  const f = await fixture(t), s = await f.add();
+  const before = (await f.call('catalog.list')).items;
+  await f.call('favorite.set', {ref: before[0].ref, enabled: true});
+  const result = await f.call('source.update', {sourceId: s.sourceId, connection: {type: 'M3U', url: remote + '/interrupted'}});
+  assert.equal(result.error, 'NETWORK_CORS_TLS');
+  assert.deepEqual((await f.call('catalog.list')).items.map(row => row.title), before.map(row => row.title));
+  assert.equal((await f.call('catalog.list')).items[0].favorite, true);
+  await f.reopen();
+  assert.equal((await f.call('catalog.list')).items.length, 3);
+  const counts = await f.page.evaluate(async () => store.transaction(['rows'], 'readonly', (tx, done) => {
+    tx.objectStore('rows').count().onsuccess = e => done(e.target.result);
+  }));
+  assert.equal(counts, 4); // Three channels plus their category; staging was deleted.
+});
+
+test('quota fault during a batch or final publication preserves active generation and user stores', async t => {
+  const f = await fixture(t), s = await f.add();
+  const row = (await f.call('catalog.list')).items[0];
+  await f.call('favorite.set', {ref: row.ref, enabled: true});
+  await f.call('position.set', {ref: row.ref, positionMs: 10, durationMs: 100});
+  for (const phase of ['batch', 'publish']) {
+    await f.page.evaluate(phase => {
+      const put = IDBObjectStore.prototype.put;
+      window.restorePut = () => { IDBObjectStore.prototype.put = put; };
+      IDBObjectStore.prototype.put = function (value, ...keys) {
+        if (phase === 'batch' && this.name === 'rows' && value.order === 150 ||
+            phase === 'publish' && this.name === 'sources' && value.pending === false) {
+          throw new DOMException('Synthetic quota fault', 'QuotaExceededError');
+        }
+        return put.call(this, value, ...keys);
+      };
+    }, phase);
+    const result = await f.call('source.update', {sourceId: s.sourceId, connection: {type: 'M3U', url: remote + '/many'}});
+    assert.equal(result.error, 'QUOTA');
+    await f.page.evaluate(() => restorePut());
+    await f.reopen();
+    const fresh = (await f.call('catalog.list')).items;
+    assert.equal(fresh.length, 3); assert.equal(fresh[0].favorite, true);
+    assert.equal((await f.call('position.get', {ref: fresh[0].ref})).positionMs, 10);
+  }
+});
+
+test('CORS allowed/denied, untrusted TLS, redirect and mandatory headers use real browser networking', async t => {
+  const f = await fixture(t);
+  const allowed = await f.add(); assert.ok(allowed.sourceId);
+  assert.deepEqual(await f.add(remote + '/deny'), {error: 'NETWORK_CORS_TLS'});
+  assert.deepEqual(await f.add(remote + '/redirect'), {error: 'NETWORK_CORS_TLS'});
+  assert.deepEqual(await f.add(tlsOrigin + '/allowed'), {error: 'NETWORK_CORS_TLS'});
+  const count = requests.length;
+  assert.deepEqual(await f.call('source.add', {connection: {type: 'M3U', url: remote + '/allowed', userAgent: 'required-agent'}}), {error: 'UNSUPPORTED_HEADERS'});
+  assert.deepEqual(await f.call('source.add', {connection: {type: 'M3U', url: remote + '/allowed', referer: origin}}), {error: 'UNSUPPORTED_HEADERS'});
+  assert.equal(requests.length, count);
+  assert.ok(requests.filter(row => row.path === '/allowed').every(row => !row.referer));
+  assert.equal((await f.call('catalog.list', {sourceId: allowed.sourceId})).items.length, 3);
+});
+
+test('bounded pages, categories, prefix search and successful refresh invalidate refs', async t => {
+  const f = await fixture(t), s = await f.add(remote + '/many');
+  const refs = [];
+  for (let offset = 0; offset < 225; offset += 100) {
+    const page = await f.call('catalog.list', {offset, limit: 100});
+    refs.push(...page.items.map(row => row.ref));
+    assert.equal(page.nextOffset, offset < 200 ? offset + 100 : null);
+  }
+  assert.equal(new Set(refs).size, 225);
+  assert.deepEqual(await f.call('catalog.list', {limit: 101}), {error: 'INVALID'});
+  const category = (await f.call('catalog.categories')).items[0];
+  assert.equal(category.title, 'General'); assert.equal(category.count, 225);
+  assert.equal((await f.call('catalog.list', {categoryRef: category.ref, offset: 200})).items.length, 25);
+  assert.equal((await f.call('search.list', {query: 'News 224'})).items.length, 1);
+  await f.call('favorite.set', {ref: refs[0], enabled: true});
+  assert.equal((await f.call('source.refresh', {sourceId: s.sourceId})).error, undefined);
+  assert.deepEqual(await f.call('favorite.set', {ref: refs[0], enabled: false}), {error: 'UNKNOWN_REF'});
+  assert.equal((await f.call('favorite.list')).items.length, 1);
+});
+
+test('Xtream live/movie/series/episodes and XMLTV share source-scoped identities', async t => {
+  const f = await fixture(t);
+  const s = await f.call('source.add', {title: 'Xtream', connection: {type: 'XTREAM', server: remote, user: 'synthetic-user', pass: sentinel}});
+  assert.ok(s.sourceId);
+  const live = (await f.call('catalog.list')).items[0];
+  const film = (await f.call('catalog.list', {kind: 'movie'})).items[0];
+  const series = (await f.call('catalog.list', {kind: 'series'})).items[0];
+  assert.equal(new Set([live.ref, film.ref, series.ref]).size, 3);
+  const episodes = await f.call('catalog.episodes', {ref: series.ref});
+  assert.equal(episodes.items[0].kind, 'episode');
+  assert.equal(episodes.items[0].season, 1);
+  assert.equal((await f.call('source.check', {sourceId: s.sourceId})).maxConnections, 2);
+  assert.ok((await f.call('epg.refresh', {sourceId: s.sourceId})).savedAtMs);
+  const fromMs = Date.parse('2026-12-13T05:30:00Z');
+  assert.deepEqual(await f.call('epg.window', {ref: live.ref, fromMs, toMs: fromMs + 3600000}),
+    [{fromMs: Date.parse('2026-12-13T05:00:00Z'), toMs: Date.parse('2026-12-13T06:00:00Z'), title: 'Morning'}]);
+  const safe = JSON.stringify([s, live, film, series, episodes, await f.call('source.list')]);
+  assert.ok(!safe.includes(sentinel)); assert.ok(!safe.includes('synthetic-user'));
+});
+
+test('DTD, unfinished M3U and absent streaming support fail without replacing cache', async t => {
+  const f = await fixture(t), s = await f.add();
+  assert.deepEqual(await f.call('source.update', {sourceId: s.sourceId, connection: {type: 'M3U', url: remote + '/invalid'}}), {error: 'INVALID_SOURCE'});
+  assert.equal((await f.call('catalog.list')).items.length, 3);
+  assert.deepEqual(await f.call('source.update', {sourceId: s.sourceId, connection: {type: 'M3U', url: remote + '/allowed', epgUrl: remote + '/dtd'}}).then(() => f.call('epg.refresh', {sourceId: s.sourceId})), {error: 'UNSUPPORTED_XML'});
+  await f.page.evaluate(() => { window.ReadableStream = undefined; });
+  assert.deepEqual(await f.call('source.refresh', {sourceId: s.sourceId}), {error: 'UNSUPPORTED_STREAMING'});
+  assert.equal((await f.call('catalog.list')).items.length, 3);
+});
+
+test('protocol cancellation aborts pending import and leaves last whole catalog', async t => {
+  const f = await fixture(t), s = await f.add();
+  await f.page.evaluate(({sourceId, url}) => {
+    window.importReply = api.reply(JSON.stringify({v: 1, id: '70', op: 'source.update', args: {sourceId, connection: {type: 'M3U', url}}}));
+  }, {sourceId: s.sourceId, url: remote + '/slow'});
+  await f.page.waitForFunction(async () => {
+    const state = await api.call('source.state'); return state.loading;
+  });
+  const cancel = await f.page.evaluate(async () => {
+    const result = await api.reply(JSON.stringify({v: 1, id: '71', op: 'request.cancel', args: {id: '70'}}));
+    return {cancel: JSON.parse(result), original: JSON.parse(await window.importReply)};
+  });
+  assert.equal(cancel.cancel.value.cancelled, true); assert.equal(cancel.original.error, 'CANCELLED');
+  assert.equal((await f.call('catalog.list')).items.length, 3);
+  const bad = await f.page.evaluate(async () => JSON.parse(await api.reply(JSON.stringify({v: 0, id: '72', op: 'source.list', args: {}}))));
+  assert.equal(bad.error, 'VERSION');
+});
+
+test('webOS bootstrap connects the unchanged shared startup through a real MessageChannel', async t => {
+  const f = await fixture(t);
+  await f.page.goto(origin + '/bridge.html?mode=tv&host=android');
+  await f.page.waitForFunction(() => !document.getElementById('import-playlist').disabled);
+  assert.equal(await f.page.locator('#classic-mode').isVisible(), false);
+  await f.page.locator('#playlist-url').fill(remote + '/allowed');
+  await f.page.locator('#import-playlist').click();
+  await f.page.waitForFunction(() => window.FervoAppStarted === true);
+  assert.equal(await f.page.evaluate(() => FervoData.catalogs.channels.length), 3);
+  await f.page.reload();
+  await f.page.waitForFunction(() => window.FervoAppStarted === true);
+  assert.equal(await f.page.evaluate(() => FervoData.catalogs.channels.length), 3);
+});
+
+test('duplicate occurrences remain distinct while indexed favorites/history use one persistent identity', async t => {
+  const f = await fixture(t);
+  const s = await f.add(remote + '/duplicates');
+  const rows = (await f.call('catalog.list')).items;
+  assert.equal(rows.length, 2); assert.notEqual(rows[0].ref, rows[1].ref);
+  assert.equal(rows[0].favoriteGroup, rows[1].favoriteGroup);
+  await f.call('favorite.set', {ref: rows[1].ref, enabled: true});
+  await f.call('position.set', {ref: rows[1].ref, positionMs: 42, durationMs: 100});
+  const favorites = await f.call('favorite.list', {limit: 1});
+  assert.equal(favorites.items.length, 1); assert.equal(favorites.nextOffset, null);
+  const history = await f.call('history.list');
+  assert.equal(history.items.length, 1); assert.equal(history.items[0].positionMs, 42);
+  await f.call('history.remove', {ref: rows[0].ref});
+  assert.equal((await f.call('history.list')).items.length, 0);
+  assert.equal((await f.call('favorite.list')).items.length, 1);
+  await f.call('source.refresh', {sourceId: s.sourceId});
+  assert.equal((await f.call('favorite.list')).items.length, 1);
+});
