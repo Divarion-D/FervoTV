@@ -140,10 +140,7 @@ class SourceOperations(private val repo: Repository) {
             "XTREAM" -> {
                 val old = previous as? Source.Xtream
                 if (old != null) {
-                    val original = Uri.parse(old.server)
-                    val sameServer = uri.scheme == original.scheme && asciiHost(uri) == asciiHost(original) &&
-                        port(uri) == port(original)
-                    require(sameServer || (args.has("user") && args.has("pass")))
+                    require(sameOrigin(uri, Uri.parse(old.server)) || (args.has("user") && args.has("pass")))
                 }
                 val pass = if (args.has("pass")) args.opt("pass") as? String else old?.pass
                 require(pass != null && pass.length <= 4096 && pass.none(Char::isISOControl))
@@ -153,6 +150,9 @@ class SourceOperations(private val repo: Repository) {
             else -> throw IllegalArgumentException()
         }
     }
+
+    internal fun sameOrigin(first: Uri, second: Uri) = first.scheme == second.scheme &&
+        asciiHost(first) == asciiHost(second) && port(first) == port(second)
 
     private fun asciiHost(uri: Uri) = IDN.toASCII(requireNotNull(uri.host)).lowercase(Locale.US)
 

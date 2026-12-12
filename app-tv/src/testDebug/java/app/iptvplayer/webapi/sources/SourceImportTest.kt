@@ -1,6 +1,8 @@
 package app.iptvplayer.webapi.sources
 
 import android.content.Context
+import android.net.Uri
+import java.net.IDN
 import androidx.room.Room
 import app.iptvplayer.core.Repository
 import app.iptvplayer.core.db.AppDb
@@ -61,6 +63,17 @@ class SourceImportTest {
             var api = SourceOperations(repo)
             suspend fun call(op: String, args: JSONObject = JSONObject()) = requireNotNull(api.operations["source.$op"])(args)
             suspend fun state() = call("state") as JSONObject
+            for ((unicode, ascii) in listOf("i.invalid" to "i.invalid", "ı.invalid" to "xn--cfa.invalid", "İ.invalid" to "xn--i-9bb.invalid")) {
+                assertEquals(ascii, IDN.toASCII(unicode).lowercase(java.util.Locale.US))
+                assertTrue(api.sameOrigin(Uri.parse("http://$unicode"), Uri.parse("http://$ascii:80")))
+                if (ascii != "i.invalid") assertFalse(api.sameOrigin(Uri.parse("http://i.invalid"), Uri.parse("http://$ascii")))
+            }
+            for ((implicit, explicit) in listOf("http://i.invalid" to "http://I.INVALID:80", "https://i.invalid" to "https://I.INVALID:443")) {
+                assertTrue(api.sameOrigin(Uri.parse(implicit), Uri.parse(explicit)))
+                assertTrue(api.sameOrigin(Uri.parse(explicit), Uri.parse(implicit)))
+            }
+            assertFalse(api.sameOrigin(Uri.parse("http://i.invalid"), Uri.parse("https://i.invalid")))
+            assertFalse(api.sameOrigin(Uri.parse("http://i.invalid:80"), Uri.parse("http://i.invalid:81")))
             fun add(path: String) = JSONObject().put("connection", JSONObject().put("url", "$base/$path").put("type", "M3U")).put("title", path)
             assertFalse(state().getBoolean("configured"))
             failNext.set(true)
@@ -138,7 +151,7 @@ class SourceImportTest {
                 assertEquals(original, repo.sourceFor(x.id))
             }
             assertEquals(sentBefore, requests.size)
-            for (host in listOf("ı.invalid", "İ.invalid")) {
+            for (host in listOf("ı.invalid", "xn--cfa.invalid", "İ.invalid", "xn--i-9bb.invalid")) {
                 val ascii = (original as Source.Xtream).copy(server = "http://i.invalid")
                 repo.updateSource(x.id, "iptv", "tv", ascii)
                 try {

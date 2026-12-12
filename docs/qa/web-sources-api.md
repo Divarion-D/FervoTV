@@ -18,7 +18,7 @@
   существующего подключения пустые поля сохраняют прежние значения. При смене
   схемы, хоста или эффективного порта Xtream логин и пароль вводятся заново;
   запрос без обоих полей отклоняется до сохранения и сетевого обращения. DNS-хосты
-  сравниваются после IDN.toASCII и приведения ASCII к нижнему регистру (Locale.US),
+  сравниваются прямым вызовом платформенного IDN.toASCII и приведения ASCII к нижнему регистру (Locale.US),
   как в [Android HttpUrl.domainToAscii](https://android.googlesource.com/platform/external/okhttp/+/master/okhttp/src/main/java/com/squareup/okhttp/HttpUrl.java).
   Unicode-сравнение ignoreCase не используется: i/ı и i/İ не считаются одним хостом. Заголовки
   валидируются от управляющих символов; при распознавании Xtream сохраняются ядром.
@@ -52,11 +52,16 @@
 сохраняют свой маршрут до подключения следующих доменов. api/sources.js работает
 через переданную функцию call; реестр и правила FERVOTV-50 не меняются.
 Если подключён data.live из FERVOTV-66, callback перезагрузки вызывает
-live.load(live.currentFilter), затем обновляет общие строки/избранное. Без адаптера
-используется прежний catalog.channels. Проверка нового пути здесь — контрактная
-фикстура; фактическая интеграция с FERVOTV-66 остаётся финализатору после объединения.
-При переключении источника финализатор сверяет актуальность category-ref фильтра
-и сбрасывает/перепривязывает его средствами live-адаптера при необходимости.
+live.load с допустимым глобальным фильтром: favorites сохраняется, остальные
+фильтры сбрасываются на all, чтобы category-ref прежнего источника не пересылался
+новому. Затем обновляются общие строки/избранное. Без адаптера
+используется прежний catalog.channels. Дополнительная W3 JS-фикстура использует настоящий api/live.js FERVOTV-66 из
+6017660b0898cc1b9e7d50f58e83a18a45a0aaa6 и объединённый app.js обеих веток.
+Единственный конфликт renderPage разрешён в локальной копии сохранением native-preview
+из FERVOTV-66 и состояния каталога FERVOTV-65. Ветки не сливались; файлы соседа не
+менялись. Android/bootstrap/регистрация WebApi объединённой W3-базы остаются
+финализатору. Передача source.select → перечитывание реальным live-адаптером →
+новые категории/строки проверена с синтетическим API, а не с объединённым APK.
 
 Add/update используют согласованные схемы `title,label,connection?`:
 M3U `{type:"M3U",url,userAgent?,referer?}`;
@@ -89,6 +94,21 @@ docs/spec/90-roadmap.md и сводный WEBVIEW_PILOT_API.md остаются 
 очереди для state/list и защиту от повторного импорта.
 
 ## Проверки и evidence
+
+Уточнение второго круга: **10/10 PASS** source-import.test.js при включённой
+W3 JS-фикстуре и **8/8 PASS** webview-rework.test.cjs.
+**1/1 PASS** SourceImportTest, JUnit 7.862 с; Kotlin compile PASS.
+Scoped run: `.gradle/scoped-check/run-1r4wbhio/result.json`, exit 0, 138.604 с.
+Предыдущая попытка run-zd1yy86b завершилась через 30 с на занятом host-lock,
+Gradle не запускался; новый прогон выполнен после наблюдаемого освобождения lock.
+Логи:
+`.gradle/f65/round2-extra-source-import.log`, `.gradle/f65/round2-extra-webview.log`,
+`.gradle/f65/round2-extra-native.log`. Рецепт и точная граница W3-фикстуры —
+`.gradle/f65/w3/README.md`; без FERVO_W3_ROOT дополнительный W3-сценарий пропускается.
+В native-тест добавлены фактические ASCII-имена i.invalid / xn--cfa.invalid /
+xn--i-9bb.invalid и равенство implicit/explicit default port 80 и 443 в обе стороны.
+Существующее сравнение origin выделено для адресных проверок; платформенная IDN
+нормализация не менялась и отдельный алгоритм преобразования хоста не вводился.
 
 Второй круг ревью, 13.12.2026: **9/9 PASS** source-import.test.js и **1/1 PASS**
 SourceImportTest (Robolectric SDK 34, 9.957 с внутри JUnit). Kotlin compile PASS.
@@ -142,6 +162,8 @@ Repository/Room и loopback HTTP; пересоздание Repository/адапт
 NODE_PATH=/home/divarion_d/.npm/_npx/9833c18b2d85bc59/node_modules \
 CHROMIUM_EXECUTABLE=/home/divarion_d/.cache/ms-playwright/chromium-1194/chrome-linux/chrome \
 node --test tools/tests/source-import.test.js
+# Дополнительный W3 сценарий (локально подготовленные объединённые JS-ресурсы):
+FERVO_W3_ROOT="$PWD/.gradle/f65/w3/web-ui" node --test tools/tests/source-import.test.js
 node --test tools/tests/webview-rework.test.cjs
 make test-ui-host TEST_FILTER=app.iptvplayer.webapi.sources.SourceImportTest
 ```
@@ -153,6 +175,6 @@ user.home, debug-keystore и уже имеющихся Robolectric SDK; тест
 
 Остаток: физическое устройство/TV, реальная панель провайдера и аппаратный
 перезапуск процесса не проверялись. Показ каналов пока использует действующий
-catalog.channels (первые 200) при отсутствии data.live; объединённый путь live.load
-требует проверки финализатором вместе с FERVOTV-66.
+catalog.channels (первые 200) при отсутствии data.live. JS-стык live.load проверен
+на объединённой фикстуре; общий Android/bootstrap после слияния W3 не проверен.
 Полный прогон тестов, сравнение вёрстки и публикация пакетов пропущены по TASK.
