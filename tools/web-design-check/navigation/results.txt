@@ -1,0 +1,15 @@
+✔ touch: menu → scrolled movie card → Back restores focus and scroll (1175.137834ms)
+✔ D-pad: rail → movies → card → Escape, host Back and browser history (1284.071031ms)
+✔ dialog: D-pad stays in overlay, Back restores initiating control (717.190373ms)
+✔ mobile: remove selected favorite and final entry, keep usable focus (702.187601ms)
+✔ mobile: Back after removing the initiating favorite has a visible fallback (643.045504ms)
+✔ tv: remove selected favorite and final entry, keep usable focus (1550.874299ms)
+✔ tv: Back after removing the initiating favorite has a visible fallback (861.226289ms)
+ℹ tests 7
+ℹ suites 0
+ℹ pass 7
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 7875.561211

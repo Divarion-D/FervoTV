@@ -1,0 +1,139 @@
+{
+  "status": "different",
+  "missing": [],
+  "changed": [
+    "app.js",
+    "index.html",
+    "styles.css"
+  ],
+  "reference": {
+    "app.js": {
+      "bytes": 96318,
+      "sha256": "7bd707637c59e954d88625d617908f9a32da9c38451f9ca3d4a7095adc9f9390"
+    },
+    "assets/Manrope-OFL.txt": {
+      "bytes": 4387,
+      "sha256": "58172e0c0fac2cda8a37b348164bb55e44b0e69051e557e92b1d3f6910141f7b"
+    },
+    "assets/demo-ambient.mp4": {
+      "bytes": 4091642,
+      "sha256": "f0d925f3a00e06e93d0156b19ed910470d9dc86fa1130bf417c02c4bc93b1cd7"
+    },
+    "assets/demo-ru.vtt": {
+      "bytes": 410,
+      "sha256": "c41e2814513117db3a190f070590d1c442b3141cbb15aa525832253ffb6f3547"
+    },
+    "assets/demo.mp4": {
+      "bytes": 4275393,
+      "sha256": "351c7f31978b0923954877db2fff7de69615181a8f50d5a3ee18205a4b1ac028"
+    },
+    "assets/favicon.svg": {
+      "bytes": 399,
+      "sha256": "a1b23ff643b6ce053dc88eae1a9ea5243df4fce5ce73505e6f231a4bbb17d553"
+    },
+    "assets/hero.jpg": {
+      "bytes": 279183,
+      "sha256": "459b04f8f4af11108e3f2933eb6824fa32c133386a925aaa23d29feb4fb0b787"
+    },
+    "assets/live-coast.mp4": {
+      "bytes": 444775,
+      "sha256": "e272596a1ae36ef47c7f6efac81eab5d3e0a3de0bb2a21033b75c6d819c7b45c"
+    },
+    "assets/live-desert.mp4": {
+      "bytes": 328511,
+      "sha256": "85cc3a6bd8f887a3ff06a04ad01e886b4067f41f6f9ea3851d9d3b350706c52a"
+    },
+    "assets/live-forest.mp4": {
+      "bytes": 473850,
+      "sha256": "e7176496cb2447cff2eb26c84ed18b60f38b180bb760e6f304615ad3ea3e3358"
+    },
+    "assets/live-july.mp4": {
+      "bytes": 802813,
+      "sha256": "7236eaa37a6280d8766cd4521eed230a00af19a02ee72963b02c8ec40e527342"
+    },
+    "assets/live-neon.mp4": {
+      "bytes": 658675,
+      "sha256": "b206cca4b27decf30daa447f2f75674b44f15bd2f3a8b99d5b2a6918ba0e9538"
+    },
+    "assets/live-orbit.mp4": {
+      "bytes": 823959,
+      "sha256": "f90a77dc30843fe85a0e397b98492a1b52429c1c69ce42e0224ef7a0ebb9716a"
+    },
+    "assets/live.mp4": {
+      "bytes": 1745004,
+      "sha256": "5b85236abd241586a4c24ed9f3cda68a3fa8d2bace64d15cfae947259b118dae"
+    },
+    "assets/manrope-400.woff": {
+      "bytes": 28176,
+      "sha256": "675fcd15545ce77bc2be36f3a41adf36f47b0bc9352f4a55b9c0833a50ff27f6"
+    },
+    "assets/manrope-700.woff": {
+      "bytes": 28180,
+      "sha256": "7e266177c8ffeb6b3604dac4a7acd8ffdede98579fc5800b47a561d6dde3b3bf"
+    },
+    "assets/poster-coast.jpg": {
+      "bytes": 53844,
+      "sha256": "cd3b0db11ff9d085cede1da19043b212bd64385f4e15d58ffca38bcd1f1b4df8"
+    },
+    "assets/poster-desert.jpg": {
+      "bytes": 46677,
+      "sha256": "f384b3a5329ab9be4b16d9c9853afbf69ecdd70bb885b2f421d1b640f37a8e73"
+    },
+    "assets/poster-forest.jpg": {
+      "bytes": 67924,
+      "sha256": "738b6a3e802cdafe786b0db1506211ff3ba547c1a300baa0ec93c5af97bccd92"
+    },
+    "assets/poster-july.jpg": {
+      "bytes": 97134,
+      "sha256": "092b796b5a5653a95093b710835dded2d505fbad60ca2b368e76900ffa0ebb29"
+    },
+    "assets/poster-neon.jpg": {
+      "bytes": 86635,
+      "sha256": "0b230629fca3f3f9738cd986311e3d6c1e26460edc3a6e3b79c0bd7b5df9fee1"
+    },
+    "assets/poster-orbit.jpg": {
+      "bytes": 77361,
+      "sha256": "1343eaa7c4b958bc67821c701e87342ad825a841e23ef7ecba7d43182538007b"
+    },
+    "assets/still-coast.jpg": {
+      "bytes": 44341,
+      "sha256": "f61d2e80379c425aab62aa383a3cc92b2860055a045111b6acd723bac0a9bf35"
+    },
+    "assets/still-desert.jpg": {
+      "bytes": 37523,
+      "sha256": "78a90ba34db0a1c7417dce1b4a77193540b637a3b7ef5bb6ed7ca106e3e2fc5c"
+    },
+    "assets/still-forest.jpg": {
+      "bytes": 45795,
+      "sha256": "6e09d8ff445947d382f1aee07526ea23a702bdb0a1faef625522927bade25f7f"
+    },
+    "assets/still-july.jpg": {
+      "bytes": 90856,
+      "sha256": "7e8d27622fd6c0c575523c5733f6cd5be4f6a6e073a104f141637a7b93d9d8e9"
+    },
+    "assets/still-neon.jpg": {
+      "bytes": 73238,
+      "sha256": "26eb472a1d02e8fc04878f8a837545d12201a290af1fef3b8e610a7a6e0b5be4"
+    },
+    "assets/still-orbit.jpg": {
+      "bytes": 76480,
+      "sha256": "f328416543b9a18e60f422ae6f214f9c02c9f3c3665560dfeefce6b1721ea40e"
+    },
+    "demo-data.js": {
+      "bytes": 15500,
+      "sha256": "67f323b295ca19098c2671fa0df16bb4b4a3d426db4d7a45a79bf3755d101252"
+    },
+    "index.html": {
+      "bytes": 1118,
+      "sha256": "5e975733eeaa962dfac5f1b89566074d2105217d8b4c7ea2b396d59e83babfdf"
+    },
+    "playback.js": {
+      "bytes": 5698,
+      "sha256": "6bc3b3173293d4114441e2d2c0a3e40d47e659d2e0c81ae7c5d311fc3d22399a"
+    },
+    "styles.css": {
+      "bytes": 69609,
+      "sha256": "8c03469261dd0bebac8274248b569859d4c4099eb0c34b8bbb449899da5ea041"
+    }
+  }
+}

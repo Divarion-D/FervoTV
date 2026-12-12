@@ -1,6 +1,122 @@
-# FERVOTV-61 — комплектность сайта и визуальное совпадение
+# FERVOTV-61 / FERVOTV-64 — комплектность сайта и навигация
 
-## Итог на 12.12.2026: частично
+## FERVOTV-64 после wave1, 12.12.2026: частично
+
+Пакетная сверка **выполнена до изменений навигации** на объединённой базе W1
+`c23f91f4513ebaebc01d808058d9831f5b4b51ca`. Сравнивались разные физические
+каталоги: `/home/divarion_d/Рабочий стол/fervo-tv/` и `web-ui/` этой ветки.
+Самосравнение не использовалось. Новые результаты находятся отдельно в
+[after-wave1](../../tools/web-design-check/evidence/after-wave1/verification.json).
+
+| Проверка | Результат |
+| --- | --- |
+| `python3 tools/web-design-check/test_compare.py` | Код 0, адресный тест прошёл |
+| `compare.py ORIGINAL web-ui` | Код 1, `different`: missing = 0, changed = `app.js`, `index.html`, `styles.css` |
+| `capture.cjs ORIGINAL web-ui …/after-wave1/baseline` | Код 1, `different`, `selfComparison: false`; 4 размера × 5 состояний, ошибок нет |
+| DOM | Все 20 пар различаются; различие остаётся открытым |
+| Вычисленные стили, PNG, фокус, читаемость | Все 20 пар совпали точно; PNG сравнены по SHA-256 |
+| `navigation/navigation.test.js` после исправления | Код 0, 7/7 сценариев прошли в настоящем headless Chromium |
+
+Полные команды, коды, исходный commit, SHA-256 каждого файла оригинала и
+пакета до правки, SHA итогового `app.js`, воспроизведённые отказы и результаты:
+[verification.json](../../tools/web-design-check/evidence/after-wave1/verification.json).
+Отдельные отчёты:
+[ресурсы](../../tools/web-design-check/evidence/after-wave1/resources.json),
+[DOM/стили/фокус/PNG](../../tools/web-design-check/evidence/after-wave1/baseline/visual.json),
+[навигация](../../tools/web-design-check/navigation/results.txt).
+SHA-256 манифеста вычислен по JSON с сортировкой ключей без пробелов;
+это digest набора файлов, не Git commit исходника:
+
+- Эталон (32 runtime-ресурса): `56e92eb217a6fc84408d893d9d5472f2c165a5d7810d141b112a3aedc18cdb34`.
+- Пакет W1 (33 файла, включая `startup.js`): `308100b0629cda762261505f2371413b574840c4e65faea3908db2613f272806`.
+
+### Просмотр снимков и открытые различия
+
+Открыты и визуально оценены все 40 PNG оригинала/пакета в четырёх подписанных
+контактных листах. Цепочка: Главная → Настройки → Оформление → Тема → Escape.
+Геометрия, цвета, переносы, изображения и рамка фокуса совпали. В 360×800
+настройки требуют вертикальной прокрутки; в 844×390 видно меньше содержимого
+по высоте. Диалог помещается, после Back фокус возвращается на `setting-theme`.
+В TV-размерах меню слева, карточки и рамка фокуса совпадают. Это просмотр
+десктопных снимков; удобство чтения на физическом TV не измерялось.
+
+| Viewport | Оригинал: тема / Back | Пакет: тема / Back |
+| --- | --- | --- |
+| 360×800 | [тема](../../tools/web-design-check/evidence/after-wave1/baseline/360x800/original/theme.png) / [Back](../../tools/web-design-check/evidence/after-wave1/baseline/360x800/original/back.png) | [тема](../../tools/web-design-check/evidence/after-wave1/baseline/360x800/packaged/theme.png) / [Back](../../tools/web-design-check/evidence/after-wave1/baseline/360x800/packaged/back.png) |
+| 844×390 | [тема](../../tools/web-design-check/evidence/after-wave1/baseline/844x390/original/theme.png) / [Back](../../tools/web-design-check/evidence/after-wave1/baseline/844x390/original/back.png) | [тема](../../tools/web-design-check/evidence/after-wave1/baseline/844x390/packaged/theme.png) / [Back](../../tools/web-design-check/evidence/after-wave1/baseline/844x390/packaged/back.png) |
+| 1280×720 | [тема](../../tools/web-design-check/evidence/after-wave1/baseline/1280x720/original/theme.png) / [Back](../../tools/web-design-check/evidence/after-wave1/baseline/1280x720/original/back.png) | [тема](../../tools/web-design-check/evidence/after-wave1/baseline/1280x720/packaged/theme.png) / [Back](../../tools/web-design-check/evidence/after-wave1/baseline/1280x720/packaged/back.png) |
+| 1920×1080 | [тема](../../tools/web-design-check/evidence/after-wave1/baseline/1920x1080/original/theme.png) / [Back](../../tools/web-design-check/evidence/after-wave1/baseline/1920x1080/original/back.png) | [тема](../../tools/web-design-check/evidence/after-wave1/baseline/1920x1080/packaged/theme.png) / [Back](../../tools/web-design-check/evidence/after-wave1/baseline/1920x1080/packaged/back.png) |
+
+В тех же каталогах сохранены `home.png`, `settings.png`, `interface.png`.
+Среда: Linux desktop, Headless Chromium 141.0.7390.37, CSS px, DPR 1,
+ru-RU, Europe/Moscow, reduced motion; Playwright и пути запуска — из методики ниже.
+
+**Открытый остаток для владельцев файлов и финализатора FERVOTV-59:**
+
+- `index.html`, `styles.css` — FERVOTV-60. Стартовая скрытая форма, замена
+  прямого script `app.js` на `startup.js` и стили этой формы отличаются от
+  эталона. По исходникам это объясняет изменение статического DOM, но точного
+  DOM-совпадения нет: приёмку отклонений делает финализатор, статус `different`
+  сохранён. Эти файлы FERVOTV-64 не меняет.
+- `app.js` до правок этой задачи — адаптация FERVOTV-60 к подключённому
+  каталогу, отдельному demo-хранилищу и host Back. Байтовое различие остаётся;
+  функциональная приёмка всех операций API принадлежит следующим волнам.
+  Дополнительный дифф FERVOTV-64 ограничен двумя общими функциями фокуса ниже.
+- APK/WebView, Android touch и аппаратный TV — **не проверено** этим прогоном;
+  проверка железа предусмотрена отдельной #76. Снимки относятся к W1 до
+  исправления, функциональные 7/7 — к итоговому `app.js`. Повторная визуальная
+  сверка всей цепочки после правки не выполнялась.
+
+### Навигация: фактическое поведение и исправление
+
+Добавлен [navigation.test.js](../../tools/web-design-check/navigation/navigation.test.js),
+без зависимостей проекта и без копий HTML. Он отдаёт реальный `web-ui/`
+через изолированный origin `http://fervo.test`, использует чистые контексты,
+демоданные и собственное localStorage; внешние запросы не нужны.
+Окна приложений и сервер не запускались.
+
+Проверены:
+
+- Touch 360×800: касание меню Фильмы → прокрученная последняя карточка →
+  экранная кнопка Back; восстанавливаются ID фокуса и точная прокрутка каталога.
+- D-pad 1280×720: стрелки до меню Фильмы, Enter, переход между карточками,
+  Enter → Back. Escape, вызов host `fervoBack`, реальная browser history,
+  синтетические keyCode 461/10009 возвращают к исходной карточке.
+  Escape сначала закрывает раскрытое меню, сохраняя страницу.
+- Диалог темы: стрелка остаётся в модальном слое, Escape возвращает фокус
+  на инициатор; overlay скрывается.
+- В обоих режимах удаление выбранной, затем последней записи избранного:
+  запись исчезает, хранилище обновляется, фокус остаётся на доступном элементе.
+- Удаление избранного в карточке → Back в длинный список: исчезнувший
+  инициатор заменяется видимым первым доступным элементом списка.
+
+До исправления на mobile при удалении/возврате фокус терялся (`body`),
+а в TV fallback фокусировался до восстановления старой прокрутки и оставался
+за viewport. `updatePage` теперь выбирает fallback также в touch-режиме;
+`applyFrame` при исчезнувшем инициаторе сначала восстанавливает прокрутку,
+затем раскрывает доступный fallback. Сохранившийся инициатор продолжает
+возвращаться с прежней точной прокруткой. Нового роутера, shell и экранов нет.
+
+Повторение только назначенного navigation-теста:
+
+```bash
+NODE_PATH=/home/divarion_d/.npm/_npx/9833c18b2d85bc59/node_modules \
+CHROMIUM_EXECUTABLE=/home/divarion_d/.cache/ms-playwright/chromium-1194/chrome-linux/chrome \
+node --test tools/web-design-check/navigation/navigation.test.js
+```
+
+Связанные **MPT-009** и **MPT-011**: навигационные сценарии закрыты в указанной
+браузерной среде; пакетная/аппаратная приёмка **частично**. Общие статусы
+`docs/spec/34-multiplatform.md` и `docs/spec/90-roadmap.md` не изменены:
+они принадлежат финализатору, задаче назначен только этот QA-документ.
+Полный suite, сборка APK, публикация и повторная сверка Projects пропущены.
+
+## Исторический отчёт FERVOTV-61 до W1
+
+Упоминания «пакет не проверен» в разделах ниже относятся к прежней базе
+FERVOTV-61. Их заменяет результат реальной пакетной сверки FERVOTV-64 выше.
+
+## Итог FERVOTV-61 до W1: частично
 
 Подготовлена независимая проверка ресурсов и одной цепочки меню. Эталон снят
 в четырёх размерах. **Комплектность и визуальное совпадение пакетной версии

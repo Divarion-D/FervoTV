@@ -1325,9 +1325,9 @@
     if (restore && guide && current.page.anchor != null) guide.pendingAnchor = current.page.anchor;
     if (restore && current.focus && scope().contains(el(current.focus)) && focusById(current.focus, !current.scroll)) {
       restoreScroll(current.scroll);
-    } else if (tv || modal || nextPlayer || current.page.screen === 'search') {
-      focusNode(defaultFocus(), true);
+    } else if ((restore && current.focus) || tv || modal || nextPlayer || current.page.screen === 'search') {
       if (restore) restoreScroll(current.scroll);
+      focusNode(defaultFocus(), true);
     }
     if (guide) guide.pendingAnchor = null;
   }
@@ -1383,7 +1383,7 @@
     var saved = keepScroll ? scrollSnapshot() : null;
     renderPage();
     if (saved) restoreScroll(saved);
-    if (!topLayer() && !focusById(focusId, true) && tv) focusNode(mainFocus(), true);
+    if (!topLayer() && !focusById(focusId, true)) focusNode(mainFocus(), true);
   }
 
   function replacePlaying(layer) {
