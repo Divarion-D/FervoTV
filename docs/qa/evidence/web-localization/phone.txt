@@ -1,6 +1,6 @@
 Device: TECNO CH6i, Android 13 / API 33, physical phone, touch UI.
 Test: app.iptvplayer.WebLocalizationUiTest#wizardEnglishSettingsRussianAndRestart
-Private full log: .gradle/scoped-check/run-veo14gzh/output.log
+Private full log: .gradle/scoped-check/run-75mxs_c4/output.log
 INSTRUMENTATION_STATUS: stream=LOCALIZATION_PHONE (touch): old-selection PASS
 INSTRUMENTATION_STATUS: stream=LOCALIZATION_PHONE (touch): platform-language-selector-resync PASS
 INSTRUMENTATION_STATUS: stream=LOCALIZATION_PHONE (touch): wizard-English-error PASS

@@ -181,6 +181,20 @@ test('legacy Intl without PluralRules or getCanonicalLocales still supports RU/E
   assert.equal(legacy.locale(), 'en');
 });
 
+test('legacy Hebrew and Yiddish system tags retain canonical locales and RTL with either Intl profile', () => {
+  for (const intl of [Intl, {NumberFormat: Intl.NumberFormat, DateTimeFormat: Intl.DateTimeFormat}]) {
+    const {root} = browserFixture(intl);
+    for (const [tag, canonical] of [['iw-IL', 'he-IL'], ['iw', 'he'], ['IW-IL', 'he-IL'], ['ji', 'yi'], ['ji-UA', 'yi-UA']]) {
+      root.FervoI18n.use('', tag);
+      assert.equal(root.FervoI18n.locale(), canonical);
+      assert.equal(root.document.documentElement.dir, 'rtl');
+      assert.equal(root.FervoI18n.t('home'), 'Home');
+      root.FervoI18n.use('en', tag);
+      assert.equal(root.document.documentElement.dir, 'ltr');
+    }
+  }
+});
+
 test('Android language refresh synchronizes the wizard selector and permits choosing the old language again', async () => {
   const {root, node, load, events} = browserFixture();
   root.location.search = '?host=android';

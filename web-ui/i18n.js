@@ -40,7 +40,11 @@
     var previous = [selected, locale, direction].join('|');
     system = system || root && root.navigator.language || 'en';
     var requested = tag || system;
-    try { new Intl.NumberFormat(requested); locale = requested; } catch (error) { locale = 'en'; }
+    try {
+      locale = typeof Intl.getCanonicalLocales === 'function' ? Intl.getCanonicalLocales(requested)[0] || 'en' :
+        requested.replace(/^iw(?=-|$)/i, 'he').replace(/^ji(?=-|$)/i, 'yi');
+      new Intl.NumberFormat(locale);
+    } catch (error) { locale = 'en'; }
     var base = locale.toLowerCase().split('-')[0];
     language = base === 'ru' ? 'ru' : 'en';
     direction = /^(ar|fa|he|ur|ps|dv|yi)$/.test(base) ? 'rtl' : 'ltr';
