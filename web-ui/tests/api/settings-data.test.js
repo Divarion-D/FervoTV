@@ -101,6 +101,7 @@ async function site(t, mode, host = true, options = {}) {
     });
   }, {host});
   const page = await context.newPage();
+  if (options.clock) await page.clock.install({time: new Date('2026-12-13T12:00:00Z')});
   page.setDefaultTimeout(5000);
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
@@ -150,10 +151,107 @@ test('webOS writable subset without about renders safely and keeps unsupported a
   await page.locator('#setting-cover').click();
   await page.waitForFunction(() => window.FervoData.settings.values.cover === true);
   await page.locator('#settings-home').click();
+  await page.locator('#settings-tab-interface').click();
+  await page.locator('#setting-theme').click();
+  await page.locator('#theme-fjord').click();
+  await page.waitForFunction(() => document.documentElement.dataset.theme === 'fjord');
+  await page.reload();
+  await page.locator('#setting-theme').waitFor();
+  assert.equal(await page.locator('html').getAttribute('data-theme'), 'fjord');
+  await page.locator('#settings-home').click();
   await page.locator('#settings-tab-about').click();
   assert.match(await page.locator('#main').innerText(), /Fervo TV/);
   assert.equal(await page.locator('[data-action="settings-action"]').count(), 0);
   assert.equal(calls.filter(c => c.op === 'settings.action').length, 0);
+});
+
+test('mobile empty guide keeps polling source channels and displays newly available EPG', async t => {
+  let available = false;
+  const {page, calls} = await site(t, 'mobile', true, {clock: true, channels: [channels[0]], values: {guideEmpty: false},
+    epg: args => available ? [{fromMs: args.fromMs, toMs: args.toMs, title: 'New schedule', description: ''}] : []});
+  await page.locator('#nav-guide').click();
+  await page.locator('#main').getByText('Нет каналов', {exact: true}).waitFor();
+  const requests = calls.filter(c => c.op === 'epg.window').length;
+  available = true;
+  await page.clock.fastForward(61000);
+  await page.locator('#agenda').getByText('New schedule', {exact: true}).waitFor();
+  assert.ok(calls.filter(c => c.op === 'epg.window').length > requests);
+  assert.match(await page.locator('#epg-channel').textContent(), /one/);
+});
+
+test('pending channel picker drops an empty channel immediately and never selects a replacement for a stale choice', {timeout: 30000}, async t => {
+  const pending = new Map();
+  let ready;
+  const loaded = new Promise(resolve => { ready = resolve; });
+  const {page} = await site(t, 'mobile', true, {channels, values: {guideEmpty: false}, epg: args => new Promise(resolve => {
+    if (!pending.has(args.ref)) pending.set(args.ref, []);
+    pending.get(args.ref).push({args, resolve});
+    if (pending.size === 2) ready();
+  })});
+  await page.locator('#nav-guide').click();
+  await page.locator('#epg-channel').click();
+  await loaded;
+  await page.locator('#guide-option-one').focus();
+  await page.evaluate(() => { window.staleGuideOption = document.getElementById('guide-option-one'); });
+  pending.get('one').forEach(reply => reply.resolve([]));
+  await page.waitForFunction(() => !document.getElementById('guide-option-one'));
+  await page.waitForFunction(() => document.activeElement.id === 'guide-option-two');
+  await page.evaluate(() => window.staleGuideOption.click());
+  assert.equal(await page.locator('#overlay').isVisible(), true);
+  pending.get('two').forEach(reply => reply.resolve([{fromMs: reply.args.fromMs, toMs: reply.args.toMs, title: 'For two', description: ''}]));
+  await page.locator('#guide-option-two').click();
+  await page.locator('#agenda').getByText('For two', {exact: true}).waitFor();
+  assert.match(await page.locator('#epg-channel').textContent(), /two/);
+});
+
+for (const mode of ['mobile', 'tv']) test(`${mode}: empty guide route survives opening the calendar and reloading`, async t => {
+  const {page} = await site(t, mode, true, {channels: [channels[0]], values: {guideEmpty: false}});
+  await page.locator('#nav-guide').click();
+  await page.locator('#main').getByText('Нет каналов', {exact: true}).waitFor();
+  await page.locator('#epg-date').click();
+  await page.locator('#day-option-0').waitFor();
+  await page.reload();
+  await page.locator('.screen-guide #epg-date').waitFor();
+  await page.locator('#main').getByText('Нет каналов', {exact: true}).waitFor();
+});
+
+test('100 sequential empty TV responses remove rows without recreating survivors and preserve cell navigation', {timeout: 30000}, async t => {
+  const many = Array.from({length: 100}, (_, i) => ({ref: 'c' + i, sourceId: 's', title: 'Channel ' + i, number: i + 1}));
+  const pending = new Map();
+  let ready;
+  const loaded = new Promise(resolve => { ready = resolve; });
+  const {page} = await site(t, 'tv', true, {channels: many, values: {guideEmpty: false}, epg: args => new Promise(resolve => {
+    if (!pending.has(args.ref)) pending.set(args.ref, []);
+    pending.get(args.ref).push(resolve);
+    if (pending.size === 100) ready();
+  })});
+  await page.locator('#nav-guide').click();
+  await loaded;
+  assert.equal(await page.locator('.guide-row').count(), 100);
+  await page.evaluate(() => {
+    window.lastGuideRow = document.getElementById('guide-row-c99');
+    window.lastGuideCell = window.lastGuideRow.querySelector('.guide-cell');
+    window.lastGuideCell.focus();
+    window.addedGuideRows = 0;
+    window.guideMutations = new MutationObserver(records => records.forEach(record => record.addedNodes.forEach(node => {
+      if (node.nodeType !== 1) return;
+      window.addedGuideRows += (node.matches('.guide-row') ? 1 : 0) + node.querySelectorAll('.guide-row').length;
+    })));
+    window.guideMutations.observe(document.getElementById('main'), {childList: true, subtree: true});
+  });
+  pending.get('c0').forEach(resolve => resolve([]));
+  await page.waitForFunction(() => document.querySelectorAll('.guide-row').length === 99);
+  assert.equal(await page.evaluate(() => window.lastGuideRow === document.getElementById('guide-row-c99') &&
+    document.activeElement === window.lastGuideCell), true);
+  await page.keyboard.press('ArrowUp');
+  assert.equal(await page.evaluate(() => document.activeElement.closest('.guide-row').id), 'guide-row-c98');
+  for (let i = 1; i < 100; i++) {
+    pending.get('c' + i).forEach(resolve => resolve([]));
+    await page.waitForFunction(count => document.querySelectorAll('.guide-row').length === count, 99 - i);
+  }
+  await page.locator('#main').getByText('Нет каналов', {exact: true}).waitFor();
+  assert.equal(await page.evaluate(() => window.addedGuideRows), 0);
+  assert.equal(await page.evaluate(() => document.activeElement.id), 'epg-now');
 });
 
 for (const mode of ['tv', 'mobile']) test(`${mode}: guide hides only confirmed empty channels and uses epgDays for arrows and calendar`, async t => {

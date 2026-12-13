@@ -37,7 +37,7 @@ CHROMIUM_EXECUTABLE=/home/divarion_d/.cache/ms-playwright/chromium-1194/chrome-l
 node --test web-ui/tests/api/settings-data.test.js
 ```
 
-Результат после AI-ревью: **12/12 PASS**, настоящий headless Chromium, упакованные `index.html`,
+Результат после повторного AI-ревью: **17/17 PASS**, настоящий headless Chromium, упакованные `index.html`,
 `startup.js`, `app.js`, API-модули и стили. Проверены запись общего параметра,
 чтение после новой загрузки документа, изоляция demo, ошибка чтения/записи,
 тема и возврат фокуса в mobile/TV viewport, документы и фиксированные системные действия.
@@ -62,6 +62,24 @@ Android transport в браузерной части заменён MessagePort-
   на обязательный стартовый `settings.get`. Эти два suite не запускались: TASK.md разрешает
   только `settings-data.test.js` и сценарии общей записи/фокуса.
 
+Повторный раунд ревью — исправлены четыре замечания о пустом телегиде:
+
+- Для обновления расписания TV и пустого mobile-выбора используется исходный список
+  каналов, независимо от `guideEmpty`. Проверка с виртуальным продвижением часов на
+  61 секунду подтверждает появление новых передач в пустом mobile-телегиде без навигации.
+- Открытый выбор каналов обновляется сразу после изменения состава; фокус переходит
+  к допустимому пункту, а устаревший выбор отклоняется. Проверен ответ EPG при открытом диалоге.
+- Допустимость маршрута проверяется по исходному списку: пустой день остаётся телегидом
+  после открытия календаря и перезагрузки. Проверены mobile и TV viewport.
+- При скрытии TV-канала удаляются только его строка и подпись; индексы оставшихся ячеек
+  обновляются. При 100 последовательных пустых ответах MutationObserver зафиксировал
+  **0 новых строк** после начальной отрисовки. Сохранилась идентичность DOM-узла и
+  фокус оставшейся ячейки; ArrowUp после удаления первой строки выбрал правильный канал.
+
+Сценарий с ответом контракта webOS (`writable`, без `about`) дополнен выбором темы
+и её восстановлением после reload. Это проверка общего HTML-клиента с фикстурой API;
+настоящая платформа webOS и её хранилище этим прогоном не проверялись.
+
 ```sh
 JAVA_HOME=/home/divarion_d/.local/share/jdk-17 \
 ANDROID_HOME=/home/divarion_d/Android/Sdk GRADLE_USER_HOME="$PWD/.gradle/user-home" \
@@ -78,14 +96,16 @@ rootProject.file('.gradle/runtime-home').absolutePath` задачам `Test`; г
 скопирована в этот каталог. Одного `-Duser.home` у Gradle недостаточно: JVM тестов
 иначе пытается создать `/home/divarion_d/.robolectric-download-lock`.
 
-Результат Android host: **3/3 PASS**, API 34, Robolectric. `SettingsDataTest` проверяет настоящий
+Предыдущий результат Android host: **3/3 PASS**, API 34, Robolectric. Во втором раунде
+Kotlin и его тест не менялись, этот прогон не повторялся. `SettingsDataTest` проверяет настоящий
 DesignActivity/WebMessagePort → запись громкости → новый Repository → отображение
 `40%` в Compose SettingsScreen → чтение новым экземпляром API после пересоздания
 Activity, а также обратную запись Compose, валидацию и отмену OpenDocument.
 Отмена завершает callback `null` и вызывает JS-восстановление инициатора;
 DOM-фокус кнопки проверяется браузерной частью. Window focus Robolectric не моделирует.
 
-Локальные логи доработки: `.gradle/scoped-check/settings-rework-js.log`,
+Локальный лог второго раунда: `.gradle/scoped-check/settings-rework2-js.log`.
+Логи первого раунда: `.gradle/scoped-check/settings-rework-js.log`,
 `.gradle/scoped-check/settings-rework-native.log`, отчёт JUnit в
 `app-tv/build/test-results/testDebugUnitTest/TEST-app.iptvplayer.webapi.settings.SettingsDataTest.xml`.
 

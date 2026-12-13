@@ -873,8 +873,15 @@
       attr('data-programme', entry.id) + attr('title', entry.title + ', ' + rangeLabel(entry)) + (extra || ''));
   }
 
+  function guideSourceRows(page) { return page.guideRows || catalogs.channels; }
+
+  function guideRefreshChannels(page) {
+    var selected = data.item('channels', page.channel);
+    return tv || !selected ? guideSourceRows(page) : [selected];
+  }
+
   function guideChannels(page) {
-    var rows = page.guideRows || catalogs.channels;
+    var rows = guideSourceRows(page);
     if (!data.guide || !settingsApi || settings.guideEmpty !== false) return rows;
     var date = data.day(Number.isInteger(page.offset) ? page.offset : 0, now);
     return rows.filter(function (channel) {
@@ -931,8 +938,10 @@
   }
 
   function timeGrid(page, day) {
+    var channels = guideChannels(page);
     guide = {
       day: day,
+      channels: channels.slice(),
       scale: window.innerWidth >= 1600 ? 4.4 : 3.35,
       rows: [],
       cells: {},
@@ -947,7 +956,7 @@
       scale += '<span class="guide-tick" style="left:' + guideX(point) + 'px">' + time(point) + '</span>';
     }
     var channelNames = '';
-    var rows = guideChannels(page).map(function (channel, rowIndex) {
+    var rows = channels.map(function (channel, rowIndex) {
       var row = guideRow(channel, rowIndex);
       var label = guideChannelLabel(channel, guide.rows[rowIndex]);
       channelNames += data.guide ? control('guide-channel-' + channel.id, 'guide-row', label, 'guide-channel-label',
@@ -964,9 +973,38 @@
   }
 
   function guideRetry(page, day) {
-    var channels = tv ? guideChannels(page) : [data.item('channels', page.channel)];
+    var channels = guideRefreshChannels(page);
     return data.guide && channels.some(function (channel) { return data.guide.error(channel, day.start, day.end); }) ?
       control('epg-retry', 'guide-refresh', 'Не удалось обновить программу. Повторить', 'button') : '';
+  }
+
+  function updateGuideRetry(page, day) {
+    var retry = el('epg-retry'), html = guideRetry(page, day);
+    if (retry && !html) retry.remove();
+    else if (!retry && html) main.querySelector('.guide-tools').insertAdjacentHTML('afterend', html);
+  }
+
+  function pruneGuideRows(channels) {
+    if (!guide || channels.some(function (channel) { return !el('guide-row-' + channel.id); })) return false;
+    var keep = Object.create(null);
+    channels.forEach(function (channel) { keep[channel.id] = true; });
+    for (var index = guide.channels.length - 1; index >= 0; index--) {
+      var channel = guide.channels[index];
+      if (keep[channel.id]) continue;
+      guide.rows[index].forEach(function (entry) { delete guide.cells[entry.id]; });
+      el('guide-row-' + channel.id).remove();
+      el('guide-channel-' + channel.id).remove();
+      guide.rows.splice(index, 1);
+      guide.channels.splice(index, 1);
+    }
+    guide.rows.forEach(function (entries, row) {
+      entries.forEach(function (entry) { guide.cells[entry.id].row = row; });
+    });
+    if (!channels.length) {
+      main.querySelector('.guide-board').outerHTML = empty('Нет каналов', 'Нет доступного расписания.', 'calendar');
+      guide = null;
+    }
+    return true;
   }
 
   function guidePage(page) {
@@ -1493,7 +1531,7 @@
     if (!page || typeof page !== 'object' || Array.isArray(page)) return null;
     if (!sections.some(function (section) { return section.id === page.screen; }) &&
         page.screen !== 'movie' && page.screen !== 'show') return null;
-    if (page.screen === 'guide' && !guideChannels(page).length) return null;
+    if (page.screen === 'guide' && !guideSourceRows(page).length) return null;
     var route = { screen: page.screen };
     if (page.screen === 'movie' || page.screen === 'show') {
       if (typeof page.id !== 'string' || !/^[a-zA-Z0-9_-]{1,128}$/.test(page.id) ||
@@ -1713,6 +1751,7 @@
 
   function chooseGuideValue(key, value, initiator) {
     var page = frame().page;
+    if (key === 'channel' && !guideChannels(page).some(function (channel) { return channel.id === value; })) return;
     if (key === 'offset') { var range = guideRange(); value = clamp(value, range.min, range.max); }
     page[key] = value;
     page.guideNowPending = false;
@@ -1856,7 +1895,7 @@
         page.channel = id; openLayer({ type: 'player', kind: 'live', id: id }, from); break;
       case 'guide-refresh':
         var date = data.day(page.offset, now);
-        data.guide.load(tv ? guideChannels(page) : [data.item('channels', page.channel)], date.start, date.end, true).catch(function (error) {
+        data.guide.load(guideRefreshChannels(page), date.start, date.end, true).catch(function (error) {
           if (error.code !== 'UNKNOWN_REF') liveError();
         });
         break;
@@ -2151,7 +2190,7 @@
     }
     if (frame().page.screen === 'guide') {
       var day = data.day(frame().page.offset, now);
-      if (data.guide) data.guide.load(tv ? guideChannels(frame().page) : [data.item('channels', frame().page.channel)], day.start, day.end).catch(function () {});
+      if (data.guide) data.guide.load(guideRefreshChannels(frame().page), day.start, day.end).catch(function () {});
       if (day.start !== frame().page.renderedDay) {
         var active = document.activeElement.id;
         updatePage(active, false);
@@ -2472,20 +2511,35 @@
     if (page.screen !== 'guide') return;
     var date = data.day(page.offset, now);
     if (change.from !== date.start || change.to !== date.end) return;
-    if (settingsApi && settings.guideEmpty === false &&
-        guideChannels(page).map(function (channel) { return channel.id; }).join('|') !== page.guideVisible) {
-      if (playerLayer || topLayer()) refreshOnBack = true;
-      else updatePage(document.activeElement.id, true);
+    var channels = guideChannels(page), visibleIds = channels.map(function (channel) { return channel.id; }).join('|');
+    if (settingsApi && settings.guideEmpty === false && visibleIds !== page.guideVisible) {
+      var layer = topLayer();
+      if (playerLayer || (layer && layer.type !== 'channel')) { refreshOnBack = true; return; }
+      var active = document.activeElement, focusId = active.id, wasCell = active.hasAttribute('data-programme');
+      if (!channels.some(function (channel) { return channel.id === page.channel; })) page.channel = channels.length ? channels[0].id : null;
+      if (tv && pruneGuideRows(channels)) {
+        page.guideVisible = visibleIds;
+        updateGuideRetry(page, date);
+        syncGuide();
+        if (!layer && !active.isConnected && !focusById(focusId, false)) {
+          if (wasCell && guide) focusGuideEntry();
+          else if (!focusGuideRow(page.channel)) focusNode(mainFocus(), false);
+        }
+      } else updatePage(focusId, true);
+      if (layer) {
+        renderOverlay(layer);
+        if (!focusById(focusId, true)) focusNode(defaultFocus(), true);
+      }
       return;
     }
-    var index = guideChannels(page).findIndex(function (channel) {
+    var index = channels.findIndex(function (channel) {
       return channel.id === change.channelId && channel.sourceId === change.sourceId;
     });
     if (index < 0 || (!tv && page.channel !== change.channelId)) return;
     if (playerLayer || topLayer()) { refreshOnBack = true; return; }
     var active = document.activeElement, wasCell = active.hasAttribute('data-programme');
     if (guide) {
-      var row = el('guide-row-' + change.channelId), channel = guideChannels(page)[index];
+      var row = el('guide-row-' + change.channelId), channel = channels[index];
       if (!row) return;
       row.outerHTML = guideRow(channel, index);
       el('guide-channel-' + channel.id).innerHTML = guideChannelLabel(channel, guide.rows[index]);
@@ -2496,9 +2550,7 @@
       agenda.outerHTML = guideAgenda(data.item('channels', page.channel), date);
       el('agenda').scrollTop = scrollTop;
     }
-    var retry = el('epg-retry'), retryHtml = guideRetry(page, date);
-    if (retry && !retryHtml) retry.remove();
-    else if (!retry && retryHtml) main.querySelector('.guide-tools').insertAdjacentHTML('afterend', retryHtml);
+    updateGuideRetry(page, date);
     if (!active.isConnected && !focusById(active.id, false)) {
       if (wasCell && guide) focusGuideEntry();
       else focusNode(mainFocus(), false);
