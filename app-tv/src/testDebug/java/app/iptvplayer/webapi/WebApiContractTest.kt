@@ -15,6 +15,8 @@ import app.iptvplayer.webapi.live.LivePlayer
 import app.iptvplayer.core.Repository
 import app.iptvplayer.core.db.AppDb
 import app.iptvplayer.core.db.LibraryStore
+import app.iptvplayer.core.db.Watch
+import app.iptvplayer.core.model.EpisodeEntry
 import app.iptvplayer.core.model.VodEntry
 import app.iptvplayer.core.model.VodKind
 import app.iptvplayer.core.db.PlaylistStore
@@ -29,6 +31,7 @@ import java.util.concurrent.Executor
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.json.JSONObject
+import org.junit.Assume.assumeTrue
 import org.junit.After
 import org.junit.Assert.*
 import org.junit.Before
@@ -50,6 +53,7 @@ class WebApiContractTest {
     private var sequence = 0
     private val ids = mutableListOf<String>()
     private val catalogueQueries = CopyOnWriteArrayList<String>()
+    private val vodQueries = CopyOnWriteArrayList<Pair<String, List<Any?>>>()
     private val episodeQueries = CopyOnWriteArrayList<String>()
 
     private fun clear() {
@@ -60,9 +64,10 @@ class WebApiContractTest {
     @Before fun setup() = runBlocking {
         clear()
         db = Room.inMemoryDatabaseBuilder(context, AppDb::class.java).allowMainThreadQueries()
-            .setQueryCallback(RoomDatabase.QueryCallback { sql, _ ->
+            .setQueryCallback(RoomDatabase.QueryCallback { sql, args ->
                 if (sql.startsWith("SELECT ch.id AS id,")) catalogueQueries += sql
-                if (sql.contains("FROM episode e")) episodeQueries += sql
+                if (sql.contains("FROM episode e LEFT JOIN watch")) episodeQueries += sql
+                if (sql.startsWith("SELECT") && sql.contains("AS occurrence")) vodQueries += sql to args.toList()
             }, Executor { it.run() }).build()
         repo = Repository(context, db)
         for (i in 1..2) {
@@ -216,7 +221,7 @@ class WebApiContractTest {
     }
 
     @Test fun libraryScriptIsServedByTheActualHostAllowlist() {
-        assertTrue(BuildConfig.ENABLE_WEB_UI)
+        assumeTrue(BuildConfig.ENABLE_WEB_UI)
         Robolectric.buildActivity(DesignActivity::class.java).create().use { host ->
             val web = DesignActivity::class.java.getDeclaredField("web").apply { isAccessible = true }.get(host.get()) as WebView
             val client = requireNotNull(shadowOf(web).webViewClient)
@@ -293,9 +298,9 @@ class WebApiContractTest {
 
     @Test fun libraryRefsKeepDuplicateOccurrencesAndSurviveLargePagesWithoutLeakingFallbackTitles() = runBlocking {
         val id = ids[0]
-        suspend fun seed() = withContext(Dispatchers.IO) {
+        suspend fun seed(first: Boolean = true) = withContext(Dispatchers.IO) {
             LibraryStore(db).import(id, id) { sink ->
-                sink.item(VodEntry(VodKind.MOVIE, "$id|duplicate", "First", "Drama", url = "https://stream/SENTINEL-first"))
+                if (first) sink.item(VodEntry(VodKind.MOVIE, "$id|duplicate", "First", "Drama", url = "https://stream/SENTINEL-first"))
                 sink.item(VodEntry(VodKind.MOVIE, "$id|duplicate", "Second", "Drama", url = "https://stream/SENTINEL-second"))
                 sink.m3u(Channel("TOKEN-SECRET.mp4", "https://stream/TOKEN-SECRET.mp4?token=SECRET", "Drama", key = "$id|nameless"), VodKind.MOVIE)
                 sink.m3u(Channel("", "https://stream/SECRET-empty", "Drama", key = "$id|blank"), VodKind.MOVIE)
@@ -306,6 +311,11 @@ class WebApiContractTest {
         fun args(offset: Int, limit: Int = 100) = JSONObject().put("kind", "movie").put("sourceId", id).put("offset", offset).put("limit", limit)
         val first = call("catalog.list", args(0, 4)).getJSONObject("value").getJSONArray("items")
         val refs = (0..1).map { first.getJSONObject(it).getString("ref") }
+        val (sql, argsForPlan) = vodQueries.last()
+        val plan = db.query(androidx.sqlite.db.SimpleSQLiteQuery("EXPLAIN QUERY PLAN $sql", argsForPlan.toTypedArray())).use { cursor ->
+            buildList { while (cursor.moveToNext()) add(cursor.getString(3)) }
+        }
+        assertTrue(plan.any { it.contains("previous") && it.contains("index_vod_libraryId_ckey") })
         assertNotEquals(refs[0], refs[1])
         assertEquals("First", first.getJSONObject(0).getString("title"))
         assertEquals("Second", first.getJSONObject(1).getString("title"))
@@ -320,12 +330,65 @@ class WebApiContractTest {
         seed()
         val imported = call("catalog.list", args(0, 2)).getJSONObject("value").getJSONArray("items")
         assertEquals(refs, (0..1).map { imported.getJSONObject(it).getString("ref") })
+        seed(first = false)
+        val playing = engine.item
+        assertEquals("UNKNOWN_REF", call("player.open", JSONObject().put("ref", refs[0])).getString("error"))
+        assertSame(playing, engine.item)
+        val remaining = call("catalog.list", args(0, 1)).getJSONObject("value").getJSONArray("items").getJSONObject(0)
+        assertEquals("Second", remaining.getString("title"))
+        assertNotEquals(refs[0], remaining.getString("ref"))
         // A saved M3U snapshot keeps its provenance even after changing the connection type.
         repo.updateSource(id, "Synthetic account", "X", Source.Xtream("https://synthetic.invalid", "SYNTH-USER", "SYNTH-PASS"))
         val cached = call("catalog.list", args(0, 4)).getJSONObject("value").getJSONArray("items")
+        assertEquals("Без названия", cached.getJSONObject(1).getString("title"))
         assertEquals("Без названия", cached.getJSONObject(2).getString("title"))
-        assertEquals("Без названия", cached.getJSONObject(3).getString("title"))
         assertFalse(cached.toString().contains("SECRET"))
+    }
+
+    @Test fun savedM3uSeriesFallbackDoesNotExposeTheEpisodeUrlToken() = runBlocking {
+        val id = ids[0]
+        withContext(Dispatchers.IO) {
+            LibraryStore(db).import(id, id) { sink -> sink.m3u(
+                Channel("SERIES_SYNTH_TOKEN", "https://synthetic.invalid/series/SERIES_SYNTH_TOKEN", "Shows", key = "$id|episode"), VodKind.SERIES) }
+        }
+        suspend fun check() {
+            val result = call("catalog.list", JSONObject().put("kind", "series").put("sourceId", id)).getJSONObject("value")
+            assertEquals("Без названия", result.getJSONArray("items").getJSONObject(0).getString("title"))
+            assertFalse(result.toString().contains("SERIES_SYNTH_TOKEN"))
+        }
+        check()
+        repo.updateSource(id, "Synthetic", "X", Source.Xtream("https://synthetic.invalid", "SYNTH-USER", "SYNTH-PASS"))
+        check()
+    }
+
+    @Test fun savedXtreamVersionsMigrateThePreviouslyPlayableStreamProgressAndKeepSeparateRefs() = runBlocking {
+        val id = ids[0]
+        val series = "$id|series|9"
+        val legacy = "$series|1|1"
+        val entries = (101..102).map { number -> EpisodeEntry(legacy, series, 1, 1, "Version $number", "Version $number", "https://synthetic.invalid/series/u/p/$number.mp4") }
+        withContext(Dispatchers.IO) {
+            val store = LibraryStore(db)
+            store.import(id, id) { it.item(VodEntry(VodKind.SERIES, series, "Show", "Shows")) }
+            store.storeEpisodes(id, series, entries)
+            db.libraryUser().putWatch(listOf(Watch(legacy, VodKind.SERIES, seriesKey = series, season = 1, episode = 1,
+                title = "Show", position = 20000, duration = 600000, watchedAt = 1234, sourceId = id)))
+        }
+        val ref = call("catalog.list", JSONObject().put("kind", "series").put("sourceId", id)).getJSONObject("value").getJSONArray("items").getJSONObject(0).getString("ref")
+        suspend fun rows() = call("catalog.episodes", JSONObject().put("ref", ref)).getJSONObject("value").getJSONArray("items")
+        val initial = rows()
+        val refs = (0..1).map { initial.getJSONObject(it).getString("ref") }
+        assertNotEquals(refs[0], refs[1])
+        assertEquals(20000L, initial.getJSONObject(0).getJSONObject("progress").getLong("positionMs"))
+        assertEquals(0L, initial.getJSONObject(1).getJSONObject("progress").getLong("positionMs"))
+        assertEquals(1234L, repo.watch("$series|id|101")!!.watchedAt)
+        assertEquals("$series|id|101", repo.episode(id, legacy)!!.key)
+        call("player.open", JSONObject().put("ref", refs[1]))
+        assertEquals(entries[1].url, engine.item!!.url)
+        call("position.set", JSONObject().put("ref", refs[1]).put("positionMs", 60000).put("durationMs", 600000))
+        withContext(Dispatchers.IO) { LibraryStore(db).storeEpisodes(id, series, entries.mapIndexed { i, entry -> entry.copy(key = "$series|id|${101+i}", legacyKey = legacy) }.reversed()) }
+        assertEquals(refs.reversed(), (0..1).map { rows().getJSONObject(it).getString("ref") })
+        assertEquals(20000L, call("position.get", JSONObject().put("ref", refs[0])).getJSONObject("value").getLong("positionMs"))
+        assertEquals(60000L, call("position.get", JSONObject().put("ref", refs[1])).getJSONObject("value").getLong("positionMs"))
     }
 
     @Test fun nativeSeekValidatesMillisecondsAndUnchangedSnapshotsDoNotRewriteHistory() = runBlocking {

@@ -17,10 +17,12 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 import java.io.StringReader
 
 /** SRC-011 (films, series, episodes of Xtream) and SRC-012 (Xtream inside an M3U link); synthetic data only. */
 @RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
 class XtreamLibraryTest {
     private val cats = mapOf("1" to "Боевики", "2" to "Комедии")
     private val userKey = "http://h|u"
@@ -73,7 +75,7 @@ class XtreamLibraryTest {
     }
 
     @Test
-    fun episodesBySeasonKeyedBySeasonAndNumber() {
+    fun episodesBySeasonKeyedByProviderId() {
         val json = """{"seasons":[{"season_number":1}],"info":{"name":"Шоу"},"episodes":{
             "1":[{"id":"101","episode_num":1,"title":"Шоу - S01E01 - Пилот","container_extension":"mkv","season":1,
                   "info":{"movie_image":"http://i/e1.jpg","plot":"Начало","duration_secs":2700,"releasedate":"2019-05-01"}},
@@ -83,14 +85,25 @@ class XtreamLibraryTest {
         }}"""
         assertEquals(
             listOf(
-                EpisodeEntry("http://h|u|series|9|1|1", "http://h|u|series|9", 1, 1, "Шоу - S01E01 - Пилот", "Пилот",
-                    "http://h/series/u/p/101.mkv", "http://i/e1.jpg", "Начало", 2_700_000, "2019-05-01"),
-                EpisodeEntry("http://h|u|series|9|1|2", "http://h|u|series|9", 1, 2, "Шоу - S01E02", null, "http://h/series/u/p/102.mp4"),
-                EpisodeEntry("http://h|u|series|9|0|1", "http://h|u|series|9", 0, 1, "Special", "Special", "http://h/series/u/p/100.mp4",
-                    duration = 2_730_000),
+                EpisodeEntry("http://h|u|series|9|id|101", "http://h|u|series|9", 1, 1, "Шоу - S01E01 - Пилот", "Пилот",
+                    "http://h/series/u/p/101.mkv", "http://i/e1.jpg", "Начало", 2_700_000, "2019-05-01", legacyKey = "http://h|u|series|9|1|1"),
+                EpisodeEntry("http://h|u|series|9|id|102", "http://h|u|series|9", 1, 2, "Шоу - S01E02", null, "http://h/series/u/p/102.mp4", legacyKey = "http://h|u|series|9|1|2"),
+                EpisodeEntry("http://h|u|series|9|id|100", "http://h|u|series|9", 0, 1, "Special", "Special", "http://h/series/u/p/100.mp4",
+                    duration = 2_730_000, legacyKey = "http://h|u|series|9|0|1"),
             ),
             episodes(json),
         )
+    }
+
+    @Test fun versionsOfTheSameEpisodeKeepProviderIdentityAcrossReorderingAndContainerChanges() {
+        val first = """{"id":"101","season":1,"episode_num":1,"title":"First"}"""
+        val second = """{"id":"102","season":1,"episode_num":1,"title":"Second","container_extension":"mkv"}"""
+        val rows = episodes("""{"episodes":{"1":[$first,$second]}}""")
+        assertEquals(2, rows.map { it.key }.toSet().size)
+        assertEquals(listOf("http://h|u|series|9|id|101", "http://h|u|series|9|id|102"), rows.map { it.key })
+        assertEquals(setOf("http://h|u|series|9|1|1"), rows.map { it.legacyKey }.toSet())
+        assertEquals(rows.map { it.key }.reversed(), episodes("""{"episodes":{"1":[$second,$first]}}""").map { it.key })
+        assertEquals(rows.map { it.key }, episodes("""{"episodes":{"1":[$first,$second]}}""".replace("mkv", "mp4")).map { it.key })
     }
 
     @Test

@@ -39,6 +39,7 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 import org.robolectric.RuntimeEnvironment
 import java.io.File
 import java.io.IOException
@@ -173,6 +174,7 @@ http://h/s/x2.ts
 
     /** SRC-011 + SRC-016: the account's library imports in the background after the channels; episodes on opening, cached. */
     @Test
+    @Config(sdk = [34])
     fun xtreamLibraryInBackgroundAndEpisodesOnDemand() {
         var infoStatus = 200
         val srv = serve { path ->
@@ -197,7 +199,7 @@ http://h/s/x2.ts
         val show = all(s, SERIES).single()
         fun infoRequests() = srv.requests.count { "get_series_info" in it }
         val episodes = runBlocking { repo.episodes(s, show) }
-        assertEquals(listOf("$sourceId|${srv.url}|u|series|9|1|1" to "Пилот"), episodes.map { it.key to it.title })
+        assertEquals(listOf("$sourceId|${srv.url}|u|series|9|id|5" to "Пилот"), episodes.map { it.key to it.title })
         runBlocking { repo.episodes(s, show) }
         assertEquals(1, infoRequests()) // cached
 

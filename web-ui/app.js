@@ -1007,13 +1007,16 @@
 
   function vodMedia(layer) {
     var item = data.item(layer.kind === 'movie' ? 'movies' : 'series', layer.id);
+    if (!item) return null;
     if (layer.kind === 'movie') {
       return { title: item.title, subtitle: 'Фильм', poster: item.still, source: item.source, ref: item.ref, key: contentKey('movies', item.id) };
     }
     var seasonIndex = item.seasons.map(function (s) { return s.number; }).indexOf(layer.season);
     var season = item.seasons[seasonIndex];
+    if (!season) return null;
     var index = season.episodes.map(function (episode) { return library ? episode.ref : episode.number; }).indexOf(library ? layer.ref : layer.episode);
     var episode = season.episodes[index];
+    if (!episode) return null;
     var nextSeason = season.episodes[index + 1] ? season : item.seasons[seasonIndex + 1];
     var next = nextSeason === season ? season.episodes[index + 1] : (nextSeason && nextSeason.episodes[0]);
     return {
@@ -1132,6 +1135,11 @@
   }
 
   function showPlayer(layer) {
+    if (layer && layer.kind !== 'live' && !vodMedia(layer)) {
+      var invalidIndex = frame().layers.indexOf(layer);
+      if (invalidIndex >= 0) frame().layers.splice(invalidIndex);
+      layer = null;
+    }
     if (!layer) {
       if (playerLayer) {
         if (fullElement()) exitFull();
@@ -1458,7 +1466,13 @@
   }
 
   function layerPlayer() {
-    return frame().layers.filter(function (layer) { return layer.type === 'player'; })[0];
+    var layers = frame().layers;
+    var layer = layers.filter(function (entry) { return entry.type === 'player'; })[0];
+    if (layer && layer.kind !== 'live' && !vodMedia(layer)) {
+      layers.splice(layers.indexOf(layer));
+      return null;
+    }
+    return layer;
   }
 
   function remember(from) {

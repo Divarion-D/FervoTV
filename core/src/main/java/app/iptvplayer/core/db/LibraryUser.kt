@@ -210,6 +210,9 @@ abstract class LibraryUserDao {
     @Query("SELECT * FROM watch WHERE vkey = :key")
     abstract suspend fun watch(key: String): Watch?
 
+    @Query("UPDATE OR IGNORE watch SET vkey = :key WHERE vkey = :legacy")
+    abstract fun migrateEpisodeKey(legacy: String, key: String)
+
     @Query("DELETE FROM watch WHERE vkey IN (:keys)")
     abstract fun deleteWatch(keys: List<String>)
 

@@ -83,6 +83,7 @@
       if (item.pending) return item.pending;
       if (more ? item.nextEpisode === null : item.episodesLoaded) return Promise.resolve(item);
       var owner = generation, offset = more ? item.nextEpisode : 0;
+      var state = sections.series, ticket = state.ticket, location = item.location;
       item.episodeError = false;
       item.pending = api.call('catalog.episodes', {ref: ref, offset: offset, limit: 100}).then(function (page) {
         if (owner !== generation) return;
@@ -102,7 +103,24 @@
         notify('series');
         return item;
       }).catch(function (error) {
-        item.pending = null; item.episodeError = true; notify('series'); throw error;
+        item.pending = null;
+        if (owner === generation && cache[ref] === item) { item.episodeError = true; notify('series'); }
+        if (error.code === 'UNKNOWN_REF' && owner === generation && cache[ref] === item &&
+            ticket === state.ticket && !state.pending && location && location.filter === state.filter) {
+          var recover = function (more) {
+            var reading = load('series', location.filter, more);
+            ticket = state.ticket;
+            return reading.then(function (page) {
+              if (!page || owner !== generation || cache[ref] !== item || ticket !== state.ticket) return;
+              if (state.next !== null && state.next <= location.offset) return recover(true);
+              if (!state.items.some(function (row) { return row.ref === ref; })) {
+                delete cache[ref]; notify('series');
+              }
+            });
+          };
+          return recover(false).then(function () { throw error; }, function () { throw error; });
+        }
+        throw error;
       });
       return item.pending;
     }

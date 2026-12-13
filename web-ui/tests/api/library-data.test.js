@@ -153,6 +153,22 @@ test('UNKNOWN_REF refreshes its catalogue and keeps playback closed until a new 
   assert.deepEqual(calls.filter(call => call.op === 'catalog.list').map(call => call.args.offset), [0, 100, 0, 100]);
 });
 
+test('a removed series refreshes its original catalogue instead of retrying the same parent ref', async () => {
+  const calls = [];
+  let removed = false;
+  const f = fixture((op, args) => {
+    calls.push({op, args});
+    if (op === 'catalog.list') return page(removed ? [] : [show]);
+    if (op === 'catalog.episodes') { removed = true; throw Object.assign(new Error('gone'), {code: 'UNKNOWN_REF'}); }
+    assert.fail(op);
+  });
+  await f.library.load('series');
+  await assert.rejects(f.library.episodes(show.ref), {code: 'UNKNOWN_REF'});
+  assert.deepEqual(f.data.catalogs.series, []);
+  assert.equal(f.data.item('series', show.ref), undefined);
+  assert.deepEqual(calls.map(call => call.op), ['catalog.list', 'catalog.episodes', 'catalog.list']);
+});
+
 for (const mode of ['mobile', 'tv']) test('season → episode → Back restores season and row (' + mode + ')', async t => {
   const browser = await chromium.launch({headless: true,
     ...(process.env.CHROMIUM_EXECUTABLE ? {executablePath: process.env.CHROMIUM_EXECUTABLE} : {})});
@@ -175,21 +191,25 @@ for (const mode of ['mobile', 'tv']) test('season → episode → Back restores 
   await browserPage.goto('http://fervo.test/index.html?host=android&mode=' + mode);
   await browserPage.evaluate(({movie, show, episodes}) => {
     const port = new MessageChannel();
-    const host = window.testHost = {calls: [], positions: Object.fromEntries(episodes.map(e => [e.ref, e.progress])), state: {ref: null, generation: 0}};
+    const host = window.testHost = {calls: [], removed: [], movies: [movie], shows: [show], episodes: episodes,
+      positions: Object.fromEntries([[movie.ref, movie.progress], ...episodes.map(e => [e.ref, e.progress])]), state: {ref: null, generation: 0}};
     function save() {
-      if (host.state.ref && host.positions[host.state.ref]) host.positions[host.state.ref] = {
+      if (host.state.ref && !host.removed.includes(host.state.ref) && host.positions[host.state.ref]) host.positions[host.state.ref] = {
         positionMs: host.state.positionMs, durationMs: host.state.durationMs, watched: false};
     }
     port.port1.onmessage = event => {
       if (event.data === 'fervo-design-ready-v1') return;
       const request = JSON.parse(event.data), {op, args} = request;
       host.calls.push(request);
+      if (host.removed.includes(args.ref)) {
+        port.port1.postMessage(JSON.stringify({v: 1, id: request.id, error: 'UNKNOWN_REF'})); return;
+      }
       let value;
       const page = items => ({items, nextOffset: null});
       if (op === 'source.state') value = {configured: true, cached: true, pending: false, items: [], selected: null};
       else if (op === 'catalog.categories') value = page(args.kind === 'movie' ? [{ref: 'cat', title: 'Drama'}] : []);
-      else if (op === 'catalog.list') value = page(args.kind === 'movie' ? (args.categoryRef ? [] : [movie]) : args.kind === 'series' ? [show] : []);
-      else if (op === 'catalog.episodes') value = page(episodes);
+      else if (op === 'catalog.list') value = page(args.kind === 'movie' ? (args.categoryRef ? [] : host.movies) : args.kind === 'series' ? host.shows : []);
+      else if (op === 'catalog.episodes') value = page(host.episodes);
       else if (op === 'player.open') {
         save();
         const saved = host.positions[args.ref] || {};
@@ -256,6 +276,36 @@ for (const mode of ['mobile', 'tv']) test('season → episode → Back restores 
   await browserPage.waitForFunction(() => window.testHost.state.ref === 'ep-1');
   await browserPage.locator('#player-next-episode').click();
   await browserPage.waitForFunction(() => window.testHost.state.ref === 'ep-2');
+  // Delete this exact episode version, then restore its old player history entry.
+  await browserPage.evaluate(() => {
+    window.testHost.removed.push('ep-2');
+    window.testHost.episodes = window.testHost.episodes.filter(e => e.ref !== 'ep-2');
+    window.testHost.state.error = 'SYNTHETIC_GONE';
+  });
+  await browserPage.locator('#player-retry').click();
+  await browserPage.waitForFunction(() => window.FervoData.item('series', 'show-ref').seasons.every(s => s.episodes.every(e => e.ref !== 'ep-2')));
+  await browserPage.goBack(); await browserPage.goForward();
+  assert.equal(await browserPage.locator('#player').isHidden(), true);
+  assert.equal(await browserPage.locator('#episode-ep-2').count(), 0);
+  // Its parent disappears next: UNKNOWN_REF must refresh the series catalogue.
+  await browserPage.evaluate(() => { window.testHost.shows = []; window.testHost.removed.push('show-ref', 'ep-1'); });
+  await browserPage.locator('#episode-ep-1').click();
+  await browserPage.waitForFunction(() => window.FervoData.catalogs.series.length === 0 && !window.FervoData.item('series', 'show-ref'));
+  await browserPage.goBack(); await browserPage.goForward();
+  assert.equal(await browserPage.locator('#player').isHidden(), true);
+  await browserPage.locator('#nav-series').click();
+  assert.equal(await browserPage.locator('#card-series-show-ref').count(), 0);
+  // Repeat with a movie: Forward must not read title from its removed card.
+  await browserPage.locator('#nav-movies').click();
+  await browserPage.locator('#genre-filter-0').click();
+  await browserPage.locator('#card-movies-film-ref').click();
+  await browserPage.locator('#detail-play').click();
+  await browserPage.waitForFunction(() => window.testHost.state.ref === 'film-ref');
+  await browserPage.evaluate(() => { window.testHost.movies = []; window.testHost.removed.push('film-ref'); window.testHost.state.error = 'SYNTHETIC_GONE'; });
+  await browserPage.locator('#player-retry').click();
+  await browserPage.waitForFunction(() => !window.FervoData.item('movies', 'film-ref'));
+  await browserPage.goBack(); await browserPage.goForward();
+  assert.equal(await browserPage.locator('#player').isHidden(), true);
   await browserPage.evaluate(() => window.FervoData.live.invalidate());
   await browserPage.waitForFunction(() => document.getElementById('player').hidden);
   await browserPage.keyboard.press('Escape');
