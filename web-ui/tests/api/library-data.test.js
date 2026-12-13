@@ -36,6 +36,29 @@ test('filter and paging preserve exact refs and empty results', async () => {
   assert.equal(f.library.sections.movies.next, null);
 });
 
+test('equal movie titles keep separate categories by ref through category filters', async () => {
+  const first = {...movie('same-a'), category: 'Shelf A'};
+  const second = {...movie('same-b'), category: 'Shelf B'};
+  const f = fixture((op, args) => {
+    assert.equal(op, 'catalog.list');
+    return page(args.categoryRef === 'shelf-a' ? [first] : args.categoryRef === 'shelf-b' ? [second] : [first, second]);
+  });
+  await f.library.load('movies');
+  const [a, b] = f.data.catalogs.movies;
+  assert.notStrictEqual(a, b);
+  assert.equal(a.title, b.title);
+  assert.equal(a.genre, 'Shelf A');
+  assert.equal(b.genre, 'Shelf B');
+  await f.library.load('movies', 'category:shelf-b');
+  assert.strictEqual(f.data.item('movies', 'same-b'), b);
+  assert.equal(f.data.item('movies', 'same-a').category, 'Shelf A');
+  await f.library.load('movies', 'category:shelf-a');
+  assert.strictEqual(f.data.item('movies', 'same-a'), a);
+  assert.equal(f.data.item('movies', 'same-b').category, 'Shelf B');
+  await f.library.load('movies');
+  assert.deepEqual(f.data.catalogs.movies.map(row => [row.ref, row.genre]), [['same-a', 'Shelf A'], ['same-b', 'Shelf B']]);
+});
+
 test('two episodes have independent refs and progress; completion uses the core response', async () => {
   const calls = [], progress = {};
   const f = fixture((op, args) => {

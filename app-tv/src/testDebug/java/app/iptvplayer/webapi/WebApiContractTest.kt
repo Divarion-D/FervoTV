@@ -515,6 +515,45 @@ class WebApiContractTest {
         }
     }
 
+    @Test fun identicalMovieFingerprintsInTwoCategoriesHaveDistinctStableRefsInEitherReadOrder() = runBlocking {
+        val id = ids[0]
+        val key = "$id|https://synthetic.invalid|u|movie|77"
+        withContext(Dispatchers.IO) {
+            LibraryStore(db).import(id, id) { sink ->
+                for (category in listOf("Shelf A", "Shelf B")) sink.item(VodEntry(VodKind.MOVIE, key, "Same film", category,
+                    url = "https://synthetic.invalid/movie/77.mp4"))
+            }
+        }
+        fun args() = JSONObject().put("kind", "movie").put("sourceId", id)
+        for (order in listOf(listOf("Shelf A", "Shelf B"), listOf("Shelf B", "Shelf A"))) {
+            api = WebApi(repo, player)
+            val categories = call("catalog.categories", args()).getJSONObject("value").getJSONArray("items")
+            val categoryRefs = (0 until categories.length()).associate {
+                val row = categories.getJSONObject(it)
+                row.getString("title") to row.getString("ref")
+            }
+            val refs = mutableMapOf<String, String>()
+            for (category in order) {
+                val rows = call("catalog.list", args().put("categoryRef", categoryRefs.getValue(category)))
+                    .getJSONObject("value").getJSONArray("items")
+                assertEquals(1, rows.length())
+                val row = rows.getJSONObject(0)
+                assertEquals("Same film", row.getString("title"))
+                assertEquals(category, row.getString("category"))
+                refs[category] = row.getString("ref")
+            }
+            assertNotEquals(refs.getValue("Shelf A"), refs.getValue("Shelf B"))
+            repeat(2) {
+                val rows = call("catalog.list", args()).getJSONObject("value").getJSONArray("items")
+                assertEquals(2, rows.length())
+                for ((i, category) in listOf("Shelf A", "Shelf B").withIndex()) {
+                    assertEquals(category, rows.getJSONObject(i).getString("category"))
+                    assertEquals(refs.getValue(category), rows.getJSONObject(i).getString("ref"))
+                }
+            }
+        }
+    }
+
     @Test fun seriesCardProvenanceSurvivesNeighbourOrderAndEvictedEpisodesAndKeepsGroupNames() = runBlocking {
         val id = ids[0]
         val playlist = """#EXTM3U

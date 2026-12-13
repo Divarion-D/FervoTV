@@ -51,7 +51,7 @@ internal class LibraryOperations(private val repo: Repository) {
         references[identity]?.forEach { refs.getValue(it).guarded = true }
     }
 
-    private fun reference(row: VodItem, episode: Episode? = null): String {
+    private suspend fun reference(row: VodItem, episode: Episode? = null): String {
         val id = requireNotNull(row.sourceId)
         val identity = Identity(id, row.kind, episode?.key ?: row.key, requireNotNull(repo.sourceFor(id)), if (episode != null) row.key else null)
         val known = references.getOrPut(identity) { arrayListOf() }
@@ -60,8 +60,9 @@ internal class LibraryOperations(private val repo: Repository) {
         val ref = known.firstOrNull {
             val previous = refs.getValue(it)
             previous.occurrence == row.occurrence && previous.accepts(row, stableKey(row))
-        } ?: known.filter { refs.getValue(it).matches(row) }.singleOrNull()
-            ?: UUID.randomUUID().toString().also { refs[it] = Reference(identity, row); known += it }
+        } ?: known.filter { refs.getValue(it).matches(row) }.singleOrNull()?.takeIf {
+            repo.matchingVodItem(id, row.kind, row.key, row.providerName, row.url)?.occurrence == row.occurrence
+        } ?: UUID.randomUUID().toString().also { refs[it] = Reference(identity, row); known += it }
         refs.getValue(ref).observe(row)
         return ref
     }
@@ -96,7 +97,7 @@ internal class LibraryOperations(private val repo: Repository) {
     private fun progress(position: Long = 0, duration: Long = 0, watched: Boolean = false) = JSONObject()
         .put("positionMs", position).put("durationMs", duration).put("watched", watched)
     private fun progress(value: Progress?) = progress(value?.position ?: 0, value?.duration ?: 0, value?.watched ?: false)
-    private fun dto(row: VodItem) = JSONObject().put("ref", reference(row)).put("sourceId", row.sourceId)
+    private suspend fun dto(row: VodItem) = JSONObject().put("ref", reference(row)).put("sourceId", row.sourceId)
         .put("kind", if (row.kind == VodKind.MOVIE) "movie" else "series").put("title", title(row))
         .put("category", WebApi.display(row.category)).put("genre", WebApi.display(row.genre.orEmpty()))
         .put("description", WebApi.display(row.plot.orEmpty())).put("year", row.year ?: JSONObject.NULL)
@@ -119,7 +120,7 @@ internal class LibraryOperations(private val repo: Repository) {
             category != null -> VodGroup.Category(category.name, category.sourceId)
             else -> VodGroup.All
         }, search = query)
-        return page(repo.vodPage(filter, offset, limit + 1).map(::dto), offset, limit)
+        return page(repo.vodPage(filter, offset, limit + 1).map { dto(it) }, offset, limit)
     }
 
     suspend fun categories(args: JSONObject): JSONObject {
