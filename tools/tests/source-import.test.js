@@ -61,8 +61,8 @@ function registry() {
       return true;
     }};
 }
-async function site(t, fixture = registry()) {
-  const context = await browser.newContext({viewport: {width: 1280, height: 900}});
+async function site(t, fixture = registry(), mode = 'mobile') {
+  const context = await browser.newContext({viewport: {width: 1280, height: 900}, locale: 'ru-RU'});
   t.after(() => context.close());
   await context.route('http://fervo.test/**', async route => {
     const filename = path.resolve(root, '.' + new URL(route.request().url()).pathname);
@@ -95,7 +95,7 @@ async function site(t, fixture = registry()) {
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
   t.after(() => assert.deepEqual(errors, []));
-  await page.goto('http://fervo.test/index.html?host=android&mode=mobile');
+  await page.goto('http://fervo.test/index.html?host=android&mode=' + mode);
   return {page, fixture};
 }
 async function settings(page) {
@@ -164,6 +164,96 @@ test('existing source rows: add Xtream, check account, edit one and restart with
   await page.locator('#source-edit-source-0').waitFor({state: 'detached'});
   assert.equal(fixture.entries.length, 1);
   assert.equal(fixture.entries[0].title, 'Second provider');
+});
+
+test('source action layout: long RU/EN rows stay spaced inside cards at mobile and TV sizes', async t => {
+  for (const language of ['ru', 'en']) {
+    for (const [width, height, mode] of [[360, 800, 'mobile'], [844, 390, 'mobile'], [1280, 720, 'tv']]) {
+      await t.test(`${language} ${width}x${height} ${mode}`, async t => {
+        const fixture = registry();
+        for (const type of ['M3U', 'XTREAM']) fixture.reply({op: 'source.add', args: {type,
+          title: 'Длинное название провайдера Long provider name ' + 'Provider'.repeat(30), label: 'Длинная метка Long label'}});
+        fixture.entries[1].pending = true;
+        const {page} = await site(t, fixture, mode);
+        await page.setViewportSize({width, height});
+        await page.evaluate(language => window.FervoI18n.use(language), language);
+        await settings(page);
+        await page.locator('#source-check-source-1').click();
+        await page.waitForFunction(() => !document.getElementById('source-check-source-1').disabled);
+        await page.evaluate(() => document.fonts.ready);
+        const layout = await page.evaluate(() => {
+          const rect = node => { const r = node.getBoundingClientRect();
+            return {left: r.left, right: r.right, top: r.top, bottom: r.bottom, width: r.width, height: r.height}; };
+          return {width: document.documentElement.clientWidth, scrollWidth: document.documentElement.scrollWidth,
+            groups: Array.from(document.querySelectorAll('.source-actions'), group => ({
+              card: rect(group.parentElement), text: group.parentElement.querySelector('.setting-text')?.textContent,
+              textBottom: group.parentElement.querySelector('.setting-text')?.getBoundingClientRect().bottom,
+              overflow: Array.from(group.parentElement.querySelectorAll('strong, .setting-text > span, button'))
+                .some(node => node.scrollWidth > node.clientWidth + 1),
+              buttons: Array.from(group.children, button => ({id: button.id, ...rect(button)}))}))};
+        });
+        assert.ok(layout.scrollWidth <= layout.width, 'no horizontal page overflow');
+        assert.equal(layout.groups.length, 5, 'general, two sources, add, service groups');
+        assert.deepEqual(layout.groups[0].buttons.map(b => b.id), ['source-all', 'source-read', 'source-refresh-all']);
+        assert.equal(layout.groups[2].buttons.length, 6, 'all Xtream actions present');
+        assert.match(layout.groups[2].text, /XTREAM/);
+        assert.match(layout.groups[2].text, /1\/2/);
+        assert.match(layout.groups[2].text, language === 'ru' ? /Требуется импорт/ : /Import required/);
+        let minGap = Infinity;
+        for (const group of layout.groups) {
+          assert.equal(group.overflow, false, 'titles, details and button text fit');
+          for (const [i, button] of group.buttons.entries()) {
+            const target = mode === 'tv' ? 48 : 44;
+            assert.ok(button.width >= target && button.height >= target, button.id + ' minimum target');
+            assert.ok(button.left >= group.card.left && button.right <= group.card.right + 1 &&
+              button.top >= group.card.top && button.bottom <= group.card.bottom + 1, button.id + ' inside card');
+            if (group.textBottom) assert.ok(button.top - group.textBottom >= 17.9, 'details separated from actions');
+            for (const other of group.buttons.slice(i + 1)) {
+              const gap = Math.max(other.left - button.right, button.left - other.right,
+                other.top - button.bottom, button.top - other.bottom);
+              minGap = Math.min(minGap, gap);
+              assert.ok(gap >= 11.9, `${button.id}/${other.id}: gap ${gap}`);
+            }
+          }
+        }
+        t.diagnostic(`no overflow or overlap; minimum button gap ${minGap}px`);
+      });
+    }
+  }
+});
+
+test('source TV focus: arrows and OK select Xtream, edit, Back and cancel restore the action', async t => {
+  const fixture = registry();
+  for (const type of ['M3U', 'XTREAM']) fixture.reply({op: 'source.add', args: {type, title: type}});
+  const {page} = await site(t, fixture, 'tv');
+  await page.setViewportSize({width: 1280, height: 720});
+  await settings(page);
+  await page.waitForFunction(() => document.activeElement.id === 'source-all');
+  await page.keyboard.press('ArrowDown');
+  assert.equal(await page.evaluate(() => document.activeElement.id), 'source-edit-source-0');
+  await page.keyboard.press('ArrowLeft');
+  assert.equal(await page.evaluate(() => document.activeElement.id), 'source-select-source-0');
+  await page.keyboard.press('ArrowDown');
+  await page.waitForFunction(() => document.activeElement.id === 'source-select-source-1');
+  await page.keyboard.press('Enter');
+  await page.getByRole('button', {name: 'Выбран', exact: true}).waitFor();
+  assert.equal(fixture.requests.filter(r => r.op === 'source.select').at(-1).args.sourceId, 'source-1');
+  await page.waitForFunction(() => document.activeElement.id === 'source-all');
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('ArrowDown');
+  await page.waitForFunction(() => document.activeElement.id === 'source-select-source-1');
+  await page.keyboard.press('ArrowRight');
+  await page.waitForFunction(() => document.activeElement.id === 'source-edit-source-1');
+  assert.equal(await page.locator('#source-edit-source-1').evaluate(node => getComputedStyle(node).outlineStyle), 'solid');
+  await page.keyboard.press('Enter');
+  await page.locator('#playlist-name').waitFor();
+  await page.keyboard.press('Escape');
+  await page.waitForFunction(() => document.activeElement.id === 'source-edit-source-1');
+  await page.locator('#source-remove-source-1').focus();
+  await page.keyboard.press('Enter');
+  await page.locator('#source-cancel-remove').click();
+  await page.waitForFunction(() => document.activeElement.id === 'source-remove-source-1');
+  assert.equal(fixture.entries.length, 2);
 });
 
 test('cache opens when another source needs retry; demo never invokes source mutations', async t => {
