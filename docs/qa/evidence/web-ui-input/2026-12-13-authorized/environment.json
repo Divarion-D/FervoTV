@@ -1,0 +1,24 @@
+{
+  "model": "TECNO CH6i",
+  "api": "33",
+  "webview": "(com.google.android.webview, 158.0.8127.92)",
+  "device_type": "physical_phone",
+  "metadata_collection": "read-only getprop/dumpsys after preflight; no further workload",
+  "occupied_packages_at_preflight": [
+    "io.github.divarion_d.fervotv.uitest"
+  ],
+  "requested_mode": "phone-forced-tv",
+  "observed_mode": "NOT_REACHED",
+  "observed_orientation_decor_metrics_insets_readiness": "NOT_REACHED",
+  "apk_status": "unchanged previously built APK pair; not installed by this attempt",
+  "apk_sha256": {
+    "app-tv/build/outputs/apk/uiTest/app-tv-uiTest.apk": "ca6154fa98cf203cb81288fb7d70d41da2714f1c0b17e7cd454020946c909970",
+    "app-tv/build/outputs/apk/androidTest/uiTest/app-tv-uiTest-androidTest.apk": "807de080e802b3b20b43e1d0d5850b45f9ae7dafd11b6cae889dc87fe494bb5e"
+  },
+  "instrumentation_invocations": 0,
+  "profile_snapshot_created": false,
+  "profile_modified": false,
+  "foreign_processes_touched": false,
+  "server_or_reverse_created": false,
+  "independent_completed_pairs": 0
+}

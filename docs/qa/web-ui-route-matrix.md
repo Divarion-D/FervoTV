@@ -171,10 +171,11 @@ Compose и web, фактическое состояние кэшей и посл
 ## FERVOTV-81: portrait input после FERVOTV-59 — частично, device blocked
 
 **Итог: частично.** Отдельный production-clock harness подготовлен и собран;
-реальный portrait input Compose/web **не проверен**. Единственная host/device-попытка
-остановилась на `preflight`: `isolated package already in use`. На телефоне уже
-работал `io.github.divarion_d.fervotv.uitest`. По границе задачи чужой процесс
-оставлен работающим, повтор и следующие device-нагрузки не выполнялись.
+реальный portrait input Compose/web **не проверен**. Исходная host/device-попытка
+и новая отдельно разрешённая после сообщения об освобождении телефона попытка
+остановились на `preflight`: `isolated package already in use`. В обеих проверках
+обнаружен `io.github.divarion_d.fervotv.uitest`. По границе задачи чужой процесс
+оставлен работающим; автоматических повторов и следующих нагрузок не было.
 Instrumentation запущено **0**, подготовок данных **0**, DPAD **0**, завершённых
 пар **0**. Запланированная одна серия n=1 не является полученным результатом.
 [Capture](evidence/web-ui-input/2026-12-13/capture.json),
@@ -278,6 +279,42 @@ Kotlin и `profile.gradle` не менялись, сборка APK и device-с�
 снимок; новый host patch хранится отдельно. MPT-009/011/014 и QA-UI-001 остаются
 частично выполненными / непроверенными по таблице выше; занятый `.uitest` и
 пункт в локальном `HUMAN.md` остаются открытыми. Общий roadmap не менялся.
+
+### Отдельно разрешённая попытка после освобождения телефона
+
+После сообщения владельца об освобождении `.uitest` выполнена **одна** новая
+попытка на HEAD `7471cd85f73d094ad000e2ffa12f1ea837907565` с исправленным бюджетом
+cleanup A2, явным serial, общими host/serial locks и deadline 300 s.
+Она завершилась **exit 1 за 0.785 s**, stage `preflight`, причина
+`isolated package already in use`: снова обнаружен `.uitest`. Это новое
+разрешение на попытку после прежнего блокера; автоматического повтора не было.
+[Capture](evidence/web-ui-input/2026-12-13-authorized/capture.json),
+[команда/ошибка](evidence/web-ui-input/2026-12-13-authorized/attempt.txt),
+[supervisor](evidence/web-ui-input/2026-12-13-authorized/device-result.json).
+
+Использовалась уже собранная пара: SHA-256 обоих APK совпали с исходной успешной
+сборкой; Kotlin и `profile.gradle` не менялись. Пересборка, неизменённые host-тесты
+и прочие проверки не повторялись. [Source manifest](evidence/web-ui-input/2026-12-13-authorized/source-manifest.json)
+ссылается на прежние снимки исходников/профиля и сохраняет текущие хеши.
+Read-only metadata после блокера снова подтверждает **TECNO CH6i / API 33 /
+WebView com.google.android.webview 158.0.8127.92**.
+[Environment и APK hashes](evidence/web-ui-input/2026-12-13-authorized/environment.json).
+
+До установки APK, snapshot/подготовки данных, изменения forced-TV/ориентации,
+readiness и instrumentation не дошли. Новых DPAD/кадров/пар **0**; общий итог
+двух preflight-попыток также **0 instrumentation / 0 пар**. Decor/metrics/insets,
+focus, callback baseline и сопоставимость маршрутов **NOT_REACHED**; исторический
+input-timeout не воспроизведён, поскольку до ввода не дошли, причина неизвестна.
+Собственные device-процессы/сервер/reverse не запускались, чужой процесс не
+останавливался. Host `live_descendants=[]`, `cleanup_errors=[]`; профиль не менялся,
+backup не создавался, `restored_profile=false` не означает ошибку восстановления.
+
+MPT-009/011/014 и QA-UI-001 сохраняют статусы и остатки из таблицы; новая попытка
+не повышает приёмку. **Итог по-прежнему частично**, portrait input не проверен.
+В локальном `HUMAN.md` уточнено: требуется эксклюзивно освободить пакеты к моменту
+запуска либо явно разрешить агенту остановить именно `.uitest` / `.uitest.test`
+непосредственно перед отдельно назначенным сценарием. Текущий TASK запрещает
+самостоятельно останавливать чужой процесс. Общий roadmap не менялся.
 
 ## Готовность API и включения целого сайта
 

@@ -241,3 +241,12 @@ APK and environment hashes plus the failed attempt/cleanup are saved under
 `docs/qa/evidence/web-ui-input/2026-12-13/`. The owner of that process must release
 the package before a separately authorized bounded attempt. Historical F75
 results and all unmeasured performance gates remain unchanged.
+
+A separately authorized attempt after the owner reported releasing the phone
+also stopped at the occupied-package preflight (exit 1, 0.785 s). It used the A2
+driver and the unchanged, hash-verified APK pair; no instrumentation or install
+started and no settings/profile changed. See
+`docs/qa/evidence/web-ui-input/2026-12-13-authorized/`. No automatic retry was made.
+The next assignment needs exclusive package access or explicit authorization to
+stop those two isolated packages immediately before the scenario. Portrait input
+and route comparability remain unmeasured.
