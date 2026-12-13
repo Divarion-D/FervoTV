@@ -64,7 +64,8 @@ before(async () => {
         get_live_streams: [{stream_id: 7, name: 'News', category_id: 1, epg_channel_id: 'same'}],
         get_vod_streams: [{stream_id: 7, name: 'Film', category_id: 1, container_extension: 'mp4'}],
         get_series: [{series_id: 7, name: 'Series', category_id: 1}],
-        get_series_info: {episodes: {1: [{id: '7', title: 'Episode', episode_num: 1, container_extension: 'mp4'}]}}
+        get_series_info: {episodes: {1: [{id: '7', title: 'Episode', episode_num: 1,
+          container_extension: url.pathname === '/array-extension/player_api.php' ? ['mp4'] : 'mp4'}]}}
       };
       res.end(JSON.stringify(records[action] || {user_info: {auth: 1, status: pendingAccount ? 'Disabled' : 'Active', active_cons: '1',
         max_connections: pendingAccount ? '9' : '2', exp_date: pendingAccount ? '0' : '1900000000'}})); return;
@@ -670,7 +671,7 @@ test('legacy user records migrate once without dropping episode progress or reta
     await store.put('users', {key: [id, 'episode:7'], sourceId: id, identity: 'episode:7', kind: 'episode',
       position: {positionMs: 15000, durationMs: 120000, watched: false}, atMs: 1, snapshot: row,
       snapshotConnection: JSON.stringify([conn.type, conn.server + '/', conn.user, conn.pass])});
-    await store.transaction(['meta'], 'readwrite', tx => tx.objectStore('meta').delete('user-account-v2'));
+    await store.transaction(['meta'], 'readwrite', tx => tx.objectStore('meta').delete('user-account-v3'));
   }, {id: s.sourceId, conn, variants});
   await f.reopen();
   assert.equal((await f.call('history.list')).items[0].positionMs, 15000);
@@ -704,7 +705,7 @@ test('unattributed legacy user records stay unbound instead of inheriting the ac
   await f.page.evaluate(async ({id, row}) => {
     await store.put('users', {key: [id, 'episode:7'], sourceId: id, identity: 'episode:7', kind: 'episode',
       favorite: true, favoriteIndex: 1, position: {positionMs: 15000, durationMs: 120000, watched: false}, atMs: 1, snapshot: row});
-    await store.transaction(['meta'], 'readwrite', tx => tx.objectStore('meta').delete('user-account-v2'));
+    await store.transaction(['meta'], 'readwrite', tx => tx.objectStore('meta').delete('user-account-v3'));
   }, {id: s.sourceId, row});
   await f.reopen();
   const show = (await f.call('catalog.list', {kind: 'series'})).items[0];
@@ -735,7 +736,7 @@ test('legacy episode URLs longer than the network limit do not block migration o
     await store.put('users', {key: [id, 'episode:7'], sourceId: id, identity: 'episode:7', kind: 'episode', atMs: 1,
       position: {positionMs: 15000, durationMs: 120000, watched: false}, snapshot: row,
       snapshotConnection: JSON.stringify([conn.type, conn.server, conn.user, conn.pass])});
-    await store.transaction(['meta'], 'readwrite', tx => tx.objectStore('meta').delete('user-account-v2'));
+    await store.transaction(['meta'], 'readwrite', tx => tx.objectStore('meta').delete('user-account-v3'));
   }, {id: s.sourceId, conn});
   await f.reopen();
   assert.equal((await f.call('source.state')).cached, true);
@@ -805,7 +806,7 @@ test('M3U v1 account keys migrate without retaining playlist tokens or losing us
     await store.put('users', {key: [id, account, row.identity], account, sourceId: id, identity: row.identity,
       kind: 'live', favorite: true, favoriteIndex: 1, position: {positionMs: 12000, durationMs: 120000, watched: false}, atMs: 1});
     await store.transaction(['meta'], 'readwrite', tx => {
-      tx.objectStore('meta').put(true, 'user-account-v1'); tx.objectStore('meta').delete('user-account-v2');
+      tx.objectStore('meta').put(true, 'user-account-v1'); tx.objectStore('meta').delete('user-account-v3');
     });
   }, {id: s.sourceId, account});
   await f.reopen();
@@ -845,7 +846,7 @@ test('v1 snapshots with discarded credentials never expose unverifiable old labe
   await f.page.evaluate(async user => {
     await store.put('users', user);
     await store.transaction(['meta'], 'readwrite', tx => {
-      tx.objectStore('meta').put(true, 'user-account-v1'); tx.objectStore('meta').delete('user-account-v2');
+      tx.objectStore('meta').put(true, 'user-account-v1'); tx.objectStore('meta').delete('user-account-v3');
     });
   }, legacy);
   await f.reopen();
@@ -853,4 +854,79 @@ test('v1 snapshots with discarded credentials never expose unverifiable old labe
   assert.equal(history.length, 1); assert.equal(history[0].positionMs, 15000);
   assert.equal(history[0].title, 'Без названия'); assert.equal(history[0].category, '');
   assert.ok(!JSON.stringify(history).includes(oldPass)); assert.ok(!JSON.stringify(history).includes('%2f'));
+});
+
+test('all legacy snapshot labels are unsafe even with snapshotConnection when old EPG credentials are missing', async t => {
+  const secret = 'old-epg/Token:70';
+  const variants = [secret, encodeURIComponent(secret), encodeURIComponent(secret).replace(/%[0-9a-f]{2}/gi, text => text.toLowerCase()),
+    encodeURIComponent(secret).replace('%2F', '%2f')];
+  for (const version of ['original', 'v2']) {
+    const f = await fixture(t);
+    const conn = {type: 'XTREAM', server: remote, user: 'synthetic-user', pass: sentinel, epgUrl: remote + '/epg?token=new-synthetic-token'};
+    const s = await f.call('source.add', {connection: conn});
+    const series = (await f.call('catalog.list', {kind: 'series'})).items[0];
+    await f.call('catalog.episodes', {ref: series.ref});
+    const old = await f.page.evaluate(async ({id, conn, label, version}) => {
+      const saved = await store.get('sources', id);
+      const row = await store.get('rows', [id, saved.generation, 'episode', '7', 0]);
+      const account = JSON.stringify(['XTREAM', new URL(conn.server).origin, conn.user]);
+      row.title = row.category = label;
+      const user = {key: [id, 'episode:7'], sourceId: id, identity: 'episode:7', kind: 'episode',
+        position: {positionMs: 15000, durationMs: 120000, watched: false}, atMs: 1, favorite: true, favoriteIndex: 1, snapshot: row};
+      if (version === 'original') user.snapshotConnection = JSON.stringify([conn.type, conn.server, conn.user, conn.pass]);
+      else { user.account = account; user.key = [id, account, 'episode:7']; }
+      return user;
+    }, {id: s.sourceId, conn, label: variants.join(' '), version});
+    await f.call('source.refresh', {sourceId: s.sourceId});
+    await f.page.evaluate(async user => {
+      await store.put('users', user);
+      await store.transaction(['meta'], 'readwrite', tx => {
+        tx.objectStore('meta').put(true, 'user-account-v2'); tx.objectStore('meta').delete('user-account-v3');
+      });
+    }, old);
+    await f.reopen();
+    const history = (await f.call('history.list')).items;
+    assert.equal(history.length, 1); assert.equal(history[0].positionMs, 15000);
+    assert.equal(history[0].title, 'Без названия'); assert.equal(history[0].category, '');
+    const favorites = await f.call('favorite.list', {kind: 'episode'});
+    assert.equal(favorites.items.length, 1); assert.equal(favorites.items[0].title, 'Без названия');
+    const saved = await f.page.evaluate(({id, account}) => store.get('users', [id, account, 'episode:7']),
+      {id: s.sourceId, account: JSON.stringify(['XTREAM', remote, conn.user])});
+    for (const variant of variants) assert.ok(!JSON.stringify([history, favorites, saved]).includes(variant));
+    const show = (await f.call('catalog.list', {kind: 'series'})).items[0];
+    assert.equal((await f.call('catalog.episodes', {ref: show.ref})).items[0].progress.positionMs, 15000);
+    assert.equal((await f.call('history.list')).items[0].title, 'Episode');
+  }
+});
+
+test('previously accepted array extensions migrate to strings and do not block catalog or history', async t => {
+  const f = await fixture(t);
+  const conn = {type: 'XTREAM', server: remote + '/array-extension', user: 'synthetic-user', pass: sentinel};
+  const s = await f.call('source.add', {connection: conn});
+  const series = (await f.call('catalog.list', {kind: 'series'})).items[0];
+  const episode = (await f.call('catalog.episodes', {ref: series.ref})).items[0];
+  await f.call('position.set', {ref: episode.ref, positionMs: 15000, durationMs: 120000});
+  await f.page.evaluate(async ({id, conn}) => {
+    const saved = await store.get('sources', id);
+    const row = await store.get('rows', [id, saved.generation, 'episode', '7', 0]);
+    if (row.extension !== 'mp4') throw new Error('Fresh extension must be a string');
+    await store.transaction(['users'], 'readwrite', tx => tx.objectStore('users').clear());
+    row.extension = ['mp4'];
+    await store.put('users', {key: [id, 'episode:7'], sourceId: id, identity: 'episode:7', kind: 'episode',
+      position: {positionMs: 15000, durationMs: 120000, watched: false}, atMs: 1, snapshot: row,
+      snapshotConnection: JSON.stringify([conn.type, conn.server, conn.user, conn.pass])});
+    await store.transaction(['meta'], 'readwrite', tx => tx.objectStore('meta').delete('user-account-v3'));
+  }, {id: s.sourceId, conn});
+  await f.reopen();
+  assert.equal((await f.call('source.state')).cached, true);
+  assert.equal((await f.call('catalog.list')).items.length, 1);
+  await f.call('source.refresh', {sourceId: s.sourceId});
+  await f.reopen();
+  const history = (await f.call('history.list')).items;
+  assert.equal(history.length, 1); assert.equal(history[0].positionMs, 15000);
+  const media = await f.page.evaluate(ref => api.media(ref), history[0].ref);
+  assert.equal(media.source.src, remote + '/array-extension/series/synthetic-user/' + sentinel + '/7.mp4');
+  const saved = await f.page.evaluate(({id, account}) => store.get('users', [id, account, 'episode:7']),
+    {id: s.sourceId, account: JSON.stringify(['XTREAM', remote + '/array-extension', conn.user])});
+  assert.equal(saved.snapshot.extension, 'mp4');
 });

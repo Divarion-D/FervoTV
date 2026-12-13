@@ -85,8 +85,8 @@
   function snapshot(row) {
     var id = row.providerId || row.identity.slice(8);
     var suffix = typeof row.url === 'string' && /\.([a-z0-9]{1,10})$/i.exec(row.url.split(/[?#]/)[0]);
-    var extension = row.extension || suffix && suffix[1];
-    if (!/^[0-9]{1,20}$/.test(id) || typeof extension !== 'string' || !/^[a-z0-9]{1,10}$/i.test(extension)) throw data.error('INVALID');
+    var extension = String(row.extension || suffix && suffix[1] || '');
+    if (!/^[0-9]{1,20}$/.test(id) || !/^[a-z0-9]{1,10}$/i.test(extension)) throw data.error('INVALID');
     return {kind: 'episode', identity: row.identity, providerId: id, extension: extension, title: row.title,
       category: row.category || '', parentId: row.parentId, order: row.order, season: row.season, episode: row.episode};
   }
@@ -140,24 +140,21 @@
     function migrateUsers() {
       return store.transaction(['sources', 'users', 'meta'], 'readwrite', function (tx) {
         var sources = Object.create(null), users = tx.objectStore('users');
-        tx.objectStore('meta').get('user-account-v2').onsuccess = function (version) {
+        tx.objectStore('meta').get('user-account-v3').onsuccess = function (version) {
           if (version.target.result) return;
           tx.objectStore('sources').openCursor().onsuccess = function (e) {
             var cursor = e.target.result;
             if (cursor) { sources[cursor.key] = cursor.value; cursor.continue(); return; }
             users.openCursor().onsuccess = function (event) {
               var entry = event.target.result;
-              if (!entry) { tx.objectStore('meta').put(true, 'user-account-v2'); return; }
+              if (!entry) { tx.objectStore('meta').put(true, 'user-account-v3'); return; }
               var user = entry.value, s = sources[user.sourceId];
               if (s) {
                 var previous = user.snapshotConnection && JSON.parse(user.snapshotConnection);
-                var c = previous && {type: previous[0], user: previous[2], pass: previous[3]};
+                var c = previous && {type: previous[0], user: previous[2]};
                 if (c) c[previous[0] === 'M3U' ? 'url' : 'server'] = previous[1];
-                if (user.snapshot && c) {
-                  user.snapshot.title = display(user.snapshot.title, c);
-                  user.snapshot.category = display(user.snapshot.category, c);
-                } else if (user.snapshot) {
-                  // Older migrations discarded the credentials needed to prove these cached labels safe.
+                if (user.snapshot) {
+                  // snapshotConnection never included EPG credentials, so no legacy label is proven safe.
                   user.snapshot.title = 'Без названия'; user.snapshot.category = '';
                 }
                 if (user.snapshot && (user.position || user.favorite)) user.snapshot = snapshot(user.snapshot);
@@ -515,7 +512,7 @@
               Object.keys(result.episodes).forEach(function (season) {
                 if (!Array.isArray(result.episodes[season])) throw data.error('INVALID_SOURCE');
                 result.episodes[season].forEach(function (item) {
-                  var id = String(item.id), ext = item.container_extension || 'mp4';
+                  var id = String(item.id), ext = String(item.container_extension || 'mp4');
                   if (!/^[0-9]{1,20}$/.test(id) || !/^[a-z0-9]{1,10}$/i.test(ext) || rows.length >= 1000) throw data.error('INVALID_SOURCE');
                   var title = display(item.title, c) || 'Без названия', order = rows.length;
                   rows.push({key: [s.id, s.generation, 'episode', parent.providerId, order], sourceId: s.id, generation: s.generation,
