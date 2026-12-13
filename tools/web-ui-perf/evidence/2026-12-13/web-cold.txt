@@ -1,0 +1,7 @@
+Starting: Intent { cmp=io.github.divarion_d.fervotv.uitest/app.iptvplayer.MainActivity (has extras) }
+Status: ok
+LaunchState: COLD
+Activity: io.github.divarion_d.fervotv.uitest/app.iptvplayer.web.DesignActivity
+TotalTime: 2140
+WaitTime: 2153
+Complete

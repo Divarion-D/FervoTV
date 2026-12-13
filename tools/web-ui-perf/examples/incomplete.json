@@ -1,0 +1,14 @@
+{
+  "schema": 1,
+  "synthetic": true,
+  "context": {
+    "model": "EXAMPLE ONLY", "api": "33", "webview": "example",
+    "device_type": "synthetic", "mode": "phone-forced-tv",
+    "apk_sha256": "example", "profile": "same fixture", "source": "same synthetic source"
+  },
+  "routes": {
+    "compose": {"cold_start_ms": [1000], "first_frame_ms": [300], "input_frame_ms": [20], "epg_frame_ms": [10], "app_pss_kib": [100]},
+    "web": {"cold_start_ms": [1100], "first_frame_ms": [], "input_frame_ms": [], "epg_frame_ms": [], "app_pss_kib": []}
+  },
+  "limitations": ["Synthetic missing-data example; missing metrics must stay NOT_MEASURED."]
+}
