@@ -394,7 +394,13 @@
             if (ticket !== intent) return state;
             return api.call('player.present', {mode: mode, bounds: bounds}).then(accept);
           });
-        }).catch(function (error) { return recover(error, ticket, selected); });
+        }).catch(function (error) {
+          if (origin === 'library') {
+            if (error.code === 'UNKNOWN_REF' && ticket === intent) return live.close().then(function () { throw error; }, function () { throw error; });
+            throw error;
+          }
+          return recover(error, ticket, selected);
+        });
       },
       close: function () { ++intent; return command(function () { return api.call('player.close').then(accept); }); },
       state: function () { return state; },
@@ -405,6 +411,7 @@
           polling = false; return value;
         }, function (error) { polling = false; throw error; });
       },
+      seek: function (positionMs) { return command(function () { return api.call('player.seek', {positionMs: positionMs}).then(accept); }); },
       pause: function (paused) { return command(function () { return api.call('player.setPaused', {paused: paused}).then(accept); }); }
     };
     data.setFavorite = function (ref, enabled, origin) {

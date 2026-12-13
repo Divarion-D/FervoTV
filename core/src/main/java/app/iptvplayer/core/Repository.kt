@@ -837,8 +837,12 @@ class Repository(private val ctx: Context, private val db: AppDb = AppDb.get(ctx
     suspend fun channel(sourceId: String, key: String): ChannelItem? = withContext(Dispatchers.IO) {
         prepareSources(); entry(sourceId); store.channel(sourceId, key)
     }
-    suspend fun vodItem(sourceId: String, kind: VodKind, key: String): VodItem? = withContext(Dispatchers.IO) {
-        prepareSources(); entry(sourceId); library.item(sourceId, kind, key)
+    suspend fun vodItem(sourceId: String, kind: VodKind, key: String, occurrence: Int = 0): VodItem? = withContext(Dispatchers.IO) {
+        require(occurrence >= 0)
+        prepareSources(); entry(sourceId); library.item(sourceId, kind, key, occurrence)
+    }
+    suspend fun matchingVodItem(sourceId: String, kind: VodKind, key: String, name: String, url: String?): VodItem? = withContext(Dispatchers.IO) {
+        prepareSources(); entry(sourceId); library.matchingItem(sourceId, kind, key, name, url)
     }
     suspend fun episode(sourceId: String, key: String): Episode? = withContext(Dispatchers.IO) {
         prepareSources(); entry(sourceId); library.episode(sourceId, key)
@@ -1090,6 +1094,10 @@ class Repository(private val ctx: Context, private val db: AppDb = AppDb.get(ctx
     /** The first [n] items of a list (HOME-007: up to 500 of each kind). */
     suspend fun firstVod(f: VodFilter, n: Int): List<VodItem> = withContext(Dispatchers.IO) { prepareSources(); library.first(scoped(f), n) }
 
+    suspend fun vodPage(f: VodFilter, offset: Long, n: Int): List<VodItem> = withContext(Dispatchers.IO) {
+        prepareSources(); library.slice(scoped(f), offset, n)
+    }
+
     suspend fun vodItem(s: Source, kind: VodKind, key: String): VodItem? = withContext(Dispatchers.IO) { prepareSources(); library.item(catalogueKey(s), kind, key) }
 
     suspend fun vodIndexOf(f: VodFilter, key: String): Int? = withContext(Dispatchers.IO) { prepareSources(); library.indexOf(scoped(f), key) }
@@ -1099,7 +1107,15 @@ class Repository(private val ctx: Context, private val db: AppDb = AppDb.get(ctx
      * (get_series_info) and again when older than [Defaults.EPISODES_MAX_AGE_MS] or [refresh]; a failed reload
      * keeps the stored ones, a failed first load throws (HttpException carries the server's code, SRC-011).
      */
-    suspend fun episodes(s: Source, series: VodItem, refresh: Boolean = false): List<Episode> {
+    suspend fun episodes(s: Source, series: VodItem, refresh: Boolean = false): List<Episode> =
+        readEpisodes(s, series, refresh, null, 0)
+
+    suspend fun episodePage(series: VodItem, offset: Long, n: Int): List<Episode> {
+        require(offset >= 0 && n in 1..101)
+        return readEpisodes(entry(requireNotNull(series.sourceId)).source, series, false, offset, n)
+    }
+
+    private suspend fun readEpisodes(s: Source, series: VodItem, refresh: Boolean, offset: Long?, n: Int): List<Episode> {
         val origin = series.sourceId?.let { entry(it).source } ?: s
         val id = series.sourceId ?: catalogueKey(origin)
         return sourceWork(id) {
@@ -1119,7 +1135,7 @@ class Repository(private val ctx: Context, private val db: AppDb = AppDb.get(ctx
                         }
                     }
                 }
-                library.episodes(key, series.key)
+                if (offset == null) library.episodes(key, series.key) else library.episodeSlice(key, series.key, offset, n)
             }
         }
     }

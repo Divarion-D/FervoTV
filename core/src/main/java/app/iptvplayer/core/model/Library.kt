@@ -44,11 +44,17 @@ data class VodItem(
     /** Database row id; changes with every refresh, use [key] to refer to the item. */
     val id: Long = 0,
     val sourceId: String? = null,
+    /** Provider-order occurrence of this key within its source and kind, stable across identical imports. */
+    val occurrence: Int = 0,
+    val providerName: String = name,
+    /** Provider caption provenance, kept with the card independently of the episode cache. */
+    val nameSafe: Boolean? = null,
+    val duplicate: Boolean = false,
 )
 
 /**
  * An episode of a series. [title] is clean (VOD-007), null when nothing is left after cleaning (the app shows
- * "Episode 3"). [key]: M3U = stream URL, Xtream = series key|season|episode.
+ * "Episode 3"). [key]: M3U = stream URL, Xtream = series key|id|provider episode ID.
  */
 data class Episode(
     val key: String,
@@ -100,6 +106,8 @@ data class EpisodeEntry(
     val plot: String? = null,
     val duration: Long? = null,
     val released: String? = null,
+    /** Previous season/number key, for preserving existing watch rows at import. */
+    val legacyKey: String? = null,
 )
 
 /** VOD-010: continue at the saved position at once, ask, or always start over. */

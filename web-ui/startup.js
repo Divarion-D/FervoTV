@@ -92,6 +92,7 @@
       realData.item = function (kind, id) { return realData.catalogs[kind].filter(function (row) { return row.id === id; })[0]; };
       window.FervoLive.create(realData, apiClient);
     }
+    if (window.FervoLibrary && !realData.library) window.FervoLibrary.create(realData, apiClient);
     return realData.live.load('all').then(function () { launch(realData); });
   }
   function showForm(state) {

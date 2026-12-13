@@ -39,6 +39,7 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 import org.robolectric.RuntimeEnvironment
 import java.io.File
 import java.io.IOException
@@ -173,6 +174,7 @@ http://h/s/x2.ts
 
     /** SRC-011 + SRC-016: the account's library imports in the background after the channels; episodes on opening, cached. */
     @Test
+    @Config(sdk = [34])
     fun xtreamLibraryInBackgroundAndEpisodesOnDemand() {
         var infoStatus = 200
         val srv = serve { path ->
@@ -197,7 +199,7 @@ http://h/s/x2.ts
         val show = all(s, SERIES).single()
         fun infoRequests() = srv.requests.count { "get_series_info" in it }
         val episodes = runBlocking { repo.episodes(s, show) }
-        assertEquals(listOf("$sourceId|${srv.url}|u|series|9|1|1" to "Пилот"), episodes.map { it.key to it.title })
+        assertEquals(listOf("$sourceId|${srv.url}|u|series|9|id|5" to "Пилот"), episodes.map { it.key to it.title })
         runBlocking { repo.episodes(s, show) }
         assertEquals(1, infoRequests()) // cached
 
@@ -599,6 +601,84 @@ http://h/s/x2.ts
         assertEquals(mapOf("A" to 2), categories(MOVIE))
         assertEquals(mapOf("A" to 2, "B" to 1, "C" to 0), categories(MOVIE, true))
         assertEquals(2, store.count(VodFilter(key, MOVIE)))
+    }
+
+    @Test @Config(sdk = [34])
+    fun matchingItemFindsOneProviderFingerprintWithinItsSourceAndKindAfterAnOccurrenceShift() = runBlocking {
+        val store = LibraryStore(db)
+        val second = VodEntry(MOVIE, "shared", "Second", "Films", url = "https://synthetic.invalid/second.mp4")
+        store.import("a", "a") {
+            it.item(second.copy(name = "First", url = "https://synthetic.invalid/first.mp4"))
+            it.item(second)
+            it.item(VodEntry(SERIES, "show", "Show", "Shows"))
+        }
+        store.import("b", "b") { it.item(second) }
+        assertEquals(1, store.matchingItem("a", MOVIE, "shared", "Second", second.url)!!.occurrence)
+        assertNull(store.matchingItem("missing", MOVIE, "shared", "Second", second.url))
+        assertNull(store.matchingItem("a", SERIES, "shared", "Second", second.url))
+        assertEquals("Show", store.matchingItem("a", SERIES, "show", "Show", null)!!.name)
+        LibraryUser(db).rename("shared", "My title")
+        assertEquals("My title", store.matchingItem("a", MOVIE, "shared", "Second", second.url)!!.name)
+        assertNull(store.matchingItem("a", MOVIE, "shared", "My title", second.url))
+        store.import("a", "a") { it.item(second) }
+        assertEquals(0, store.matchingItem("a", MOVIE, "shared", "Second", second.url)!!.occurrence)
+        store.import("a", "a") { it.item(second); it.item(second) }
+        assertNull(store.matchingItem("a", MOVIE, "shared", "Second", second.url))
+    }
+
+    @Test @Config(sdk = [34])
+    fun oldBackupPositionsJoinAlreadyNormalizedEpisodesWithoutGuessingVersions() = runBlocking {
+        val source = repo.addSource("Synthetic", "S", Source.M3u("https://synthetic.invalid/list"))
+        val series = "${source.id}|https://synthetic.invalid|u|series|9"
+        val legacy = "$series|1|1"
+        val store = LibraryStore(db)
+        store.import(source.id, source.id) { it.item(VodEntry(SERIES, series, "Show", "Shows")) }
+        val first = EpisodeEntry("$series|id|101", series, 1, 1, "First", "First", "https://synthetic.invalid/101.mp4")
+        store.storeEpisodes(source.id, series, listOf(first))
+        store.episodes(source.id, series) // The normalization cache already knows this catalogue.
+        val mark = Watch(legacy, SERIES, seriesKey = series, season = 1, episode = 1, title = "Show",
+            position = 20000, duration = 600000, watchedAt = 1234, sourceId = source.id)
+        repo.restore(app.iptvplayer.core.backup.Backup(watched = listOf(mark)))
+        assertNull(repo.watch(legacy))
+        assertEquals(mark.copy(vkey = first.key), repo.watch(first.key))
+        assertEquals(20000L, store.episodes(source.id, series).single().progress!!.position)
+        assertEquals(20000L, repo.episode(source.id, legacy)!!.progress!!.position)
+        // A pre-ID backup has no evidence identifying either of two versions: keep it in history only.
+        store.storeEpisodes(source.id, series, listOf(first, first.copy(key = "$series|id|102", url = "https://synthetic.invalid/102.mp4")))
+        repo.restore(app.iptvplayer.core.backup.Backup(watched = listOf(mark)))
+        assertEquals(mark, repo.watch(legacy))
+        assertTrue(store.episodes(source.id, series).all { it.progress == null })
+        assertNull(repo.episode(source.id, legacy))
+    }
+
+    @Test @Config(sdk = [34])
+    fun selectedLegacyEpisodeIsResolvedBeforeNormalizationAndRemovedSnapshotsLeaveNoCache() = runBlocking {
+        val store = LibraryStore(db)
+        val source = "snapshot"
+        val series = "$source|series|9"
+        fun seed() {
+            store.import(source, source) { it.item(VodEntry(SERIES, series, "Show", "Shows")) }
+            store.storeEpisodes(source, series, (1..2).map { number -> EpisodeEntry("$series|1|$number", series, 1, number,
+                "Episode $number", "Episode $number", "https://synthetic.invalid/${100+number}.mp4") })
+        }
+        seed()
+        db.libraryUser().putWatch((1..2).map { number -> Watch("$series|1|$number", SERIES, seriesKey = series, season = 1, episode = number,
+            title = "Show", position = number * 20000L, duration = 600000, watchedAt = number.toLong()) })
+        val selected = store.episode(source, "$series|1|1")!!
+        val list = store.episodes(source, series)
+        assertEquals("$series|id|101", selected.key)
+        assertEquals(20000L, list.single { it.key == selected.key }.progress!!.position)
+        val field = LibraryStore::class.java.getDeclaredField("normalizedEpisodes").apply { isAccessible = true }
+        fun cache() = field.get(store) as Set<*>
+        assertEquals(1, cache().size)
+        repeat(3) {
+            seed()
+            assertTrue(cache().isEmpty())
+            store.episodes(source, series)
+            assertEquals(1, cache().size)
+        }
+        store.delete(source)
+        assertTrue(cache().isEmpty())
     }
 
     /**

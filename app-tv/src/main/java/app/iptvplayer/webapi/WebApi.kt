@@ -1,5 +1,6 @@
 package app.iptvplayer.webapi
 
+import app.iptvplayer.webapi.library.LibraryOperations
 import app.iptvplayer.webapi.live.LiveCatalog
 import app.iptvplayer.core.Repository
 import app.iptvplayer.core.db.ChannelGroup
@@ -28,8 +29,11 @@ class WebApi(
     extensions: (suspend (String) -> ChannelItem) -> Map<String, WebApiOperation> = { emptyMap() },
 ) {
     private data class Identity(val sourceId: String, val key: String, val occurrence: Int, val source: Source)
+    private val library = LibraryOperations(repo)
     private val live = LiveCatalog(repo)
     fun logo(ref: String): ByteArray? = live.logo(ref)
+    suspend fun libraryPlayItem(ref: String) = library.playItem(ref)
+    suspend fun saveLibraryPlayback(ref: String, position: Long, duration: Long) = library.savePlayback(ref, position, duration)
 
     private val refs = LinkedHashMap<String, Identity>(16, .75f, true)
     private val commands = Mutex()
@@ -47,26 +51,31 @@ class WebApi(
             sources()
         }
         put("catalog.categories") {
-            if (it.optString("kind", "live") != "live") throw Unsupported()
-            live.categories(it)
+            if (it.optString("kind", "live") == "live") live.categories(it) else library.categories(it)
         }
         put("catalog.list") { page(it) }
+        put("catalog.episodes") { library.episodes(it) }
+        put("position.get") { library.position(it) }
+        put("position.set") { library.position(it, write = true) }
         put("search.list") { require(string(it, "query").isNotBlank()); page(it, searchCategories = true) }
         put("favorite.list") { page(it, favorites = true) }
         put("favorite.set") { args ->
-            val row = resolve(string(args, "ref"))
-            val enabled = args.get("enabled")
-            require(enabled is Boolean)
-            repo.setFavorite(row.channel, enabled)
-            enabled
+            if (library.owns(string(args, "ref"))) library.favorite(args) else {
+                val row = resolve(string(args, "ref"))
+                val enabled = args.get("enabled")
+                require(enabled is Boolean)
+                repo.setFavorite(row.channel, enabled)
+                enabled
+            }
         }
         put("epg.window") { args ->
             val row = resolve(string(args, "ref"))
             guide.window(row, args)
         }
         if (player != null && "player.open" !in registeredExtensions) put("player.open") { args ->
-            val row = resolve(string(args, "ref"))
-            withContext(Dispatchers.Main.immediate) { player.open(row.channel.playItem()) }
+            val ref = string(args, "ref")
+            val item = library.playItem(ref) ?: resolve(ref).channel.playItem()
+            withContext(Dispatchers.Main.immediate) { player.open(item) }
             JSONObject().put("ref", args.getString("ref")).put("accepted", true)
         }
         for ((op, handler) in registeredExtensions) {
@@ -88,7 +97,7 @@ class WebApi(
             val op = request.getString("op")
             val value: Any = when (op) {
                 "hello", "capabilities" -> JSONObject().put("version", 1).put("maxPage", WebApiContract.MAX_PAGE)
-                    .put("catalogKinds", JSONArray(listOf("live")))
+                    .put("catalogKinds", JSONArray(listOf("live", "movie", "series")))
                     .put("operations", JSONObject().apply {
                         for (name in WebApiContract.operations) put(name, name in adapters || name in setOf("hello", "capabilities", "request.cancel"))
                     })
@@ -143,6 +152,7 @@ class WebApi(
     }
 
     private suspend fun page(args: JSONObject, favorites: Boolean = false, searchCategories: Boolean = false): JSONObject {
+        if (args.optString("kind", "live") in setOf("movie", "series")) return library.list(args, favorites)
         if (args.optString("kind", "live") != "live") throw Unsupported()
         val offset = integer(args, "offset", 0, 0, 9_007_199_254_740_991L)
         val limit = integer(args, "limit", 50, 1, WebApiContract.MAX_PAGE.toLong()).toInt()
@@ -157,12 +167,9 @@ class WebApi(
         for (row in page.take(limit)) {
             currentCoroutineContext().ensureActive()
             val channel = row.channel
-            // Older saved M3U rows have no flag distinguishing the parser's URL-derived fallback name.
-            val title = if (channel.name.isBlank() ||
-                channel.name == channel.url.substringBefore('?').substringAfterLast('/')) "Без названия" else channel.name
             val ref = reference(row)
             rows.put(live.decorate(row, ref, JSONObject().put("ref", ref).put("kind", "live")
-                .put("sourceId", channel.sourceId).put("title", display(title))
+                .put("sourceId", channel.sourceId).put("title", displayTitle(channel.name, channel.url))
                 .put("category", display(channel.group)).put("number", row.number).put("favorite", row.favorite)))
         }
         val next = offset + rows.length()
@@ -201,9 +208,15 @@ class WebApi(
 
         fun string(args: JSONObject, key: String): String = (args.opt(key) as? String) ?: throw IllegalArgumentException()
 
+        // Legacy imports have no flag distinguishing a URL-derived fallback from a provider title.
+        fun displayTitle(name: String, url: String?, title: String = name): String {
+            val filename = url?.substringBefore('?')?.substringAfterLast('/')
+            return if (name.isBlank() || (filename != null && name == filename)) "Без названия" else display(title)
+        }
+
         fun display(value: String) = value.replace(Regex("(?i)[a-z][a-z0-9+.-]*://\\S+"), "[address]").take(512)
     }
     internal class UnknownRef : Exception()
-    private class Unsupported : Exception()
+    internal class Unsupported : Exception()
     private class RequestCancelled : Exception()
 }

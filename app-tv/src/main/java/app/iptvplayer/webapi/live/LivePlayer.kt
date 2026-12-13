@@ -1,36 +1,47 @@
 package app.iptvplayer.webapi.live
 
 import app.iptvplayer.core.model.ChannelItem
+import app.iptvplayer.core.player.PlayItem
 import app.iptvplayer.core.player.PlayerSession
 import app.iptvplayer.core.player.playItem
 import app.iptvplayer.webapi.WebApi
 import app.iptvplayer.webapi.WebApiOperation
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import org.json.JSONObject
 
 /** Same PlayerSession and surface for preview/full; changing presentation never prepares media. */
-internal class LivePlayer(private val player: PlayerSession, private val present: (JSONObject?) -> Unit) {
+internal class LivePlayer(
+    private val player: PlayerSession,
+    private val present: (JSONObject?) -> Unit,
+    private val libraryItem: suspend (String) -> PlayItem? = { null },
+    private val savePosition: suspend (String, Long, Long) -> Unit = { _, _, _ -> },
+) {
     private var active: String? = null
     private var generation = 0
+    private val saves = Mutex()
+    private var lastSaved: Triple<String?, Long, Long>? = null
     private var previewBounds = JSONObject().put("x", 0).put("y", 0).put("width", 1).put("height", 0.4)
 
     fun operations(resolve: suspend (String) -> ChannelItem): Map<String, WebApiOperation> = mapOf(
         "player.open" to { args ->
             val ref = WebApi.string(args, "ref")
             require(!args.has("muted") || args.opt("muted") is Boolean)
-            val row = resolve(ref)
+            save()
+            val item = libraryItem(ref) ?: resolve(ref).channel.playItem()
             withContext(Dispatchers.Main.immediate) {
                 if (args.has("muted")) player.setMuted(args.getBoolean("muted"))
                 if (active != ref || player.state.value.error != null) {
-                    player.open(row.channel.playItem())
+                    player.open(item)
                     active = ref
                     generation++
                 }
                 state().put("accepted", true)
             }
         },
-        "player.state" to { withContext(Dispatchers.Main.immediate) { state() } },
+        "player.state" to { save(); withContext(Dispatchers.Main.immediate) { state() } },
         "player.present" to { args ->
             val mode = WebApi.string(args, "mode")
             require(mode == "preview" || mode == "full")
@@ -55,7 +66,18 @@ internal class LivePlayer(private val player: PlayerSession, private val present
             require(paused is Boolean)
             withContext(Dispatchers.Main.immediate) { check(active != null); player.setPaused(paused); state() }
         },
+        "player.seek" to { args ->
+            require(args.has("positionMs"))
+            val position = WebApi.integer(args, "positionMs", 0, 0, 9_007_199_254_740_991L)
+            withContext(Dispatchers.Main.immediate) {
+                check(active != null)
+                if (!seekable()) throw WebApi.Unsupported()
+                player.seekTo(position.coerceAtMost(player.duration))
+                state()
+            }
+        },
         "player.close" to {
+            save()
             withContext(Dispatchers.Main.immediate) {
                 player.close()
                 active = null
@@ -65,11 +87,22 @@ internal class LivePlayer(private val player: PlayerSession, private val present
         },
     )
 
+    suspend fun save() = saves.withLock {
+        val snapshot = withContext(Dispatchers.Main.immediate) { Triple(active, player.position, player.duration) }
+        val ref = snapshot.first
+        if (ref != null && snapshot.second >= 0 && snapshot.third > 0 && snapshot != lastSaved) {
+            savePosition(ref, snapshot.second, snapshot.third)
+            lastSaved = snapshot
+        }
+    }
+
+    private fun seekable() = active != null && player.currentItem.value?.live == false && player.duration > 0 && player.position >= 0
+
     private fun state(): JSONObject {
         val state = player.state.value
         return JSONObject().put("ref", active ?: JSONObject.NULL).put("generation", generation)
             .put("positionMs", player.position.coerceAtLeast(0)).put("durationMs", player.duration.coerceAtLeast(0))
-            .put("paused", state.paused).put("buffering", state.buffering)
+            .put("seekable", seekable()).put("paused", state.paused).put("buffering", state.buffering)
             .put("error", state.error?.kind?.name ?: JSONObject.NULL)
     }
 }

@@ -417,15 +417,22 @@ fun LibraryScreen(
                     jumpReturn = true
                     startPlayback(item, null, emptyList(), item.progress?.takeIf { !it.watched }?.position ?: 0)
                 } else {
-                    val list = try {
-                        repo.episodes(item)
+                    val (requested, list) = try {
+                        val sourceId = item.sourceId
+                        suspend fun selected() = j.episode?.let { key ->
+                            if (sourceId != null) repo.episode(sourceId, key) else repo.episode(source, key)
+                        }
+                        val before = selected()
+                        val episodes = repo.episodes(item)
+                        (before ?: selected()) to episodes
                     } catch (e: CancellationException) {
                         throw e
                     } catch (e: Exception) {
                         say(str(R.string.vod_episodes_failed) + ": " + errorText(ctx, e))
                         return@LaunchedEffect
                     }
-                    val e = list.find { it.key == j.episode } ?: continueEpisode(list) ?: run { say(str(R.string.vod_no_episodes)); return@LaunchedEffect }
+                    val e = (if (j.episode == null) continueEpisode(list) else list.find { it.key == requested?.key })
+                        ?: run { say(str(if (j.episode == null) R.string.vod_no_episodes else R.string.jump_missing)); return@LaunchedEffect }
                     jumpReturn = true
                     startPlayback(item, e, list, e.progress?.takeIf { !it.watched }?.position ?: 0)
                 }
