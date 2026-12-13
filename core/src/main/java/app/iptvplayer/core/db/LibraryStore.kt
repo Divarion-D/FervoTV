@@ -99,6 +99,8 @@ data class VodRow(
     val ckey: String,
     /** Series: when its episodes were stored (M3U: with the import; Xtream: when opened), null = not yet. */
     val episodesAt: Long? = null,
+    /** Null = old import with unknown origin; false = a URL-derived fallback. */
+    val nameSafe: Boolean? = null,
 )
 
 /** Full-text index of [VodRow.name] ([searchText]), rowid = [VodRow.id]; filled by the import like [ChannelFts]. */
@@ -193,13 +195,12 @@ data class VodListRow(
     @Embedded(prefix = "w_") val progress: Progress?,
     val occurrence: Int,
     val providerName: String,
-    val nameUrl: String?,
-    val nameOrigin: String?,
+    val nameSafe: Boolean?,
     val duplicate: Boolean,
 ) {
     fun item() = VodItem(
         key, kind, name, title, year, tags.split(' ').filter { it.isNotEmpty() }, category, poster, backdrop, rating, added,
-        plot, genre, url, favorite, hidden, progress, id, sourceId, occurrence, providerName, nameUrl, nameOrigin, duplicate,
+        plot, genre, url, favorite, hidden, progress, id, sourceId, occurrence, providerName, nameSafe, duplicate,
     )
 }
 
@@ -421,13 +422,13 @@ class LibraryStore(private val db: AppDb, private val clock: () -> Long = System
 
         fun item(e: VodEntry) = add(e, null)
 
-        private fun add(e: VodEntry, episodesAt: Long?) {
+        private fun add(e: VodEntry, episodesAt: Long?, nameSafe: Boolean = e.name.isNotBlank() && e.name != e.url?.substringBefore('?')?.substringAfterLast('/')) {
             val clean = cleanTitle(e.name)
             items += VodRow(
                 libraryId = libraryId, categoryId = category(e.kind, e.category), kind = e.kind, position = position++,
                 name = e.name, title = clean.title, sortName = searchText(clean.title).trim(), year = e.year ?: clean.year,
                 tags = clean.tags.joinToString(" "), url = e.url, poster = e.poster, backdrop = e.backdrop, rating = e.rating,
-                added = e.added ?: 0, plot = e.plot, genre = e.genre, ckey = e.key, episodesAt = episodesAt,
+                added = e.added ?: 0, plot = e.plot, genre = e.genre, ckey = e.key, episodesAt = episodesAt, nameSafe = nameSafe,
             )
             if (e.kind == VodKind.MOVIE) movies++ else series++
             if (items.size >= Defaults.IMPORT_BATCH_SIZE) flushItems()
@@ -449,7 +450,10 @@ class LibraryStore(private val db: AppDb, private val clock: () -> Long = System
             }
             val show = shows.getOrPut(showKey(showName).ifEmpty { showName }) {
                 Show("$userKey|series|${showKey(showName).ifEmpty { showName }}").also {
-                    add(VodEntry(VodKind.SERIES, it.key, showName, ch.group, poster = ch.logo), episodesAt = now)
+                    val fromGroup = mark != null && mark.show.isEmpty() && ch.group != NO_GROUP
+                    val fromUrl = ch.name == ch.url.substringBefore('?').substringAfterLast('/')
+                    add(VodEntry(VodKind.SERIES, it.key, showName, ch.group, poster = ch.logo), episodesAt = now,
+                        nameSafe = showName.isNotBlank() && (fromGroup || !fromUrl))
                 }
             }
             show.count++
@@ -657,7 +661,7 @@ private const val SQL_VARS = 500
 internal val LIBRARY_TABLES = arrayOf("library", "vod_category", "vod", "vod_state", "vod_category_state", "watch", "vod_collection_item")
 
 private const val ITEM_COLUMNS =
-    "(SELECT CASE WHEN sourceKey GLOB '????????-????-????-????-????????????' THEN sourceKey END FROM library WHERE id = v.libraryId) AS sourceId, v.id AS id, (SELECT COUNT(*) FROM vod previous INDEXED BY index_vod_libraryId_ckey WHERE previous.libraryId = v.libraryId AND previous.kind = v.kind AND previous.ckey = v.ckey AND previous.position < v.position) AS occurrence, v.ckey AS `key`, v.kind AS kind, v.name AS providerName, CASE WHEN v.kind = 'SERIES' THEN (SELECT e.url FROM episode e WHERE e.libraryId = v.libraryId AND e.seriesKey = v.ckey LIMIT 1) END AS nameUrl, CASE WHEN v.kind = 'SERIES' THEN (SELECT e.name FROM episode e WHERE e.libraryId = v.libraryId AND e.seriesKey = v.ckey LIMIT 1) END AS nameOrigin, EXISTS(SELECT 1 FROM vod d INDEXED BY index_vod_libraryId_ckey WHERE d.libraryId = v.libraryId AND d.kind = v.kind AND d.ckey = v.ckey AND d.id != v.id) AS duplicate, COALESCE(st.name, v.name) AS name, COALESCE(st.name, v.title) AS title, " +
+    "(SELECT CASE WHEN sourceKey GLOB '????????-????-????-????-????????????' THEN sourceKey END FROM library WHERE id = v.libraryId) AS sourceId, v.id AS id, (SELECT COUNT(*) FROM vod previous INDEXED BY index_vod_libraryId_ckey WHERE previous.libraryId = v.libraryId AND previous.kind = v.kind AND previous.ckey = v.ckey AND previous.position < v.position) AS occurrence, v.ckey AS `key`, v.kind AS kind, v.name AS providerName, v.nameSafe AS nameSafe, EXISTS(SELECT 1 FROM vod d INDEXED BY index_vod_libraryId_ckey WHERE d.libraryId = v.libraryId AND d.kind = v.kind AND d.ckey = v.ckey AND d.id != v.id) AS duplicate, COALESCE(st.name, v.name) AS name, COALESCE(st.name, v.title) AS title, " +
         "v.year AS year, v.tags AS tags, cat.name AS category, v.poster AS poster, v.backdrop AS backdrop, v.rating AS rating, " +
         "v.added AS added, v.plot AS plot, v.genre AS genre, v.url AS url, st.favorite IS NOT NULL AS favorite, HIDDEN AS hidden, " +
         "w.position AS w_position, w.duration AS w_duration, w.watched AS w_watched, w.watchedAt AS w_at"

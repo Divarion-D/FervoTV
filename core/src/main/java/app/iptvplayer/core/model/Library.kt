@@ -47,9 +47,8 @@ data class VodItem(
     /** Provider-order occurrence of this key within its source and kind, stable across identical imports. */
     val occurrence: Int = 0,
     val providerName: String = name,
-    /** A saved episode URL can identify a legacy URL-derived series title; never exposed in API DTOs. */
-    val nameUrl: String? = null,
-    val nameOrigin: String? = null,
+    /** Provider caption provenance, kept with the card independently of the episode cache. */
+    val nameSafe: Boolean? = null,
     val duplicate: Boolean = false,
 )
 

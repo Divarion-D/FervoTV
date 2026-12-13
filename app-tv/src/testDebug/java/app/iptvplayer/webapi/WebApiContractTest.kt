@@ -365,6 +365,69 @@ class WebApiContractTest {
         assertEquals(40000L, call("position.get", JSONObject().put("ref", ref)).getJSONObject("value").getLong("positionMs"))
     }
 
+    @Test fun anOpenUniqueRefKeepsSavingWhenAnotherFilmWithThatIdAppears() = runBlocking {
+        val id = ids[0]
+        val key = "$id|https://synthetic.invalid|u|movie|77"
+        suspend fun seed(duplicate: Boolean, first: Boolean = true) = withContext(Dispatchers.IO) {
+            LibraryStore(db).import(id, id) { sink ->
+                if (first) sink.item(VodEntry(VodKind.MOVIE, key, "Original", "Films", url = "https://synthetic.invalid/77.mp4"))
+                if (duplicate) sink.item(VodEntry(VodKind.MOVIE, key, "Other", "Films", url = "https://synthetic.invalid/other.mp4"))
+            }
+        }
+        suspend fun rows() = call("catalog.list", JSONObject().put("kind", "movie").put("sourceId", id))
+            .getJSONObject("value").getJSONArray("items")
+        seed(false)
+        val ref = rows().getJSONObject(0).getString("ref")
+        call("player.open", JSONObject().put("ref", ref))
+        api.saveLibraryPlayback(ref, 20000, 600000)
+        seed(true)
+        api.saveLibraryPlayback(ref, 40000, 600000)
+        assertEquals(40000L, repo.watch(key)!!.position)
+        assertTrue(call("player.open", JSONObject().put("ref", ref)).has("value"))
+        assertEquals("https://synthetic.invalid/77.mp4", engine.item!!.url)
+        seed(true, first = false)
+        val playing = engine.item
+        assertEquals("UNKNOWN_REF", call("player.open", JSONObject().put("ref", ref)).getString("error"))
+        assertSame(playing, engine.item)
+        val remaining = rows().getJSONObject(0).getString("ref")
+        assertNotEquals(ref, remaining)
+        assertTrue(call("player.open", JSONObject().put("ref", remaining)).has("value"))
+        assertEquals("https://synthetic.invalid/other.mp4", engine.item!!.url)
+    }
+
+    @Test fun seriesCardProvenanceSurvivesNeighbourOrderAndEvictedEpisodesAndKeepsGroupNames() = runBlocking {
+        val id = ids[0]
+        val playlist = """#EXTM3U
+#EXTINF:-1 group-title="Shows",
+https://synthetic.invalid/series/TOKEN-SYNTH.S01E02.mp4
+#EXTINF:-1 group-title="Shows",TOKEN-SYNTH S01E01 Safe episode
+https://synthetic.invalid/series/101.mp4
+#EXTINF:-1 group-title="Sherlock",
+https://synthetic.invalid/series/S01E01.mp4
+"""
+        withContext(Dispatchers.IO) {
+            LibraryStore(db).import(id, id) { sink -> parseM3u(playlist).forEach { sink.m3u(it, VodKind.SERIES) } }
+        }
+        suspend fun titles(): List<String> {
+            val result = call("catalog.list", JSONObject().put("kind", "series").put("sourceId", id)).getJSONObject("value")
+            assertFalse(result.toString().contains("TOKEN-SYNTH"))
+            val rows = result.getJSONArray("items")
+            return (0 until rows.length()).map { rows.getJSONObject(it).getString("title") }
+        }
+        assertEquals(listOf("Без названия", "Sherlock"), titles())
+        assertTrue(episodeQueries.isEmpty())
+        repo.updateSource(id, "Synthetic", "X", Source.Xtream("https://synthetic.invalid", "u", "SYNTH-ONE"))
+        repo.updateSource(id, "Synthetic", "X", Source.Xtream("https://synthetic.invalid", "u", "SYNTH-TWO"))
+        assertEquals(listOf("Без названия", "Sherlock"), titles())
+        db.query("SELECT COUNT(*) FROM episode", emptyArray()).use { it.moveToFirst(); assertEquals(0, it.getInt(0)) }
+        // Pre-provenance snapshots cannot prove their old caption after cache eviction.
+        withContext(Dispatchers.IO) { db.openHelper.writableDatabase.execSQL("UPDATE vod SET nameSafe = NULL") }
+        assertEquals(listOf("Без названия", "Без названия"), titles())
+        val legacy = repo.vodPage(app.iptvplayer.core.db.VodFilter(id, VodKind.SERIES), 0, 10).last()
+        repo.renameVod(legacy.key, "My show")
+        assertEquals(listOf("Без названия", "My show"), titles())
+    }
+
     @Test fun savedM3uSeriesFallbackDoesNotExposeTheEpisodeUrlToken() = runBlocking {
         val id = ids[0]
         withContext(Dispatchers.IO) {
@@ -381,7 +444,7 @@ class WebApiContractTest {
             for (i in 0 until items.length()) assertEquals("Без названия", items.getJSONObject(i).getString("title"))
             assertFalse(result.toString().contains("SERIES_SYNTH_TOKEN"))
             assertFalse(result.toString().contains("TOKEN-SYNTH"))
-            assertTrue(episodeQueries.isEmpty()) // Card projection reads one saved origin, never the episode list.
+            assertTrue(episodeQueries.isEmpty()) // Card provenance never reads the episode cache.
         }
         check()
         repo.updateSource(id, "Synthetic", "X", Source.Xtream("https://synthetic.invalid", "SYNTH-USER", "SYNTH-PASS"))

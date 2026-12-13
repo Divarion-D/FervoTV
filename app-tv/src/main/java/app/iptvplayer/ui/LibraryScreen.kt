@@ -418,10 +418,13 @@ fun LibraryScreen(
                     startPlayback(item, null, emptyList(), item.progress?.takeIf { !it.watched }?.position ?: 0)
                 } else {
                     val (requested, list) = try {
-                        val selected = j.episode?.let { key ->
-                            item.sourceId?.let { repo.episode(it, key) } ?: repo.episode(source, key)
+                        val sourceId = item.sourceId
+                        suspend fun selected() = j.episode?.let { key ->
+                            if (sourceId != null) repo.episode(sourceId, key) else repo.episode(source, key)
                         }
-                        selected to repo.episodes(item)
+                        val before = selected()
+                        val episodes = repo.episodes(item)
+                        (before ?: selected()) to episodes
                     } catch (e: CancellationException) {
                         throw e
                     } catch (e: Exception) {

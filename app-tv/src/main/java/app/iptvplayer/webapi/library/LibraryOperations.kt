@@ -15,7 +15,14 @@ import org.json.JSONObject
 
 /** Private, document-local identities; provider keys, credentials and media URLs never enter DTOs. */
 internal class LibraryOperations(private val repo: Repository) {
-    private data class Identity(val sourceId: String, val kind: VodKind, val key: String, val source: Source, val name: String?, val url: String?, val series: String? = null, val occurrence: Int = 0)
+    private data class Identity(val sourceId: String, val kind: VodKind, val key: String, val source: Source, val name: String?, val url: String?, val series: String? = null, val occurrence: Int = 0) {
+        // A unique ID can gain duplicates later; retain the last proven fingerprint outside map-key equality.
+        var observedName: String? = name
+        var observedUrl: String? = url
+        var guarded = name != null
+        fun matches(row: VodItem) = row.providerName == observedName && row.url == observedUrl
+        fun observe(row: VodItem) { observedName = row.providerName; observedUrl = row.url; guarded = guarded || row.duplicate }
+    }
     private data class Category(val sourceId: String, val kind: VodKind, val name: String, val source: Source)
     // The document can still display earlier pages; their refs live until this WebApi is discarded.
     private val refs = hashMapOf<String, Identity>()
@@ -37,17 +44,19 @@ internal class LibraryOperations(private val repo: Repository) {
         val id = requireNotNull(row.sourceId)
         val stable = stableKey(row)
         val identity = Identity(id, row.kind, episode?.key ?: row.key, requireNotNull(repo.sourceFor(id)), if (stable) null else row.providerName, if (stable) null else row.url, if (episode != null) row.key else null, row.occurrence)
-        return references.getOrPut(identity) {
-            UUID.randomUUID().toString().also { refs[it] = identity }
-        }
+        val previous = references[identity]?.let { refs.getValue(it) }
+        val ref = if (previous != null && (!previous.guarded || previous.matches(row))) references.getValue(identity)
+            else UUID.randomUUID().toString().also { references[identity] = it; refs[it] = identity }
+        refs.getValue(ref).observe(row)
+        return ref
     }
 
     private fun stableKey(row: VodItem): Boolean = !row.duplicate &&
         (row.key.substringBeforeLast('|').endsWith(if (row.kind == VodKind.MOVIE) "|movie" else "|series") ||
             (row.url != null && row.key.endsWith("|${row.url}")))
 
-    private fun title(row: VodItem) = WebApi.displayTitle(row.name, row.url ?: row.nameUrl, row.title,
-        row.nameOrigin?.takeIf { row.name == row.providerName } ?: row.name)
+    private fun title(row: VodItem) = if (row.kind == VodKind.SERIES && row.name == row.providerName && row.nameSafe != true)
+        "Без названия" else WebApi.displayTitle(row.name, row.url, row.title)
 
     private fun identity(ref: String): Identity {
         val identity = refs[ref] ?: throw WebApi.UnknownRef()
@@ -56,7 +65,10 @@ internal class LibraryOperations(private val repo: Repository) {
     }
     private suspend fun resolve(ref: String): Pair<VodItem, Episode?> {
         val id = identity(ref)
-        val row = repo.vodItem(id.sourceId, id.kind, id.series ?: id.key, id.occurrence)?.takeIf { !it.hidden && (if (id.name == null) stableKey(it) else it.providerName == id.name && it.url == id.url) } ?: throw WebApi.UnknownRef()
+        val row = repo.vodItem(id.sourceId, id.kind, id.series ?: id.key, id.occurrence)?.takeIf {
+            !it.hidden && ((!id.guarded && stableKey(it)) || id.matches(it))
+        } ?: throw WebApi.UnknownRef()
+        id.observe(row)
         val episode = if (id.series == null) null else repo.episode(id.sourceId, id.key)
             ?.takeIf { it.seriesKey == row.key } ?: throw WebApi.UnknownRef()
         return row to episode
