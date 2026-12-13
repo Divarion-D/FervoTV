@@ -11,7 +11,7 @@ import run_pair
 
 
 class DriverRegression(unittest.TestCase):
-    def run_driver(self, *, fallback=False, start_exit=0):
+    def run_driver(self, *, fallback=False, start_exit=0, input_only=False, input_success=False, input_partial=False):
         calls = []
         stale_reads = []
         old_metrics = {"compose": {"first_frame_ms": [999]}, "web": {"app_pss_kib": [999]}}
@@ -41,6 +41,8 @@ class DriverRegression(unittest.TestCase):
                 output = b'{"channels":400}'
             elif "rm" in command and "files/perf-pair.json" in command:
                 device_result = None
+            elif "rm" in command and "files/perf-native-input.json" in command:
+                device_result = None
             elif "am start -W" in text:
                 web = command[-1] == "false"
                 activity = "web.DesignActivity" if web and not fallback else "MainActivity"
@@ -50,6 +52,21 @@ class DriverRegression(unittest.TestCase):
                 output = b"OK (1 test)\n"
             elif "#pair" in text:
                 output, code = b"INSTRUMENTATION_FAILED: failed to start\n", start_exit
+            elif "#portraitComposeWeb" in text:
+                if input_success:
+                    device_result = json.dumps({"status": "COMPLETE", "routes": {
+                        "compose": {"activity": "app.iptvplayer.MainActivity"},
+                        "web": {"activity": "app.iptvplayer." + ("MainActivity" if fallback else "web.DesignActivity")}
+                    }}).encode()
+                    output = b"OK (1 test)\n"
+                else:
+                    if input_partial:
+                        device_result = b'{"status":"PARTIAL","stop_stage":"compose.dpad.1","routes":{"compose":{"actions":[{"status":"timeout"}]}}}'
+                    output, code = b"INSTRUMENTATION_FAILED: failed to start\n", start_exit
+            elif "perf-native-input.json" in text:
+                if device_result is not None:
+                    stale_reads.append(command)
+                    output = device_result
             elif "perf-pair.json" in text:
                 if device_result is not None:
                     stale_reads.append(command)
@@ -75,13 +92,22 @@ class DriverRegression(unittest.TestCase):
                     path.write_bytes(b"synthetic")
                 argv = ["run_pair.py", "--serial", "fake-f75-review", "--adb", "fake-adb",
                         "--media-dir", "media", "--out", ".gradle/capture"]
+                if input_only:
+                    argv = ["run_pair.py", "--serial", "fake-f81", "--adb", "fake-adb",
+                            "--input-only", "--out", "tools/web-ui-perf/build/capture"]
+                server = FakeServer()
                 with patch("sys.argv", argv), patch.object(run_pair.subprocess, "run", side_effect=fake_run), \
-                     patch.object(run_pair.subprocess, "Popen", return_value=FakeServer()), \
+                     patch.object(run_pair.subprocess, "Popen", return_value=server) as popen, \
                      patch.object(run_pair.signal, "signal"), patch.object(run_pair.time, "sleep"), \
                      patch.object(run_pair.fcntl, "flock"):
-                    with self.assertRaises((RuntimeError, subprocess.CalledProcessError)):
+                    if input_only and input_success and not fallback:
                         run_pair.main()
-                capture = json.loads(Path(".gradle/capture/capture.json").read_text())
+                    else:
+                        with self.assertRaises((RuntimeError, subprocess.CalledProcessError)):
+                            run_pair.main()
+                    if input_only:
+                        popen.assert_not_called()
+                capture = json.loads(Path(argv[-1], "capture.json").read_text())
             finally:
                 os.chdir(previous)
         return capture, calls, stale_reads
@@ -106,6 +132,41 @@ class DriverRegression(unittest.TestCase):
         self.assertNotIn("cold_start_ms", capture["routes"]["web"])
         self.assertFalse(any("#pair" in arg for command in calls for arg in command))
         self.assertEqual([123], capture["routes"]["compose"]["cold_start_ms"])
+        self.assertTrue(capture["cleanup"]["restored_profile"])
+
+    def test_input_only_start_failure_is_fresh_and_restores_profile(self):
+        for start_exit in (0, 1):
+            with self.subTest(start_exit=start_exit):
+                capture, calls, reads = self.run_driver(input_only=True, start_exit=start_exit)
+                self.assertEqual([], reads)
+                self.assertNotIn("input", capture)
+                self.assertEqual(1, capture["exit_code"])
+                self.assertEqual("portraitComposeWeb", capture["stop_stage"])
+                self.assertTrue(capture["cleanup"]["restored_profile"])
+                self.assertEqual([], capture["remaining_package_processes"])
+                delete = next(i for i, c in enumerate(calls) if "rm" in c and "files/perf-native-input.json" in c)
+                start = next(i for i, c in enumerate(calls) if any("#portraitComposeWeb" in a for a in c))
+                self.assertLess(delete, start)
+                self.assertFalse(any("reverse" in c or "start" in c or any("#pair" in a or "#prepare" in a for a in c) for c in calls))
+                self.assertTrue(any("exec-in" in c and "-xf" in c for c in calls))
+                for values in capture["routes"].values():
+                    self.assertTrue(set(values).isdisjoint({"first_frame_ms", "epg_frame_ms", "app_pss_kib", "cold_start_ms"}))
+
+    def test_input_only_expected_activity_and_single_method(self):
+        for fallback in (False, True):
+            with self.subTest(fallback=fallback):
+                capture, calls, _ = self.run_driver(input_only=True, input_success=True, fallback=fallback)
+                self.assertEqual(1, sum("instrument" in c for c in calls))
+                self.assertTrue(capture["cleanup"]["restored_profile"])
+                self.assertEqual(int(fallback), capture["exit_code"])
+                if fallback:
+                    self.assertIn("expected app.iptvplayer.web.DesignActivity", capture["error"])
+
+    def test_input_only_retains_new_partial_json_on_failure(self):
+        capture, calls, _ = self.run_driver(input_only=True, input_partial=True, start_exit=1)
+        self.assertEqual("compose.dpad.1", capture["input"]["stop_stage"])
+        self.assertEqual("timeout", capture["routes"]["compose"]["actions"][0]["status"])
+        self.assertEqual(1, sum("instrument" in c for c in calls))
         self.assertTrue(capture["cleanup"]["restored_profile"])
 
 

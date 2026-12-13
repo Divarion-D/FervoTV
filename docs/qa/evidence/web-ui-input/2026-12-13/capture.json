@@ -1,0 +1,19 @@
+{
+  "schema": 1,
+  "context": {},
+  "routes": {
+    "compose": {},
+    "web": {}
+  },
+  "thresholds": {},
+  "limitations": [],
+  "error": "isolated package already in use",
+  "exit_code": 1,
+  "cleanup": {
+    "errors": [],
+    "restored_profile": false,
+    "server_stopped": true
+  },
+  "stop_stage": "preflight",
+  "elapsed_seconds": 0.45728450900060125
+}

@@ -1,0 +1,24 @@
+{
+  "head": "f7ce0bf2f59813a5dabb4c180f8f741a4345f489",
+  "command": [
+    "./gradlew",
+    "-I",
+    "tools/web-ui-perf/profile.gradle",
+    "--offline",
+    "--no-daemon",
+    "--no-watch-fs",
+    "-Dorg.gradle.native=false",
+    "--max-workers=1",
+    "-Pkotlin.compiler.execution.strategy=in-process",
+    "--console=plain",
+    ":app-tv:assembleUiTest",
+    ":app-tv:assembleUiTestAndroidTest"
+  ],
+  "filter": "NativeInputPerfTest.portraitComposeWeb",
+  "kind": "build",
+  "deadline": 720,
+  "exit_code": 0,
+  "elapsed_seconds": 287.137,
+  "live_descendants": [],
+  "cleanup_errors": []
+}

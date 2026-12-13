@@ -168,6 +168,90 @@ Compose и web, фактическое состояние кэшей и посл
 регрессия остаются за владельцем. Ни новая диагностика, ни этот план не включают
 сайт по умолчанию и не принимают Go/No-Go, manual FERVOTV-76 или общий roadmap.
 
+## FERVOTV-81: portrait input после FERVOTV-59 — частично, device blocked
+
+**Итог: частично.** Отдельный production-clock harness подготовлен и собран;
+реальный portrait input Compose/web **не проверен**. Единственная host/device-попытка
+остановилась на `preflight`: `isolated package already in use`. На телефоне уже
+работал `io.github.divarion_d.fervotv.uitest`. По границе задачи чужой процесс
+оставлен работающим, повтор и следующие device-нагрузки не выполнялись.
+Instrumentation запущено **0**, подготовок данных **0**, DPAD **0**, завершённых
+пар **0**. Запланированная одна серия n=1 не является полученным результатом.
+[Capture](evidence/web-ui-input/2026-12-13/capture.json),
+[ошибка и команда](evidence/web-ui-input/2026-12-13/attempt.txt),
+[результат supervisor](evidence/web-ui-input/2026-12-13/device-result.json).
+
+Baseline — `f7ce0bf2f59813a5dabb4c180f8f741a4345f489`, ветка `feature/FERVOTV-81`.
+Перед запуском подтверждены карточка FERVOTV-81 / `after-FERVOTV-59`, статус F59
+`Done` и наличие merge `c3b36c8` в ancestry HEAD. Ветку корня и соседние задачи
+не меняли. [Снимок источников и профиля](evidence/web-ui-input/2026-12-13/source-manifest.json)
+содержит baseline/tree IDs и SHA-256; [patch harness](evidence/web-ui-input/2026-12-13/harness-source.patch)
+восстанавливает измерительный код поверх этой базы. Общий roadmap и остальные
+спецификации не менялись: это назначенный input-отчёт, evidence приёмки фазы нет.
+
+Read-only metadata после блокера: физический телефон **TECNO CH6i / API 33**,
+WebView **com.google.android.webview 158.0.8127.92**, как в прежнем capture.
+[Environment](evidence/web-ui-input/2026-12-13/environment.json) содержит хеши обоих
+**собранных** APK и заданный профиль 400 каналов / 57 600 программ / preview off.
+APK этой попыткой не устанавливались; профиль не подготавливался. Phone forced-TV
+и portrait были только запрошены, эффективный режим/ориентация не наблюдались.
+Decor bounds, resources.displayMetrics, insets, RESUMED/window focus/attached/shown/
+hardware acceleration, исходный focus и native callback baseline **NOT_REACHED**.
+Сопоставимость viewport/cache/runtime двух маршрутов **не проверена**. Исторический
+input-timeout в этой попытке не воспроизведён: до input не дошли; его причина
+по-прежнему неизвестна. Прежние portrait FAIL и малая landscape диагностическая
+PASS выше остаются самостоятельными результатами.
+
+`NativeInputPerfTest#portraitComposeWeb` использует ActivityScenario, UiAutomation
+и Window FrameMetrics без Compose test rule. Подготовка ≤120 s выполняется один
+раз вне интервалов ввода; Activity-only portrait, ≤60 s на маршрут, до шести
+последовательных DPAD_DOWN с изменением focus и подходящим native frame. Есть
+readiness/геометрия, три настоящих clock, raw FrameMetrics/count/drops, частичный
+JSON в finally, stop stage и закрытие listener/Activity/thread. Host input-only
+путь сохраняет прежние locks/backup/restore/fresh JSON и проверку ожидаемой Activity,
+исключает cold/media/EPG-swipes/PSS. Детали и точная команда — в
+[README инструмента](../../tools/web-ui-perf/README.md#portrait-native-input-only-fervotv-81).
+При будущем запуске отличающаяся геометрия даст `NOT_COMPARABLE`; следующий кадр
+остаётся proxy, без доказательства конечных pixels/focus latency/аппаратного пульта.
+Шесть действий внутри одной серии не дают шесть независимых пар или разброс.
+
+Выполнены только назначенные проверки:
+
+- `py_compile` двух изменённых Python и адресный `test_run_pair.py`: **5 tests, PASS**,
+  deadline 30 s, exit 0; fake ADB покрывает fresh/partial JSON при отказе,
+  expected Activity, input-only exclusions и восстановление профиля.
+  [Host log](evidence/web-ui-input/2026-12-13/host-tests.txt),
+  [supervisor](evidence/web-ui-input/2026-12-13/host-result.json).
+- Одна offline-сборка `:app-tv:assembleUiTest :app-tv:assembleUiTestAndroidTest` через
+  scoped runner, deadline 720 s, один worker, прежние heap/key/cache: **exit 0,
+  287.137 s**. [Build result](evidence/web-ui-input/2026-12-13/build-result.json).
+- Одна input-only попытка с явным serial, deadline 300 s: **exit 1, 0.674 s**,
+  stop stage `preflight`. Host live descendants `[]`, cleanup errors `[]`.
+  Профиль/forced-TV/настройки/ориентация не менялись; backup не создавался,
+  `restored_profile=false` означает отсутствие начатой изоляции, ошибок restore нет.
+  Собственные device-процессы/сервер/reverse не запускались; найденный чужой пакет
+  не относится к оставшимся процессам этого прогона. Raw logs/APK остаются в
+  игнорируемом `tools/web-ui-perf/build/`; публичные файлы не содержат serial/backup.
+
+| Требование / gate | Фактическое поведение и проверки F81 | Статус и открытый остаток |
+|---|---|---|
+| MPT-009, ввод/большой EPG | Native input harness собран; device остановлен до подготовки и DPAD | Не проверено: portrait focus/frame и скорость ввода; EPG отдельно |
+| MPT-011, воспроизводимость | Сохранены baseline, source/profile/APK hashes, реальная среда, stop stage, команды, exit/cleanup; 5 host tests | Частично: raw input frames/парных наблюдений/разброса нет; повтор требует отдельного назначения |
+| MPT-014 G1 runtime | APK собраны, установленный runtime этой попыткой не запускался | Не проверено этим этапом; прежние F75 COLD остаются отдельно |
+| MPT-014 G2 network | Медиасервер/reverse не нужны и не создавались | Не проверено: прежний network остаток сохранён |
+| MPT-014 G3 memory/storage | Snapshot/restore реализованы и проверены fake ADB; до device snapshot/EPG не дошли | Не проверено на устройстве; total memory/storage и бюджеты открыты |
+| MPT-014 G4 playback/remote | Native DPAD/frame collector собран; 0 device actions | Не проверено: input, decoded first-frame и physical TV/remote остаются открыты |
+| MPT-014 G5 store | Публикация/установка на TV не выполнялись | Не проверено; прежние store блокеры сохранены |
+| QA-UI-001 | Реальный тип устройства указан; до Activity geometry/readiness не дошли | Частично по отчётности; portrait viewport/focus, вёрстка и аппаратная TV-приёмка не проверены |
+
+Арбитру передан в локальном `HUMAN.md` пункт: освободить `.uitest` владельцем
+текущего процесса и отдельно назначить разрешённую ограниченную попытку. Текущая
+задача не останавливает чужой процесс автоматически. Продуктовые максимумы,
+допустимая регрессия, аппаратные модели FERVOTV-76 и Go/No-Go остаются за владельцем;
+этот blocked этап не добавляет gate и не повышает статус приёмки. Полный suite,
+старые pair/diagnoseFirstInput, cold/decoded video/EPG/PSS, физические TV и деплой
+пропущены согласно заданию.
+
 ## Готовность API и включения целого сайта
 
 | Маршрут | Основание API/ресурсов в W1–W5 | Фактический остаток | Решение о включении |

@@ -1,0 +1,597 @@
+diff --git a/tools/web-ui-perf/run_pair.py b/tools/web-ui-perf/run_pair.py
+index 00f9406..6c9bf59 100644
+--- a/tools/web-ui-perf/run_pair.py
++++ b/tools/web-ui-perf/run_pair.py
+@@ -23,18 +23,27 @@ def sha(path):
+     return hashlib.sha256(Path(path).read_bytes()).hexdigest()
+ 
+ 
++def expected_activity(route, actual):
++    expected = "app.iptvplayer." + ("MainActivity" if route == "compose" else "web.DesignActivity")
++    if actual != expected:
++        raise RuntimeError(f"{route} launch expected {expected}; got {actual}")
++
++
+ def main():
+     parser = argparse.ArgumentParser(description=__doc__)
+     parser.add_argument("--serial", required=True)
+     parser.add_argument("--adb", required=True)
+-    parser.add_argument("--media-dir", type=Path, required=True)
+-    parser.add_argument("--out", type=Path, required=True, help="New private directory under .gradle/")
++    parser.add_argument("--media-dir", type=Path)
++    parser.add_argument("--input-only", action="store_true", help="One production-clock portrait input pair; no media/cold/EPG/PSS")
++    parser.add_argument("--out", type=Path, required=True, help="New private directory under .gradle/ or tools/web-ui-perf/build/")
+     args = parser.parse_args()
++    if not args.input_only and args.media_dir is None:
++        parser.error("--media-dir is required unless --input-only")
+     if not re.fullmatch(r"[A-Za-z0-9._:-]+", args.serial):
+         parser.error("invalid explicit serial")
+     out = args.out.resolve()
+-    if not out.is_relative_to(Path(".gradle").resolve()):
+-        parser.error("raw backup/logs must remain under .gradle/")
++    if not any(out.is_relative_to(Path(root).resolve()) for root in (".gradle", "tools/web-ui-perf/build")):
++        parser.error("raw backup/logs must remain under .gradle/ or tools/web-ui-perf/build/")
+     out.mkdir(parents=True, exist_ok=False)
+     adb = [args.adb, "-s", args.serial]
+     log = (out / "commands.log").open("w")
+@@ -43,9 +52,18 @@ def main():
+     server = None
+     device_owned = False
+     capture = dict(schema=1, context={}, routes={"compose": {}, "web": {}}, thresholds={}, limitations=[])
++    started = time.monotonic()
++    deadline = started + 270 if args.input_only else None  # Leave the outer 300s supervisor time for cleanup.
++    stage = "preflight"
++    cleaning = False
+ 
+     def run(command, data=None):
+-        result = subprocess.run(command, input=data, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=90)
++        timeout = 15 if cleaning and args.input_only else 90
++        if deadline is not None and not cleaning:
++            timeout = min(250, deadline - time.monotonic())
++            if timeout <= 0:
++                raise TimeoutError("input-only host deadline")
++        result = subprocess.run(command, input=data, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=timeout)
+         log.write("+ " + " ".join(map(str, command)) + "\n")
+         # Binary backups stay private and are never copied to the report.
+         if data is None and b"\x00" not in result.stdout[:512]:
+@@ -58,7 +76,8 @@ def main():
+         return run(adb + ["shell", *command], data)
+ 
+     def instrument(method):
+-        result = shell("am", "instrument", "-w", "-r", "-e", "class", f"app.iptvplayer.PerfPairTest#{method}",
++        test = "NativeInputPerfTest" if args.input_only else "PerfPairTest"
++        result = shell("am", "instrument", "-w", "-r", "-e", "class", f"app.iptvplayer.{test}#{method}",
+                        "-e", "expectedMode", "phone-forced-tv", PACKAGE + ".test/androidx.test.runner.AndroidJUnitRunner").decode()
+         (out / (method + "-instrumentation.txt")).write_text(result)
+         if "OK (1 test)" not in result or "FAILURES" in result or "INSTRUMENTATION_FAILED" in result:
+@@ -68,8 +87,8 @@ def main():
+         raise RuntimeError(f"interrupted by signal {signum}")
+ 
+     lock = open("/tmp/fervotv-p0p3-device-" + hashlib.sha256(args.serial.encode()).hexdigest() + ".lock", "a")
+-    fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+     try:
++        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+         for sig in (signal.SIGTERM, signal.SIGINT):
+             signal.signal(sig, stopped)
+         if run(adb + ["get-state"]).strip() != b"device":
+@@ -84,12 +103,15 @@ def main():
+             webview=re.search(r"Current WebView package \(name, version\): (.+)", shell("dumpsys", "webviewupdate").decode())[1],
+             device_type="physical_phone", mode="phone-forced-tv", apk_sha256=sha(apks[0]),
+             test_apk_sha256=sha(apks[1]), profile="400 channels / 57600 programmes / preview off / uiTest debuggable",
+-            source="loopback multi.mp4 sha256=" + sha(args.media_dir / "multi.mp4"),
+-            collector_sha256=sha(__file__), instrumentation_sha256=sha(Path(__file__).parent / "androidTest/PerfPairTest.kt"),
++            source="synthetic cached catalogue; no media server" if args.input_only else "loopback multi.mp4 sha256=" + sha(args.media_dir / "multi.mp4"),
++            collector_sha256=sha(__file__), instrumentation_sha256=sha(Path(__file__).parent / "androidTest" /
++                ("NativeInputPerfTest.kt" if args.input_only else "PerfPairTest.kt")),
+             build_profile_sha256=sha(Path(__file__).parent / "profile.gradle"),
+             head=run(["git", "rev-parse", "HEAD"]).decode().strip())
++        stage = "install"
+         for apk in apks:
+             run(adb + ["install", "-r", "-t", str(apk)])
++        stage = "snapshot"
+         names = shell("run-as", PACKAGE, "ls").decode().split()
+         folders = [name for name in ("files", "shared_prefs", "databases", "app_webview") if name in names]
+         backup = run(adb + ["exec-out", "run-as", PACKAGE, "tar", "-cf", "-", *folders])
+@@ -97,7 +119,26 @@ def main():
+             raise RuntimeError("invalid isolated profile backup")
+         (out / "profile-backup.tar").write_bytes(backup)
+         device_owned = True
++        stage = "profile-isolation"
+         shell("run-as", PACKAGE, "rm", "-rf", "app_webview")
++        if args.input_only:
++            stage = "portraitComposeWeb"
++            shell("run-as", PACKAGE, "rm", "-f", "files/perf-native-input.json")
++            try:
++                instrument("portraitComposeWeb")
++            finally:
++                cleaning = True
++                payload = run(adb + ["exec-out", "run-as", PACKAGE, "sh", "-c",
++                                    "if [ -f files/perf-native-input.json ]; then cat files/perf-native-input.json; fi"])
++                if payload:
++                    capture["input"] = json.loads(payload)
++                    capture["routes"] = capture["input"].get("routes", {})
++            if capture.get("input", {}).get("status") != "COMPLETE":
++                raise RuntimeError("Missing complete fresh native input JSON")
++            for route in ("compose", "web"):
++                expected_activity(route, capture["routes"].get(route, {}).get("activity"))
++            stage = "complete"
++            return
+         server = subprocess.Popen([sys.executable, "tools/media-test-server.py", "--bind", "127.0.0.1",
+                                    "--directory", str(args.media_dir)], stdout=log, stderr=log)
+         # Wait for our own server to bind; an occupied port must fail rather than reuse another fixture.
+@@ -143,8 +184,10 @@ def main():
+             "PSS is app process only: isolated WebView renderer/GPU/decoder totals are not measured."]
+     except Exception as error:
+         capture["error"] = str(error)
++        capture["exit_code"] = 1
+         raise
+     finally:
++        cleaning = True
+         errors = []
+         for sig in (signal.SIGTERM, signal.SIGINT):
+             signal.signal(sig, signal.SIG_IGN)
+@@ -162,6 +205,14 @@ def main():
+                     run(adb + ["exec-in", "run-as", PACKAGE, "tar", "-xf", "-"], backup)
+                 except Exception as error:
+                     errors.append("PROFILE RESTORE FAILED: " + str(error))
++            try:
++                processes = shell("ps", "-A").decode().splitlines()
++                remaining = [line.split()[-1] for line in processes if line.split() and line.split()[-1].startswith(PACKAGE)]
++                if remaining:
++                    errors.append("Owned packages still running: " + ", ".join(remaining))
++                capture["remaining_package_processes"] = remaining
++            except Exception as error:
++                errors.append(str(error))
+         if owned_reverse:
+             try:
+                 run(adb + ["reverse", "--remove", "tcp:8765"])
+@@ -175,6 +226,9 @@ def main():
+                 server.kill(); server.wait()
+         capture["cleanup"] = dict(errors=errors, restored_profile=device_owned and not errors,
+                                   server_stopped=server is None or server.poll() is not None)
++        capture["stop_stage"] = stage
++        capture["elapsed_seconds"] = time.monotonic() - started
++        capture["exit_code"] = 1 if errors else capture.get("exit_code", 0)
+         (out / "capture.json").write_text(json.dumps(capture, ensure_ascii=False, indent=2) + "\n")
+         log.close(); lock.close()
+         if errors:
+diff --git a/tools/web-ui-perf/test_run_pair.py b/tools/web-ui-perf/test_run_pair.py
+index bbf3a54..af2fa8e 100644
+--- a/tools/web-ui-perf/test_run_pair.py
++++ b/tools/web-ui-perf/test_run_pair.py
+@@ -11,7 +11,7 @@ import run_pair
+ 
+ 
+ class DriverRegression(unittest.TestCase):
+-    def run_driver(self, *, fallback=False, start_exit=0):
++    def run_driver(self, *, fallback=False, start_exit=0, input_only=False, input_success=False, input_partial=False):
+         calls = []
+         stale_reads = []
+         old_metrics = {"compose": {"first_frame_ms": [999]}, "web": {"app_pss_kib": [999]}}
+@@ -41,6 +41,8 @@ class DriverRegression(unittest.TestCase):
+                 output = b'{"channels":400}'
+             elif "rm" in command and "files/perf-pair.json" in command:
+                 device_result = None
++            elif "rm" in command and "files/perf-native-input.json" in command:
++                device_result = None
+             elif "am start -W" in text:
+                 web = command[-1] == "false"
+                 activity = "web.DesignActivity" if web and not fallback else "MainActivity"
+@@ -50,6 +52,21 @@ class DriverRegression(unittest.TestCase):
+                 output = b"OK (1 test)\n"
+             elif "#pair" in text:
+                 output, code = b"INSTRUMENTATION_FAILED: failed to start\n", start_exit
++            elif "#portraitComposeWeb" in text:
++                if input_success:
++                    device_result = json.dumps({"status": "COMPLETE", "routes": {
++                        "compose": {"activity": "app.iptvplayer.MainActivity"},
++                        "web": {"activity": "app.iptvplayer." + ("MainActivity" if fallback else "web.DesignActivity")}
++                    }}).encode()
++                    output = b"OK (1 test)\n"
++                else:
++                    if input_partial:
++                        device_result = b'{"status":"PARTIAL","stop_stage":"compose.dpad.1","routes":{"compose":{"actions":[{"status":"timeout"}]}}}'
++                    output, code = b"INSTRUMENTATION_FAILED: failed to start\n", start_exit
++            elif "perf-native-input.json" in text:
++                if device_result is not None:
++                    stale_reads.append(command)
++                    output = device_result
+             elif "perf-pair.json" in text:
+                 if device_result is not None:
+                     stale_reads.append(command)
+@@ -75,13 +92,22 @@ class DriverRegression(unittest.TestCase):
+                     path.write_bytes(b"synthetic")
+                 argv = ["run_pair.py", "--serial", "fake-f75-review", "--adb", "fake-adb",
+                         "--media-dir", "media", "--out", ".gradle/capture"]
++                if input_only:
++                    argv = ["run_pair.py", "--serial", "fake-f81", "--adb", "fake-adb",
++                            "--input-only", "--out", "tools/web-ui-perf/build/capture"]
++                server = FakeServer()
+                 with patch("sys.argv", argv), patch.object(run_pair.subprocess, "run", side_effect=fake_run), \
+-                     patch.object(run_pair.subprocess, "Popen", return_value=FakeServer()), \
++                     patch.object(run_pair.subprocess, "Popen", return_value=server) as popen, \
+                      patch.object(run_pair.signal, "signal"), patch.object(run_pair.time, "sleep"), \
+                      patch.object(run_pair.fcntl, "flock"):
+-                    with self.assertRaises((RuntimeError, subprocess.CalledProcessError)):
++                    if input_only and input_success and not fallback:
+                         run_pair.main()
+-                capture = json.loads(Path(".gradle/capture/capture.json").read_text())
++                    else:
++                        with self.assertRaises((RuntimeError, subprocess.CalledProcessError)):
++                            run_pair.main()
++                    if input_only:
++                        popen.assert_not_called()
++                capture = json.loads(Path(argv[-1], "capture.json").read_text())
+             finally:
+                 os.chdir(previous)
+         return capture, calls, stale_reads
+@@ -108,6 +134,41 @@ class DriverRegression(unittest.TestCase):
+         self.assertEqual([123], capture["routes"]["compose"]["cold_start_ms"])
+         self.assertTrue(capture["cleanup"]["restored_profile"])
+ 
++    def test_input_only_start_failure_is_fresh_and_restores_profile(self):
++        for start_exit in (0, 1):
++            with self.subTest(start_exit=start_exit):
++                capture, calls, reads = self.run_driver(input_only=True, start_exit=start_exit)
++                self.assertEqual([], reads)
++                self.assertNotIn("input", capture)
++                self.assertEqual(1, capture["exit_code"])
++                self.assertEqual("portraitComposeWeb", capture["stop_stage"])
++                self.assertTrue(capture["cleanup"]["restored_profile"])
++                self.assertEqual([], capture["remaining_package_processes"])
++                delete = next(i for i, c in enumerate(calls) if "rm" in c and "files/perf-native-input.json" in c)
++                start = next(i for i, c in enumerate(calls) if any("#portraitComposeWeb" in a for a in c))
++                self.assertLess(delete, start)
++                self.assertFalse(any("reverse" in c or "start" in c or any("#pair" in a or "#prepare" in a for a in c) for c in calls))
++                self.assertTrue(any("exec-in" in c and "-xf" in c for c in calls))
++                for values in capture["routes"].values():
++                    self.assertTrue(set(values).isdisjoint({"first_frame_ms", "epg_frame_ms", "app_pss_kib", "cold_start_ms"}))
++
++    def test_input_only_expected_activity_and_single_method(self):
++        for fallback in (False, True):
++            with self.subTest(fallback=fallback):
++                capture, calls, _ = self.run_driver(input_only=True, input_success=True, fallback=fallback)
++                self.assertEqual(1, sum("instrument" in c for c in calls))
++                self.assertTrue(capture["cleanup"]["restored_profile"])
++                self.assertEqual(int(fallback), capture["exit_code"])
++                if fallback:
++                    self.assertIn("expected app.iptvplayer.web.DesignActivity", capture["error"])
++
++    def test_input_only_retains_new_partial_json_on_failure(self):
++        capture, calls, _ = self.run_driver(input_only=True, input_partial=True, start_exit=1)
++        self.assertEqual("compose.dpad.1", capture["input"]["stop_stage"])
++        self.assertEqual("timeout", capture["routes"]["compose"]["actions"][0]["status"])
++        self.assertEqual(1, sum("instrument" in c for c in calls))
++        self.assertTrue(capture["cleanup"]["restored_profile"])
++
+ 
+ if __name__ == "__main__":
+     unittest.main()
+diff --git a/tools/web-ui-perf/androidTest/NativeInputPerfTest.kt b/tools/web-ui-perf/androidTest/NativeInputPerfTest.kt
+new file mode 100755
+index 0000000..4e6c18f
+--- /dev/null
++++ b/tools/web-ui-perf/androidTest/NativeInputPerfTest.kt
+@@ -0,0 +1,322 @@
++package app.iptvplayer
++
++import android.app.Activity
++import android.content.Intent
++import android.content.pm.ActivityInfo
++import android.graphics.Rect
++import android.os.Build
++import android.os.Handler
++import android.os.HandlerThread
++import android.os.SystemClock
++import android.view.FrameMetrics
++import android.view.KeyEvent
++import android.view.View
++import android.view.ViewGroup
++import android.view.Window
++import android.view.WindowInsets
++import android.view.WindowManager
++import android.view.accessibility.AccessibilityNodeInfo
++import android.webkit.WebView
++import androidx.test.core.app.ActivityScenario
++import androidx.test.platform.app.InstrumentationRegistry
++import androidx.test.runner.lifecycle.ActivityLifecycleCallback
++import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
++import androidx.test.runner.lifecycle.Stage
++import app.iptvplayer.core.Repository
++import app.iptvplayer.core.db.AppDb
++import app.iptvplayer.core.db.ChannelFilter
++import app.iptvplayer.core.db.EpgStore
++import app.iptvplayer.core.db.PlaylistStore
++import app.iptvplayer.core.model.Channel
++import app.iptvplayer.core.model.Programme
++import app.iptvplayer.web.DesignActivity
++import java.io.File
++import java.util.concurrent.CountDownLatch
++import java.util.concurrent.TimeUnit
++import java.util.concurrent.atomic.AtomicLong
++import kotlinx.coroutines.runBlocking
++import org.json.JSONArray
++import org.json.JSONObject
++import org.junit.Test
++
++/** Host owns snapshot/restore; ActivityScenario and UiAutomation use production clocks only. */
++class NativeInputPerfTest {
++    private val instrumentation get() = InstrumentationRegistry.getInstrumentation()
++    private val context get() = instrumentation.targetContext
++    private fun main(block: () -> Unit) = instrumentation.runOnMainSync(block)
++    private fun clocks() = JSONObject().put("nano_time", System.nanoTime())
++        .put("uptime_ms", SystemClock.uptimeMillis()).put("elapsed_realtime_ns", SystemClock.elapsedRealtimeNanos())
++
++    private fun web(view: View): WebView? = if (view is WebView) view else (view as? ViewGroup)?.let { group ->
++        (0 until group.childCount).firstNotNullOfOrNull { web(group.getChildAt(it)) }
++    }
++
++    private fun js(activity: Activity, code: String): String {
++        val latch = CountDownLatch(1)
++        var result = "null"
++        main { web(activity.window.decorView)!!.evaluateJavascript(code) { result = it; latch.countDown() } }
++        check(latch.await(1500, TimeUnit.MILLISECONDS)) { "JS_CALLBACK_TIMEOUT" }
++        return result
++    }
++
++    private fun await(deadline: Long, condition: () -> Boolean) {
++        while (true) {
++            check(SystemClock.elapsedRealtime() < deadline) { "READINESS_OR_FOCUS_TIMEOUT" }
++            val done = condition()
++            check(SystemClock.elapsedRealtime() <= deadline) { "READINESS_OR_FOCUS_TIMEOUT" }
++            if (done) return
++            Thread.sleep(25)
++        }
++    }
++
++    private fun accessibility(): JSONObject {
++        val queue = java.util.ArrayDeque<AccessibilityNodeInfo>()
++        instrumentation.uiAutomation.rootInActiveWindow?.let {
++            if (it.packageName?.toString() == context.packageName) queue.add(it) else it.recycle()
++        }
++        val focus = JSONArray()
++        var visible = false
++        var visited = 0
++        try {
++            while (queue.isNotEmpty()) {
++                val node = queue.removeFirst()
++                try {
++                    check(++visited <= 2000) { "ACCESSIBILITY_BUDGET" }
++                    if (!node.refresh()) continue
++                    if (node.isVisibleToUser && node.text?.contains("Perf 001") == true) visible = true
++                    if (node.isFocused) focus.put(JSONObject().put("text", node.text?.toString())
++                        .put("description", node.contentDescription?.toString())
++                        .put("bounds", Rect().also(node::getBoundsInScreen).toShortString()))
++                    repeat(node.childCount) { node.getChild(it)?.let(queue::add) }
++                } finally { node.recycle() }
++            }
++        } finally { while (queue.isNotEmpty()) queue.removeFirst().recycle() }
++        return JSONObject().put("focused_nodes", focus).put("first_channel_visible", visible)
++    }
++
++    private fun snapshot(activity: Activity, route: String): JSONObject {
++        val value = clocks()
++        main {
++            val decor = activity.window.decorView
++            val metrics = activity.resources.displayMetrics
++            val bounds = Rect().also { decor.getGlobalVisibleRect(it) }
++            val insets = decor.rootWindowInsets?.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
++            value.put("activity", activity.javaClass.name)
++                .put("resumed", ActivityLifecycleMonitorRegistry.getInstance().getLifecycleStageOf(activity) == Stage.RESUMED)
++                .put("window_focus", activity.hasWindowFocus()).put("attached", decor.isAttachedToWindow)
++                .put("shown", decor.isShown).put("hardware_accelerated", decor.isHardwareAccelerated)
++                .put("touch_mode", decor.isInTouchMode).put("effective_tv", activity.isTv())
++                .put("orientation", activity.resources.configuration.orientation)
++                .put("requested_orientation", activity.requestedOrientation)
++                .put("decor_px", JSONArray(listOf(decor.width, decor.height))).put("decor_bounds", bounds.toShortString())
++                .put("display_metrics", JSONObject().put("width", metrics.widthPixels).put("height", metrics.heightPixels)
++                    .put("density_dpi", metrics.densityDpi).put("density", metrics.density.toDouble()))
++                .put("insets", insets?.let { JSONArray(listOf(it.left, it.top, it.right, it.bottom)) })
++                .put("focused_view", decor.findFocus()?.javaClass?.name)
++        }
++        val nodes = accessibility()
++        value.put("focused_nodes", nodes.getJSONArray("focused_nodes"))
++            .put("first_channel_visible", nodes.getBoolean("first_channel_visible"))
++        if (route == "web") value.put("dom", JSONObject(js(activity, "(function(){var e=document.activeElement,c=document.querySelector('.channel-open');return {id:e&&e.id,text:e&&e.textContent,viewport:[innerWidth,innerHeight],connected:!!FervoData.connected,first:!!c&&c.textContent.indexOf('Perf 001')>=0};})()")))
++        return value
++    }
++
++    private fun focus(value: JSONObject, route: String) = if (route == "web")
++        value.getJSONObject("dom").optString("id") else value.getJSONArray("focused_nodes").toString()
++
++    private fun ready(value: JSONObject) = listOf("resumed", "window_focus", "attached", "shown", "hardware_accelerated", "effective_tv")
++        .all(value::getBoolean) && value.getInt("orientation") == android.content.res.Configuration.ORIENTATION_PORTRAIT
++
++    private fun prepare(report: JSONObject) {
++        val started = SystemClock.elapsedRealtime()
++        val until = started + 120_000
++        UiFixtures.seed(context, "http://127.0.0.1:8765")
++        check(context.getSharedPreferences("web-settings", 0).edit().clear().commit())
++        val repo = Repository(context)
++        runBlocking { repo.channelPage(ChannelFilter(), 0, 1) }
++        val id = repo.sources.value.primaryId!!
++        val channels = (1..400).map { Channel("Perf %03d".format(it),
++            "http://127.0.0.1:8765/multi.mp4?channel=$it", "Performance", key = "$id|perf-$it", number = it) }
++        PlaylistStore(AppDb.get(context)).import(id, userKey = id) { batch -> channels.forEach(batch::channel) }
++        val now = System.currentTimeMillis()
++        val start = now - now % 86_400_000 - 86_400_000
++        val epg = EpgStore(AppDb.get(context))
++        channels.forEach { channel ->
++            check(SystemClock.elapsedRealtime() < until) { "PREPARATION_DEADLINE" }
++            epg.storeShortEpg(channel.key, (0 until 144).map {
++                Programme(start + it * 1_800_000L, start + (it + 1) * 1_800_000L, "${channel.name} programme $it")
++            }, now)
++        }
++        check(context.getSharedPreferences("settings", 0).edit().putString("seenVersion",
++            context.packageManager.getPackageInfo(context.packageName, 0).versionName).commit())
++        check(context.getSharedPreferences("tv-mode-override", 0).edit().putBoolean("forcedTv", true).commit())
++        check(!Repository(context).settings.preview)
++        val count = runBlocking { repo.channelCount(ChannelFilter()) }
++        val programmes = AppDb.get(context).openHelper.readableDatabase.query("SELECT COUNT(*) FROM programme").use {
++            check(it.moveToFirst()); it.getInt(0)
++        }
++        check(count == 400 && programmes == 57600 && SystemClock.elapsedRealtime() < until) { "PROFILE_OR_PREPARATION_DEADLINE" }
++        report.put("profile", JSONObject().put("channels", count).put("programmes", programmes).put("epg_start_ms", start)
++            .put("source_id", id).put("source", "synthetic-loopback-mp4; cached only, never played")
++            .put("preview", false).put("preparation_ms", SystemClock.elapsedRealtime() - started))
++    }
++
++    @Test fun portraitComposeWeb() {
++        val report = JSONObject().put("status", "STARTED").put("routes", JSONObject())
++            .put("model", Build.MODEL).put("api", Build.VERSION.SDK_INT).put("device_type", "physical_phone")
++            .put("mode", "phone-forced-tv").put("compose_rule_applied", false).put("pairs", 1)
++            .put("cache_policy", "One preparation; shared warm SQLite/ART; first Activity per client; WebView profile cleared by host; no OS/disk cache reset")
++            .put("acceptance", "OPEN_THRESHOLD; native frame proxy, not final pixels/focus latency or hardware remote")
++        val file = File(context.filesDir, "perf-native-input.json")
++        var stage = "guard"
++        try {
++            requireUiTestPackage(context.packageName)
++            check(BuildConfig.ENABLE_WEB_UI && Build.VERSION.SDK_INT >= 30)
++            check(InstrumentationRegistry.getArguments().getString("expectedMode") == "phone-forced-tv")
++            check((context.getSystemService(android.content.Context.UI_MODE_SERVICE) as android.app.UiModeManager)
++                .currentModeType == android.content.res.Configuration.UI_MODE_TYPE_NORMAL)
++            report.put("webview", WebView.getCurrentWebViewPackage()?.let { "${it.packageName} ${it.versionName}" })
++            stage = "prepare"
++            prepare(report)
++            instrumentation.setInTouchMode(false)
++            for (route in listOf("compose", "web")) {
++                stage = "$route.launch"
++                val result = JSONObject().put("actions", JSONArray()).put("lifecycle", JSONArray())
++                report.getJSONObject("routes").put(route, result)
++                val routeStarted = SystemClock.elapsedRealtime()
++                val deadline = routeStarted + 60_000
++                val thread = HandlerThread("native-input-$route").apply { start() }
++                val frames = mutableListOf<JSONObject>()
++                val count = AtomicLong()
++                val drops = AtomicLong()
++                var host: Activity? = null
++                var scenario: ActivityScenario<Activity>? = null
++                val expected = if (route == "compose") MainActivity::class.java else DesignActivity::class.java
++                val listener = Window.OnFrameMetricsAvailableListener { _, metrics, lost ->
++                    val frame = clocks().put("sequence", count.incrementAndGet()).put("dropped_before", lost)
++                    for ((name, metric) in listOf("intended_vsync_ns" to FrameMetrics.INTENDED_VSYNC_TIMESTAMP,
++                        "vsync_ns" to FrameMetrics.VSYNC_TIMESTAMP, "total_ns" to FrameMetrics.TOTAL_DURATION,
++                        "unknown_delay_ns" to FrameMetrics.UNKNOWN_DELAY_DURATION, "input_ns" to FrameMetrics.INPUT_HANDLING_DURATION,
++                        "animation_ns" to FrameMetrics.ANIMATION_DURATION, "layout_ns" to FrameMetrics.LAYOUT_MEASURE_DURATION,
++                        "draw_ns" to FrameMetrics.DRAW_DURATION, "sync_ns" to FrameMetrics.SYNC_DURATION,
++                        "command_ns" to FrameMetrics.COMMAND_ISSUE_DURATION, "swap_ns" to FrameMetrics.SWAP_BUFFERS_DURATION,
++                        "first_draw" to FrameMetrics.FIRST_DRAW_FRAME)) frame.put(name, metrics.getMetric(metric))
++                    drops.addAndGet(lost.toLong())
++                    synchronized(frames) { frames.add(frame); if (frames.size > 512) frames.removeAt(0) }
++                }
++                val monitor = ActivityLifecycleMonitorRegistry.getInstance()
++                var previousOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
++                val lifecycle = ActivityLifecycleCallback { activity, state ->
++                    if (activity.packageName == context.packageName) {
++                        result.getJSONArray("lifecycle").put(clocks().put("activity", activity.javaClass.name).put("stage", state.name))
++                        if (state == Stage.CREATED && expected.isInstance(activity)) {
++                            host = activity
++                            previousOrientation = activity.requestedOrientation
++                            activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
++                            activity.window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
++                            activity.window.addOnFrameMetricsAvailableListener(listener, Handler(thread.looper))
++                        }
++                    }
++                }
++                val cleanup = JSONObject()
++                try {
++                    main { monitor.addLifecycleCallback(lifecycle) }
++                    scenario = ActivityScenario.launch(Intent(context, expected).putExtra("compose", route == "compose"))
++                    lateinit var activity: Activity
++                    scenario.onActivity { activity = it }
++                    result.put("activity", activity.javaClass.name)
++                    check(activity.javaClass == expected) { "UNEXPECTED_ACTIVITY" }
++                    stage = "$route.readiness"
++                    val readyUntil = minOf(deadline, SystemClock.elapsedRealtime() + 20_000)
++                    if (route == "web") {
++                        await(readyUntil) { js(activity, "!!window.FervoData && FervoData.connected && !!document.getElementById('nav-channels')") == "true" }
++                        js(activity, "document.getElementById('nav-channels').click()")
++                        await(readyUntil) { js(activity, "(function(){var c=document.querySelector('.channel-open');return !!c&&c.textContent.indexOf('Perf 001')>=0;})()") == "true" }
++                        js(activity, "document.querySelector('.channel-open').focus()")
++                    }
++                    var before = JSONObject()
++                    await(readyUntil) {
++                        before = snapshot(activity, route)
++                        result.put("last_readiness", before)
++                        ready(before) && count.get() > 0 && (if (route == "compose")
++                            before.getBoolean("first_channel_visible") && before.getJSONArray("focused_nodes").length() > 0
++                            else before.getJSONObject("dom").getBoolean("first") && focus(before, route).startsWith("ch-"))
++                    }
++                    result.put("before_input", before).put("baseline_callback_count", count.get()).put("baseline_drops", drops.get())
++                    result.put("baseline_frames", synchronized(frames) { JSONArray(frames.toList()) })
++                    repeat(6) { index ->
++                        stage = "$route.dpad.${index + 1}"
++                        check(SystemClock.elapsedRealtime() < deadline) { "ROUTE_DEADLINE" }
++                        val action = JSONObject().put("key", "DPAD_DOWN").put("before", before)
++                        result.getJSONArray("actions").put(action)
++                        val dispatch = clocks()
++                        val dispatchNs = dispatch.getLong("nano_time")
++                        action.put("dispatch", dispatch).put("callback_count_before", count.get()).put("drops_before", drops.get())
++                        val at = SystemClock.uptimeMillis()
++                        for (type in listOf(KeyEvent.ACTION_DOWN, KeyEvent.ACTION_UP)) check(instrumentation.uiAutomation.injectInputEvent(
++                            KeyEvent(at, SystemClock.uptimeMillis(), type, KeyEvent.KEYCODE_DPAD_DOWN, 0), true)) { "KEY_INJECTION_FAILED" }
++                        action.put("dispatch_return", clocks())
++                        val until = minOf(deadline, SystemClock.elapsedRealtime() + 1500)
++                        var after = before
++                        var frame: JSONObject? = null
++                        try {
++                            await(until) {
++                                after = snapshot(activity, route)
++                                frame = synchronized(frames) { frames.firstOrNull {
++                                    it.getLong("intended_vsync_ns") >= dispatchNs && it.getLong("total_ns") > 0 && it.getLong("first_draw") == 0L
++                                } }
++                                ready(after) && focus(after, route) != focus(before, route) && frame != null
++                            }
++                        } finally {
++                            action.put("after", after).put("callback_count_after", count.get()).put("drops_after", drops.get())
++                                .put("focus_changed", focus(after, route) != focus(before, route)).put("frame", frame ?: JSONObject.NULL)
++                        }
++                        val observed = checkNotNull(frame)
++                        action.put("frame_proxy_ms", (observed.getLong("intended_vsync_ns") + observed.getLong("total_ns") - dispatchNs) / 1e6)
++                            .put("status", "OBSERVED")
++                        before = after
++                    }
++                    result.put("status", "COMPLETE")
++                } finally {
++                    // Retain partial frames even when readiness, key injection or the first frame fails.
++                    try {
++                        main {
++                            host?.let {
++                                it.window.removeOnFrameMetricsAvailableListener(listener)
++                                it.requestedOrientation = previousOrientation
++                            }
++                            monitor.removeLifecycleCallback(lifecycle)
++                        }
++                        cleanup.put("listener_removed", true).put("orientation_restored", true)
++                        scenario?.close()
++                        cleanup.put("scenario_closed", true)
++                    } finally {
++                        thread.quitSafely(); thread.join(2000)
++                        cleanup.put("handler_thread_stopped", !thread.isAlive)
++                        result.put("cleanup", cleanup).put("route_ms", SystemClock.elapsedRealtime() - routeStarted)
++                            .put("callback_count", count.get()).put("drops", drops.get())
++                            .put("frames", synchronized(frames) { JSONArray(frames.toList()) })
++                        check(!thread.isAlive) { "FRAME_THREAD_STILL_RUNNING" }
++                    }
++                }
++                check(SystemClock.elapsedRealtime() <= deadline) { "ROUTE_DEADLINE" }
++            }
++            val routes = report.getJSONObject("routes")
++            val a = routes.getJSONObject("compose").getJSONObject("before_input")
++            val b = routes.getJSONObject("web").getJSONObject("before_input")
++            val differences = JSONArray()
++            for (key in listOf("decor_px", "decor_bounds", "display_metrics", "insets", "orientation", "touch_mode", "effective_tv")) {
++                if (a.opt(key).toString() != b.opt(key).toString()) differences.put(key)
++            }
++            report.put("viewport_differences", differences).put("comparison", if (differences.length() == 0) "CONDITIONAL_N1" else "NOT_COMPARABLE")
++                .put("status", "COMPLETE")
++            stage = "complete"
++        } catch (error: Throwable) {
++            report.put("status", "PARTIAL").put("error", error.toString()).put("comparison", "NOT_COMPARABLE")
++            throw error
++        } finally {
++            try { if (Build.VERSION.SDK_INT >= 33) instrumentation.resetInTouchMode() }
++            finally { file.writeText(report.put("stop_stage", stage).put("finished", clocks()).toString(2)) }
++        }
++    }
++}
