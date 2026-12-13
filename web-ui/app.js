@@ -2197,6 +2197,19 @@
     return !data.live || layer.type !== 'player' || layer.kind !== 'live' || layer === playerLayer || !!data.item('channels', layer.id);
   }
 
+  function guideFavoriteDepth() {
+    var depth = 0, trails = new Set([trail]);
+    Object.keys(historyFrames).forEach(function (key) { trails.add(historyFrames[key].trail); });
+    trails.forEach(function (savedTrail) {
+      savedTrail.forEach(function (entry) {
+        if (entry.page.screen === 'guide' && entry.page.guideFilter === 'favorites' && entry.page.guideRows) {
+          depth = Math.max(depth, entry.page.guideRows.length);
+        }
+      });
+    });
+    return depth;
+  }
+
   function clearGuideFrames(keepPlayer, previousFilter) {
     var trails = new Set([trail]);
     Object.keys(historyFrames).forEach(function (key) { trails.add(historyFrames[key].trail); });
@@ -2210,7 +2223,7 @@
             entry.page.guideRows = data.live.items.slice();
             entry.page.guideFilter = data.live.currentFilter;
           } else if (origin === 'favorites') {
-            entry.page.guideRows = catalogs.channels.filter(function (row) { return row.favorite; });
+            entry.page.guideRows = data.live.collections.favorites.items.slice(0, entry.page.guideRows.length);
           } else {
             entry.page.guideRows = entry.page.guideRows.map(function (row) {
               var fresh = data.item('channels', row.id);
@@ -2238,6 +2251,7 @@
       }
       if (guideRecovery && change && change.references) return;
       if (guideRecovery && !guideRecovery.current()) guideRecovery = null;
+      if (change && change.categoryMissing) tell('Категория изменилась. Выберите другую.');
       if (change && change.collection) {
         if (frame().page.screen !== change.collection) return;
         if (document.activeElement.id === 'search-input') { el('results').innerHTML = resultGroups(frame().page); return; }
@@ -2261,7 +2275,7 @@
       if (selected.screen === 'guide' && !el('epg-retry') && main.querySelector('.guide-tools')) {
         main.querySelector('.guide-tools').insertAdjacentHTML('afterend', guideRetry(selected, date));
       }
-      data.live.refreshReferences().then(function (page) {
+      data.live.refreshReferences(guideFavoriteDepth()).then(function (page) {
         if (guideRecovery !== recovery || !page) return;
         data.guide.invalidate();
         clearGuideFrames(true, page.previousFilter);
@@ -2276,7 +2290,7 @@
             previewId = playingPreview;
             frame().page.preview = playingPreview;
             focusById(activeId, false);
-          } else if (pane && playingPreview && !playerLayer && playingPreview === data.live.state().ref) {
+          } else if (pane && playingPreview && !playerLayer && !visiblePreview) {
             data.live.close().catch(liveError);
           }
         } finally {
