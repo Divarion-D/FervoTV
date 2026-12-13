@@ -175,6 +175,7 @@
         if (fresh) {
           identity = categoryIdentity(fresh, identity);
           if (live.nextCategory !== null && identity.unique === true) identity.unique = null;
+          if (selectedCategory && (!chosen || chosen === filter)) selectedCategory.unique = identity.unique;
         }
         return request(offset, wanted);
       });

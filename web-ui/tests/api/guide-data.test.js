@@ -1325,3 +1325,55 @@ test('an expired ref with unknown original uniqueness cannot be replaced by titl
   assert.deepEqual(f.live.items, []);
   assert.equal(f.calls.slice(start).some(call => call.op === 'catalog.list' && call.args.categoryRef), false);
 });
+
+test('a failed category read clears the current uniqueness proof before retry after deletion', async () => {
+  const f = categoryFixture(150, 2); f.titles.set(0, 'Sport');
+  await f.live.load('all');
+  await f.live.load('category:' + f.data.liveCategories[0].ref);
+  const selected = f.live.guideSelection().category, chosen = f.live.currentFilter;
+  assert.equal(selected.unique, true);
+  f.size.value = 2100; f.titles.set(100, 'Sport'); f.fail.category = true;
+  await assert.rejects(f.live.load(chosen), /offline/);
+  assert.equal(f.live.currentFilter, chosen);
+  assert.equal(f.live.items.length, 100);
+  assert.equal(f.live.guideSelection().category, selected);
+  assert.equal(selected.unique, null);
+  f.removed.add(0); f.fail.category = false;
+  const start = f.calls.length;
+  await f.live.load(chosen);
+  assert.equal(f.live.currentFilter, 'category:missing');
+  assert.deepEqual(f.live.items, []);
+  assert.equal(f.live.hasMore(), false);
+  assert.equal(f.calls.slice(start).some(call => call.op === 'catalog.list' && call.args.categoryRef), false);
+});
+
+test('UI failed Refresh followed by deletion cannot select the Sport on the next page', {timeout: 30000}, async t => {
+  const page = await site(t, 'tv');
+  await page.locator('#nav-settings').click();
+  await page.evaluate(async () => {
+    window.pagedCategories = true; window.pagedCatalog = true; window.catalogSource = 'operator';
+    window.categoryRows = [{ref: 'cat-0', sourceId: 'operator', title: 'Sport'}, {ref: 'cat-1', sourceId: 'operator', title: 'Other'}];
+    const first = Array.from({length: 150}, (_, i) => 'first-' + i);
+    const second = Array.from({length: 150}, (_, i) => 'second-' + i);
+    window.catalogRefs = [...first, ...second]; window.categoryRefs = {'cat-0': first, 'cat-100': second};
+    await window.FervoData.live.load('all');
+  });
+  await page.locator('#nav-channels').click();
+  await page.locator('[data-action="filter"][data-value="category:cat-0"]').click();
+  await page.waitForFunction(() => window.FervoData.live.currentFilter === 'category:cat-0' && window.FervoData.live.items.length === 100);
+  await settlePlayback(page);
+  assert.equal(await page.evaluate(() => window.FervoData.live.guideSelection().category.unique), true);
+  await page.evaluate(() => {
+    window.categoryRows = Array.from({length: 2100}, (_, i) => ({ref: 'cat-' + i, sourceId: 'operator', title: i === 0 || i === 100 ? 'Sport' : 'Category ' + i}));
+    window.catalogErrors = {'catalog.list': 'UNAVAILABLE'};
+  });
+  await page.locator('#live-refresh').click();
+  await page.waitForFunction(() => window.FervoData.live.readError);
+  assert.equal(await page.evaluate(() => window.FervoData.live.guideSelection().category.unique), null);
+  await page.evaluate(() => { window.categoryRows.shift(); window.catalogErrors = {}; });
+  await page.locator('#live-refresh').click();
+  await page.waitForFunction(() => window.FervoData.live.currentFilter === 'category:missing');
+  assert.equal(await page.evaluate(() => window.FervoData.live.items.length), 0);
+  assert.equal(await page.locator('#ch-second-0').count(), 0);
+  assert.equal(await page.locator('#live-more').count(), 0);
+});
