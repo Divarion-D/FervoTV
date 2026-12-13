@@ -110,21 +110,44 @@ class WebApiContractTest {
         assertTrue(beyond.isNull("nextOffset"))
     }
 
-    @Test fun historyKeepsLegacyTitlesAndProgressWithoutExposingPlayableRefs() = runBlocking {
+    @Test fun historyHidesUnprovenLegacyTitlesButKeepsProgressWithoutPlayableRefs() = runBlocking {
         val key = "PRIVATE-LEGACY-KEY"
         withContext(Dispatchers.IO) {
-            db.libraryUser().putWatch(listOf(Watch(key, VodKind.MOVIE, title = "Saved film", position = 20000,
+            db.libraryUser().putWatch(listOf(Watch(key, VodKind.MOVIE, title = "PRIVATE-STREAM-TOKEN.mp4", position = 20000,
                 duration = 600000, watchedAt = 1234)))
         }
         val row = call("history.list").getJSONObject("value").getJSONArray("items").getJSONObject(0)
         assertFalse(row.getBoolean("available"))
-        assertEquals("Saved film", row.getString("title"))
+        assertEquals("Без названия", row.getString("title"))
+        assertFalse(row.toString().contains("PRIVATE-STREAM-TOKEN"))
         assertEquals(20000L, row.getJSONObject("progress").getLong("positionMs"))
         assertFalse(row.toString().contains(key))
         val ref = row.getString("ref")
         assertEquals("UNKNOWN_REF", call("player.open", JSONObject().put("ref", ref)).getString("error"))
         assertTrue(call("history.remove", JSONObject().put("ref", ref)).getBoolean("value"))
         assertNull(repo.watch(key))
+    }
+
+    @Test fun removedSourceKeepsSafeCaptionsAndNeverExposesFilenameFallbacks() = runBlocking {
+        val id = ids[0]
+        val fallback = "$id|movie|https://synthetic.invalid/STREAM-TOKEN.mp4"
+        val named = "$id|movie|https://synthetic.invalid/NAMED-STREAM-TOKEN.mp4"
+        withContext(Dispatchers.IO) {
+            LibraryStore(db).import(id, id) { sink ->
+                sink.item(VodEntry(VodKind.MOVIE, fallback, "STREAM-TOKEN.mp4", "Films", url = "https://synthetic.invalid/STREAM-TOKEN.mp4"))
+                sink.item(VodEntry(VodKind.MOVIE, named, "Named film", "Films", url = "https://synthetic.invalid/NAMED-STREAM-TOKEN.mp4"))
+            }
+        }
+        for (key in listOf(fallback, named)) repo.savePosition(repo.vodItem(id, VodKind.MOVIE, key)!!, 20000, 600000)
+        assertTrue(repo.watch(fallback)!!.titleSafe)
+        assertEquals("Без названия", repo.watch(fallback)!!.title)
+        repo.deleteSource(id)
+        val first = call("history.list").getJSONObject("value")
+        val again = call("history.list").getJSONObject("value")
+        assertFalse(first.toString().contains("STREAM-TOKEN"))
+        val rows = first.getJSONArray("items")
+        assertEquals(setOf("Без названия", "Named film"), (0 until rows.length()).map { rows.getJSONObject(it).getString("title") }.toSet())
+        assertEquals(first.toString(), again.toString())
     }
 
     @Test fun hiddenHistoryChannelCanBeRemovedButCannotBePlayed() = runBlocking {

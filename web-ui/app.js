@@ -1652,7 +1652,9 @@
       if (!item || current !== frame() || ticket !== episodeRequest) return;
       if (replace) replacePlaying(layer);
       else openLayer(layer, from);
-    }).catch(liveError);
+    }).catch(function () {
+      if (current === frame() && ticket === episodeRequest) liveError();
+    });
   }
 
   function replacePlaying(layer) {

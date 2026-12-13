@@ -92,6 +92,7 @@ class DesignActivity : ComponentActivity() {
             return
         }
         withWeb { openWeb(savedInstanceState) }
+        trackWatchHistory()
         onBackPressedDispatcher.addCallback(this) {
             if (leaving || backPending) return@addCallback
             backPending = true
@@ -114,18 +115,6 @@ class DesignActivity : ComponentActivity() {
         web = WebView(this)
         web.setBackgroundColor(Color.TRANSPARENT)
         lifecycleScope.launch { session.state.collect { present(bounds) } }
-        lifecycleScope.launch {
-            repeatOnLifecycle(Lifecycle.State.STARTED) {
-                val timer = WatchTimer()
-                while (true) {
-                    val state = session.state.value
-                    val item = session.currentItem.value
-                    val key = item?.takeIf { it.live && !state.paused && state.error == null }?.key
-                    timer.update(key, SystemClock.elapsedRealtime())?.let { repo.watched(it) }
-                    delay(1_000)
-                }
-            }
-        }
         frame.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> present(bounds) }
         web.settings.apply {
             javaScriptEnabled = true
@@ -302,6 +291,21 @@ class DesignActivity : ComponentActivity() {
             if (web.saveState(state) != null) outState.putBundle("web", state)
         }
         super.onSaveInstanceState(outState)
+    }
+
+    private fun trackWatchHistory() {
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                val timer = WatchTimer()
+                while (true) {
+                    val state = session.state.value
+                    val item = session.currentItem.value
+                    val key = item?.takeIf { it.live && !state.paused && !state.ended && state.error == null }?.key
+                    timer.update(key, SystemClock.elapsedRealtime())?.let { repo.watched(it) }
+                    delay(1_000)
+                }
+            }
+        }
     }
 
     override fun onPause() {

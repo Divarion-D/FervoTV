@@ -46,9 +46,23 @@ class MigrationTest {
     }
 
     private fun open(file: File) = Room.databaseBuilder(RuntimeEnvironment.getApplication(), AppDb::class.java, file.path)
-        .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12)
+        .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13)
         .allowMainThreadQueries()
         .build()
+
+    @Test @org.robolectric.annotation.Config(sdk = [34])
+    fun version12To13KeepsHistoryWithoutCertifyingOldCaptions() {
+        val file = oldDatabase(12) { old ->
+            old.execSQL("INSERT INTO watch(vkey, kind, title, position, duration, watched, watchedAt) VALUES ('old', 'MOVIE', 'PRIVATE-TOKEN.mp4', 20000, 120000, 0, 42)")
+        }
+        val db = open(file)
+        try {
+            val watch = runBlocking { LibraryUser(db).watch("old") }!!
+            assertEquals("PRIVATE-TOKEN.mp4", watch.title)
+            assertEquals(false, watch.titleSafe)
+            assertEquals(20_000L, watch.position)
+        } finally { db.close() }
+    }
 
     @Test @org.robolectric.annotation.Config(sdk = [34])
     fun version11To12RetainsLibraryAndHistoryButLeavesOldNameOriginUnknown() {

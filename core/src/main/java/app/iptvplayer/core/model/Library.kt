@@ -3,6 +3,16 @@ package app.iptvplayer.core.model
 /** The two halves of the library (VOD-001). Stored by name. */
 enum class VodKind { MOVIE, SERIES }
 
+/** A missing M3U caption is the URL filename, which can contain a private stream token. */
+fun safeDisplayTitle(name: String, url: String?, title: String = name): String {
+    val filename = url?.substringBefore('?')?.substringAfterLast('/')
+    return if (name.isBlank() || (filename != null && name == filename)) "Без названия" else title
+}
+
+fun VodItem.safeHistoryTitle(): String =
+    if (kind == VodKind.SERIES && name == providerName && nameSafe != true) "Без названия"
+    else safeDisplayTitle(name, url, title)
+
 /**
  * Catalogue order (VOD-003). [PROVIDER] = the provider's with the user's manual order on top; [ADDED] = the
  * provider's date, else when Fervo TV first saw the title, newest first; [YEAR] and [RATING] highest first.

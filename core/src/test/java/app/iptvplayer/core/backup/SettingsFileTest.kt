@@ -202,6 +202,9 @@ class SettingsFileTest {
         val old = configured()
         val before = state(old)
         val bytes = save(old, withPassword = true)
+        val savedHistory = JSONObject(String(entry(bytes, "watched.json"))).getJSONArray("items")
+        assertTrue(savedHistory.length() > 0)
+        for (i in 0 until savedHistory.length()) assertTrue(savedHistory.getJSONObject(i).getBoolean("titleSafe"))
 
         val fresh = cleanInstall()
         restore(fresh, bytes)

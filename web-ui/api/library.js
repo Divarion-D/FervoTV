@@ -149,7 +149,11 @@
             if (owner !== generation || !item) return;
             var rows = item.seasons.reduce(function (all, season) { return all.concat(season.episodes); }, []);
             var index = rows.map(function (row) { return row.ref; }).indexOf(episodeRef);
-            if (item.nextEpisode !== null && (index < 0 || index === rows.length - 1)) return read(true);
+            if (item.nextEpisode !== null && index < 0) return read(true);
+            if (item.nextEpisode !== null && index === rows.length - 1) return read(true).catch(function (error) {
+              if (owner !== generation || cache[ref] !== item || error.code === 'UNKNOWN_REF' || error.code === 'CANCELLED') throw error;
+              return item;
+            });
             if (index < 0) throw new Error('UNKNOWN_REF');
             return item;
           });

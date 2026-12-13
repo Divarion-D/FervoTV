@@ -9,6 +9,7 @@ import app.iptvplayer.core.db.Visibility
 import app.iptvplayer.core.model.ChannelItem
 import app.iptvplayer.core.model.Source
 import app.iptvplayer.core.model.SourceScope
+import app.iptvplayer.core.model.safeDisplayTitle
 import app.iptvplayer.core.player.PlayerSession
 import app.iptvplayer.core.player.playItem
 import app.iptvplayer.webapi.guide.GuideOperations
@@ -224,8 +225,7 @@ class WebApi(
 
         // Legacy imports have no flag distinguishing a URL-derived fallback from a provider title.
         fun displayTitle(name: String, url: String?, title: String = name): String {
-            val filename = url?.substringBefore('?')?.substringAfterLast('/')
-            return if (name.isBlank() || (filename != null && name == filename)) "Без названия" else display(title)
+            return display(safeDisplayTitle(name, url, title))
         }
 
         fun display(value: String) = value.replace(Regex("(?i)[a-z][a-z0-9+.-]*://\\S+"), "[address]").take(512)
