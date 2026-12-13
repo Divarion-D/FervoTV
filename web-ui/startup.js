@@ -13,7 +13,9 @@
   var password = document.getElementById('startup-password');
   var language = document.getElementById('startup-language'), platformSettings;
   window.fervoRefreshLanguage = function () {
-    if (platformSettings) platformSettings.read().catch(function () { /* Keep the last confirmed language while unavailable. */ });
+    if (platformSettings) return platformSettings.read().then(function () {
+      language.value = i18n.selection();
+    }).catch(function () { /* Keep the last confirmed language while unavailable. */ });
   };
   language.value = i18n.selection();
   language.onchange = function () {

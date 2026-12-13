@@ -65,13 +65,13 @@
               var id = entry.sourceId, account = accounts[id];
               var details = entry.type + t("channels_319") + number(entry.channels) +
                 t("movies_320") + number(entry.movies) + t("series_321") + number(entry.series) +
-                t("updated") + (entry.savedAt == null ? '—' : i18n.date(entry.savedAt, {dateStyle: 'medium', timeStyle: 'short'})) +
+                t("updated") + (entry.savedAt == null ? '—' : i18n.date(entry.savedAt, {year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit'})) +
                 (entry.pending ? t("import_required") : '') + (state.primaryId === id ? t("primary") : '');
               if (account) details += t("active_325") + (account.active == null ? '—' : account.active ? t("yes") : t("no")) +
                 t("trial") + (account.trial == null ? '—' : account.trial ? t("yes") : t("no")) +
                 t("connections") + number(account.activeConnections) + '/' +
                 number(account.maxConnections) + t("expires") +
-                (account.expiresAtEpochSeconds == null ? '—' : i18n.date(account.expiresAtEpochSeconds * 1000, {dateStyle: 'medium', timeStyle: 'short'}));
+                (account.expiresAtEpochSeconds == null ? '—' : i18n.date(account.expiresAtEpochSeconds * 1000, {year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit'}));
               return '<div class="setting-row"><div>' + ui.settingText(entry.title + ' · ' + entry.label, details) +
                 button('source-select-' + id, 'source-select', state.selected === id ? t("selected_331") : t("select"), id) +
                 button('source-edit-' + id, 'source-edit', t("edit"), id) +

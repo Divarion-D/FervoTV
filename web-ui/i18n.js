@@ -10,9 +10,17 @@
     return String(text).replace(/\{(\w+)\}/g, function (match, name) { return args && args[name] != null ? String(args[name]) : match; });
   }
   function number(value, options) { return new Intl.NumberFormat(locale, options).format(value); }
-  function date(value, options) { return new Intl.DateTimeFormat(locale, options).format(new Date(value)); }
+  function date(value, options) {
+    var date = new Date(value);
+    return isFinite(date.getTime()) ? new Intl.DateTimeFormat(locale, options).format(date) : '—';
+  }
   function count(key, value) {
-    var forms = strings['count_' + key][language === 'ru' ? 1 : 0], form = new Intl.PluralRules(language).select(value);
+    var forms = strings['count_' + key][language === 'ru' ? 1 : 0], n = Math.abs(value), form;
+    if (typeof Intl.PluralRules === 'function') form = new Intl.PluralRules(language).select(value);
+    else if (language === 'ru') {
+      form = Math.floor(n) !== n ? 'other' : n % 10 === 1 && n % 100 !== 11 ? 'one' :
+        n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? 'few' : 'many';
+    } else form = n === 1 ? 'one' : 'other';
     return (forms[form] || forms.other).replace('{n}', number(value));
   }
   function text(node, key) {
@@ -32,7 +40,7 @@
     var previous = [selected, locale, direction].join('|');
     system = system || root && root.navigator.language || 'en';
     var requested = tag || system;
-    try { locale = Intl.getCanonicalLocales(requested)[0] || 'en'; } catch (error) { locale = 'en'; }
+    try { new Intl.NumberFormat(requested); locale = requested; } catch (error) { locale = 'en'; }
     var base = locale.toLowerCase().split('-')[0];
     language = base === 'ru' ? 'ru' : 'en';
     direction = /^(ar|fa|he|ur|ps|dv|yi)$/.test(base) ? 'rtl' : 'ltr';

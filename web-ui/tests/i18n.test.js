@@ -9,6 +9,29 @@ const strings = require('../locales.js');
 const settings = require('../api/settings.js');
 const web = path.resolve(__dirname, '..');
 
+function browserFixture(intl = Intl) {
+  const nodes = {}, events = {}, store = new Map();
+  const node = id => nodes[id] || (nodes[id] = {
+    id, value: '', hidden: true, innerHTML: '', textContent: '', style: {}, attributes: {}, offsetWidth: 1,
+    classList: {add() {}, remove() {}, toggle() {}}, contains() { return true; },
+    querySelectorAll() { return []; }, querySelector() { return null; }, parentNode: {addEventListener() {}},
+    getAttribute(key) { return this.attributes[key] || null; }, setAttribute(key, value) { this.attributes[key] = value; },
+    removeAttribute(key) { delete this.attributes[key]; }, focus() {}, addEventListener() {}
+  });
+  const root = {Intl: intl, navigator: {language: 'ru-RU', userAgent: ''}, innerWidth: 800,
+    location: {search: '?mode=mobile'}, history: {state: null, pushState() {}, replaceState() {}},
+    localStorage: {getItem: key => store.get(key), setItem: (key, value) => store.set(key, value)},
+    sessionStorage: {getItem() {}}, setTimeout() {}, clearTimeout() {}, setInterval() {},
+    document: {getElementById: node, activeElement: node('active'), documentElement: node('html'),
+      querySelector: () => node('meta'), querySelectorAll: () => [], addEventListener: (name, fn) => { events['document-' + name] = fn; }},
+    addEventListener: (name, fn) => { events[name] = fn; }};
+  root.window = root;
+  const context = vm.createContext(root);
+  const load = file => vm.runInContext(fs.readFileSync(path.join(web, file), 'utf8'), context, {filename: file});
+  load('locales.js'); load('i18n.js');
+  return {root, node, events, load};
+}
+
 test('all shared UI keys have RU/EN resources with the same placeholders', () => {
   function placeholders(value) { return [...String(value).matchAll(/\{\w+\}/g)].map(m => m[0]).sort(); }
   for (const [key, values] of Object.entries(strings)) {
@@ -112,4 +135,94 @@ test('LG uses its persisted settings record and rejects unsupported languages at
   assert.equal((await api.call('settings.get', {})).values.language, 'en');
   await assert.rejects(api.call('settings.set', {values: {language: 'ar', theme: 'plum'}}), /INVALID/);
   assert.equal((await api.call('settings.get', {})).values.theme, 'graphite');
+});
+
+test('out-of-range Xtream expiry cannot remove source controls after checking an account', async () => {
+  const {root, load} = browserFixture();
+  load('api/sources.js');
+  const source = {sourceId: 'xtream', type: 'XTREAM', title: 'Provider', label: 'P', savedAt: 0};
+  const api = root.FervoSources.create(async op => op === 'source.check' ?
+    {expiresAtEpochSeconds: Number('9223372036854775807')} : {items: [source]}, async () => {}, () => {});
+  let html, failure, finish;
+  const rendered = new Promise(resolve => { finish = resolve; });
+  api.bind({esc: String, attr: () => '', settingText: (title, details) => title + details,
+    control: (id, action, text) => `<button id="${id}">${text}</button>`, updatePage() {
+      try { html = api.rows(); } catch (error) { failure = error; }
+      if (!api.isBusy()) finish();
+    }});
+  await api.read();
+  api.action('source-check', source.sourceId);
+  await rendered;
+  assert.ifError(failure);
+  assert.match(html, /Срок: —/);
+  assert.match(html, /source-edit-xtream/);
+  assert.match(html, /source-remove-xtream/);
+  assert.equal(root.FervoI18n.date(Infinity), '—');
+  assert.equal(root.FervoI18n.date(-8640000000000001), '—');
+  assert.notEqual(root.FervoI18n.date(0), '—');
+});
+
+test('legacy Intl without PluralRules or getCanonicalLocales still supports RU/EN and RTL', () => {
+  const {root} = browserFixture({NumberFormat: Intl.NumberFormat, DateTimeFormat: Intl.DateTimeFormat});
+  const legacy = root.FervoI18n;
+  for (const language of ['ru', 'en']) {
+    legacy.use(language);
+    assert.equal(legacy.t('home'), strings.home[language === 'ru' ? 1 : 0]);
+    for (const n of [0, 1, 2, 5, 11, 12, 14, 21, 22, 111, 1001, -1, -22, 1.5, 2.25]) {
+      const forms = strings.count_channels[language === 'ru' ? 1 : 0];
+      const expected = forms[new Intl.PluralRules(language).select(n)] || forms.other;
+      assert.equal(legacy.count('channels', n), expected.replace('{n}', new Intl.NumberFormat(language).format(n)));
+    }
+  }
+  legacy.use('', 'ar-EG');
+  assert.equal(legacy.direction(), 'rtl');
+  assert.equal(legacy.t('home'), 'Home');
+  legacy.use('', 'invalid_tag');
+  assert.equal(legacy.locale(), 'en');
+});
+
+test('Android language refresh synchronizes the wizard selector and permits choosing the old language again', async () => {
+  const {root, node, load, events} = browserFixture();
+  root.location.search = '?host=android';
+  let saved = 'ru';
+  root.FervoSources = {create: () => ({})};
+  load('api/contract.js'); load('api/client.js'); load('api/settings.js'); load('startup.js');
+  const port = {postMessage(raw) {
+    if (raw === 'fervo-design-ready-v1') return;
+    const request = JSON.parse(raw);
+    if (request.op === 'settings.set') saved = request.args.values.language;
+    const value = request.op === 'source.state' ? {configured: false, pending: false} : {values: {language: saved}};
+    queueMicrotask(() => port.onmessage({data: JSON.stringify({v: 1, id: request.id, value})}));
+  }};
+  events.message({data: 'fervo-design-v1', ports: [port]});
+  await new Promise(setImmediate);
+  assert.equal(node('startup-language').value, 'ru');
+  saved = 'en';
+  root.fervoRefreshLanguage();
+  await new Promise(setImmediate);
+  assert.equal(root.FervoI18n.selection(), 'en');
+  assert.equal(node('startup-language').value, 'en');
+  node('startup-language').value = 'ru';
+  node('startup-language').onchange();
+  await new Promise(setImmediate);
+  assert.equal(saved, 'ru');
+  assert.equal(root.FervoI18n.selection(), 'ru');
+});
+
+test('switching language updates open player badges without reopening media', () => {
+  const {root, node, load, events} = browserFixture();
+  let opens = 0;
+  root.FervoPlayback = {create: () => ({open() { opens++; }, snapshot: () =>
+    ({state: 'paused', position: 0, duration: 20, paused: true, muted: false, subtitle: -1})})};
+  load('demo-data.js'); load('app.js');
+  events['document-click']({target: {id: 'play', hasAttribute: key => key === 'data-action',
+    getAttribute: key => ({'data-action': 'live', 'data-id': root.FervoData.catalogs.channels[0].id})[key]}});
+  const video = node('media');
+  assert.match(node('player-label').innerHTML, /В эфире.*Демо/);
+  root.FervoI18n.use('en');
+  assert.match(node('player-label').innerHTML, /On air.*Demo/);
+  root.FervoI18n.use('ru');
+  assert.match(node('player-label').innerHTML, /В эфире.*Демо/);
+  assert.equal(node('media'), video);
+  assert.equal(opens, 1);
 });

@@ -79,6 +79,13 @@ class WebLocalizationUiTest {
                 waitFor(activity, "!!window.FervoI18n && !document.getElementById('startup-language').disabled && FervoI18n.selection() === 'ru'")
                 assertEquals("\"Добавить плейлист\"", js(activity, "document.getElementById('setup-title').textContent"))
                 phase("old-selection")
+                if (oldPlatform != null) {
+                    instrumentation.runOnMainSync { applyLanguage(context, "en") }
+                    waitFor(activity, "FervoI18n.selection() === 'en' && document.getElementById('startup-language').value === 'en'")
+                    js(activity, "var select=document.getElementById('startup-language'); select.value='ru'; select.dispatchEvent(new Event('change'))")
+                    waitFor(activity, "FervoI18n.selection() === 'ru' && !document.getElementById('startup-language').disabled")
+                    phase("platform-language-selector-resync")
+                }
                 js(activity, "window.languageDocument=78; var select=document.getElementById('startup-language'); select.value='en'; select.dispatchEvent(new Event('change'))")
                 waitFor(activity, "FervoI18n.selection() === 'en' && !document.getElementById('startup-language').disabled")
                 assertEquals("\"Add playlist\"", js(activity, "document.getElementById('setup-title').textContent"))

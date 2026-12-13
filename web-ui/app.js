@@ -1224,6 +1224,7 @@
   function updatePlayerLabels() {
     if (!playerMedia) return;
     var media = playerMedia;
+    el('player-label').innerHTML = (media.channel ? liveTag() : '') + (data.live ? '' : '<span class="demo-tag">' + t("demo") + '</span>');
     var title = el('player-title');
     var subtitle = el('player-subtitle');
     if (media.channel) {
@@ -1348,7 +1349,6 @@
     if (playerMedia.channel) lastLive = layer.id;
     player.hidden = false;
     el('player-full').hidden = !(document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen);
-    el('player-label').innerHTML = (playerMedia.channel ? liveTag() : '') + (data.live ? '' : '<span class="demo-tag">' + t("demo") + '</span>');
     playerControls(playerMedia);
     if (data.live) el('player-full').hidden = true;
     updatePlayerLabels();

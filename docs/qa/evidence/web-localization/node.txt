@@ -1,14 +1,18 @@
-✔ all shared UI keys have RU/EN resources with the same placeholders (7.949071ms)
-✔ RU/EN plural categories include Russian 11–14 and large counts (16.002418ms)
-✔ system locale determines formatting and RTL, untranslated strings fall back to English (6.180221ms)
-✔ browser selection survives a new document and updates annotated text (5.817873ms)
-✔ platform settings keep the old selection, translate choices lazily and preserve language on unrelated writes (7.046906ms)
-✔ LG uses its persisted settings record and rejects unsupported languages atomically (3.387119ms)
-ℹ tests 6
+✔ all shared UI keys have RU/EN resources with the same placeholders (6.909584ms)
+✔ RU/EN plural categories include Russian 11–14 and large counts (15.405654ms)
+✔ system locale determines formatting and RTL, untranslated strings fall back to English (6.855595ms)
+✔ browser selection survives a new document and updates annotated text (5.227411ms)
+✔ platform settings keep the old selection, translate choices lazily and preserve language on unrelated writes (7.564783ms)
+✔ LG uses its persisted settings record and rejects unsupported languages atomically (3.824541ms)
+✔ out-of-range Xtream expiry cannot remove source controls after checking an account (5.208903ms)
+✔ legacy Intl without PluralRules or getCanonicalLocales still supports RU/EN and RTL (4.314142ms)
+✔ Android language refresh synchronizes the wizard selector and permits choosing the old language again (12.35721ms)
+✔ switching language updates open player badges without reopening media (15.232304ms)
+ℹ tests 10
 ℹ suites 0
-ℹ pass 6
+ℹ pass 10
 ℹ fail 0
 ℹ cancelled 0
 ℹ skipped 0
 ℹ todo 0
-ℹ duration_ms 126.548096
+ℹ duration_ms 156.544357
