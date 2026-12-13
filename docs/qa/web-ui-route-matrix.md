@@ -690,6 +690,9 @@ MPT-009/011/014 и QA-UI-001 сохраняют итог **частично/не
 
 ## FERVOTV-86: portrait layout — частично, проверки заблокированы
 
+Ниже сначала сохранён результат первого цикла `18b3ada`; последующие исправления
+и фактические проверки приведены в подразделе F86-V2 в конце этого раздела.
+
 13.12.2026, база после слияния F85 — `2eb6a8d`. В `LiveScreen` узкая ширина
 менее 600 dp выбирает существующую phone-раскладку вместо фиксированных TV-колонок.
 Глобальные `isTv()` / `isWideLayout()` и другие экраны не менялись. Forced-TV
@@ -745,6 +748,84 @@ F86 к телефону не обращался.
 Прежние FAIL/NOT_COMPARABLE не заменены PASS. Native input latency, паритет
 производительности, продуктовые пороги, physical TV, Go/No-Go и F79 остаются
 открыты; общая фаза **частично/не проверено**, не закрыта.
+
+### Доработка P1/A0 и назначение F86-V2
+
+Оба ревью подтвердили потерю `groupMenu` в narrow forced-TV. Chooser теперь
+обрабатывает Menu и длинное OK через существующее меню **выбранной группы**;
+короткое OK открывает выбор категории, Right возвращает к каналу. Размеры и выбор
+адаптивной ветки при этом не менялись. Добавлен отдельный
+`portraitForcedTvCategoryMenuRemainsReachable`: реальный NORMAL + forced-TV,
+portrait 360 dp, синтетическая коллекция; оба клавиатурных пути проверяют
+доступность перемещения/переименования/удаления, Back и возврат видимого фокуса,
+затем положительные bounds канальной области. Прямого вызова `groupMenu` из теста нет.
+
+Технический HUMAN на разделение компиляции и тестов обработан арбитром.
+Синхронизированное назначение F86-V2 разрешает один последовательный план:
+отдельная компиляция (720 s), четыре host-метода (300 s), пара APK (720 s),
+Compose-only диагностика (300 s). Каждый следующий этап разрешён только при
+успехе предыдущего, nonzero/busy/OOM/timeout останавливает назначение без повтора.
+Прежние init-script/heap/cache/worker и collector/readiness assertions сохранены.
+Новые результаты отделены в
+[validation-v2](evidence/web-ui-input/2026-12-13-portrait-layout/validation-v2/plan.json);
+предыдущий timeout остаётся историческим результатом **0 выполненных тестов**.
+
+**Результат V2: частично, остановка после host FAIL.**
+[Отдельная компиляция](evidence/web-ui-input/2026-12-13-portrait-layout/validation-v2/compile-result.json)
+завершилась **exit 0 / 269.696 s** при deadline 720 s;
+[лог компиляции](evidence/web-ui-input/2026-12-13-portrait-layout/validation-v2/compile-output.txt)
+подтверждает Kotlin/types production-изменения и test classes на проверенном исходнике.
+`compileDebugUnitTestJavaWithJavac` — NO-SOURCE. Heap/cache/init-script не менялись.
+
+[Единственный host-запуск](evidence/web-ui-input/2026-12-13-portrait-layout/validation-v2/host-result.json)
+завершился **exit 1 / 113.3 s**, deadline 300 s.
+[JUnit](evidence/web-ui-input/2026-12-13-portrait-layout/validation-v2/junit.xml):
+**4 выполнено, 3 PASS, 1 FAIL, 0 errors/skipped**, test time 39.374 s.
+В обоих supervisor `cleanup_errors=[]`, `live_descendants=[]`.
+
+| Метод LiveNavigationTest | Фактический результат V2 |
+|---|---|
+| portraitForcedTvKeepsChannelAreaVisibleAndRemoteFocus | PASS: host NORMAL + forced-TV, видимые положительные bounds, исходный фокус и DPAD к следующему видимому каналу, категории/Back/поиск |
+| opensOnFirstChannelAndRemoteMovesToNext | PASS: прежняя широкая TV-регрессия |
+| compactLandscapeUsesCategoryChooserAndLeavesRoomForChannelNames | PASS: прежняя compact landscape-регрессия |
+| portraitForcedTvCategoryMenuRemainsReachable | FAIL на финальном Right к Channel 1 после двух циклов Menu/долгое OK и Back |
+
+Последний метод **до падения** проверил видимость действий перемещения,
+переименования/удаления коллекции для Menu и долгого OK и дважды возврат видимого
+фокуса после Back. Это промежуточные assertions, **не PASS всего метода**.
+Сохранённое дерево показывает выбранную `Portrait collection`, category focus=true
+и `Nothing found`. Fixture добавлял в коллекцию сырой URL, тогда как текущий
+Repository использует source-scoped `channel.key`; `collection_channel` связывается
+с каналом по точному ckey. Исправлен только fixture: ключ берётся из фактической
+строки `repo.firstChannels(ChannelFilter(source.cacheKey()), 1)`.
+После этой коррекции **нет повторной компиляции/тестов**: nonzero остановил V2.
+[Исходники до проверок](evidence/web-ui-input/2026-12-13-portrait-layout/validation-v2/source-before-checks.json)
+и [итоговые хеши](evidence/web-ui-input/2026-12-13-portrait-layout/validation-v2/source-manifest.json)
+различают проверенный test source и последующее исправление fixture;
+production-файл после компиляции/host не менялся.
+
+Gate четырёх PASS не выполнен: APK и Compose-only device-диагностика **не запускались**,
+новых APK hashes/model/API/WebView/runtime constraints/bounds/focus нет.
+Новый собственный device snapshot/restore/stay-on не создавался и не проверялся;
+профиль телефона не менялся. Повторов и input/performance-прогонов нет.
+Новый фактический остаток передан арбитру в локальном `.task-conveyor/task/HUMAN.md`;
+это отдельный FAIL после уже обработанного разрешения на разбивку, не повтор
+старого запроса. Для продолжения нужен новый ограниченный план проверки fixture
+и последующих этапов через те же gate-условия.
+
+| ID | Текущий итог после V2 |
+|---|---|
+| MPT-009 | **Частично**: три host-регрессии PASS; Menu/долгое OK и Back дошли до assertions, весь collection-метод FAIL, исправленный fixture ещё не проверен; runtime input/EPG/пороги открыты |
+| MPT-011 | **Частично**: компиляция PASS, фактический JUnit 3/4, source/проверенный source/артефакты и cleanup сохранены; нет APK/device/пар/разброса |
+| MPT-014 G1 | **Частично**: narrow bounds/focus подтверждены только host; device readiness, web/minimum TV runtime не проверены |
+| MPT-014 G2/G3/G4/G5 | Новых device/network/memory/storage/playback/remote/store проверок нет; прежние частичные/непроверенные остатки сохранены |
+| QA-UI-001 | **Частично**: host-геометрия и remote focus подтверждены адресно, collection-регрессия не принята; реальные pixels/паритет/input/hardware TV не проверены |
+
+[Итог V2](evidence/web-ui-input/2026-12-13-portrait-layout/validation-v2/checks.json).
+Отдельный read-only F85-R1 MATCH 74/74 и первичный F85 mismatch остаются в истории
+раздельно. Прежние FAIL/NOT_COMPARABLE не заменены PASS, общая фаза не закрыта;
+native input latency, паритет производительности, продуктовые пороги, physical TV,
+Go/No-Go и F79 остаются открыты.
 
 ## Готовность API и включения целого сайта
 

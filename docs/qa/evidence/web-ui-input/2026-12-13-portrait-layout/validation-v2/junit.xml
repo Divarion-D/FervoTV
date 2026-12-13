@@ -1,0 +1,144 @@
+<?xml version='1.0' encoding='utf-8'?>
+<testsuite name="app.iptvplayer.LiveNavigationTest" tests="4" skipped="0" failures="1" errors="0" timestamp="2026-12-13T18:31:03" hostname="Divarion-D" time="39.374">
+  <properties />
+  <testcase name="portraitForcedTvCategoryMenuRemainsReachable" classname="app.iptvplayer.LiveNavigationTest" time="35.211">
+    <failure message="java.lang.AssertionError: Missing focus: androidx.compose.ui.test.SemanticsMatcher@131168e8&#10;Printing with useUnmergedTree = 'true'&#10;Node #1 at (l=0.0, t=0.0, r=360.0, b=800.0)px&#10; |-Node #6 at (l=16.0, t=8.0, r=232.0, b=56.0)px&#10; | Focused = 'false'&#10; | Actions = [OnClick, RequestFocus]&#10; | MergeDescendants = 'true'&#10; |  |-Node #9 at (l=64.0, t=23.0, r=228.0, b=42.0)px&#10; |    Text = '[Search channels]'&#10; |    Actions = [SetTextSubstitution, ShowTextSubstitution, ClearTextSubstitution, GetTextLayoutResult]&#10; |-Node #10 at (l=240.0, t=8.0, r=288.0, b=56.0)px&#10; | Focused = 'false'&#10; | Actions = [OnClick, RequestFocus]&#10; | MergeDescendants = 'true'&#10; |  |-Node #11 at (l=254.0, t=22.0, r=274.0, b=42.0)px&#10; |    ContentDescription = '[Tiles]'&#10; |    Role = 'Image'&#10; |-Node #12 at (l=296.0, t=8.0, r=344.0, b=56.0)px&#10; | Focused = 'false'&#10; | Actions = [OnClick, RequestFocus]&#10; | MergeDescendants = 'true'&#10; |  |-Node #13 at (l=310.0, t=22.0, r=330.0, b=42.0)px&#10; |    ContentDescription = '[Channel order]'&#10; |    Role = 'Image'&#10; |-Node #15 at (l=16.0, t=64.0, r=188.0, b=112.0)px&#10; | Focused = 'true'&#10; | ContentDescription = '[Categories]'&#10; | Actions = [OnClick, RequestFocus]&#10; | MergeDescendants = 'true'&#10; |  |-Node #17 at (l=58.0, t=80.0, r=174.0, b=96.0)px&#10; |    Text = '[Portrait collection]'&#10; |    Actions = [SetTextSubstitution, ShowTextSubstitution, ClearTextSubstitution, GetTextLayoutResult]&#10; |-Node #127 at (l=123.0, t=260.0, r=237.0, b=281.0)px&#10; | Text = '[Nothing found]'&#10; | Actions = [SetTextSubstitution, ShowTextSubstitution, ClearTextSubstitution, GetTextLayoutResult]&#10; |-Node #19 at (l=0.0, t=720.0, r=360.0, b=800.0)px&#10;   IsTraversalGroup = 'true'&#10;    |-Node #20 at (l=0.0, t=720.0, r=360.0, b=800.0)px&#10;      [SelectableGroup]&#10;       |-Node #21 at (l=0.0, t=720.0, r=84.0, b=800.0)px&#10;       | Role = 'Tab'&#10;       | Focused = 'false'&#10;       | Selected = 'false'&#10;       | Actions = [OnClick, RequestFocus]&#10;       | MergeDescendants = 'true'&#10;       |  |-Node #29 at (l=24.0, t=768.0, r=59.0, b=784.0)px&#10;       |  | Text = '[Home]'&#10;       |  | Actions = [SetTextSubstitution, ShowTextSubstitution, ClearTextSubstitution, GetTextLayoutResult]&#10;       |  |-Node #26 at (l=30.0, t=736.0, r=54.0, b=760.0)px&#10;       |    ClearAndSetSemantics = 'true'&#10;       |-Node #30 at (l=92.0, t=720.0, r=176.0, b=800.0)px&#10;       | Role = 'Tab'&#10;       | Focused = 'false'&#10;       | Selected = 'true'&#10;       | Actions = [OnClick, RequestFocus]&#10;       | MergeDescendants = 'true'&#10;       |  |-Node #38 at (l=121.0, t=768.0, r=146.0, b=784.0)px&#10;       |  | Text = '[Live]'&#10;       |  | Actions = [SetTextSubstitution, ShowTextSubstitution, ClearTextSubstitution, GetTextLayoutResult]&#10;       |  |-Node #35 at (l=122.0, t=736.0, r=146.0, b=760.0)px&#10;       |    ClearAndSetSemantics = 'true'&#10;       |-Node #39 at (l=184.0, t=720.0, r=268.0, b=800.0)px&#10;       | Role = 'Tab'&#10;       | Focused = 'false'&#10;       | Selected = 'false'&#10;       | Actions = [OnClick, RequestFocus]&#10;       | MergeDescendants = 'true'&#10;       |  |-Node #47 at (l=208.0, t=768.0, r=243.0, b=784.0)px&#10;       |  | Text = '[Guide]'&#10;       |  | Actions = [SetTextSubstitution, ShowTextSubstitution, ClearTextSubstitution, GetTextLayoutResult]&#10;       |  |-Node #44 at (l=214.0, t=736.0, r=238.0, b=760.0)px&#10;       |    ClearAndSetSemantics = 'true'&#10;       |-Node #48 at (l=276.0, t=720.0, r=360.0, b=800.0)px&#10;         Role = 'Tab'&#10;         Focused = 'false'&#10;         Selected = 'false'&#10;         Actions = [OnClick, RequestFocus]&#10;         MergeDescendants = 'true'&#10;          |-Node #56 at (l=302.0, t=768.0, r=333.0, b=784.0)px&#10;          | Text = '[More]'&#10;          | Actions = [SetTextSubstitution, ShowTextSubstitution, ClearTextSubstitution, GetTextLayoutResult]&#10;          |-Node #53 at (l=306.0, t=736.0, r=330.0, b=760.0)px&#10;            ClearAndSetSemantics = 'true'" type="java.lang.AssertionError">java.lang.AssertionError: Missing focus: androidx.compose.ui.test.SemanticsMatcher@131168e8
+Printing with useUnmergedTree = 'true'
+Node #1 at (l=0.0, t=0.0, r=360.0, b=800.0)px
+ |-Node #6 at (l=16.0, t=8.0, r=232.0, b=56.0)px
+ | Focused = 'false'
+ | Actions = [OnClick, RequestFocus]
+ | MergeDescendants = 'true'
+ |  |-Node #9 at (l=64.0, t=23.0, r=228.0, b=42.0)px
+ |    Text = '[Search channels]'
+ |    Actions = [SetTextSubstitution, ShowTextSubstitution, ClearTextSubstitution, GetTextLayoutResult]
+ |-Node #10 at (l=240.0, t=8.0, r=288.0, b=56.0)px
+ | Focused = 'false'
+ | Actions = [OnClick, RequestFocus]
+ | MergeDescendants = 'true'
+ |  |-Node #11 at (l=254.0, t=22.0, r=274.0, b=42.0)px
+ |    ContentDescription = '[Tiles]'
+ |    Role = 'Image'
+ |-Node #12 at (l=296.0, t=8.0, r=344.0, b=56.0)px
+ | Focused = 'false'
+ | Actions = [OnClick, RequestFocus]
+ | MergeDescendants = 'true'
+ |  |-Node #13 at (l=310.0, t=22.0, r=330.0, b=42.0)px
+ |    ContentDescription = '[Channel order]'
+ |    Role = 'Image'
+ |-Node #15 at (l=16.0, t=64.0, r=188.0, b=112.0)px
+ | Focused = 'true'
+ | ContentDescription = '[Categories]'
+ | Actions = [OnClick, RequestFocus]
+ | MergeDescendants = 'true'
+ |  |-Node #17 at (l=58.0, t=80.0, r=174.0, b=96.0)px
+ |    Text = '[Portrait collection]'
+ |    Actions = [SetTextSubstitution, ShowTextSubstitution, ClearTextSubstitution, GetTextLayoutResult]
+ |-Node #127 at (l=123.0, t=260.0, r=237.0, b=281.0)px
+ | Text = '[Nothing found]'
+ | Actions = [SetTextSubstitution, ShowTextSubstitution, ClearTextSubstitution, GetTextLayoutResult]
+ |-Node #19 at (l=0.0, t=720.0, r=360.0, b=800.0)px
+   IsTraversalGroup = 'true'
+    |-Node #20 at (l=0.0, t=720.0, r=360.0, b=800.0)px
+      [SelectableGroup]
+       |-Node #21 at (l=0.0, t=720.0, r=84.0, b=800.0)px
+       | Role = 'Tab'
+       | Focused = 'false'
+       | Selected = 'false'
+       | Actions = [OnClick, RequestFocus]
+       | MergeDescendants = 'true'
+       |  |-Node #29 at (l=24.0, t=768.0, r=59.0, b=784.0)px
+       |  | Text = '[Home]'
+       |  | Actions = [SetTextSubstitution, ShowTextSubstitution, ClearTextSubstitution, GetTextLayoutResult]
+       |  |-Node #26 at (l=30.0, t=736.0, r=54.0, b=760.0)px
+       |    ClearAndSetSemantics = 'true'
+       |-Node #30 at (l=92.0, t=720.0, r=176.0, b=800.0)px
+       | Role = 'Tab'
+       | Focused = 'false'
+       | Selected = 'true'
+       | Actions = [OnClick, RequestFocus]
+       | MergeDescendants = 'true'
+       |  |-Node #38 at (l=121.0, t=768.0, r=146.0, b=784.0)px
+       |  | Text = '[Live]'
+       |  | Actions = [SetTextSubstitution, ShowTextSubstitution, ClearTextSubstitution, GetTextLayoutResult]
+       |  |-Node #35 at (l=122.0, t=736.0, r=146.0, b=760.0)px
+       |    ClearAndSetSemantics = 'true'
+       |-Node #39 at (l=184.0, t=720.0, r=268.0, b=800.0)px
+       | Role = 'Tab'
+       | Focused = 'false'
+       | Selected = 'false'
+       | Actions = [OnClick, RequestFocus]
+       | MergeDescendants = 'true'
+       |  |-Node #47 at (l=208.0, t=768.0, r=243.0, b=784.0)px
+       |  | Text = '[Guide]'
+       |  | Actions = [SetTextSubstitution, ShowTextSubstitution, ClearTextSubstitution, GetTextLayoutResult]
+       |  |-Node #44 at (l=214.0, t=736.0, r=238.0, b=760.0)px
+       |    ClearAndSetSemantics = 'true'
+       |-Node #48 at (l=276.0, t=720.0, r=360.0, b=800.0)px
+         Role = 'Tab'
+         Focused = 'false'
+         Selected = 'false'
+         Actions = [OnClick, RequestFocus]
+         MergeDescendants = 'true'
+          |-Node #56 at (l=302.0, t=768.0, r=333.0, b=784.0)px
+          | Text = '[More]'
+          | Actions = [SetTextSubstitution, ShowTextSubstitution, ClearTextSubstitution, GetTextLayoutResult]
+          |-Node #53 at (l=306.0, t=736.0, r=330.0, b=760.0)px
+            ClearAndSetSemantics = 'true'
+	at app.iptvplayer.LiveNavigationTest.awaitFocus(LiveNavigationTest.kt:694)
+	at app.iptvplayer.LiveNavigationTest.awaitFocus$default(LiveNavigationTest.kt:690)
+	at app.iptvplayer.LiveNavigationTest.portraitForcedTvCategoryMenuRemainsReachable(LiveNavigationTest.kt:407)
+	at java.base/jdk.internal.reflect.NativeMethodAccessorImpl.invoke0(Native Method)
+	at java.base/jdk.internal.reflect.NativeMethodAccessorImpl.invoke(NativeMethodAccessorImpl.java:77)
+	at java.base/jdk.internal.reflect.DelegatingMethodAccessorImpl.invoke(DelegatingMethodAccessorImpl.java:43)
+	at java.base/java.lang.reflect.Method.invoke(Method.java:569)
+	at org.junit.runners.model.FrameworkMethod$1.runReflectiveCall(FrameworkMethod.java:59)
+	at org.junit.internal.runners.model.ReflectiveCallable.run(ReflectiveCallable.java:12)
+	at org.junit.runners.model.FrameworkMethod.invokeExplosively(FrameworkMethod.java:56)
+	at org.junit.internal.runners.statements.InvokeMethod.evaluate(InvokeMethod.java:17)
+	at org.junit.internal.runners.statements.RunAfters.evaluate(RunAfters.java:27)
+	at org.junit.rules.ExternalResource$1.evaluate(ExternalResource.java:54)
+	at androidx.compose.ui.test.junit4.AndroidComposeTestRule$apply$1$evaluate$1.invoke(AndroidComposeTestRule.android.kt:272)
+	at androidx.compose.ui.test.junit4.AndroidComposeTestRule$apply$1$evaluate$1.invoke(AndroidComposeTestRule.android.kt:271)
+	at androidx.compose.ui.test.AndroidComposeUiTestEnvironment$AndroidComposeUiTestImpl.withDisposableContent(ComposeUiTest.android.kt:505)
+	at androidx.compose.ui.test.AndroidComposeUiTestEnvironment$runTest$1$1$1$1$1$1.invoke(ComposeUiTest.android.kt:333)
+	at androidx.compose.ui.test.AndroidComposeUiTestEnvironment.withComposeIdlingResource(ComposeUiTest.android.kt:385)
+	at androidx.compose.ui.test.AndroidComposeUiTestEnvironment.access$withComposeIdlingResource(ComposeUiTest.android.kt:219)
+	at androidx.compose.ui.test.AndroidComposeUiTestEnvironment$runTest$1$1$1$1$1.invoke(ComposeUiTest.android.kt:332)
+	at androidx.compose.ui.test.AndroidComposeUiTestEnvironment.withWindowRecomposer(ComposeUiTest.android.kt:359)
+	at androidx.compose.ui.test.AndroidComposeUiTestEnvironment.access$withWindowRecomposer(ComposeUiTest.android.kt:219)
+	at androidx.compose.ui.test.AndroidComposeUiTestEnvironment$runTest$1$1$1$1.invoke(ComposeUiTest.android.kt:331)
+	at androidx.compose.ui.test.AndroidComposeUiTestEnvironment.withTestCoroutines(ComposeUiTest.android.kt:372)
+	at androidx.compose.ui.test.AndroidComposeUiTestEnvironment.access$withTestCoroutines(ComposeUiTest.android.kt:219)
+	at androidx.compose.ui.test.AndroidComposeUiTestEnvironment$runTest$1$1$1.invoke(ComposeUiTest.android.kt:330)
+	at androidx.compose.ui.test.IdlingStrategy.withStrategy(IdlingStrategy.android.kt:52)
+	at androidx.compose.ui.test.AndroidComposeUiTestEnvironment$runTest$1$1.invoke(ComposeUiTest.android.kt:329)
+	at androidx.compose.ui.test.IdlingResourceRegistry.withRegistry(IdlingResourceRegistry.jvm.kt:155)
+	at androidx.compose.ui.test.AndroidComposeUiTestEnvironment$runTest$1.invoke(ComposeUiTest.android.kt:328)
+	at androidx.compose.ui.test.ComposeRootRegistry.withRegistry(ComposeRootRegistry.android.kt:146)
+	at androidx.compose.ui.test.AndroidComposeUiTestEnvironment.runTest(ComposeUiTest.android.kt:327)
+	at androidx.compose.ui.test.junit4.AndroidComposeTestRule$apply$1.evaluate(AndroidComposeTestRule.android.kt:271)
+	at org.junit.rules.TestWatcher$1.evaluate(TestWatcher.java:61)
+	at org.junit.rules.ExternalResource$1.evaluate(ExternalResource.java:54)
+	at app.iptvplayer.RemoteInputModeRule$apply$1.evaluate(RemoteInputModeRule.kt:22)
+	at org.junit.runners.ParentRunner$3.evaluate(ParentRunner.java:306)
+	at org.robolectric.RobolectricTestRunner$HelperTestRunner$1.evaluate(RobolectricTestRunner.java:502)
+	at org.robolectric.internal.SandboxTestRunner$2.lambda$evaluate$2(SandboxTestRunner.java:285)
+	at org.robolectric.internal.bytecode.Sandbox.lambda$runOnMainThread$0(Sandbox.java:104)
+	at java.base/java.util.concurrent.FutureTask.run(FutureTask.java:264)
+	at java.base/java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1136)
+	at java.base/java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:635)
+	at java.base/java.lang.Thread.run(Thread.java:840)
+Caused by: androidx.compose.ui.test.ComposeTimeoutException: Condition still not satisfied after 5000 ms
+	at androidx.compose.ui.test.AndroidComposeUiTestEnvironment$AndroidComposeUiTestImpl.waitUntil(ComposeUiTest.android.kt:441)
+	at androidx.compose.ui.test.junit4.AndroidComposeTestRule.waitUntil(AndroidComposeTestRule.android.kt:306)
+	at app.iptvplayer.LiveNavigationTest.awaitFocus(LiveNavigationTest.kt:692)
+	... 43 more
+</failure>
+  </testcase>
+  <testcase name="compactLandscapeUsesCategoryChooserAndLeavesRoomForChannelNames" classname="app.iptvplayer.LiveNavigationTest" time="2.503" />
+  <testcase name="portraitForcedTvKeepsChannelAreaVisibleAndRemoteFocus" classname="app.iptvplayer.LiveNavigationTest" time="0.85" />
+  <testcase name="opensOnFirstChannelAndRemoteMovesToNext" classname="app.iptvplayer.LiveNavigationTest" time="0.81" />
+  <system-out />
+  <system-err />
+</testsuite>

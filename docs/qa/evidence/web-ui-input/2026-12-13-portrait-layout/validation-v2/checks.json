@@ -1,0 +1,93 @@
+{
+  "assignment": "F86-V2",
+  "outcome": "PARTIAL: compile PASS; host 3 PASS / 1 FAIL; assignment stopped",
+  "compile": {
+    "exit_code": 0,
+    "elapsed_seconds": 269.696,
+    "deadline_seconds": 720,
+    "changed_production_kotlin_compiled": true,
+    "test_kotlin_compiled_before_fixture_correction": true,
+    "live_descendants": [],
+    "cleanup_errors": []
+  },
+  "host": {
+    "exit_code": 1,
+    "elapsed_seconds": 113.3,
+    "deadline_seconds": 300,
+    "tests": 4,
+    "failures": 1,
+    "errors": 0,
+    "skipped": 0,
+    "junit_test_seconds": 39.374,
+    "methods": [
+      {
+        "method": "portraitForcedTvCategoryMenuRemainsReachable",
+        "outcome": "FAIL",
+        "elapsed_seconds": 35.211
+      },
+      {
+        "method": "compactLandscapeUsesCategoryChooserAndLeavesRoomForChannelNames",
+        "outcome": "PASS",
+        "elapsed_seconds": 2.503
+      },
+      {
+        "method": "portraitForcedTvKeepsChannelAreaVisibleAndRemoteFocus",
+        "outcome": "PASS",
+        "elapsed_seconds": 0.85
+      },
+      {
+        "method": "opensOnFirstChannelAndRemoteMovesToNext",
+        "outcome": "PASS",
+        "elapsed_seconds": 0.81
+      }
+    ],
+    "live_descendants": [],
+    "cleanup_errors": []
+  },
+  "p1_a0": {
+    "production_fix": "Chooser routes Menu and long OK to existing groupMenu of selected group; short OK keeps chooser; Right keeps channel focus",
+    "assertions_reached_before_failure": [
+      "Menu: move/rename/delete visible",
+      "Menu: Back restored visible selected category focus",
+      "long OK: move/rename/delete visible",
+      "long OK: Back restored visible selected category focus"
+    ],
+    "failure_stage": "Final Right to Channel 1 after both menu checks; collection empty; test line 407 at tested source",
+    "fixture_cause": "Raw URL stored as collection ckey, while current Repository source-scopes channel keys; collection_channel joins by exact ckey",
+    "fixture_correction": "Use channel.channel.key from repo.firstChannels(ChannelFilter(source.cacheKey()), 1)",
+    "correction_verification": "NOT_RECOMPILED / NOT_RERUN after V2 nonzero stop; whole P1 regression remains FAIL"
+  },
+  "apk_build": {
+    "attempts": 0,
+    "status": "NOT_RUN: requires four actual host PASS"
+  },
+  "device": {
+    "attempts": 0,
+    "status": "NOT_RUN: host gate failed",
+    "new_bounds_focus_model_api_webview": null,
+    "new_snapshot_restore_stayon": null
+  },
+  "historical_timeout": {
+    "commit": "18b3ada",
+    "exit_code": 124,
+    "elapsed_seconds": 300.928,
+    "tests": 0,
+    "preserved": true
+  },
+  "requirements": {
+    "MPT-009": "PARTIAL",
+    "MPT-011": "PARTIAL",
+    "MPT-014": "PARTIAL / NOT_VERIFIED",
+    "QA-UI-001": "PARTIAL / NOT_VERIFIED"
+  },
+  "skipped": [
+    "automatic retry after nonzero",
+    "APK build",
+    "device diagnostics",
+    "full suite and other UI suites",
+    "input latency/performance",
+    "physical TV",
+    "phase acceptance",
+    "F79 enablement"
+  ]
+}

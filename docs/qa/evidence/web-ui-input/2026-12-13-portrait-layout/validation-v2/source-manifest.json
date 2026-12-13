@@ -1,0 +1,40 @@
+{
+  "source_base_head": "18b3ada087ac307ef18ad28d99b719ce22c4c1b1",
+  "sha256": {
+    "app-tv/src/main/java/app/iptvplayer/ui/LiveScreen.kt": "0e792a02cb4849e07a35694228f4205364d76a0c18e0a27c0c24056c1ce75419",
+    "app-tv/src/testDebug/java/app/iptvplayer/LiveNavigationTest.kt": "6b2d2a4047f9d2cddab2ea0c684d3020742b9e9a2733e0eac5517534858fae95",
+    "tools/web-ui-perf/androidTest/NativeInputPerfTest.kt": "0d6e3b598fd9a2e71be072aeeec7a7eb70bb2fed756f2e52e43779d8527ef9f5",
+    "tools/web-ui-perf/run_pair.py": "5ed601b0d528d38325d1239e2a44c9651c21eea20ba318aab6cef7522edb3639",
+    "tools/web-ui-perf/profile.gradle": "1c492f33535338712f33cce4f03d77851a0e09caace8c62b85ae90e44012f60c",
+    "tools/run-scoped-check.py": "17d32862106156dc04459cc4590745672f5bf2ee2a8cde6cd68d158a2818bf78",
+    "gradle.properties": "48d5535e989478630218488d8f8393d7b08e442c1733a15c893a77e982070e33",
+    ".gradle/f86-host.init.gradle": "35ec33e3180f0374eaafb7887302871e29d6a7b54510c71d95bc645485a85a23"
+  },
+  "checked_source_sha256": {
+    "app-tv/src/main/java/app/iptvplayer/ui/LiveScreen.kt": "0e792a02cb4849e07a35694228f4205364d76a0c18e0a27c0c24056c1ce75419",
+    "app-tv/src/testDebug/java/app/iptvplayer/LiveNavigationTest.kt": "c273caed60cd82d1ba29a3fadf3c5026181ec2933782997cbbecb4a8178ba363",
+    "tools/web-ui-perf/androidTest/NativeInputPerfTest.kt": "0d6e3b598fd9a2e71be072aeeec7a7eb70bb2fed756f2e52e43779d8527ef9f5",
+    "tools/web-ui-perf/run_pair.py": "5ed601b0d528d38325d1239e2a44c9651c21eea20ba318aab6cef7522edb3639",
+    "tools/web-ui-perf/profile.gradle": "1c492f33535338712f33cce4f03d77851a0e09caace8c62b85ae90e44012f60c",
+    "tools/run-scoped-check.py": "17d32862106156dc04459cc4590745672f5bf2ee2a8cde6cd68d158a2818bf78",
+    "gradle.properties": "48d5535e989478630218488d8f8393d7b08e442c1733a15c893a77e982070e33",
+    ".gradle/f86-host.init.gradle": "35ec33e3180f0374eaafb7887302871e29d6a7b54510c71d95bc645485a85a23"
+  },
+  "post_host_changes": {
+    "file": "app-tv/src/testDebug/java/app/iptvplayer/LiveNavigationTest.kt",
+    "change": "Use actual channel.key in synthetic collection fixture instead of raw URL",
+    "compilation": "NOT_RERUN after V2 nonzero stop",
+    "tests": "NOT_RERUN after V2 nonzero stop"
+  },
+  "apk_sha256": {},
+  "artifacts_sha256": {
+    "checks.json": "4f2725e4a591295b6a5d9d8de9a55d9abe4c68459484951578a877f95e464f50",
+    "compile-output.txt": "3a6c1d98c4443153e8458e7dcde01ddf60b62bb535a696e3f48ab0f9611f8f1d",
+    "compile-result.json": "70ff39be9a68dccd68ccd83c1c941fe0e84234758cbaed13f84a2fed178893ff",
+    "host-output.txt": "ca758776c25299232f3162a6dbefbe7127e0258d2fa82ce715d9a5e91ce53c5f",
+    "host-result.json": "8e18aa62bb539fcf5dab7ef2074d5da485225528f2b82d0a3b09e329ac813844",
+    "junit.xml": "efdc31bc4db237132a7507277e9801d96f82c0a46fd715e9eeb3c2282bb909ac",
+    "plan.json": "745567fee17e0f194c3866ddf70af720b3c98548d758206302b9733f1a42be26",
+    "source-before-checks.json": "8fc98e754a0914e65c7202da50bd41e264e9f3f8c05c96ac07f4242c6e81663f"
+  }
+}

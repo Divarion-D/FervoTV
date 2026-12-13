@@ -1589,9 +1589,17 @@ fun LiveScreen(
                         Modifier.padding(vertical = 8.dp).focusRequester(catFocus)
                             .semantics { contentDescription = categoriesLabel }
                             .onFocusChanged { if (it.hasFocus) area = Area.Categories }
-                            .remoteKeys({ a, _ ->
-                                if (a == Action.Right) { scope.launch { focusRow(focusedRow[0]) }; true } else false
-                            }, handleOk = false),
+                            .remoteKeys { a, long ->
+                                when (a) {
+                                    Action.Ok, Action.Menu -> {
+                                        if (long || a == Action.Menu) currentGroupsAll?.find { it.group == group }?.let(::groupMenu)
+                                        else categorySheet()
+                                        true
+                                    }
+                                    Action.Right -> { scope.launch { focusRow(focusedRow[0]) }; true }
+                                    else -> false
+                                }
+                            },
                         height = 48.dp, onClick = ::categorySheet,
                     ) else CategoryChips(groups, group, groupSearch, { group = it }, ::groupMenu)
                     channelArea(Modifier.weight(1f), true)
