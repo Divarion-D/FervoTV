@@ -3,6 +3,7 @@ package app.iptvplayer.webapi.library
 import app.iptvplayer.core.Repository
 import app.iptvplayer.core.db.VodFilter
 import app.iptvplayer.core.db.VodGroup
+import app.iptvplayer.core.db.Watch
 import app.iptvplayer.core.model.*
 import app.iptvplayer.core.player.PlayItem
 import app.iptvplayer.core.player.PlaybackContent
@@ -35,8 +36,11 @@ internal class LibraryOperations(private val repo: Repository) {
     private val refs = hashMapOf<String, Reference>()
     private val references = hashMapOf<Identity, MutableList<String>>()
     private val categories = linkedMapOf<String, Category>()
+    private val unavailableHistory = hashMapOf<String, Watch>()
+    private val unavailableRefs = hashMapOf<String, String>()
 
     fun owns(ref: String) = ref in refs
+    fun ownsHistory(ref: String) = owns(ref) || ref in unavailableHistory
     private fun kind(args: JSONObject) = when (WebApi.string(args, "kind")) {
         "movie" -> VodKind.MOVIE
         "series" -> VodKind.SERIES
@@ -71,8 +75,8 @@ internal class LibraryOperations(private val repo: Repository) {
         (row.key.substringBeforeLast('|').endsWith(if (row.kind == VodKind.MOVIE) "|movie" else "|series") ||
             (row.url != null && row.key.endsWith("|${row.url}")))
 
-    private fun title(row: VodItem) = if (row.kind == VodKind.SERIES && row.name == row.providerName && row.nameSafe != true)
-        "Без названия" else WebApi.displayTitle(row.name, row.url, row.title)
+    private fun title(row: VodItem) = WebApi.display(row.safeHistoryTitle())
+    private fun episodeTitle(row: Episode) = WebApi.display(row.safeHistoryTitle())
 
     private fun identity(ref: String): Identity {
         val identity = refs[ref]?.identity ?: throw WebApi.UnknownRef()
@@ -149,7 +153,7 @@ internal class LibraryOperations(private val repo: Repository) {
         val rows = repo.episodePage(series, offset, limit + 1)
         return page(rows.map { row ->
             JSONObject().put("ref", reference(series, row)).put("sourceId", series.sourceId).put("kind", "episode")
-                .put("title", WebApi.display(row.title ?: "Серия ${row.episode}"))
+                .put("title", episodeTitle(row))
                 .put("season", row.season).put("episode", row.episode).put("durationMs", row.duration ?: 0)
                 .put("progress", progress(row.progress))
         }, offset, limit)
@@ -162,6 +166,41 @@ internal class LibraryOperations(private val repo: Repository) {
         require(enabled is Boolean)
         repo.setVodFavorite(row.key, enabled)
         return enabled
+    }
+
+    suspend fun historyItem(watch: Watch): JSONObject? {
+        val id = watch.sourceId
+        if (id == null || repo.sourceFor(id) == null) {
+            val ref = unavailableRefs.getOrPut(watch.vkey) { UUID.randomUUID().toString() }
+            unavailableHistory[ref] = watch
+            return JSONObject().put("ref", ref).put("kind", if (watch.kind == VodKind.MOVIE) "movie" else "series")
+                .put("available", false).put("title", if (watch.titleSafe) WebApi.display(watch.title) else "Без названия")
+                .put("episodeTitle", if (watch.titleSafe) WebApi.display(watch.episodeTitle.orEmpty()) else "")
+                .put("watchedAt", watch.watchedAt).put("progress", progress(watch.position, watch.duration, watch.watched))
+        }
+        if (watch.kind == VodKind.SERIES && watch.seriesKey == null) return null
+        val row = repo.vodItem(id, watch.kind, watch.seriesKey ?: watch.vkey)?.takeUnless { it.hidden || it.duplicate } ?: return null
+        val episode = if (watch.seriesKey != null) repo.episode(id, watch.vkey)
+            ?.takeIf { it.seriesKey == row.key } ?: return null else null
+        return dto(row).put("watchedAt", watch.watchedAt).put("playback", JSONObject()
+            .put("ref", reference(row, episode)).put("kind", if (episode == null) "movie" else "episode")
+            .put("title", if (episode == null) title(row) else episodeTitle(episode))
+            .put("season", episode?.season).put("episode", episode?.episode)
+            .put("progress", progress(watch.position, watch.duration, watch.watched)))
+    }
+
+    suspend fun forget(ref: String) {
+        unavailableHistory[ref]?.let { previous ->
+            val watch = repo.watch(previous.vkey) ?: throw WebApi.UnknownRef()
+            if (watch.sourceId != previous.sourceId || (watch.sourceId != null && repo.sourceFor(watch.sourceId) != null)) throw WebApi.UnknownRef()
+            repo.forget(listOf(watch.vkey))
+            unavailableHistory.remove(ref)
+            unavailableRefs.remove(watch.vkey)
+            return
+        }
+        val (row, episode) = resolve(ref)
+        require(row.kind == VodKind.MOVIE || episode != null)
+        repo.forget(listOf(episode?.key ?: row.key))
     }
 
     suspend fun position(args: JSONObject, write: Boolean = false): JSONObject {
@@ -190,7 +229,7 @@ internal class LibraryOperations(private val repo: Repository) {
         require(row.kind == VodKind.MOVIE || episode != null)
         val saved = repo.watch(episode?.key ?: row.key)
         return PlayItem(episode?.url ?: requireNotNull(row.url), live = false, start = saved?.position ?: 0,
-            key = episode?.key ?: row.key, headers = identity(ref).source.playbackHeaders(), title = episode?.title ?: title(row),
+            key = episode?.key ?: row.key, headers = identity(ref).source.playbackHeaders(), title = if (episode == null) title(row) else episodeTitle(episode),
             content = if (episode == null) PlaybackContent.MOVIE else PlaybackContent.SERIES)
     }
 }

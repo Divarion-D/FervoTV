@@ -72,6 +72,8 @@ data class Watch(
     val watched: Boolean = false,
     val watchedAt: Long,
     val sourceId: String? = null,
+    /** Both captions were saved after rejecting URL-derived fallback names. */
+    @ColumnInfo(defaultValue = "0") val titleSafe: Boolean = false,
 )
 
 private const val ACTIVE = "(SELECT id FROM library WHERE sourceKey = :sourceKey AND savedAt IS NOT NULL)"

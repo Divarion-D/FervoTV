@@ -7,6 +7,7 @@
     header: header, openPage: openPage, openLayer: openLayer, updatePage: updatePage, back: back,
     isEditing: function (draft) { return frame().page.playlist === draft; }});
   var library = data.library;
+  var discovery = data.discovery;
   var catalogs = data.catalogs;
   var minute = data.minute;
   var shell = document.getElementById('shell');
@@ -27,6 +28,7 @@
   var video = null;
   var playerLayer = null;
   var playerMedia = null;
+  var episodeRequest = 0;
   var transportFocus = 'player-toggle';
   var noticeTimer;
   var now = Date.now();
@@ -446,7 +448,11 @@
         esc(channel.id) + '">' + channelTiming(channel) + '</span></span>', 'home-channel',
         attr('data-id', channel.id));
     }).join('');
+    var state = discovery && discovery.home();
     return '<section class="screen screen-home">' + header('Главная', dateClock()) +
+      (state && state.pending ? '<p role="status">Загрузка…</p>' : '') +
+      (state && (state.error || state.historyError) ? '<p role="status">Не удалось загрузить часть главной.</p>' : '') +
+      (state ? control('home-refresh', 'home-refresh', 'Обновить', 'button') : '') +
       (film ? '<section class="home-feature">' + art(film, film.still, 'wide', film.title) +
       '<div class="home-feature-copy"><p class="home-meta">Фильм · ' + esc(film.genre) + ' · ' + film.year +
       ' · ' + durationLabel(film.minutes) + '</p><h2>' + esc(film.title) + '</h2><p class="home-deck">' +
@@ -456,9 +462,15 @@
       '</div></div></section>' : '') + '<div class="home-heading"><h2>Сейчас в эфире</h2>' +
       control('home-channels', 'navigate', 'Все каналы' + icon('right'), 'home-link', attr('data-value', 'channels')) +
       '</div><div class="home-live-list" data-scroll="home-live">' + live + '</div>' +
+      (state && state.continue && state.continue.length ? '<div class="home-heading"><h2>Продолжить просмотр</h2></div>' +
+        state.continue.map(function (entry) { return groupResult(entry.kind, entry.item, entry, 'continue'); }).join('') : '') +
       '<div class="home-heading"><h2>Фильмы и сериалы</h2></div><div class="poster-grid">' +
       data.home.picks.map(function (pick) { return posterItem(data.item(pick.kind, pick.id), pick.kind); }).join('') +
-      '</div></section>';
+      '</div>' + (state ? '<div class="home-heading"><h2>История просмотра</h2></div>' +
+        (state.history && state.history.length ? state.history.map(function (entry) {
+          return groupResult(entry.kind, entry.item, entry, 'history');
+        }).join('') : empty(state.historyPending ? 'Загрузка…' : state.historyError ? 'Нет связи' : 'История пуста', '', 'clock')) +
+        (state.next !== null || state.historyError ? control('history-more', 'history-more', state.historyError ? 'Повторить' : 'Ещё история', 'button') : '') : '') + '</section>';
   }
 
   function catalogPage(page) {
@@ -536,15 +548,25 @@
     return normalize(searchText).indexOf(query) !== -1;
   }
 
-  function groupResult(kind, item) {
+  function groupResult(kind, item, entry, prefix) {
     var channel = kind === 'channels';
     var visual = channel ? logo(item) : art(item, item.poster, 'poster', item.title);
-    var id = 'result-' + kind + '-' + item.id;
-    return '<div class="result-row">' + control(id, channel ? 'live' : 'details',
+    var playback = entry && entry.playback;
+    var unavailable = entry && entry.available === false;
+    var saved = unavailable && item.progress;
+    var id = (prefix || 'result') + '-' + kind + '-' + (playback ? playback.ref : item.id);
+    var action = channel ? 'live' : 'details';
+    if (entry && !channel) action = playback && playback.kind === 'episode' ? 'episode' : 'movie';
+    return '<div class="result-row">' + control(id, action,
       visual + '<span class="result-copy"><strong>' + esc(item.title) + '</strong><span>' +
-      esc(channel ? item.category : item.year + ' · ' + item.genre) + '</span></span>' + icon(channel ? 'play' : 'right'),
-      'result-open', attr('data-id', item.id) + attr('data-kind', kind)) +
-      favoriteButton(kind, item, 'result-favorite-' + kind + '-' + item.id) + '</div>';
+      esc(unavailable ? 'Источник недоступен' + (item.episodeTitle ? ' · ' + item.episodeTitle : '') :
+        playback && playback.kind === 'episode' ? playback.title : channel ? item.category : item.year + ' · ' + item.genre) + '</span>' +
+      (saved ? progress(saved.watched ? 100 : saved.durationMs > 0 ? Math.round(saved.positionMs * 100 / saved.durationMs) : 0, 'Просмотрено') : '') +
+      '</span>' + (unavailable ? '' : icon(channel || entry ? 'play' : 'right')),
+      'result-open', attr('data-id', item.id) + attr('data-kind', kind) + (playback ? attr('data-ref', playback.ref) +
+        attr('data-season', playback.season) + attr('data-episode', playback.episode) : '') + (unavailable ? ' disabled' : '')) +
+      (unavailable ? '' : favoriteButton(kind, item, prefix ? id + '-favorite' : 'result-favorite-' + kind + '-' + item.id)) + (prefix === 'history' ? control(id + '-remove', 'history-remove', icon('close'),
+        'button icon-button', attr('data-ref', playback ? playback.ref : item.ref) + attr('aria-label', 'Удалить из истории')) : '') + '</div>';
   }
 
   function resultGroups(page) {
@@ -553,7 +575,24 @@
     if (isSearch && !query) {
       return empty('Что будем смотреть?', 'Введите название канала, фильма или сериала.', 'search');
     }
-    var groups = Object.keys(labels).map(function (kind) {
+    var discoveryState = discovery && discovery.collection(page.screen);
+    var groupKinds = Object.keys(labels).concat(discovery && isSearch ? ['programmes'] : []);
+    var groups = groupKinds.map(function (kind) {
+      var remote = discoveryState && discoveryState.query === (isSearch ? page.query.trim() : '') && discoveryState.groups[kind];
+      if (kind === 'programmes' || remote) {
+        if (!remote) return '';
+        var title = kind === 'programmes' ? 'Передачи' : labels[kind];
+        var rows = remote.items.filter(function (item) { return isSearch || item.favorite; }).map(function (item, index) {
+          if (kind !== 'programmes') return groupResult(kind, item);
+          return groupResult('channels', Object.assign({}, item.channel, {title: item.title,
+            category: item.channel.title + ' · ' + time(item.startMs)}), null, 'programme-' + index);
+        }).join('');
+        return (rows || remote.pending || remote.error ? '<section class="result-group"><h2>' + title + '</h2>' + rows +
+          (remote.pending ? '<p role="status">Загрузка…</p>' : '') +
+          (remote.error ? '<p role="status">Не удалось загрузить результаты.</p>' : '') : '') +
+          (remote.error || remote.next !== null ? control('discovery-more-' + kind, 'discovery-more', remote.error ? 'Повторить' : 'Загрузить ещё',
+            'button', attr('data-kind', kind)) : '') + (rows || remote.pending || remote.error ? '</section>' : '');
+      }
       var cache = data.live && kind === 'channels' && data.live.collections[page.screen];
       var items = cache ? (cache.query === (isSearch ? page.query.trim() : '') ? cache.items : []) : catalogs[kind];
       var found = items.filter(function (item) {
@@ -565,7 +604,8 @@
     }).join('');
     var collection = data.live && data.live.collections[page.screen];
     var more = collection && (collection.dirty || collection.nextOffset != null) ?
-      control('collection-more', 'collection-more', 'Ещё каналы', 'button') : '';
+      (collection.dirty ? '<p role="status">Не удалось загрузить каналы.</p>' : '') +
+      control('collection-more', 'collection-more', collection.dirty ? 'Повторить каналы' : 'Ещё каналы', 'button') : '';
     if (collection && collection.pending && !groups) return empty('Загрузка…', '', 'search');
     if (collection && collection.dirty && !groups) return empty('Нет связи', 'Повторите загрузку каналов.', 'screen') + more;
     return groups ? groups + more : (isSearch ?
@@ -995,6 +1035,10 @@
     if (data.live) document.documentElement.classList.toggle('native-preview', page.screen === 'channels' && tv);
     var catalogLoading = sources && sources.isLoadingCatalog();
     if (library && !catalogLoading && data.catalogAvailable !== false && (page.screen === 'movies' || page.screen === 'series')) library.ensure(page.screen).catch(liveError);
+    if (discovery && !catalogLoading && data.catalogAvailable !== false) {
+      if (page.screen === 'home') discovery.ensureHome();
+      if (page.screen === 'search' || page.screen === 'favorites') discovery.ensure(page.screen, page.query);
+    }
     if (data.live && !catalogLoading && data.catalogAvailable !== false && (page.screen === 'search' || page.screen === 'favorites')) data.live.collect(page.screen, page.query).catch(liveError);
     main.innerHTML = data.connected && (catalogLoading || data.catalogAvailable === false) && page.screen !== 'settings' ?
       empty(catalogLoading ? 'Обновляем каталог…' : 'Каталог недоступен', catalogLoading ?
@@ -1205,6 +1249,8 @@
           var ref = data.live.state().ref;
           if (!tv || frame().page.screen !== 'channels') data.live.close().then(function () {
             return library && library.readPosition(ref);
+          }).then(function () {
+            if (discovery && frame().page.screen === 'home') return discovery.ensureHome(true);
           }).then(function () { if (!playerLayer) updatePage(frame().focus, true); }, liveError);
         };
       } else playback = window.FervoPlayback.create(video, positionStore, updatePlayer);
@@ -1607,6 +1653,19 @@
     if (!topLayer() && !focusById(focusId, true)) focusNode(mainFocus(), true);
   }
 
+  function playEpisode(layer, from, replace) {
+    if (!layer) return;
+    var current = frame(), ticket = episodeRequest;
+    var ready = library ? library.prepareEpisode(layer.id, layer.ref) : Promise.resolve(true);
+    ready.then(function (item) {
+      if (!item || current !== frame() || ticket !== episodeRequest) return;
+      if (replace) replacePlaying(layer);
+      else openLayer(layer, from);
+    }).catch(function () {
+      if (current === frame() && ticket === episodeRequest) liveError();
+    });
+  }
+
   function replacePlaying(layer) {
     var stack = frame().layers;
     stack[stack.length - 1] = layer;
@@ -1726,6 +1785,7 @@
   }
 
   function clickAction(button) {
+    ++episodeRequest;
     var action = button.getAttribute('data-action');
     var id = button.getAttribute('data-id');
     var kind = button.getAttribute('data-kind');
@@ -1737,8 +1797,21 @@
     switch (action) {
       case 'navigate':
         setRailExpanded(false);
+        if (discovery && data.catalogAvailable !== false) {
+          if (value === 'home') discovery.ensureHome(true);
+          if (value === 'search' || value === 'favorites') discovery.ensure(value, '', true);
+        }
         openPage(value, null, from);
         break;
+      case 'home-refresh': discovery.ensureHome(true); updatePage(from, true); break;
+      case 'history-more': discovery.history(true); updatePage(from, true); break;
+      case 'history-remove':
+        var watched = discovery.home().history.filter(function (entry) {
+          return (entry.playback ? entry.playback.ref : entry.item.ref) === button.getAttribute('data-ref');
+        })[0];
+        if (watched) discovery.remove(watched).catch(liveError);
+        break;
+      case 'discovery-more': discovery.more(page.screen, kind, true); updatePage(from, true); break;
       case 'back': back(); break;
       case 'settings-tab':
         openPage('settings', { settingsTab: value }, from);
@@ -1840,7 +1913,7 @@
       case 'live':
         openLayer({ type: 'player', kind: 'live', id: id }, from); break;
       case 'movie': openLayer({ type: 'player', kind: 'movie', id: id }, from); break;
-      case 'episode': openLayer({
+      case 'episode': playEpisode({
         type: 'player', kind: 'episode', id: id, season: Number(button.getAttribute('data-season')),
         episode: Number(button.getAttribute('data-episode')), ref: button.getAttribute('data-ref')
       }, from); break;
@@ -1853,7 +1926,7 @@
       case 'choose-subtitles': openLayer({ type: 'subtitles' }, from); break;
       case 'pick-audio': playback.setAudio(Number(value)); back(); break;
       case 'pick-subtitles': playback.setSubtitle(Number(value)); back(); break;
-      case 'next-episode': replacePlaying(playerMedia.next); break;
+      case 'next-episode': playEpisode(playerMedia.next, from, true); break;
       case 'channel-step':
         var channels = data.live ? (page.screen === 'channels' ? data.live.items :
           ((page.screen === 'search' || page.screen === 'favorites') ? data.live.collections[page.screen].items : catalogs.channels)) : catalogs.channels;
@@ -2214,6 +2287,7 @@
       el('settings-grid').innerHTML = settingsCards(node.value);
     }
     if (node.id === 'search-input') {
+      if (discovery) discovery.ensure('search', node.value);
       if (data.live) node.value = node.value.slice(0, 256);
       frame().page.query = node.value;
       if (data.live) data.live.collect('search', node.value).catch(liveError);
@@ -2324,6 +2398,14 @@
       });
     });
   }
+
+  if (discovery) discovery.onChange(function (screen) {
+    if (playerLayer || (screen && frame().page.screen !== screen)) return;
+    if (frame().page.screen === 'search' && document.activeElement.id === 'search-input') {
+      el('results').innerHTML = resultGroups(frame().page); return;
+    }
+    updatePage(document.activeElement.id, true);
+  });
 
   if (library) library.onChange(function (change) {
     catalogs = data.catalogs;

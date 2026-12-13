@@ -5,6 +5,7 @@ import android.content.ActivityNotFoundException
 import android.net.Uri
 import android.os.Bundle
 import android.os.Build
+import android.os.SystemClock
 import android.view.ViewGroup
 import android.view.TextureView
 import android.view.View
@@ -12,6 +13,7 @@ import android.widget.FrameLayout
 import android.graphics.Color
 import app.iptvplayer.core.player.ExoEngine
 import app.iptvplayer.core.player.PlayerSession
+import app.iptvplayer.core.player.WatchTimer
 import app.iptvplayer.webapi.WebApi
 import app.iptvplayer.webapi.live.LivePlayer
 import kotlin.math.roundToInt
@@ -20,6 +22,8 @@ import androidx.activity.ComponentActivity
 import androidx.activity.addCallback
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import app.iptvplayer.MainActivity
 import app.iptvplayer.BuildConfig
 import app.iptvplayer.core.Repository
@@ -27,6 +31,7 @@ import app.iptvplayer.webapi.sources.SourceOperations
 import app.iptvplayer.isTv
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import org.json.JSONObject
@@ -79,7 +84,7 @@ class DesignActivity : ComponentActivity() {
     }
     private val index by lazy { "$ORIGIN/index.html?host=android&mode=" + if (isTv()) "tv" else "mobile" }
     private val files by lazy {
-        setOf("index.html", "styles.css", "startup.js", "app.js", "playback.js", "demo-data.js", "api/contract.js", "api/client.js", "api/live.js", "api/sources.js", "api/library.js", "api/guide.js") +
+        setOf("index.html", "styles.css", "startup.js", "app.js", "playback.js", "demo-data.js", "api/contract.js", "api/client.js", "api/live.js", "api/sources.js", "api/library.js", "api/guide.js", "api/discovery.js") +
             assets.list("assets").orEmpty().map { "assets/$it" }
     }
 
@@ -90,6 +95,7 @@ class DesignActivity : ComponentActivity() {
             return
         }
         withWeb { openWeb(savedInstanceState) }
+        trackWatchHistory()
         onBackPressedDispatcher.addCallback(this) {
             if (leaving || backPending) return@addCallback
             backPending = true
@@ -293,6 +299,21 @@ class DesignActivity : ComponentActivity() {
             if (web.saveState(state) != null) outState.putBundle("web", state)
         }
         super.onSaveInstanceState(outState)
+    }
+
+    private fun trackWatchHistory() {
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                val timer = WatchTimer()
+                while (true) {
+                    val state = session.state.value
+                    val item = session.currentItem.value
+                    val key = item?.takeIf { it.live && !state.paused && !state.ended && state.error == null }?.key
+                    timer.update(key, SystemClock.elapsedRealtime())?.let { repo.watched(it) }
+                    delay(1_000)
+                }
+            }
+        }
     }
 
     override fun onPause() {

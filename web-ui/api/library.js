@@ -134,7 +134,7 @@
       });
     };
     var library = {
-      sections: sections, positions: positions,
+      sections: sections, positions: positions, accept: row,
       onChange: function (fn) { notify = fn; },
       ensure: function (name) {
         var state = sections[name];
@@ -142,6 +142,27 @@
         return Promise.all([load(name, 'all'), categories(name, false)]);
       },
       load: load, categories: categories, episodes: episodes,
+      prepareEpisode: function (ref, episodeRef) {
+        var owner = generation, selected = cache[ref];
+        function read(more) {
+          return episodes(ref, more).then(function (item) {
+            if (owner !== generation || cache[ref] !== selected || !item) return;
+            var rows = item.seasons.reduce(function (all, season) { return all.concat(season.episodes); }, []);
+            var index = rows.map(function (row) { return row.ref; }).indexOf(episodeRef);
+            if (item.nextEpisode !== null && (index < 0 || index === rows.length - 1)) return read(true);
+            if (index < 0) throw new Error('UNKNOWN_REF');
+            return item;
+          });
+        }
+        return read(false).catch(function (error) {
+          if (owner !== generation || !selected || cache[ref] !== selected || error.code === 'UNKNOWN_REF' || error.code === 'CANCELLED') throw error;
+          var found = selected.seasons.some(function (season) {
+            return season.episodes.some(function (row) { return row.ref === episodeRef; });
+          });
+          if (!found) throw error;
+          return selected;
+        });
+      },
       more: function (name) { return load(name, sections[name].filter, true); },
       readPosition: function (ref) {
         var item = cache[ref], owner = generation;

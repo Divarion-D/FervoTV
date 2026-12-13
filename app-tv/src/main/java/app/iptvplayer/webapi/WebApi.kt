@@ -5,12 +5,15 @@ import app.iptvplayer.webapi.live.LiveCatalog
 import app.iptvplayer.core.Repository
 import app.iptvplayer.core.db.ChannelGroup
 import app.iptvplayer.core.db.ChannelFilter
+import app.iptvplayer.core.db.Visibility
 import app.iptvplayer.core.model.ChannelItem
 import app.iptvplayer.core.model.Source
 import app.iptvplayer.core.model.SourceScope
+import app.iptvplayer.core.model.safeDisplayTitle
 import app.iptvplayer.core.player.PlayerSession
 import app.iptvplayer.core.player.playItem
 import app.iptvplayer.webapi.guide.GuideOperations
+import app.iptvplayer.webapi.discovery.DiscoveryOperations
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.*
@@ -40,6 +43,7 @@ class WebApi(
     private val running = ConcurrentHashMap<String, Deferred<Any>>()
     private val registeredExtensions = extensions(::resolve)
     private val guide = GuideOperations(repo)
+    private val discovery = DiscoveryOperations(repo, library, ::channelDto) { resolve(it, Visibility.ALL) }
     // The only registration point. Later waves supply exact reserved operations, without replacing core handlers.
     private val adapters: Map<String, WebApiOperation> = buildMap {
         put("source.list") { sources() }
@@ -57,7 +61,12 @@ class WebApi(
         put("catalog.episodes") { library.episodes(it) }
         put("position.get") { library.position(it) }
         put("position.set") { library.position(it, write = true) }
-        put("search.list") { require(string(it, "query").isNotBlank()); page(it, searchCategories = true) }
+        put("search.list") {
+            require(string(it, "query").isNotBlank())
+            if (it.optString("kind") == "programme") discovery.programmes(it) else page(it, searchCategories = true)
+        }
+        put("history.list") { discovery.history(it) }
+        put("history.remove") { discovery.remove(it) }
         put("favorite.list") { page(it, favorites = true) }
         put("favorite.set") { args ->
             if (library.owns(string(args, "ref"))) library.favorite(args) else {
@@ -166,16 +175,20 @@ class WebApi(
         val page = repo.channelPage(filter, offset, limit + 1, searchCategories)
         for (row in page.take(limit)) {
             currentCoroutineContext().ensureActive()
-            val channel = row.channel
-            val ref = reference(row)
-            rows.put(live.decorate(row, ref, JSONObject().put("ref", ref).put("kind", "live")
-                .put("sourceId", channel.sourceId).put("title", displayTitle(channel.name, channel.url))
-                .put("category", display(channel.group)).put("number", row.number).put("favorite", row.favorite)))
+            rows.put(channelDto(row))
         }
         val next = offset + rows.length()
         if (page.size > limit && next > 9_007_199_254_740_991L) throw Unsupported()
         return JSONObject().put("items", rows).put("nextOffset",
             if (page.size > limit) next else JSONObject.NULL)
+    }
+
+    private fun channelDto(row: ChannelItem): JSONObject {
+        val channel = row.channel
+        val ref = reference(row)
+        return live.decorate(row, ref, JSONObject().put("ref", ref).put("kind", "live")
+            .put("sourceId", channel.sourceId).put("title", displayTitle(channel.name, channel.url))
+            .put("category", display(channel.group)).put("number", row.number).put("favorite", row.favorite))
     }
 
     private fun reference(row: ChannelItem): String {
@@ -189,10 +202,12 @@ class WebApi(
         return ref
     }
 
-    private suspend fun resolve(ref: String): ChannelItem {
+    private suspend fun resolve(ref: String) = resolve(ref, Visibility.VISIBLE)
+
+    private suspend fun resolve(ref: String, visibility: Visibility): ChannelItem {
         val identity = refs[ref] ?: throw UnknownRef()
         if (repo.sourceFor(identity.sourceId) != identity.source) throw UnknownRef()
-        val filter = ChannelFilter(sourceKey = identity.sourceId)
+        val filter = ChannelFilter(sourceKey = identity.sourceId, visibility = visibility)
         val index = repo.indexOf(filter, identity.key, identity.occurrence) ?: throw UnknownRef()
         return repo.channelAt(filter, index)?.takeIf {
             it.channel.key == identity.key && it.occurrence == identity.occurrence
@@ -210,8 +225,7 @@ class WebApi(
 
         // Legacy imports have no flag distinguishing a URL-derived fallback from a provider title.
         fun displayTitle(name: String, url: String?, title: String = name): String {
-            val filename = url?.substringBefore('?')?.substringAfterLast('/')
-            return if (name.isBlank() || (filename != null && name == filename)) "Без названия" else display(title)
+            return display(safeDisplayTitle(name, url, title))
         }
 
         fun display(value: String) = value.replace(Regex("(?i)[a-z][a-z0-9+.-]*://\\S+"), "[address]").take(512)

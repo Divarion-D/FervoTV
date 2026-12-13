@@ -71,6 +71,7 @@ import app.iptvplayer.core.model.SeriesView
 import app.iptvplayer.core.model.VodInfo
 import app.iptvplayer.core.model.VodItem
 import app.iptvplayer.core.model.VodKind
+import app.iptvplayer.core.model.safeHistoryTitle
 import app.iptvplayer.core.source.m3u.parseM3uEntries
 import app.iptvplayer.core.source.m3uSection
 import app.iptvplayer.core.source.xtream.loadXtreamEpisodes
@@ -731,8 +732,9 @@ class Repository(private val ctx: Context, private val db: AppDb = AppDb.get(ctx
         sourceState.flatMapLatest { withContext(Dispatchers.IO) { prepareSources() }; store.guide(scoped(f), settings.epgShift, from, to, initialKey, clock ?: app.iptvplayer.core.db.minuteTicks()) }
 
     /** EPG-010 "Поиск" in the grid: programmes of the list by title, from [from] on, soonest first (channel key, programme). */
-    suspend fun findProgrammes(f: ChannelFilter, text: String, from: Long): List<ProgrammeHit> =
-        withContext(Dispatchers.IO) { prepareSources(); store.findProgrammes(scoped(f), settings.epgShift, text, from, Defaults.GUIDE_SEARCH_LIMIT) }
+    suspend fun findProgrammes(f: ChannelFilter, text: String, from: Long,
+        limit: Int = Defaults.GUIDE_SEARCH_LIMIT, to: Long = Long.MAX_VALUE): List<ProgrammeHit> =
+        withContext(Dispatchers.IO) { prepareSources(); store.findProgrammes(scoped(f), settings.epgShift, text, from, limit, to) }
 
     /** Includes settings changes while the player outlives its screen. */
     @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
@@ -1003,14 +1005,13 @@ class Repository(private val ctx: Context, private val db: AppDb = AppDb.get(ctx
     private suspend fun searchKeys(key: String, ids: List<String>?, q: String, now: Long, limit: Int): SearchResults {
         withContext(Dispatchers.IO) { prepareSources() }
         if (searchText(q).isBlank()) return SearchResults(q)
-        val shift = settings.epgShift
         val ch = ChannelFilter(key, search = q, sourceKeys = ids)
         fun vod(kind: VodKind) = VodFilter(key, kind, search = q, sourceKeys = ids)
         return coroutineScope {
             val channels = async(Dispatchers.IO) { store.first(ch, limit) }
             val channelCount = async(Dispatchers.IO) { store.countOf(ch) }
             val programmes = async(Dispatchers.IO) {
-                store.findProgrammes(ChannelFilter(key, sourceKeys = ids), shift, q, now, limit, now + Defaults.SEARCH_AHEAD_MS)
+                findProgrammes(ChannelFilter(key, sourceKeys = ids), q, now, limit, now + Defaults.SEARCH_AHEAD_MS)
             }
             val movies = async(Dispatchers.IO) { library.first(vod(VodKind.MOVIE), limit) }
             val movieCount = async(Dispatchers.IO) { library.count(vod(VodKind.MOVIE)) }
@@ -1531,10 +1532,13 @@ class Repository(private val ctx: Context, private val db: AppDb = AppDb.get(ctx
     }
 }
 
-private fun VodItem.watchRow() = Watch(key, VodKind.MOVIE, title = title, image = poster, watchedAt = 0, sourceId = sourceId)
+private fun VodItem.watchRow() = Watch(key, VodKind.MOVIE, title = safeHistoryTitle(), image = poster,
+    watchedAt = 0, sourceId = sourceId, titleSafe = true)
 
 private fun Episode.watchRow(series: VodItem) =
-    Watch(key, VodKind.SERIES, series.key, season, episode, series.title, title, image ?: series.poster, watchedAt = 0, sourceId = sourceId ?: series.sourceId)
+    Watch(key, VodKind.SERIES, series.key, season, episode, series.safeHistoryTitle(),
+        safeHistoryTitle(), image ?: series.poster,
+        watchedAt = 0, sourceId = sourceId ?: series.sourceId, titleSafe = true)
 
 /** [seen] = the version the user last ran (null: none recorded, e.g. updated from 0.1, which didn't record it). */
 internal fun changelogDue(seen: String?, current: String, updated: Boolean): Boolean =

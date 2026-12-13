@@ -93,6 +93,7 @@
       window.FervoLive.create(realData, apiClient);
     }
     if (window.FervoLibrary && !realData.library) window.FervoLibrary.create(realData, apiClient);
+    if (window.FervoDiscovery && !realData.discovery) window.FervoDiscovery.create(realData, apiClient);
     return realData.live.load('all').then(function () { launch(realData); });
   }
   function showForm(state) {
