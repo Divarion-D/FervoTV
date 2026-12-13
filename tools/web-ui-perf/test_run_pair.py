@@ -154,6 +154,8 @@ class DriverRegression(unittest.TestCase):
                         popen.assert_not_called()
                 capture = json.loads(Path(argv[-1], "capture.json").read_text())
                 clock["backup_retained"] = Path(argv[-1], "profile-backup.tar").is_file()
+                if capture.get("profile_archive_restored"):
+                    self.assertFalse(Path(argv[-1], "profile-immediate-reread.tar").exists())
                 self.assertEqual(profile.getvalue(), Path(argv[-1], "profile-backup.tar").read_bytes() if clock["backup_retained"] else profile.getvalue())
                 if restore_mismatch:
                     reread = Path(argv[-1], "profile-immediate-reread.tar")
@@ -178,6 +180,33 @@ class DriverRegression(unittest.TestCase):
         self.assertEqual(2, sum("-cf" in c for c in calls))
         self.assertNotIn("original.xml", json.dumps(capture))
         self.assertNotIn("original profile", json.dumps(capture))
+
+    def test_truncated_reread_is_saved_before_parsing_and_never_passes(self):
+        stream = io.BytesIO()
+        payload = b"private-profile-content" * 100
+        with tarfile.open(fileobj=stream, mode="w") as archive:
+            item = tarfile.TarInfo("private-profile-name")
+            item.size = len(payload)
+            archive.addfile(item, io.BytesIO(payload))
+        backup = stream.getvalue()
+        for restored in (backup[:100], backup[:513]):
+            with self.subTest(length=len(restored)), tempfile.TemporaryDirectory() as folder:
+                out = Path(folder)
+                run_pair.private_bytes(out / "profile-backup.tar", backup)
+                original_parse = run_pair.profile_contents
+                def check_saved(value):
+                    self.assertEqual(restored, (out / "profile-immediate-reread.tar").read_bytes())
+                    self.assertEqual(0o600, (out / "profile-immediate-reread.tar").stat().st_mode & 0o777)
+                    self.assertEqual(backup, (out / "profile-backup.tar").read_bytes())
+                    return original_parse(value)
+                capture = {}
+                with patch.object(run_pair, "profile_contents", side_effect=check_saved), self.assertRaises(tarfile.ReadError):
+                    run_pair.verify_restored_profile(backup, restored, out, capture)
+                self.assertEqual(restored, (out / "profile-immediate-reread.tar").read_bytes())
+                self.assertFalse(capture["profile_archive_restored"])
+                self.assertEqual("UNVERIFIED", capture["profile_verification"]["status"])
+                self.assertTrue(capture["profile_verification"]["immediate_reread_retained"])
+                self.assertNotIn("private-profile", json.dumps(capture))
 
     def test_profile_comparison_ignores_order_and_directory_mtime_only(self):
         def archive(*, reverse=False, directory_mtime=1, payload=b"secret", mode=0o600, link="target"):

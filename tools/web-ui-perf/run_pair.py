@@ -51,16 +51,20 @@ def profile_difference(before, after):
 
 
 def verify_restored_profile(backup, restored, out, capture):
+    # Keep the first read even if either tar cannot be parsed; never replace it with a later read.
+    reread = out / "profile-immediate-reread.tar"
+    private_bytes(reread, restored)
+    capture["profile_archive_restored"] = False
+    verification = dict(status="UNVERIFIED", backup_sha256=hashlib.sha256(backup).hexdigest(),
+        immediate_reread_sha256=hashlib.sha256(restored).hexdigest(), immediate_reread_retained=True)
+    capture["profile_verification"] = verification
     before, after = profile_contents(backup), profile_contents(restored)
     matches = before == after
+    verification.update(status="MATCH" if matches else "MISMATCH", differences=profile_difference(before, after))
+    if matches:
+        reread.unlink()
+        verification["immediate_reread_retained"] = False
     capture["profile_archive_restored"] = matches
-    if not matches:
-        # Preserve this exact first read before diffing or raising; never replace it with a later tar.
-        private_bytes(out / "profile-immediate-reread.tar", restored)
-    capture["profile_verification"] = dict(status="MATCH" if matches else "MISMATCH",
-        backup_sha256=hashlib.sha256(backup).hexdigest(),
-        immediate_reread_sha256=hashlib.sha256(restored).hexdigest(),
-        immediate_reread_retained=not matches, differences=profile_difference(before, after))
     if not matches:
         raise RuntimeError("Restored profile archive differs from snapshot; immediate reread retained privately")
 

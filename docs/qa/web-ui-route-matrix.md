@@ -667,6 +667,27 @@ physical TV, performance thresholds, магазины/деплой и roadmap н
 | MPT-014 G4/G5 | Новых playback/remote/store проверок нет | **Не проверено**, прежние остатки сохранены |
 | QA-UI-001 | Реальный phone forced-TV portrait; channel/element геометрия и раздельный focus | **Частично**; pixels/визуальный паритет/input/hardware TV не приняты |
 
+### Доработка после ревью: ошибка разбора reread (P2 / A2)
+
+Оба ревьюера подтвердили потерю первого reread при усечённом tar: исключение
+возникало до его записи. Host теперь сохраняет байты приватно **до разбора обоих
+архивов**, выставляет `profile_archive_restored=false` и безопасные хеши/status
+`UNVERIFIED`. Ошибка разбора по-прежнему приводит к cleanup error; diff отсутствует,
+если сравнение выполнить нельзя. Только полностью проверенный MATCH удаляет
+лишнюю копию reread; mismatch/parse error сохраняют первый архив без замены backup.
+
+[py_compile и 12 адресных host tests PASS](evidence/web-ui-input/2026-12-13-compose-geometry/rework-a2/host-tests.txt),
+[supervisor exit 0 / 0.476 s, deadline 30 s](evidence/web-ui-input/2026-12-13-compose-geometry/rework-a2/host-result.json),
+[хеши исправленных файлов](evidence/web-ui-input/2026-12-13-compose-geometry/rework-a2/source-manifest.json),
+[проверки](evidence/web-ui-input/2026-12-13-compose-geometry/rework-a2/checks.json).
+Новый regression проверяет усечённые header и payload, наличие byte-for-byte архива
+**до вызова parser**, mode 0600, неизменность backup, отсутствие PASS и данных
+профиля в публичном результате. Kotlin/profile.gradle и APK не менялись, сборка
+не повторялась. Единственная разрешённая device-попытка уже израсходована;
+новых чтений/restore/input не было. Исходные evidence/hash manifest не изменены.
+MPT-009/011/014 и QA-UI-001 сохраняют итог **частично/не проверено**: портретный
+список остаётся невидимым, полное восстановление профиля не подтверждено.
+
 ## Готовность API и включения целого сайта
 
 | Маршрут | Основание API/ресурсов в W1–W5 | Фактический остаток | Решение о включении |

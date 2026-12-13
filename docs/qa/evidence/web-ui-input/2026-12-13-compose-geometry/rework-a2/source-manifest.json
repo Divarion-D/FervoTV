@@ -1,0 +1,16 @@
+{
+  "source_base_head": "0d369b9681e7a633b5b67f191deba8766362b4fe",
+  "sha256": {
+    "tools/web-ui-perf/run_pair.py": "5ed601b0d528d38325d1239e2a44c9651c21eea20ba318aab6cef7522edb3639",
+    "tools/web-ui-perf/test_run_pair.py": "b7870dd41f61b827b614b6800d6e4ae6b934846a2bc8d7a06d629a4f2dbaeb96"
+  },
+  "historical_device_evidence": "../capture.json",
+  "historical_device_source_manifest": "../source-manifest.json",
+  "device_run": "NOT_RUN: single authorized diagnostic already performed; no additional reads or restores",
+  "build": "NOT_RUN: Kotlin/profile.gradle/APKs unchanged",
+  "artifacts_sha256": {
+    "checks.json": "241a6901bfb2e6c6b5ce8d1876cf5017b5f36926eda67f01ce19eac6ae239239",
+    "host-result.json": "1951f21242bd49048ec18dbf07a3125e6f54ed3a9790c4976294885852a31989",
+    "host-tests.txt": "c0cafac8233015b9c612e4cf5850da35a845085bb5f83240bb28e7d133a74b11"
+  }
+}

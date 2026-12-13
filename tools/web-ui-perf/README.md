@@ -371,9 +371,12 @@ On filesystems that ignore Unix permission bits, put the ignored `build/` root o
 a private Linux filesystem (a local symlink to a 0700 temporary directory suffices).
 Do not publish that symlink, raw logs, serial, profile paths or tar archives.
 
-`verify_restored_profile` retains a mismatching **first** reread byte-for-byte as
-`profile-immediate-reread.tar` (0600) before generating any diff or raising the
-original cleanup failure. The original `profile-backup.tar` is never overwritten.
+`verify_restored_profile` writes the **first** reread byte-for-byte as
+`profile-immediate-reread.tar` (0600) before parsing either archive. A truncated or
+unreadable tar leaves the original bytes intact, `profile_archive_restored=false`
+and safe SHA256/status `UNVERIFIED`; the parse error still reaches cleanup. A valid
+mismatch also retains the archive. Only a fully parsed MATCH removes the redundant
+reread. The original `profile-backup.tar` is never overwritten.
 Only MATCH/MISMATCH, tar SHA256 and counts of missing/added/type/mode/link/hash
 changes enter public capture; neither filenames nor link targets/content are copied.
 Tar order and directory mtimes remain ignored, content and permissions remain strict.
