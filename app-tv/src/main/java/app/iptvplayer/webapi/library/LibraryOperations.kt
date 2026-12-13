@@ -19,9 +19,10 @@ internal class LibraryOperations(private val repo: Repository) {
         // A unique ID can gain duplicates later; retain the last proven fingerprint outside map-key equality.
         var observedName: String? = name
         var observedUrl: String? = url
-        var guarded = name != null
+        var guarded = true
         fun matches(row: VodItem) = row.providerName == observedName && row.url == observedUrl
-        fun observe(row: VodItem) { observedName = row.providerName; observedUrl = row.url; guarded = guarded || row.duplicate }
+        fun accepts(row: VodItem, stable: Boolean) = (!guarded && stable) || matches(row)
+        fun observe(row: VodItem) { observedName = row.providerName; observedUrl = row.url; guarded = row.duplicate }
     }
     private data class Category(val sourceId: String, val kind: VodKind, val name: String, val source: Source)
     // The document can still display earlier pages; their refs live until this WebApi is discarded.
@@ -43,10 +44,15 @@ internal class LibraryOperations(private val repo: Repository) {
     private fun reference(row: VodItem, episode: Episode? = null): String {
         val id = requireNotNull(row.sourceId)
         val stable = stableKey(row)
-        val identity = Identity(id, row.kind, episode?.key ?: row.key, requireNotNull(repo.sourceFor(id)), if (stable) null else row.providerName, if (stable) null else row.url, if (episode != null) row.key else null, row.occurrence)
-        val previous = references[identity]?.let { refs.getValue(it) }
-        val ref = if (previous != null && (!previous.guarded || previous.matches(row))) references.getValue(identity)
-            else UUID.randomUUID().toString().also { references[identity] = it; refs[it] = identity }
+        val identity = Identity(id, row.kind, episode?.key ?: row.key, requireNotNull(repo.sourceFor(id)), null, null, if (episode != null) row.key else null, row.occurrence)
+        val fingerprint = identity.copy(name = row.providerName, url = row.url)
+        // A collision also restricts an older ref whose caption no longer matches any displayed version.
+        if (row.duplicate) references[identity]?.let { refs.getValue(it).guarded = true }
+        val ref = sequenceOf(references[fingerprint], references[identity]).filterNotNull()
+            .firstOrNull { refs.getValue(it).accepts(row, stable) }
+            ?: UUID.randomUUID().toString().also { refs[it] = identity }
+        references[identity] = ref
+        references[fingerprint] = ref
         refs.getValue(ref).observe(row)
         return ref
     }
@@ -66,7 +72,7 @@ internal class LibraryOperations(private val repo: Repository) {
     private suspend fun resolve(ref: String): Pair<VodItem, Episode?> {
         val id = identity(ref)
         val row = repo.vodItem(id.sourceId, id.kind, id.series ?: id.key, id.occurrence)?.takeIf {
-            !it.hidden && ((!id.guarded && stableKey(it)) || id.matches(it))
+            !it.hidden && id.accepts(it, stableKey(it))
         } ?: throw WebApi.UnknownRef()
         id.observe(row)
         val episode = if (id.series == null) null else repo.episode(id.sourceId, id.key)

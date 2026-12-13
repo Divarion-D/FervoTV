@@ -395,6 +395,61 @@ class WebApiContractTest {
         assertEquals("https://synthetic.invalid/other.mp4", engine.item!!.url)
     }
 
+    @Test fun listingDuplicatesBindsTheEarlierUniqueRefBeforeEitherPlayerUsesIt() = runBlocking {
+        val id = ids[0]
+        val key = "$id|https://synthetic.invalid|u|movie|77"
+        suspend fun seed(first: Boolean, second: Boolean, name: String = "First") = withContext(Dispatchers.IO) {
+            LibraryStore(db).import(id, id) { sink ->
+                if (first) sink.item(VodEntry(VodKind.MOVIE, key, name, "Films", url = "https://synthetic.invalid/first.mp4"))
+                if (second) sink.item(VodEntry(VodKind.MOVIE, key, "Second", "Films", url = "https://synthetic.invalid/second.mp4"))
+            }
+        }
+        suspend fun rows() = call("catalog.list", JSONObject().put("kind", "movie").put("sourceId", id))
+            .getJSONObject("value").getJSONArray("items")
+        for (rename in listOf(false, true)) {
+            api = WebApi(repo, player)
+            seed(true, false)
+            val first = rows().getJSONObject(0).getString("ref")
+            call("player.open", JSONObject().put("ref", first))
+            seed(true, true, if (rename) "Renamed" else "First")
+            val duplicates = rows()
+            if (!rename) assertEquals(first, duplicates.getJSONObject(0).getString("ref"))
+            val second = duplicates.getJSONObject(1).getString("ref")
+            assertNotEquals(first, second)
+            seed(false, true) // No resolve or playback-save between listing duplicates and removing the first.
+            val playing = engine.item
+            assertEquals("UNKNOWN_REF", call("player.open", JSONObject().put("ref", first)).getString("error"))
+            assertSame(playing, engine.item)
+            assertNotEquals(first, rows().getJSONObject(0).getString("ref"))
+            assertEquals("UNKNOWN_REF", call("position.get", JSONObject().put("ref", first)).getString("error"))
+        }
+    }
+
+    @Test fun confirmingOneRemainingFilmAllowsItsOldDuplicateRefToKeepSavingAfterRename() = runBlocking {
+        val id = ids[0]
+        val key = "$id|https://synthetic.invalid|u|movie|77"
+        suspend fun seed(duplicate: Boolean, name: String = "Original") = withContext(Dispatchers.IO) {
+            LibraryStore(db).import(id, id) { sink ->
+                sink.item(VodEntry(VodKind.MOVIE, key, name, "Films", url = "https://synthetic.invalid/original.mp4"))
+                if (duplicate) sink.item(VodEntry(VodKind.MOVIE, key, "Other", "Films", url = "https://synthetic.invalid/other.mp4"))
+            }
+        }
+        suspend fun row() = call("catalog.list", JSONObject().put("kind", "movie").put("sourceId", id))
+            .getJSONObject("value").getJSONArray("items").getJSONObject(0)
+        seed(true)
+        val ref = row().getString("ref")
+        call("player.open", JSONObject().put("ref", ref))
+        api.saveLibraryPlayback(ref, 20000, 600000)
+        seed(false)
+        assertEquals(ref, row().getString("ref")) // Same name/URL confirms the unique record before relaxing the guard.
+        seed(false, "Renamed")
+        api.saveLibraryPlayback(ref, 40000, 600000)
+        assertEquals(40000L, repo.watch(key)!!.position)
+        assertEquals(ref, row().getString("ref"))
+        assertEquals("Renamed", row().getString("title"))
+        assertEquals(40000L, call("position.get", JSONObject().put("ref", ref)).getJSONObject("value").getLong("positionMs"))
+    }
+
     @Test fun seriesCardProvenanceSurvivesNeighbourOrderAndEvictedEpisodesAndKeepsGroupNames() = runBlocking {
         val id = ids[0]
         val playlist = """#EXTM3U
