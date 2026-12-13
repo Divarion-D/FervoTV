@@ -1,0 +1,11 @@
+{
+  "status": "PASS",
+  "phases": [
+    "before",
+    "upgraded",
+    "web-edited",
+    "compose",
+    "restarted"
+  ],
+  "errors": []
+}
