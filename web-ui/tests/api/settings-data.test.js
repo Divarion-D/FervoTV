@@ -49,7 +49,9 @@ after(async () => { if (browser) await browser.close(); });
 async function site(t, mode, host = true, options = {}) {
   const context = await browser.newContext({viewport: mode === 'tv' ? {width: 1280, height: 720} : {width: 390, height: 844}});
   t.after(() => context.close());
-  let values = {...defaults}, fail = false, calls = [];
+  let values = options.webos ? {theme: 'graphite', shadows: true, cover: false, muted: false} : {...defaults, ...options.values};
+  let fail = false, calls = [], release;
+  const snapshot = () => options.webos ? {values: {...values}, writable: ['theme', 'shadows', 'cover', 'muted']} : {values: {...values}, about};
   await context.route('**/*', async route => {
     const url = new URL(route.request().url());
     assert.equal(url.origin, 'http://fervo.test');
@@ -61,15 +63,23 @@ async function site(t, mode, host = true, options = {}) {
   await context.exposeBinding('hostCall', (_, op, args) => {
     calls.push({op, args});
     if (op === 'source.state') return {configured: true, cached: true, items: [], selected: null};
-    if (op === 'catalog.list' || op === 'catalog.categories') return {items: [], nextOffset: null};
+    if (op === 'catalog.list' || op === 'catalog.categories') return {items: op === 'catalog.list' ? options.channels || [] : [], nextOffset: null};
+    if (op === 'epg.window') return options.epg ? options.epg(args) : [];
+    if (op === 'player.open' || op === 'player.present' || op === 'player.state') return {ref: 'one', generation: 1, positionMs: 0, durationMs: 0};
+    if (op === 'player.close') return {ref: null, generation: 1};
     if (op === 'settings.get') {
       if (options.failRead) throw new Error('UNAVAILABLE');
-      return args.document ? {text: '<img src=x onerror=alert(1)>\n# Release 1.0.3'} : {values: {...values}, about};
+      return args.document ? {text: '<img src=x onerror=alert(1)>\n# Release 1.0.3'} : snapshot();
     }
     if (op === 'settings.set') {
-      if (fail) throw new Error('UNAVAILABLE');
-      Object.assign(values, args.values);
-      return {values: {...values}, about};
+      const finish = () => {
+        if (fail) throw new Error('UNAVAILABLE');
+        Object.assign(values, args.values);
+        return snapshot();
+      };
+      return options.holdWrites ? new Promise((resolve, reject) => { release = () => {
+        try { resolve(finish()); } catch (e) { reject(e); }
+      }; }) : finish();
     }
     if (op === 'settings.action') return true;
     throw new Error('UNSUPPORTED');
@@ -97,8 +107,85 @@ async function site(t, mode, host = true, options = {}) {
   t.after(() => assert.deepEqual(errors, []));
   await page.goto('http://fervo.test/index.html?mode=' + mode + (host ? '&host=android' : ''));
   if (!options.failRead) await page.locator('#nav-settings').waitFor();
-  return {page, calls, state: () => values, fail: () => { fail = true; }};
+  return {page, calls, state: () => values, fail: () => { fail = true; }, release: () => release()};
 }
+
+const channels = ['one', 'two'].map((ref, i) => ({ref, sourceId: 's', title: 'Channel ' + ref, number: i + 1}));
+
+test('TV resize cannot start a disabled preview; full playback still opens', async t => {
+  const {page, calls} = await site(t, 'tv', true, {channels, values: {preview: false}});
+  await page.locator('#nav-channels').click();
+  await page.locator('#ch-one').focus();
+  await page.setViewportSize({width: 1440, height: 900});
+  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+  assert.equal(calls.filter(c => c.op === 'player.open').length, 0);
+  await page.locator('#preview-play').click();
+  await page.waitForFunction(() => document.documentElement.classList.contains('native-full'));
+  await page.waitForTimeout(100);
+  assert.equal(calls.filter(c => c.op === 'player.open').length, 1);
+});
+
+for (const failed of [false, true]) test(`pending write disables all setting inputs and restores them on ${failed ? 'failure' : 'success'}`, async t => {
+  const f = await site(t, 'mobile', true, {holdWrites: true});
+  await f.page.locator('#nav-settings').click();
+  await f.page.locator('#settings-tab-playback').click();
+  await f.page.locator('#setting-previewSound').click();
+  await f.page.waitForFunction(() => document.querySelector('#setting-preview').disabled);
+  for (const id of ['setting-preview', 'setting-cover', 'setting-previewSound', 'setting-playerVolume']) {
+    assert.equal(await f.page.locator('#' + id).isDisabled(), true);
+  }
+  assert.equal(await f.page.locator('#main').getAttribute('aria-busy'), 'true');
+  if (failed) f.fail();
+  f.release();
+  await f.page.waitForFunction(() => !document.querySelector('#setting-previewSound').disabled);
+  assert.equal(await f.page.locator('#setting-previewSound').getAttribute('aria-checked'), String(!failed));
+  await f.page.waitForFunction(() => document.activeElement.id === 'setting-previewSound');
+});
+
+test('webOS writable subset without about renders safely and keeps unsupported actions absent', async t => {
+  const {page, calls} = await site(t, 'tv', true, {webos: true});
+  await page.locator('#nav-settings').click();
+  await page.locator('#settings-tab-playback').click();
+  assert.equal(await page.locator('#setting-playerVolume, #setting-preview').count(), 0);
+  await page.locator('#setting-cover').click();
+  await page.waitForFunction(() => window.FervoData.settings.values.cover === true);
+  await page.locator('#settings-home').click();
+  await page.locator('#settings-tab-about').click();
+  assert.match(await page.locator('#main').innerText(), /Fervo TV/);
+  assert.equal(await page.locator('[data-action="settings-action"]').count(), 0);
+  assert.equal(calls.filter(c => c.op === 'settings.action').length, 0);
+});
+
+for (const mode of ['tv', 'mobile']) test(`${mode}: guide hides only confirmed empty channels and uses epgDays for arrows and calendar`, async t => {
+  const replies = [];
+  let delayed = true;
+  const {page} = await site(t, mode, true, {channels, values: {guideEmpty: false, epgDays: 14}, epg: args => {
+    const rows = args.ref === 'two' ? [{fromMs: args.fromMs, toMs: args.toMs, title: 'Programme', description: ''}] : [];
+    return delayed ? new Promise(resolve => replies.push(() => resolve(rows))) : rows;
+  }});
+  await page.locator('#nav-guide').click();
+  if (mode === 'tv') assert.equal(await page.locator('.guide-channel-label').count(), 2);
+  delayed = false;
+  replies.splice(0).forEach(finish => finish());
+  if (mode === 'tv') {
+    await page.waitForFunction(() => document.querySelectorAll('.guide-channel-label').length === 1);
+    assert.equal(await page.locator('#guide-channel-one').count(), 0);
+  } else {
+    await page.waitForFunction(() => document.querySelector('#epg-channel').textContent.includes('two'));
+    await page.locator('#epg-channel').click();
+    assert.equal(await page.locator('#guide-option-one').count(), 0);
+    await page.keyboard.press('Escape');
+  }
+  await page.locator('#epg-date').click();
+  assert.equal(await page.locator('#day-option--1').count(), 1);
+  assert.equal(await page.locator('#day-option-13').count(), 1);
+  assert.equal(await page.locator('#day-option--2, #day-option-14').count(), 0);
+  await page.locator('#day-option-13').click();
+  await page.waitForFunction(() => document.querySelector('#epg-next').disabled);
+  await page.locator('#epg-date').click();
+  await page.locator('#day-option--1').click();
+  await page.waitForFunction(() => document.querySelector('#epg-prev').disabled);
+});
 
 for (const mode of ['mobile', 'tv']) test(`${mode}: packaged settings persist through reload, dialogs restore focus and source operations stay owned`, async t => {
   const f = await site(t, mode), page = f.page;

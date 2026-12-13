@@ -37,11 +37,30 @@ CHROMIUM_EXECUTABLE=/home/divarion_d/.cache/ms-playwright/chromium-1194/chrome-l
 node --test web-ui/tests/api/settings-data.test.js
 ```
 
-Результат: **6/6 PASS**, настоящий headless Chromium, упакованные `index.html`,
+Результат после AI-ревью: **12/12 PASS**, настоящий headless Chromium, упакованные `index.html`,
 `startup.js`, `app.js`, API-модули и стили. Проверены запись общего параметра,
 чтение после новой загрузки документа, изоляция demo, ошибка чтения/записи,
 тема и возврат фокуса в mobile/TV viewport, документы и фиксированные системные действия.
 Android transport в браузерной части заменён MessagePort-фикстурой.
+
+Регрессии обоих ревьюеров исправлены в общих точках вызова:
+
+- `presentLive` проверяет выключенное превью внутри RAF, включая вызов после resize;
+  полноэкранный запуск остаётся доступен.
+- При любом переходе ненулевой громкости в ноль запоминается прежнее значение.
+  Android-тест дополнен цепочкой 40% → 0% → повторный 0% → новый API → выключить mute → 40%.
+- Все элементы записи получают `disabled` и видимое приглушение, пока запрос не завершён;
+  `aria-busy` сообщает ожидание. Успех и ошибка возвращают доступность и фокус инициатору.
+- Учитывается `writable`; неподдерживаемые параметры не предлагаются, а отсутствие `about`
+  (контракт webOS) даёт обычное описание приложения без Android-действий и без падения.
+- `guideEmpty=false` скрывает только подтверждённо пустые каналы выбранного дня, включая
+  mobile-список выбора и TV-строки. На время загрузки/ошибки каналы сохраняются;
+  после ответа список и выбранный канал пересчитываются. Даже пустой день позволяет сменить дату.
+- Стрелки, календарь и восстановленный день ограничены общим диапазоном как в Compose:
+  вчера (`-1`) … `epgDays-1`; при 14 днях доступен день `13`. Demo сохраняет ±3 дня.
+- Android-фикстуры `guide-data.test.js` и `library-data.test.js` отвечают `{values, about}`
+  на обязательный стартовый `settings.get`. Эти два suite не запускались: TASK.md разрешает
+  только `settings-data.test.js` и сценарии общей записи/фокуса.
 
 ```sh
 JAVA_HOME=/home/divarion_d/.local/share/jdk-17 \
@@ -66,8 +85,8 @@ Activity, а также обратную запись Compose, валидаци�
 Отмена завершает callback `null` и вызывает JS-восстановление инициатора;
 DOM-фокус кнопки проверяется браузерной частью. Window focus Robolectric не моделирует.
 
-Локальные логи: `.gradle/scoped-check/settings-data.log`,
-`.gradle/scoped-check/settings-native-apks.log`, отчёт JUnit в
+Локальные логи доработки: `.gradle/scoped-check/settings-rework-js.log`,
+`.gradle/scoped-check/settings-rework-native.log`, отчёт JUnit в
 `app-tv/build/test-results/testDebugUnitTest/TEST-app.iptvplayer.webapi.settings.SettingsDataTest.xml`.
 
 Профиль для единственного phone-сценария — локальный `.gradle/web-profile.gradle`:
@@ -102,7 +121,9 @@ Android 13 / API 33, — настоящий телефон в режиме phone
 WebView → отдельная Compose Activity → новая WebView Activity, оба APK успешно
 пересобраны (`run-r8kak767`, код 0). Перед финальным запуском устройство отключилось:
 `adb get-state` → `device not found`, `adb devices -l` → пусто (`run-r5dg4ytj`).
-Финального device PASS нет; повтор одного сценария передан в локальный HUMAN.md.
+Финального device PASS нет; при доработке AI-ревью `adb devices -l` также пуст.
+Повтор одного сценария передан в локальный HUMAN.md. Перед новым device-прогоном
+оба `.uitest` APK нужно пересобрать с исправлениями ревью по приведённому профилю.
 Лог: `.gradle/scoped-check/settings-device.log`. Пользовательский пакет не менялся;
 использовался только `.uitest`, fixture восстанавливала настройки после попыток.
 

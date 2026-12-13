@@ -5,11 +5,12 @@
 }(this, function () {
   'use strict';
   function create(api) {
-    var values = {}, about = {}, busy = false, ui;
+    var values = {}, about = null, writable = [], busy = false, ui;
     function accept(state) {
       Object.keys(values).forEach(function (key) { delete values[key]; });
       Object.keys(state.values).forEach(function (key) { values[key] = state.values[key]; });
-      about = state.about;
+      about = state.about || null;
+      writable = Array.isArray(state.writable) ? state.writable : Object.keys(state.values);
       return values;
     }
     var choices = {
@@ -21,17 +22,22 @@
       playerVolume: {name: 'Громкость по умолчанию', options: Array.from({length: 16}, function (_, i) { return [i * 10, i * 10 + '%']; })}
     };
     function select(key) {
+      if (!canWrite(key)) return '';
       var c = choices[key], option = c.options.filter(function (row) { return row[0] === values[key]; })[0];
       return ui.control('setting-' + key, 'settings-choice', ui.settingText(c.name, option ? option[1] : String(values[key])),
         'setting-row setting-control', ui.attr('data-value', key) + ' aria-haspopup="dialog"');
     }
     function button(action, name) { return ui.control('settings-' + action, 'settings-action', name, 'button', ui.attr('data-value', action)); }
+    function canWrite(key) { return writable.indexOf(key) >= 0; }
+    function toggle(key, name, description) { return canWrite(key) ? ui.settingToggle(key, name, description, values[key]) : ''; }
+    function writing(value) { busy = value; if (ui) ui.stateChanged(); }
     function write(patch) {
       if (busy) return Promise.reject(new Error('BUSY'));
-      busy = true;
+      if (Object.keys(patch).some(function (key) { return !canWrite(key); })) return Promise.reject(new Error('UNSUPPORTED'));
+      writing(true);
       return api.call('settings.set', {values: patch}).then(accept).then(function (value) {
-        busy = false; return value;
-      }, function (error) { busy = false; throw error; });
+        writing(false); return value;
+      }, function (error) { writing(false); throw error; });
     }
     function save(key, value, from, close) {
       if (busy) return;
@@ -40,25 +46,40 @@
         ui.changed(key);
         if (close && ui.topLayer() === layer) ui.back();
         else if (ui.page() === page && !ui.topLayer()) ui.updatePage(from, true);
-      }).catch(function () { ui.tell('Не удалось сохранить настройку. Повторите попытку.'); });
+      }).catch(function () {
+        if (ui.page() === page && ui.topLayer() === layer) ui.restoreFocus(from, false);
+        ui.tell('Не удалось сохранить настройку. Повторите попытку.');
+      });
     }
     return {
       values: values,
       read: function () { return api.call('settings.get').then(accept); },
       write: write,
       bind: function (helpers) { ui = helpers; },
+      sync: function (container) {
+        container.setAttribute('aria-busy', String(busy));
+        Array.prototype.forEach.call(container.querySelectorAll('[data-action]'), function (button) {
+          var action = button.getAttribute('data-action'), key;
+          if (action === 'setting-toggle' || action === 'settings-choice') key = button.getAttribute('data-value');
+          else if (action === 'choose-theme' || action === 'pick-theme') key = 'theme';
+          else if (action === 'settings-pick') key = ui.topLayer() && ui.topLayer().key;
+          else return;
+          button.disabled = busy || !canWrite(key);
+        });
+      },
       rows: function (category) {
-        if (category === 'quick') return ui.settingToggle('rememberLive', 'Запоминать категорию и канал', 'Настройка эфира, общая с обычным интерфейсом', values.rememberLive);
+        if (category === 'quick') return toggle('rememberLive', 'Запоминать категорию и канал', 'Настройка эфира, общая с обычным интерфейсом');
         if (category === 'playback') return select('playerVolume') +
-          ui.settingToggle('autoNext', 'Следующая серия', 'Автоматически продолжать просмотр', values.autoNext) +
-          ui.settingToggle('preview', 'Превью канала', 'Видео рядом со списком каналов', values.preview) +
-          ui.settingToggle('previewSound', 'Звук превью', 'Общая настройка эфира в приложении', values.previewSound);
+          toggle('autoNext', 'Следующая серия', 'Автоматически продолжать просмотр') +
+          toggle('preview', 'Превью канала', 'Видео рядом со списком каналов') +
+          toggle('previewSound', 'Звук превью', 'Общая настройка эфира в приложении');
         if (category === 'guide') return select('epgDays') + select('epgShift') +
-          ui.settingToggle('guideEmpty', 'Каналы без программы', 'Показывать в телегиде', values.guideEmpty);
+          toggle('guideEmpty', 'Каналы без программы', 'Показывать в телегиде');
         if (category === 'sources') return select('playlistRefresh') +
           (values.playlistRefresh === 'EVERY_N_DAYS' ? select('refreshDays') : '') +
-          ui.settingToggle('autoLogos', 'Автоподбор логотипов', 'Общая настройка приложения', values.autoLogos);
-        if (category === 'about') return ui.settingValue('Версия', about.version + ' (' + about.build + ')' + (about.debug ? ' debug' : ''), 'Установленная сборка Fervo TV') +
+          toggle('autoLogos', 'Автоподбор логотипов', 'Общая настройка приложения');
+        if (category === 'about') return !about ? ui.settingValue('Приложение', 'Fervo TV', 'Настройки сохраняются на устройстве') :
+          ui.settingValue('Версия', about.version + ' (' + about.build + ')' + (about.debug ? ' debug' : ''), 'Установленная сборка Fervo TV') +
           ui.settingValue('Автор', about.author, 'Fervo TV') + ui.settingValue('Репозиторий', about.repository, 'Ссылка остаётся видна и без браузера') +
           button('repository', 'Открыть репозиторий') + button('changelog', 'Что нового') + button('licenses', 'Лицензии') +
           button('classic', 'Другие настройки / файл настроек');

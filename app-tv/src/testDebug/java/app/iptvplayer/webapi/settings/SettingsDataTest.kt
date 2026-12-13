@@ -122,6 +122,11 @@ class SettingsDataTest {
             assertEquals(if (muted) 0 else 70, repo.settings.playerVolume)
         }
         assertEquals(125, repo.settings.playerAudioDelayMs)
+        call(api, "settings.set", JSONObject().put("values", JSONObject().put("playerVolume", 40)))
+        call(api, "settings.set", JSONObject().put("values", JSONObject().put("playerVolume", 0)))
+        call(api, "settings.set", JSONObject().put("values", JSONObject().put("playerVolume", 0)))
+        call(this@SettingsDataTest.api(), "settings.set", JSONObject().put("values", JSONObject().put("muted", false)))
+        assertEquals(40, repo.settings.playerVolume)
         assertFalse(call(api, "settings.get").toString().contains("playerAudioDelayMs"))
         assertEquals("INVALID", call(api, "settings.get", JSONObject().put("document", "../sources.json")).getString("error"))
         assertTrue(call(api, "settings.get", JSONObject().put("document", "licenses")).getJSONObject("value").getString("text").isNotBlank())

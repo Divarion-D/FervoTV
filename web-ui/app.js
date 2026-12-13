@@ -205,6 +205,7 @@
     settingsApi.bind({esc: esc, attr: attr, control: control, settingText: settingText,
       settingToggle: settingToggle, settingValue: settingValue, dialogOption: dialogOption,
       openLayer: openLayer, topLayer: topLayer, back: back, updatePage: updatePage,
+      restoreFocus: focusById, stateChanged: syncSettingsControls,
       tell: tell, changed: function (key) {
         if (data.guide && (key === 'epgShift' || key === 'epgDays')) data.guide.invalidate();
         setMode(); refreshOnBack = true;
@@ -635,7 +636,7 @@
     }
     if (category === 'playback') return muted + cover + (settingsApi ? settingsApi.rows(category) : '');
     if (category === 'guide') {
-      if (settingsApi) return settingsApi.rows(category);
+      if (settingsApi && settingsApi.rows(category)) return settingsApi.rows(category);
       return settingValue('Часовой пояс', 'Системный', 'Время передач совпадает с местным временем устройства') +
         settingValue('Доступные дни', '7 дней', 'Сегодня, три дня до и три дня после') +
         settingValue('Расписание', data.guide ? 'Источники' : 'Демо', data.guide ? 'Программа подключённых каналов' : 'Всегда содержит текущие передачи');
@@ -849,14 +850,19 @@
       '<aside class="settings-explainer">' + settingsPreview(active.id) + '</aside></div></section>';
   }
 
+  function guideRange() {
+    return settingsApi && Number.isInteger(settings.epgDays) ? {min: -1, max: clamp(settings.epgDays, 1, 14) - 1} : {min: -3, max: 3};
+  }
+
   function guideDateControls(page) {
+    var range = guideRange();
     return '<div class="guide-tools"><div class="date-controls" aria-label="Выбор дня">' +
       iconButton('epg-prev', 'day-step', 'left', 'Предыдущий день',
-        attr('data-value', -1) + (page.offset === -3 ? ' disabled' : '')) +
+        attr('data-value', -1) + (page.offset <= range.min ? ' disabled' : '')) +
       control('epg-date', 'choose-date', icon('calendar') + '<span>' + dateHeading(page.offset) + '</span>' + icon('down'),
         'button date-button', ' aria-haspopup="dialog"') +
       iconButton('epg-next', 'day-step', 'right', 'Следующий день',
-        attr('data-value', 1) + (page.offset === 3 ? ' disabled' : '')) + '</div>' +
+        attr('data-value', 1) + (page.offset >= range.max ? ' disabled' : '')) + '</div>' +
       control('epg-now', 'guide-now', icon('clock') + '<span>Сейчас</span>', 'button button-accent') + '</div>';
   }
 
@@ -867,7 +873,15 @@
       attr('data-programme', entry.id) + attr('title', entry.title + ', ' + rangeLabel(entry)) + (extra || ''));
   }
 
-  function guideChannels(page) { return page.guideRows || catalogs.channels; }
+  function guideChannels(page) {
+    var rows = page.guideRows || catalogs.channels;
+    if (!data.guide || !settingsApi || settings.guideEmpty !== false) return rows;
+    var date = data.day(Number.isInteger(page.offset) ? page.offset : 0, now);
+    return rows.filter(function (channel) {
+      return data.schedule(channel, date.start, date.end).some(function (entry) { return !entry.gap; }) ||
+        data.guide.loading(channel, date.start, date.end) || data.guide.error(channel, date.start, date.end);
+    });
+  }
 
   function mobileGuide(page, day) {
     var channel = data.item('channels', page.channel);
@@ -956,11 +970,15 @@
   }
 
   function guidePage(page) {
+    var range = guideRange();
+    page.offset = clamp(page.offset, range.min, range.max);
     var channels = guideChannels(page);
+    page.guideVisible = channels.map(function (channel) { return channel.id; }).join('|');
     if (!channels.some(function (channel) { return channel.id === page.channel; })) page.channel = channels.length ? channels[0].id : null;
     var day = data.day(page.offset, now);
     page.renderedDay = day.start;
-    if (!guideChannels(page).length) return header('Телепрограмма', dateClock()) + empty('Нет каналов', 'Нет доступного расписания.', 'calendar');
+    if (!channels.length) return '<section class="screen screen-guide">' + header('Телепрограмма', dateClock()) +
+      guideDateControls(page) + empty('Нет каналов', 'Нет доступного расписания.', 'calendar') + '</section>';
     var body = tv ? timeGrid(page, day) : mobileGuide(page, day);
     return '<section class="screen screen-guide">' + header('Телепрограмма', dateClock()) +
       guideDateControls(page) + guideRetry(page, day) + body + '</section>';
@@ -1036,6 +1054,7 @@
       }
       updateGuideTime();
     }
+    syncSettingsControls();
   }
 
   function makePage(screen, args) {
@@ -1248,6 +1267,7 @@
   function presentLive(id, full) {
     document.documentElement.classList.toggle('native-full', full);
     requestAnimationFrame(function () {
+      if (!full && settingsApi && settings.preview === false) return;
       if (full ? !playerLayer || playerLayer.id !== id : playerLayer || previewId !== id) return;
       var target = full ? el('media') : main.querySelector('.preview-frame');
       if (!target) return;
@@ -1313,7 +1333,8 @@
       };
     }
     if (layer.type === 'date') {
-      var offsets = [-3, -2, -1, 0, 1, 2, 3];
+      var offsets = [], range = guideRange();
+      for (var offset = range.min; offset <= range.max; offset++) offsets.push(offset);
       return {
         label: 'День телепрограммы',
         body: offsets.map(function (offset) {
@@ -1362,6 +1383,11 @@
       iconButton('dialog-close', 'back', 'close', 'Закрыть') + '</div>' +
       '<div class="dialog-body" data-scroll="dialog">' + content.body + '</div></section>';
     overlay.hidden = false;
+    syncSettingsControls();
+  }
+
+  function syncSettingsControls() {
+    if (settingsApi) { settingsApi.sync(main); settingsApi.sync(overlay); }
   }
 
   function each(collection, callback) { Array.prototype.forEach.call(collection, callback); }
@@ -1687,6 +1713,7 @@
 
   function chooseGuideValue(key, value, initiator) {
     var page = frame().page;
+    if (key === 'offset') { var range = guideRange(); value = clamp(value, range.min, range.max); }
     page[key] = value;
     page.guideNowPending = false;
     if (key === 'offset') page.anchor = null;
@@ -1835,7 +1862,7 @@
         break;
       case 'choose-date': openLayer({ type: 'date' }, from); break;
       case 'choose-channel': openLayer({ type: 'channel' }, from); break;
-      case 'day-step': chooseGuideValue('offset', clamp(page.offset + Number(value), -3, 3), from); break;
+      case 'day-step': chooseGuideValue('offset', page.offset + Number(value), from); break;
       case 'pick-date': chooseGuideValue('offset', Number(value), from); break;
       case 'pick-channel': chooseGuideValue('channel', value, from); break;
       case 'programme':
@@ -2445,6 +2472,12 @@
     if (page.screen !== 'guide') return;
     var date = data.day(page.offset, now);
     if (change.from !== date.start || change.to !== date.end) return;
+    if (settingsApi && settings.guideEmpty === false &&
+        guideChannels(page).map(function (channel) { return channel.id; }).join('|') !== page.guideVisible) {
+      if (playerLayer || topLayer()) refreshOnBack = true;
+      else updatePage(document.activeElement.id, true);
+      return;
+    }
     var index = guideChannels(page).findIndex(function (channel) {
       return channel.id === change.channelId && channel.sourceId === change.sourceId;
     });

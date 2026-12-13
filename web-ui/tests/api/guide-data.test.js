@@ -162,6 +162,8 @@ async function site(t, mode) {
       window.requests.push({op, args});
       let value;
       if (op === 'source.state') value = {configured: true, cached: true, items: [], selected: null};
+      else if (op === 'settings.get') value = {values: {theme: 'graphite', shadows: true, muted: false, cover: false},
+        about: {version: 'test', build: 1, debug: true, author: 'test', repository: 'https://github.com/Divarion-D/FervoTV'}};
       else if (['catalog.list', 'favorite.list', 'search.list'].includes(op)) value = {items: (window.catalogRefs || ['one', 'two'])
         .map((ref, i) => ({ref, sourceId: window.catalogSource || 's' + i, title: 'Same channel', number: i + 1,
           favoriteGroup: ref, favorite: (window.favoriteRefs || ['one']).includes(ref)}))

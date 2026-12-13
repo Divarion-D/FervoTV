@@ -72,7 +72,7 @@ class SettingsOperations(
                 playlistRefresh = if (patch.has("playlistRefresh")) PlaylistRefresh.valueOf(patch.getString("playlistRefresh")) else s.playlistRefresh,
             )
             appearance.edit().apply {
-                if (patch.opt("muted") == true && s.playerVolume > 0) putInt("audibleVolume", s.playerVolume)
+                if (volume == 0 && s.playerVolume > 0) putInt("audibleVolume", s.playerVolume)
                 if (patch.has("theme")) putString("theme", patch.getString("theme"))
                 for (key in listOf("shadows", "cover")) if (patch.has(key)) putBoolean(key, patch.getBoolean(key))
             }.apply()
