@@ -1,8 +1,10 @@
 """Exercise the complete driver against fake ADB; never touch a device or start a server."""
+import io
 import json
 import os
 from pathlib import Path
 import subprocess
+import tarfile
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -12,7 +14,12 @@ import run_pair
 
 class DriverRegression(unittest.TestCase):
     def run_driver(self, *, fallback=False, start_exit=0, input_only=False, input_success=False, input_partial=False,
-                   clock=None, instrument_timeout=False, restore_timeout=False, stay_on="0", wake_failure=False):
+                   compose_diagnostic=False, clock=None, instrument_timeout=False, restore_timeout=False, stay_on="0", wake_failure=False):
+        profile = io.BytesIO()
+        with tarfile.open(fileobj=profile, mode="w") as archive:
+            item = tarfile.TarInfo("shared_prefs/original.xml")
+            item.size = len(b"original profile")
+            archive.addfile(item, io.BytesIO(b"original profile"))
         calls = []
         stale_reads = []
         timed = clock is not None
@@ -29,7 +36,7 @@ class DriverRegression(unittest.TestCase):
             calls.append(command)
             output, code = b"", 0
             text = " ".join(command)
-            if timed and "#portraitComposeWeb" in text:
+            if timed and any("#" + method in text for method in ("portraitComposeWeb", "diagnoseComposeAccessibility")):
                 instrument_started = True
                 clock["now"] += kwargs["timeout"] - (0 if instrument_timeout else .1)
                 if instrument_timeout:
@@ -64,12 +71,12 @@ class DriverRegression(unittest.TestCase):
             elif command[-1] == "ls":
                 output = b"files shared_prefs databases app_webview\n"
             elif "-cf" in command:
-                output = b"\x00" * 2048
+                output = profile.getvalue()
             elif command[-1] == "files/perf-profile.json":
                 output = b'{"channels":400}'
             elif "rm" in command and "files/perf-pair.json" in command:
                 device_result = None
-            elif "rm" in command and "files/perf-native-input.json" in command:
+            elif "rm" in command and any(f"files/{name}" in command for name in ("perf-native-input.json", "perf-compose-readiness.json")):
                 device_result = None
             elif "am start -W" in text:
                 web = command[-1] == "false"
@@ -80,18 +87,23 @@ class DriverRegression(unittest.TestCase):
                 output = b"OK (1 test)\n"
             elif "#pair" in text:
                 output, code = b"INSTRUMENTATION_FAILED: failed to start\n", start_exit
-            elif "#portraitComposeWeb" in text:
+            elif "#portraitComposeWeb" in text or "#diagnoseComposeAccessibility" in text:
                 if input_success:
                     device_result = json.dumps({"status": "COMPLETE", "routes": {
                         "compose": {"activity": "app.iptvplayer.MainActivity"},
                         "web": {"activity": "app.iptvplayer." + ("MainActivity" if fallback else "web.DesignActivity")}
                     }}).encode()
+                    if compose_diagnostic:
+                        device_result = json.dumps({"status": "COMPLETE", "diagnostic_only": True, "pairs": 0,
+                            "routes": {"compose": {"activity": "app.iptvplayer.MainActivity", "actions": []}}}).encode()
                     output = b"OK (1 test)\n"
                 else:
                     if input_partial:
                         device_result = b'{"status":"PARTIAL","stop_stage":"compose.dpad.1","routes":{"compose":{"actions":[{"status":"timeout"}]}}}'
+                        if compose_diagnostic:
+                            device_result = b'{"status":"PARTIAL","diagnostic_only":true,"pairs":0,"stop_stage":"compose.readiness","routes":{"compose":{"actions":[],"last_readiness":{"accessibility":{"root_received":true,"visited_nodes":1}}}}}'
                     output, code = b"INSTRUMENTATION_FAILED: failed to start\n", start_exit
-            elif "perf-native-input.json" in text:
+            elif "perf-native-input.json" in text or "perf-compose-readiness.json" in text:
                 if device_result is not None:
                     stale_reads.append(command)
                     output = device_result
@@ -120,21 +132,21 @@ class DriverRegression(unittest.TestCase):
                     path.write_bytes(b"synthetic")
                 argv = ["run_pair.py", "--serial", "fake-f75-review", "--adb", "fake-adb",
                         "--media-dir", "media", "--out", ".gradle/capture"]
-                if input_only:
+                if input_only or compose_diagnostic:
                     argv = ["run_pair.py", "--serial", "fake-f81", "--adb", "fake-adb",
-                            "--input-only", "--out", "tools/web-ui-perf/build/capture"]
+                            "--compose-diagnostic" if compose_diagnostic else "--input-only", "--out", "tools/web-ui-perf/build/capture"]
                 server = FakeServer()
                 with patch("sys.argv", argv), patch.object(run_pair.subprocess, "run", side_effect=fake_run), \
                      patch.object(run_pair.subprocess, "Popen", return_value=server) as popen, \
                      patch.object(run_pair.signal, "signal"), patch.object(run_pair.time, "sleep"), \
                      patch.object(run_pair.time, "monotonic", side_effect=lambda: clock["now"]), \
                      patch.object(run_pair.fcntl, "flock"):
-                    if input_only and input_success and not fallback and not instrument_timeout and not restore_timeout and not wake_failure:
+                    if (input_only or compose_diagnostic) and input_success and not fallback and not instrument_timeout and not restore_timeout and not wake_failure:
                         run_pair.main()
                     else:
                         with self.assertRaises((RuntimeError, subprocess.CalledProcessError, subprocess.TimeoutExpired)):
                             run_pair.main()
-                    if input_only:
+                    if input_only or compose_diagnostic:
                         popen.assert_not_called()
                 capture = json.loads(Path(argv[-1], "capture.json").read_text())
                 clock["backup_retained"] = Path(argv[-1], "profile-backup.tar").is_file()
@@ -143,6 +155,36 @@ class DriverRegression(unittest.TestCase):
             finally:
                 os.chdir(previous)
         return capture, calls, stale_reads
+
+    def test_compose_diagnostic_is_single_fresh_readiness_only_and_restores(self):
+        for success, timeout in ((True, False), (False, False), (False, True)):
+            with self.subTest(success=success, timeout=timeout):
+                clock = {"now": 30.0}
+                capture, calls, reads = self.run_driver(compose_diagnostic=True, input_success=success,
+                    input_partial=not success, instrument_timeout=timeout, clock=clock)
+                self.assertEqual(1, sum("instrument" in c for c in calls))
+                self.assertTrue(any("#diagnoseComposeAccessibility" in a for c in calls for a in c))
+                self.assertFalse(any("reverse" in c or "start" in c or "DPAD_DOWN" in c or
+                    any("#portraitComposeWeb" in a or "#pair" in a or "#prepare" in a for a in c) for c in calls))
+                delete = next(i for i, c in enumerate(calls) if "rm" in c and "files/perf-compose-readiness.json" in c)
+                start = next(i for i, c in enumerate(calls) if "instrument" in c)
+                self.assertLess(delete, start)
+                self.assertEqual({"compose"}, set(capture["routes"]))
+                self.assertEqual(int(not success), capture["exit_code"])
+                if not timeout:
+                    self.assertEqual([], capture["routes"]["compose"]["actions"])
+                    self.assertEqual(success, capture["input"]["status"] == "COMPLETE")
+                    if not success:
+                        self.assertEqual("compose.readiness", capture["input"]["stop_stage"])
+                        self.assertTrue(capture["routes"]["compose"]["last_readiness"]["accessibility"]["root_received"])
+                else:
+                    self.assertEqual([], reads)
+                    self.assertNotIn("input", capture)
+                self.assertTrue(capture["cleanup"]["restored_profile"])
+                self.assertTrue(capture["profile_archive_restored"])
+                self.assertTrue(capture["cleanup"]["screen_setting_restored"])
+                self.assertEqual([], capture["remaining_package_processes"])
+                self.assertLess(clock["now"], 290)
 
     def test_instrumentation_start_failure_cannot_read_old_metrics(self):
         for start_exit in (0, 1):

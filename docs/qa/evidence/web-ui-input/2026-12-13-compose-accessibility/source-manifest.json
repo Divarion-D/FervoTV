@@ -1,0 +1,21 @@
+{
+  "source_head": "8377271f8a97dc8ce2600d65b9e5c61840cc609e",
+  "sha256": {
+    "tools/web-ui-perf/androidTest/NativeInputPerfTest.kt": "02af50d2190b4fd5ef8a6149cce4e5348acb1eae0fa8a8e5e7c6bb4cd2e9d27d",
+    "tools/web-ui-perf/run_pair.py": "ce121ee3195abeb62aaeedbe2a46e334612a70fcd1167bae7b127b2e9148cb8b",
+    "tools/web-ui-perf/test_run_pair.py": "8e14a6275c2cfdf31684184cb42fa59d34e6fbdaceaf69d1bfdcd027f3b59d2a",
+    "tools/web-ui-perf/profile.gradle": "1c492f33535338712f33cce4f03d77851a0e09caace8c62b85ae90e44012f60c",
+    "tools/run-scoped-check.py": "17d32862106156dc04459cc4590745672f5bf2ee2a8cde6cd68d158a2818bf78",
+    "gradle.properties": "48d5535e989478630218488d8f8393d7b08e442c1733a15c893a77e982070e33"
+  },
+  "private_snapshots": "tools/web-ui-perf/build/compose-accessibility-sources/",
+  "patch_sha256": "87ca0bd1ae99d6abe43743db052a6ef5814b2171a0b05da85b2d5a8c92b0be41",
+  "apk_sha256": {
+    "app-tv/build/outputs/apk/uiTest/app-tv-uiTest.apk": "ca6154fa98cf203cb81288fb7d70d41da2714f1c0b17e7cd454020946c909970",
+    "app-tv/build/outputs/apk/androidTest/uiTest/app-tv-uiTest-androidTest.apk": "08db8e1210fe153e62d6a013cd3adf65489b035961ae39fbf0e6abd5b6972e09"
+  },
+  "build_evidence": "build-result.json",
+  "host_evidence": "host-result.json",
+  "previous_evidence": "../2026-12-13-awake/capture.json",
+  "authorization": "FERVOTV-84 TASK: exactly one Compose-only diagnostic on the same physical phone, before native input; no retries"
+}

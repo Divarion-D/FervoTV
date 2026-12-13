@@ -69,32 +69,80 @@ class NativeInputPerfTest {
         }
     }
 
-    private fun accessibility(): JSONObject {
-        val queue = java.util.ArrayDeque<AccessibilityNodeInfo>()
-        instrumentation.uiAutomation.rootInActiveWindow?.let {
-            if (it.packageName?.toString() == context.packageName) queue.add(it) else it.recycle()
-        }
+    private fun accessibility(diagnostic: Boolean): JSONObject {
+        val limit = if (diagnostic) 256 else 2000
+        val queue = java.util.ArrayDeque<Pair<AccessibilityNodeInfo, Int?>>()
         val focus = JSONArray()
-        var visible = false
+        val accessibilityFocus = JSONArray()
+        val matches = JSONArray()
+        val tree = JSONArray()
+        val value = JSONObject().put("expected_package", context.packageName).put("root_received", false)
+            .put("root", JSONObject.NULL).put("rejected_foreign_package", false).put("error", JSONObject.NULL)
         var visited = 0
+        var stale = 0
+        var truncated = false
+        var visible = false
+        var root: AccessibilityNodeInfo? = null
         try {
+            root = instrumentation.uiAutomation.rootInActiveWindow
+            value.put("root_received", root != null)
+            root?.let {
+                value.put("root", JSONObject().put("package", it.packageName?.toString() ?: JSONObject.NULL)
+                    .put("window_id", it.windowId).put("class", it.className?.toString() ?: JSONObject.NULL))
+                if (it.packageName?.toString() == context.packageName) {
+                    queue.add(it to null)
+                    root = null
+                } else value.put("rejected_foreign_package", true)
+            }
             while (queue.isNotEmpty()) {
-                val node = queue.removeFirst()
+                val (node, parent) = queue.removeFirst()
+                val index = visited++
                 try {
-                    check(++visited <= 2000) { "ACCESSIBILITY_BUDGET" }
-                    if (!node.refresh()) continue
-                    if (node.isVisibleToUser && node.text?.contains("Perf 001") == true) visible = true
-                    if (node.isFocused) focus.put(JSONObject().put("text", node.text?.toString())
-                        .put("description", node.contentDescription?.toString())
-                        .put("bounds", Rect().also(node::getBoundsInScreen).toShortString()))
-                    repeat(node.childCount) { node.getChild(it)?.let(queue::add) }
+                    if (!node.refresh()) { stale++; continue }
+                    if (node.packageName?.toString() != context.packageName) continue
+                    val text = node.text?.toString()
+                    val description = node.contentDescription?.toString()
+                    val hit = text?.contains("Perf 001") == true || description?.contains("Perf 001") == true
+                    val item = JSONObject().put("index", index).put("parent", parent ?: JSONObject.NULL)
+                        .put("class", node.className?.toString()).put("text", text?.take(160) ?: JSONObject.NULL)
+                        .put("description", description?.take(160) ?: JSONObject.NULL)
+                        .put("visible_to_user", node.isVisibleToUser).put("focusable", node.isFocusable)
+                        .put("focused", node.isFocused).put("accessibility_focused", node.isAccessibilityFocused)
+                        .put("bounds", Rect().also(node::getBoundsInScreen).toShortString())
+                    if (diagnostic) tree.put(item)
+                    if (hit) { matches.put(item); if (node.isVisibleToUser) visible = true }
+                    if (node.isFocused) focus.put(item)
+                    if (node.isAccessibilityFocused) accessibilityFocus.put(item)
+                    for (child in 0 until node.childCount) {
+                        if (visited + queue.size >= limit) { truncated = true; break }
+                        node.getChild(child)?.let { queue.add(it to index) }
+                    }
                 } finally { node.recycle() }
             }
-        } finally { while (queue.isNotEmpty()) queue.removeFirst().recycle() }
-        return JSONObject().put("focused_nodes", focus).put("first_channel_visible", visible)
+        } catch (error: Exception) {
+            value.put("error", error.toString())
+        } finally {
+            root?.recycle()
+            while (queue.isNotEmpty()) queue.removeFirst().first.recycle()
+        }
+        return value.put("focused_nodes", focus).put("accessibility_focused_nodes", accessibilityFocus)
+            .put("first_channel_visible", visible).put("perf_001_matches", matches).put("tree", tree)
+            .put("visited_nodes", visited).put("node_limit", limit).put("truncated", truncated).put("stale_nodes", stale)
     }
 
-    private fun snapshot(activity: Activity, route: String): JSONObject {
+    private fun catalog(): JSONObject {
+        val db = AppDb.get(context).openHelper.readableDatabase
+        fun count(sql: String) = db.query(sql).use { check(it.moveToFirst()); it.getInt(0) }
+        val repo = Repository(context)
+        return JSONObject().put("channels", count("SELECT COUNT(*) FROM channel"))
+            .put("programmes", count("SELECT COUNT(*) FROM programme"))
+            .put("perf_001_count", count("SELECT COUNT(*) FROM channel WHERE name = 'Perf 001'"))
+            .put("selected_channels", runBlocking { repo.channelCount(ChannelFilter()) })
+            .put("selected_first_channel", runBlocking { repo.channelPage(ChannelFilter(), 0, 1) }.firstOrNull()?.channel?.name)
+            .put("preview", repo.settings.preview)
+    }
+
+    private fun snapshot(activity: Activity, route: String, diagnostic: Boolean = false): JSONObject {
         val value = clocks()
         main {
             val decor = activity.window.decorView
@@ -112,10 +160,12 @@ class NativeInputPerfTest {
                 .put("display_metrics", JSONObject().put("width", metrics.widthPixels).put("height", metrics.heightPixels)
                     .put("density_dpi", metrics.densityDpi).put("density", metrics.density.toDouble()))
                 .put("insets", insets?.let { JSONArray(listOf(it.left, it.top, it.right, it.bottom)) })
-                .put("focused_view", decor.findFocus()?.javaClass?.name)
+                .put("focused_view", decor.findFocus()?.javaClass?.name ?: JSONObject.NULL)
+                .put("view_input_focus", decor.findFocus()?.let { JSONObject().put("class", it.javaClass.name)
+                    .put("id", it.id).put("focused", it.isFocused).put("has_focus", it.hasFocus()) } ?: JSONObject.NULL)
         }
-        val nodes = accessibility()
-        value.put("focused_nodes", nodes.getJSONArray("focused_nodes"))
+        val nodes = accessibility(diagnostic)
+        value.put("accessibility", nodes).put("focused_nodes", nodes.getJSONArray("focused_nodes"))
             .put("first_channel_visible", nodes.getBoolean("first_channel_visible"))
         if (route == "web") value.put("dom", JSONObject(js(activity, "(function(){var e=document.activeElement,c=document.querySelector('.channel-open');return {id:e&&e.id,text:e&&e.textContent,viewport:[innerWidth,innerHeight],connected:!!FervoData.connected,first:!!c&&c.textContent.indexOf('Perf 001')>=0};})()")))
         return value
@@ -127,7 +177,7 @@ class NativeInputPerfTest {
     private fun ready(value: JSONObject) = listOf("resumed", "window_focus", "attached", "shown", "hardware_accelerated", "effective_tv")
         .all(value::getBoolean) && value.getInt("orientation") == android.content.res.Configuration.ORIENTATION_PORTRAIT
 
-    private fun prepare(report: JSONObject) {
+    private fun prepare(report: JSONObject, diagnostic: Boolean) {
         val started = SystemClock.elapsedRealtime()
         val until = started + 120_000
         UiFixtures.seed(context, "http://127.0.0.1:8765")
@@ -155,19 +205,25 @@ class NativeInputPerfTest {
         val programmes = AppDb.get(context).openHelper.readableDatabase.query("SELECT COUNT(*) FROM programme").use {
             check(it.moveToFirst()); it.getInt(0)
         }
-        check(count == 400 && programmes == 57600 && SystemClock.elapsedRealtime() < until) { "PROFILE_OR_PREPARATION_DEADLINE" }
         report.put("profile", JSONObject().put("channels", count).put("programmes", programmes).put("epg_start_ms", start)
             .put("source_id", id).put("source", "synthetic-loopback-mp4; cached only, never played")
             .put("preview", false).put("preparation_ms", SystemClock.elapsedRealtime() - started))
+        if (diagnostic) report.put("catalog", catalog())
+        check(count == 400 && programmes == 57600 && SystemClock.elapsedRealtime() < until) { "PROFILE_OR_PREPARATION_DEADLINE" }
     }
 
-    @Test fun portraitComposeWeb() {
+    @Test fun portraitComposeWeb() = capture(false)
+
+    @Test fun diagnoseComposeAccessibility() = capture(true)
+
+    private fun capture(diagnostic: Boolean) {
         val report = JSONObject().put("status", "STARTED").put("routes", JSONObject())
             .put("model", Build.MODEL).put("api", Build.VERSION.SDK_INT).put("device_type", "physical_phone")
-            .put("mode", "phone-forced-tv").put("compose_rule_applied", false).put("pairs", 1)
+            .put("mode", "phone-forced-tv").put("compose_rule_applied", false).put("pairs", if (diagnostic) 0 else 1)
+            .put("diagnostic_only", diagnostic)
             .put("cache_policy", "One preparation; shared warm SQLite/ART; first Activity per client; WebView profile cleared by host; no OS/disk cache reset")
             .put("acceptance", "OPEN_THRESHOLD; native frame proxy, not final pixels/focus latency or hardware remote")
-        val file = File(context.filesDir, "perf-native-input.json")
+        val file = File(context.filesDir, if (diagnostic) "perf-compose-readiness.json" else "perf-native-input.json")
         var stage = "guard"
         try {
             requireUiTestPackage(context.packageName)
@@ -177,9 +233,9 @@ class NativeInputPerfTest {
                 .currentModeType == android.content.res.Configuration.UI_MODE_TYPE_NORMAL)
             report.put("webview", WebView.getCurrentWebViewPackage()?.let { "${it.packageName} ${it.versionName}" })
             stage = "prepare"
-            prepare(report)
+            prepare(report, diagnostic)
             instrumentation.setInTouchMode(false)
-            for (route in listOf("compose", "web")) {
+            for (route in if (diagnostic) listOf("compose") else listOf("compose", "web")) {
                 stage = "$route.launch"
                 val result = JSONObject().put("actions", JSONArray()).put("lifecycle", JSONArray())
                 report.getJSONObject("routes").put(route, result)
@@ -236,15 +292,17 @@ class NativeInputPerfTest {
                     }
                     var before = JSONObject()
                     await(readyUntil) {
-                        before = snapshot(activity, route)
+                        before = snapshot(activity, route, diagnostic)
+                        if (!result.has("initial_readiness")) result.put("initial_readiness", before)
                         result.put("last_readiness", before)
+                        check(before.getJSONObject("accessibility").isNull("error")) { "ACCESSIBILITY_READ_ERROR" }
                         ready(before) && count.get() > 0 && (if (route == "compose")
                             before.getBoolean("first_channel_visible") && before.getJSONArray("focused_nodes").length() > 0
                             else before.getJSONObject("dom").getBoolean("first") && focus(before, route).startsWith("ch-"))
                     }
                     result.put("before_input", before).put("baseline_callback_count", count.get()).put("baseline_drops", drops.get())
                     result.put("baseline_frames", synchronized(frames) { JSONArray(frames.toList()) })
-                    repeat(6) { index ->
+                    repeat(if (diagnostic) 0 else 6) { index ->
                         stage = "$route.dpad.${index + 1}"
                         check(SystemClock.elapsedRealtime() < deadline) { "ROUTE_DEADLINE" }
                         val action = JSONObject().put("key", "DPAD_DOWN").put("before", before)
@@ -300,6 +358,11 @@ class NativeInputPerfTest {
                     }
                 }
                 check(SystemClock.elapsedRealtime() <= deadline) { "ROUTE_DEADLINE" }
+            }
+            if (diagnostic) {
+                report.put("status", "COMPLETE").put("comparison", "NOT_COMPARABLE")
+                stage = "compose.readiness.collected"
+                return
             }
             val routes = report.getJSONObject("routes")
             val a = routes.getJSONObject("compose").getJSONObject("before_input")

@@ -444,6 +444,101 @@ collector/каталога; текущий TASK запрещает повтор 
 QA-UI-001 синхронизированы выше без повышения непроверенных статусов. Остальные
 измерительные этапы, продуктовые пороги, hardware TV и общий roadmap не закрыты.
 
+## FERVOTV-84: Compose accessibility до input — частично
+
+**Итог: частично.** Ровно одна Compose-only диагностика после merge F81, база
+`8377271f8a97dc8ce2600d65b9e5c61840cc609e`. Production app-tv/core/web-ui, старый
+PerfPairTest/evidence и roadmap не менялись. [Частичный JSON](evidence/web-ui-input/2026-12-13-compose-accessibility/capture.json),
+[hashes исходников/APK](evidence/web-ui-input/2026-12-13-compose-accessibility/source-manifest.json),
+[протокол](evidence/web-ui-input/2026-12-13-compose-accessibility/attempt.txt).
+Исходники/patch/profile backup остаются только в игнорируемом build; публичное
+еvidence не содержит serial, backup или исходных пользовательских настроек.
+
+Новый `NativeInputPerfTest#diagnoseComposeAccessibility` / `--compose-diagnostic`
+использует прежние подготовку, locks, ActivityScenario/UiAutomation, Window callbacks
+и finally. До package filter сохраняет root/null/package/windowId/class; далее —
+дерево ≤256 узлов с parent indices, text/description ≤160 символов, visited/stale,
+truncation/error, совпадения Perf 001 по text/contentDescription, видимость,
+input/accessibility focus и bounds. Начальный/последний snapshot разделяют focus
+окна, Android View и accessibility; DB/Repository проверяются независимо до launch.
+Readiness wait остаётся 20 s внутри route ≤60 s, preparation ≤120 s, часы не продвигаются.
+
+**Проверки:** py_compile обоих изменённых Python PASS;
+[9 адресных host tests PASS](evidence/web-ui-input/2026-12-13-compose-accessibility/host-tests.txt),
+[exit 0 / 0.693 s](evidence/web-ui-input/2026-12-13-compose-accessibility/host-result.json).
+Новый regression покрывает единственный diagnostic-only method, свежий partial JSON,
+timeout, восстановление и бюджет. После уточнения сравнения профиля один host-запуск
+[не получил общий lock сборки: exit 124 / 30.081 s](evidence/web-ui-input/2026-12-13-compose-accessibility/host-lock-result.json),
+тесты не стартовали; после сборки выполнены последовательно. Это не device-попытка.
+**Одна** сборка обоих uiTest APK: [exit 0 / 651.258 s](evidence/web-ui-input/2026-12-13-compose-accessibility/build-result.json),
+штатный supervisor/deadline 720 s, один worker, прежние cache/key/profile и heap 1 GiB.
+Оба APK готовы до обращения к телефону; установлены только `.uitest`/`.uitest.test`
+через `-r -t`, совместимая подпись подтверждена установкой без удаления/очистки данных.
+
+**Единственная device-попытка:** тот же физический TECNO CH6i / API33 / WebView
+com.google.android.webview 158.0.8127.92, portrait, phone-forced-TV, touch mode=false,
+preview off. Это телефон, не аппаратный TV. Подготовка **26.977 s**; DB/Repository:
+**400 каналов, 57 600 программ, Perf 001 ровно один**, выбранный каталог 400,
+его первый канал Perf 001. MainActivity запущена с Compose, RESUMED,
+attached/shown/window-focused/hardwareAccelerated=true. Decor 1080×2460,
+resources 1080×2232, density=3 / 480 dpi, insets 0/108/0/120. Получено **17 настоящих
+Window callbacks**, drops=0; это readiness, не input latency.
+
+Первый accessibility snapshot: **root=null**, visited=0, error=null. Последний:
+**root получен**, package=`io.github.divarion_d.fervotv.uitest`, windowId=3243,
+class=`android.widget.FrameLayout`; foreign package не отклонялся. Обойдены **45/256
+узлов**, truncation=false, stale=0, error=null. Есть «Категории», «Все каналы» / «400»,
+«Performance» / «400» и навигация «Эфир», но **Perf 001 нет в text/contentDescription**.
+Его флаги/границы недоступны, а не измерены как false. Android View input focus у
+AndroidComposeView (isFocused/hasFocus=true); accessibility input-focused и
+accessibility-focused узлов нет. Focus окна/View не означает focus элемента Compose.
+
+К концу сбора исключены null root, чужое окно и пустой/не тот каталог. Представление
+accessibility работает для категорий; узел первого канала отсутствует. По коду
+`LiveScreen.kt` forced-TV выбирает wide layout даже в portrait (`isWideLayout`,
+`compact=!tv && …`). При 360 dp основной области остаётся 360−80 rail−16/48 padding =
+**216 dp**, тогда как колонки категорий/preview и зазоры заданы как
+**176+272+16+16 = 480 dp** до weighted channelArea. Это согласуется с вытеснением
+канального списка и отсутствием его accessibility/focus. Это **вывод по коду и
+данным дерева/экрана**, не замер runtime ширины channelArea или pixels: точное
+состояние layout/фокуса и причина исторического F75 timeout после input открыты.
+Приложение ради PASS не менялось, категории не выбирались и DPAD не отправлялся.
+
+Результат: **PARTIAL / FAIL `compose.readiness` / READINESS_OR_FOCUS_TIMEOUT**,
+route 23.464 s; [supervisor exit 1 / **61.574 s**](evidence/web-ui-input/2026-12-13-compose-accessibility/device-result.json),
+[instrumentation output](evidence/web-ui-input/2026-12-13-compose-accessibility/instrumentation.txt).
+DPAD **0**, web **0**, пар **0**, NOT_COMPARABLE. После первого timeout повторов не было.
+Бюджет: host-lock ≤30 s + work ≤185 s + cleanup reserve 75 s + exit 10 s = 300 s;
+добавлены 5 s на чтение восстановленного архива, serial-lock nonblocking. Playback,
+EPG нагрузка, PSS/total memory, cold starts, смена DPI/TV/network не запускались.
+
+**Cleanup:** listener/Activity/thread убраны, Activity orientation восстановлена,
+stay-on **0→7→0**, owned packages=[], host descendants=[]. Tar restore завершился,
+но немедленное сравнение профиля вернуло различие: исходный capture с
+`restored_profile=false`/ошибкой сохранён. Затем **одна только read-only проверка**
+под обоими locks, без повторного restore, установки, Activity/instrumentation/input,
+[подтвердила 0 отсутствующих/добавленных файлов, 0 различий содержимого и прав](evidence/web-ui-input/2026-12-13-compose-accessibility/profile-verification.json);
+публичные content digests совпадают. [Supervisor exit 0 / 0.401 s](evidence/web-ui-input/2026-12-13-compose-accessibility/profile-verification-result.json).
+От начала device supervisor до конца проверки **118.198 s**, внутри 300 s. Исходный
+профиль, включая forced-TV preference, подтверждён по файлам; stay-on отдельным
+readback. Причина первого расхождения неизвестна: немедленный reread архив не был
+сохранён. Private backup оставлен; исходный cleanup error не переименован в PASS.
+
+| ID | Факт F84 | Статус и остаток |
+|---|---|---|
+| MPT-009 | Каталог верен; категории/400 представлены, Perf 001 и element focus отсутствуют, DPAD 0 | **Частично** по диагностике; input/EPG/пороги и hardware remote не проверены |
+| MPT-011 | Hashes, build/host/device supervisor, fresh partial JSON, дерево, clocks/lifecycle/геометрия и read-only проверка восстановления | **Частично**; нет пары/разброса, первый restore mismatch не объяснён |
+| MPT-014 G1 | MainActivity и root приложения получены; начальный null отличён от последующего дерева | **Частично**; channel/focus readiness FAIL, web/minimum TV runtime не проверены |
+| MPT-014 G2/G3 | Media/network не запускались; профиль/stay-on восстановлены и проверены с оговоркой выше | Изоляция **частично**, network/total-memory/storage бюджеты **не проверены** |
+| MPT-014 G4/G5 | Playback/remote/store не запускались | **Не проверено**, старые остатки сохранены |
+| QA-UI-001 | Реальный phone forced-TV/portrait, геометрия/дерево и раздельный window/View/accessibility focus | **Частично**; pixels/визуальный паритет/input/hardware TV не проверены |
+
+**До FERVOTV-79:** отдельным ограниченным назначением подтвердить ширину/доступность
+channelArea и element focus в этом профиле, затем определить корректный стартовый
+экран для native input обоих клиентов. Это не разрешение повторять input сейчас.
+HUMAN оставляет этот шаг и первый restore mismatch арбитру; общий roadmap и manual
+FERVOTV-76/77 не менялись. Merge/закрытие карточки не означают приёмку фазы.
+
 ## Готовность API и включения целого сайта
 
 | Маршрут | Основание API/ресурсов в W1–W5 | Фактический остаток | Решение о включении |

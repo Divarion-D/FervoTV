@@ -1,0 +1,13 @@
+{
+  "status": "VERIFIED_AFTER_INITIAL_COMPARISON_FAILURE",
+  "missing": 0,
+  "added": 0,
+  "content_differences": 0,
+  "permission_differences": 0,
+  "before_content_sha256": "57e8a03068316f4d84b2abffa7c2c64c7f2ccf82dba128cb4db0c6c1c8039eac",
+  "after_content_sha256": "57e8a03068316f4d84b2abffa7c2c64c7f2ccf82dba128cb4db0c6c1c8039eac",
+  "original_capture_preserved": true,
+  "initial_comparison_failure_cause": "UNRESOLVED; immediate reread archive was not retained",
+  "method": "One additional read-only tar under host/serial locks; no install, instrumentation, force-stop, input, or restore retry",
+  "wall_seconds_from_diagnostic_supervisor_start": 118.198
+}
