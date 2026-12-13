@@ -12,18 +12,19 @@ import run_pair
 
 class DriverRegression(unittest.TestCase):
     def run_driver(self, *, fallback=False, start_exit=0, input_only=False, input_success=False, input_partial=False,
-                   clock=None, instrument_timeout=False, restore_timeout=False):
+                   clock=None, instrument_timeout=False, restore_timeout=False, stay_on="0", wake_failure=False):
         calls = []
         stale_reads = []
         timed = clock is not None
         clock = clock if timed else {"now": 0.0}
         cleanup_calls = []
         instrument_started = False
+        screen_setting = stay_on
         old_metrics = {"compose": {"first_frame_ms": [999]}, "web": {"app_pss_kib": [999]}}
         device_result = json.dumps(old_metrics).encode()
 
         def fake_run(command, **kwargs):
-            nonlocal device_result, instrument_started
+            nonlocal device_result, instrument_started, screen_setting
             command = list(map(str, command))
             calls.append(command)
             output, code = b"", 0
@@ -49,6 +50,17 @@ class DriverRegression(unittest.TestCase):
                 output = b"33\n"
             elif command[-1] == "webviewupdate":
                 output = b"Current WebView package (name, version): (fake, 158)\n"
+            elif "settings" in command and "stay_on_while_plugged_in" in command:
+                if "get" in command:
+                    output = (screen_setting + "\n").encode()
+                elif "delete" in command:
+                    screen_setting = "null"
+                else:
+                    screen_setting = command[-1]
+            elif "stayon" in command:
+                screen_setting = "7"
+            elif "KEYCODE_WAKEUP" in command and wake_failure:
+                code = 1
             elif command[-1] == "ls":
                 output = b"files shared_prefs databases app_webview\n"
             elif "-cf" in command:
@@ -117,7 +129,7 @@ class DriverRegression(unittest.TestCase):
                      patch.object(run_pair.signal, "signal"), patch.object(run_pair.time, "sleep"), \
                      patch.object(run_pair.time, "monotonic", side_effect=lambda: clock["now"]), \
                      patch.object(run_pair.fcntl, "flock"):
-                    if input_only and input_success and not fallback and not instrument_timeout and not restore_timeout:
+                    if input_only and input_success and not fallback and not instrument_timeout and not restore_timeout and not wake_failure:
                         run_pair.main()
                     else:
                         with self.assertRaises((RuntimeError, subprocess.CalledProcessError, subprocess.TimeoutExpired)):
@@ -127,6 +139,7 @@ class DriverRegression(unittest.TestCase):
                 capture = json.loads(Path(argv[-1], "capture.json").read_text())
                 clock["backup_retained"] = Path(argv[-1], "profile-backup.tar").is_file()
                 clock["cleanup_calls"] = cleanup_calls
+                self.assertEqual(stay_on, screen_setting)
             finally:
                 os.chdir(previous)
         return capture, calls, stale_reads
@@ -198,7 +211,7 @@ class DriverRegression(unittest.TestCase):
                 self.assertEqual(int(timed_out), capture["exit_code"])
                 self.assertTrue(capture["cleanup"]["restored_profile"])
                 self.assertEqual([], capture["cleanup"]["errors"])
-                self.assertEqual(6, len(clock["cleanup_calls"]))
+                self.assertEqual(8, len(clock["cleanup_calls"]))
                 for command, timeout in clock["cleanup_calls"]:
                     self.assertLessEqual(timeout, 30 if "exec-in" in command else 5)
                 self.assertLess(clock["now"], 290)  # 10s remain before supervisor TERM.
@@ -213,6 +226,24 @@ class DriverRegression(unittest.TestCase):
         self.assertTrue(clock["backup_retained"])
         self.assertLess(clock["now"], 290)
         self.assertEqual(1, sum("instrument" in c for c in calls))
+
+    def test_screen_wake_and_original_setting_restore_on_success_and_failure(self):
+        for saved in ("0", "3", "null"):
+            for failed in (False, True):
+                with self.subTest(saved=saved, wake_failure=failed):
+                    capture, calls, _ = self.run_driver(input_only=True, input_success=True,
+                        stay_on=saved, wake_failure=failed)
+                    self.assertTrue(capture["cleanup"]["screen_setting_restored"])
+                    self.assertEqual(saved, capture["screen"]["stay_on_before"])
+                    self.assertEqual("7", capture["screen"]["stay_on_during"])
+                    if failed:
+                        self.assertEqual("screen-preparation", capture["stop_stage"])
+                        self.assertFalse(any("instrument" in c or "install" in c for c in calls))
+                    else:
+                        dismiss = next(i for i,c in enumerate(calls) if "dismiss-keyguard" in c)
+                        start = next(i for i,c in enumerate(calls) if "instrument" in c)
+                        self.assertLess(dismiss, start)
+                    self.assertTrue(any("delete" in c if saved == "null" else "put" in c for c in calls if "settings" in c))
 
 
 if __name__ == "__main__":

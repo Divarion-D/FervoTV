@@ -19,8 +19,8 @@ import time
 PACKAGE = "io.github.divarion_d.fervotv.uitest"
 # The 300s supervisor includes up to 30s waiting for its host lock and 10s exit margin.
 INPUT_DRIVER_SECONDS = 260
-# JSON 5s + two stops 10s + remove 5s + restore 30s + process check 5s + overhead 5s.
-INPUT_CLEANUP_SECONDS = 60
+# Profile cleanup 55s + screen setting restore/check 10s + overhead 5s.
+INPUT_CLEANUP_SECONDS = 70
 
 
 def sha(path):
@@ -55,6 +55,7 @@ def main():
     backup = None
     server = None
     device_owned = False
+    screen_setting = None
     capture = dict(schema=1, context={}, routes={"compose": {}, "web": {}}, thresholds={}, limitations=[])
     started = time.monotonic()
     cleanup_deadline = started + INPUT_DRIVER_SECONDS if args.input_only else None
@@ -107,6 +108,18 @@ def main():
         processes = shell("ps", "-A").decode().splitlines()
         if any(line.split()[-1].startswith(PACKAGE) for line in processes if line.split()):
             raise RuntimeError("isolated package already in use")
+        if args.input_only:
+            stage = "screen-preparation"
+            saved = shell("settings", "get", "global", "stay_on_while_plugged_in").decode().strip()
+            if not re.fullmatch(r"\d+|null", saved):
+                raise RuntimeError("Invalid original stay-on setting")
+            screen_setting = saved
+            capture["screen"] = dict(stay_on_before=saved)
+            shell("svc", "power", "stayon", "true")
+            capture["screen"]["stay_on_during"] = shell("settings", "get", "global", "stay_on_while_plugged_in").decode().strip()
+            shell("input", "keyevent", "KEYCODE_WAKEUP")
+            shell("wm", "dismiss-keyguard")
+            capture["screen"].update(wake_requested=True, keyguard_dismiss_requested=True)
         apks = [Path("app-tv/build/outputs/apk/uiTest/app-tv-uiTest.apk"),
                 Path("app-tv/build/outputs/apk/androidTest/uiTest/app-tv-uiTest-androidTest.apk")]
         capture["context"] = dict(model=shell("getprop", "ro.product.model").decode().strip(),
@@ -235,8 +248,22 @@ def main():
                 server.wait(timeout=5)
             except subprocess.TimeoutExpired:
                 server.kill(); server.wait()
+        screen_restored = screen_setting is None
+        if screen_setting is not None:
+            try:
+                action = ["delete", "global", "stay_on_while_plugged_in"] if screen_setting == "null" else [
+                    "put", "global", "stay_on_while_plugged_in", screen_setting]
+                shell("settings", *action)
+                actual = shell("settings", "get", "global", "stay_on_while_plugged_in").decode().strip()
+                screen_restored = actual == screen_setting
+                if not screen_restored:
+                    raise RuntimeError("Stay-on setting differs after restore")
+            except Exception as error:
+                errors.append("SCREEN RESTORE FAILED: " + str(error))
         capture["cleanup"] = dict(errors=errors, restored_profile=device_owned and not errors,
                                   server_stopped=server is None or server.poll() is not None)
+        if args.input_only:
+            capture["cleanup"]["screen_setting_restored"] = screen_restored
         capture["stop_stage"] = stage
         capture["elapsed_seconds"] = time.monotonic() - started
         capture["exit_code"] = 1 if errors else capture.get("exit_code", 0)

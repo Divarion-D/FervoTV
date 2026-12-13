@@ -196,14 +196,24 @@ remaining package processes and cleanup errors. The outer supervisor records hos
 descendants and exit code. Keep backup/logs/APKs private in ignored `build/`.
 
 The 300 s outer deadline includes up to 30 s waiting for the host lock. The input
-driver therefore has 260 s total: at most 200 s for preflight/install/backup and
-instrumentation, then a shared absolute deadline with 60 s reserved for cleanup;
+driver therefore has 260 s total: at most 190 s for preflight/install/backup and
+instrumentation, then a shared absolute deadline with 70 s reserved for cleanup;
 10 s remain for exit/reporting before supervisor TERM. Cleanup allows 5 s for
 the JSON pull, each of two package stops, profile removal and process check,
-and 30 s for tar restore (55 s total plus 5 s overhead). Every command is also
+and 30 s for tar restore. Restoring/verifying the screen setting takes two more
+5 s commands (65 s total plus 5 s overhead). Every command is also
 capped by the remaining shared budget. The native 120/60/60 s phase caps are
 upper limits within this overall budget, not additive time allowances. A timed
 out restore records an error and retains the private backup for recovery.
+
+For an owner-authorized unlocked phone, input-only setup saves the exact global
+`stay_on_while_plugged_in` value, temporarily enables staying awake while powered,
+sends WAKEUP and dismisses the keyguard before any instrumentation. This keeps
+the screen on during fixture preparation without changing screen timeout, DPI,
+system TV or network settings. Cleanup restores the original value (including an
+absent setting) and checks it, even on early failure. The capture records the
+before/during setting and `screen_setting_restored`; this setup is outside the
+measured intervals for both clients.
 
 Readiness records Activity lifecycle, focus, decor bounds, resource metrics, insets,
 touch/TV mode and baseline native callbacks. Each of up to six sequential native
@@ -265,3 +275,17 @@ record exit 1 / 60.747 s, profile restored, no remaining packages/host descendan
 or cleanup errors. No retry or web route followed the timeout. The occupied
 package blocker is resolved; readiness diagnosis requires a separate bounded
 assignment. Input/viewport comparability and acceptance remain open.
+
+After explicit permission to wake/unlock the password-free phone, input-only setup
+now keeps the screen awake through preparation and restores the original stay-on
+setting in cleanup. Eight scoped host tests passed, including original values
+0/3/absent and an early wake failure. The
+[new device result](../../docs/qa/evidence/web-ui-input/2026-12-13-awake/capture.json)
+still failed at `compose.readiness`, but the window stayed RESUMED/focused/shown
+and delivered 16 native callbacks. The collector did not confirm Perf 001 or an
+element's key focus (`focused_nodes=[]`); it did not record root package/node count,
+so this result does not establish that the channel was absent. DPAD/web were not
+started. Profile and stay-on 0→7→0 were restored, with no remaining processes or
+cleanup errors; supervisor exit 1 / 58.084 s. No retry followed the timeout.
+The remaining diagnostic work concerns catalogue/accessibility readiness, with
+screen/package access resolved. See the route matrix for the partial acceptance.

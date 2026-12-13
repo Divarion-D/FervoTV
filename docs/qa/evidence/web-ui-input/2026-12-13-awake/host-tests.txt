@@ -1,0 +1,7 @@
++ bash -c python3 -m py_compile tools/web-ui-perf/run_pair.py tools/web-ui-perf/test_run_pair.py && python3 tools/web-ui-perf/test_run_pair.py
+........
+----------------------------------------------------------------------
+Ran 8 tests in 0.152s
+
+OK
+{"head": "7a14bb590511538b625ea3f792768658b79e0ea6", "command": ["bash", "-c", "python3 -m py_compile tools/web-ui-perf/run_pair.py tools/web-ui-perf/test_run_pair.py && python3 tools/web-ui-perf/test_run_pair.py"], "filter": "web-ui-perf.DriverRegression", "kind": "host", "deadline": 30, "exit_code": 0, "elapsed_seconds": 0.691, "live_descendants": [], "cleanup_errors": []}
