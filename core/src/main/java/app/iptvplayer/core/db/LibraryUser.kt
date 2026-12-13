@@ -210,6 +210,9 @@ abstract class LibraryUserDao {
     @Query("SELECT * FROM watch WHERE vkey = :key")
     abstract suspend fun watch(key: String): Watch?
 
+    @Query("SELECT * FROM watch WHERE kind = 'SERIES' AND vkey = seriesKey || '|' || season || '|' || episode")
+    abstract fun legacyEpisodeWatches(): List<Watch>
+
     @Query("UPDATE OR IGNORE watch SET vkey = :key WHERE vkey = :legacy")
     abstract fun migrateEpisodeKey(legacy: String, key: String)
 
@@ -432,6 +435,13 @@ class LibraryUser(private val db: AppDb, private val clock: () -> Long = System:
     internal fun replaceWatched(list: List<Watch>) = db.runInTransaction {
         dao.clearWatch()
         list.distinctBy { it.vkey }.chunked(500).forEach(dao::putWatch)
+        for (row in dao.legacyEpisodeWatches()) {
+            val series = row.seriesKey ?: continue
+            val season = row.season ?: continue
+            val number = row.episode ?: continue
+            val target = db.library().legacyEpisodeCandidates(row.sourceId.orEmpty(), series, season, number).singleOrNull()
+            if (target != null) dao.migrateEpisodeKey(row.vkey, target.e.ckey)
+        }
     }
 }
 

@@ -15,7 +15,7 @@ import org.json.JSONObject
 
 /** Private, document-local identities; provider keys, credentials and media URLs never enter DTOs. */
 internal class LibraryOperations(private val repo: Repository) {
-    private data class Identity(val sourceId: String, val kind: VodKind, val key: String, val source: Source, val name: String, val url: String?, val series: String? = null, val occurrence: Int = 0)
+    private data class Identity(val sourceId: String, val kind: VodKind, val key: String, val source: Source, val name: String?, val url: String?, val series: String? = null, val occurrence: Int = 0)
     private data class Category(val sourceId: String, val kind: VodKind, val name: String, val source: Source)
     // The document can still display earlier pages; their refs live until this WebApi is discarded.
     private val refs = hashMapOf<String, Identity>()
@@ -35,11 +35,19 @@ internal class LibraryOperations(private val repo: Repository) {
 
     private fun reference(row: VodItem, episode: Episode? = null): String {
         val id = requireNotNull(row.sourceId)
-        val identity = Identity(id, row.kind, episode?.key ?: row.key, requireNotNull(repo.sourceFor(id)), row.providerName, row.url, if (episode != null) row.key else null, row.occurrence)
+        val stable = stableKey(row)
+        val identity = Identity(id, row.kind, episode?.key ?: row.key, requireNotNull(repo.sourceFor(id)), if (stable) null else row.providerName, if (stable) null else row.url, if (episode != null) row.key else null, row.occurrence)
         return references.getOrPut(identity) {
             UUID.randomUUID().toString().also { refs[it] = identity }
         }
     }
+
+    private fun stableKey(row: VodItem): Boolean = !row.duplicate &&
+        (row.key.substringBeforeLast('|').endsWith(if (row.kind == VodKind.MOVIE) "|movie" else "|series") ||
+            (row.url != null && row.key.endsWith("|${row.url}")))
+
+    private fun title(row: VodItem) = WebApi.displayTitle(row.name, row.url ?: row.nameUrl, row.title,
+        row.nameOrigin?.takeIf { row.name == row.providerName } ?: row.name)
 
     private fun identity(ref: String): Identity {
         val identity = refs[ref] ?: throw WebApi.UnknownRef()
@@ -48,7 +56,7 @@ internal class LibraryOperations(private val repo: Repository) {
     }
     private suspend fun resolve(ref: String): Pair<VodItem, Episode?> {
         val id = identity(ref)
-        val row = repo.vodItem(id.sourceId, id.kind, id.series ?: id.key, id.occurrence)?.takeIf { !it.hidden && it.providerName == id.name && it.url == id.url } ?: throw WebApi.UnknownRef()
+        val row = repo.vodItem(id.sourceId, id.kind, id.series ?: id.key, id.occurrence)?.takeIf { !it.hidden && (if (id.name == null) stableKey(it) else it.providerName == id.name && it.url == id.url) } ?: throw WebApi.UnknownRef()
         val episode = if (id.series == null) null else repo.episode(id.sourceId, id.key)
             ?.takeIf { it.seriesKey == row.key } ?: throw WebApi.UnknownRef()
         return row to episode
@@ -57,7 +65,7 @@ internal class LibraryOperations(private val repo: Repository) {
         .put("positionMs", position).put("durationMs", duration).put("watched", watched)
     private fun progress(value: Progress?) = progress(value?.position ?: 0, value?.duration ?: 0, value?.watched ?: false)
     private fun dto(row: VodItem) = JSONObject().put("ref", reference(row)).put("sourceId", row.sourceId)
-        .put("kind", if (row.kind == VodKind.MOVIE) "movie" else "series").put("title", WebApi.displayTitle(row.name, row.url ?: row.nameUrl, row.title))
+        .put("kind", if (row.kind == VodKind.MOVIE) "movie" else "series").put("title", title(row))
         .put("category", WebApi.display(row.category)).put("genre", WebApi.display(row.genre.orEmpty()))
         .put("description", WebApi.display(row.plot.orEmpty())).put("year", row.year ?: JSONObject.NULL)
         .put("favorite", row.favorite).put("progress", progress(row.progress))
@@ -149,7 +157,7 @@ internal class LibraryOperations(private val repo: Repository) {
         require(row.kind == VodKind.MOVIE || episode != null)
         val saved = repo.watch(episode?.key ?: row.key)
         return PlayItem(episode?.url ?: requireNotNull(row.url), live = false, start = saved?.position ?: 0,
-            key = episode?.key ?: row.key, headers = identity(ref).source.playbackHeaders(), title = episode?.title ?: WebApi.displayTitle(row.name, row.url ?: row.nameUrl, row.title),
+            key = episode?.key ?: row.key, headers = identity(ref).source.playbackHeaders(), title = episode?.title ?: title(row),
             content = if (episode == null) PlaybackContent.MOVIE else PlaybackContent.SERIES)
     }
 }

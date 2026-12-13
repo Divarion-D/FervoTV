@@ -12,7 +12,8 @@ import androidx.room.Room
 import app.iptvplayer.core.Repository
 import app.iptvplayer.core.db.*
 import app.iptvplayer.core.model.*
-import app.iptvplayer.core.player.PlayerSession
+import app.iptvplayer.core.player.*
+import kotlinx.coroutines.flow.MutableStateFlow
 import app.iptvplayer.core.source.cacheKey
 import app.iptvplayer.core.source.userKey
 import app.iptvplayer.ui.*
@@ -95,6 +96,49 @@ class LibraryManagementUiTest {
                 setOf(VodKind.MOVIE, VodKind.SERIES), { settings = it }, {})
         } }
         waitFor("Alpha")
+    }
+
+    @Test fun oldHistorySelectionPlaysThatEpisodeInsteadOfTheLatestUnfinishedOne() {
+        val id = runBlocking { repo.addSource("Synthetic", "S", source).id }
+        val key = "$id|series|9"
+        val old = "$key|1|1"
+        val store = LibraryStore(db)
+        store.import(id, id) { it.item(VodEntry(VodKind.SERIES, key, "Legacy show", "Shows")) }
+        store.storeEpisodes(id, key, (1..2).map { number -> EpisodeEntry("$key|1|$number", key, 1, number,
+            "Episode $number", "Episode $number", "https://synthetic.invalid/${100+number}.mp4") })
+        db.libraryUser().putWatch((1..2).map { number -> Watch("$key|1|$number", VodKind.SERIES,
+            seriesKey = key, season = 1, episode = number, title = "Legacy show", position = number * 20000L,
+            duration = 600000, watchedAt = number.toLong(), sourceId = id) })
+        val session = PlayerSession { object : PlaybackEngine {
+            override val state = MutableStateFlow(PlaybackState())
+            override val position = 0L
+            override val duration = 600000L
+            override fun play(item: PlayItem) = Unit
+            override fun retry() = Unit
+            override fun pause() = Unit
+            override fun resume() = Unit
+            override fun setMuted(muted: Boolean) = Unit
+            override fun seekTo(ms: Long) = Unit
+            override fun stop() = Unit
+            override fun setVideoView(view: android.view.View?) = Unit
+            override fun release() = Unit
+        } }
+        val jump = Jump(key, null, JumpMode.PLAY, episode = old, sourceId = id)
+        var shown by mutableStateOf(true)
+        try {
+            compose.setContent { AppTheme {
+                if (shown) LibraryScreen(repo, source, session, Settings(), true, null, VodKind.SERIES, setOf(VodKind.SERIES), {}, {}, jump = jump)
+            } }
+            compose.waitUntil(10000) { session.currentItem.value != null }
+            val playing = session.currentItem.value!!
+            assertEquals("$key|id|101", playing.key)
+            assertEquals("https://synthetic.invalid/101.mp4", playing.url)
+            assertEquals(20000L, playing.start)
+        } finally {
+            compose.runOnIdle { shown = false }
+            compose.waitForIdle()
+            session.release()
+        }
     }
 
     @Test fun episodeGridKeepsSeasonProgressHiddenAndBackAcrossReopen() {

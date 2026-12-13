@@ -49,6 +49,8 @@ data class VodItem(
     val providerName: String = name,
     /** A saved episode URL can identify a legacy URL-derived series title; never exposed in API DTOs. */
     val nameUrl: String? = null,
+    val nameOrigin: String? = null,
+    val duplicate: Boolean = false,
 )
 
 /**

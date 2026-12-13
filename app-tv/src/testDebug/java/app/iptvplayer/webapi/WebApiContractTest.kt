@@ -300,8 +300,8 @@ class WebApiContractTest {
         val id = ids[0]
         suspend fun seed(first: Boolean = true) = withContext(Dispatchers.IO) {
             LibraryStore(db).import(id, id) { sink ->
-                if (first) sink.item(VodEntry(VodKind.MOVIE, "$id|duplicate", "First", "Drama", url = "https://stream/SENTINEL-first"))
-                sink.item(VodEntry(VodKind.MOVIE, "$id|duplicate", "Second", "Drama", url = "https://stream/SENTINEL-second"))
+                if (first) sink.item(VodEntry(VodKind.MOVIE, "$id|movie|77", "First", "Drama", url = "https://stream/SENTINEL-first"))
+                sink.item(VodEntry(VodKind.MOVIE, "$id|movie|77", "Second", "Drama", url = "https://stream/SENTINEL-second"))
                 sink.m3u(Channel("TOKEN-SECRET.mp4", "https://stream/TOKEN-SECRET.mp4?token=SECRET", "Drama", key = "$id|nameless"), VodKind.MOVIE)
                 sink.m3u(Channel("", "https://stream/SECRET-empty", "Drama", key = "$id|blank"), VodKind.MOVIE)
                 repeat(2050) { number -> sink.item(VodEntry(VodKind.MOVIE, "$id|film-$number", "Film $number", "Drama", url = "https://stream/SENTINEL-$number")) }
@@ -345,16 +345,43 @@ class WebApiContractTest {
         assertFalse(cached.toString().contains("SECRET"))
     }
 
+    @Test fun aUniqueXtreamMovieRefKeepsSavingProgressAfterProviderRename() = runBlocking {
+        val id = ids[0]
+        val key = "$id|https://synthetic.invalid|u|movie|77"
+        suspend fun seed(name: String) = withContext(Dispatchers.IO) {
+            LibraryStore(db).import(id, id) { it.item(VodEntry(VodKind.MOVIE, key, name, "Films", url = "https://synthetic.invalid/movie/77.mp4")) }
+        }
+        suspend fun row() = call("catalog.list", JSONObject().put("kind", "movie").put("sourceId", id))
+            .getJSONObject("value").getJSONArray("items").getJSONObject(0)
+        seed("Before")
+        val ref = row().getString("ref")
+        call("player.open", JSONObject().put("ref", ref))
+        api.saveLibraryPlayback(ref, 20000, 600000)
+        seed("After")
+        assertEquals("After", row().getString("title"))
+        assertEquals(ref, row().getString("ref"))
+        api.saveLibraryPlayback(ref, 40000, 600000)
+        assertEquals(40000L, repo.watch(key)!!.position)
+        assertEquals(40000L, call("position.get", JSONObject().put("ref", ref)).getJSONObject("value").getLong("positionMs"))
+    }
+
     @Test fun savedM3uSeriesFallbackDoesNotExposeTheEpisodeUrlToken() = runBlocking {
         val id = ids[0]
         withContext(Dispatchers.IO) {
-            LibraryStore(db).import(id, id) { sink -> sink.m3u(
-                Channel("SERIES_SYNTH_TOKEN", "https://synthetic.invalid/series/SERIES_SYNTH_TOKEN", "Shows", key = "$id|episode"), VodKind.SERIES) }
+            LibraryStore(db).import(id, id) { sink ->
+                for ((i, token) in listOf("SERIES_SYNTH_TOKEN", "TOKEN-SYNTH.S01E01.mp4").withIndex()) {
+                    sink.m3u(Channel(token, "https://synthetic.invalid/series/$token", "Shows", key = "$id|episode$i"), VodKind.SERIES)
+                }
+            }
         }
         suspend fun check() {
             val result = call("catalog.list", JSONObject().put("kind", "series").put("sourceId", id)).getJSONObject("value")
-            assertEquals("Без названия", result.getJSONArray("items").getJSONObject(0).getString("title"))
+            val items = result.getJSONArray("items")
+            assertEquals(2, items.length())
+            for (i in 0 until items.length()) assertEquals("Без названия", items.getJSONObject(i).getString("title"))
             assertFalse(result.toString().contains("SERIES_SYNTH_TOKEN"))
+            assertFalse(result.toString().contains("TOKEN-SYNTH"))
+            assertTrue(episodeQueries.isEmpty()) // Card projection reads one saved origin, never the episode list.
         }
         check()
         repo.updateSource(id, "Synthetic", "X", Source.Xtream("https://synthetic.invalid", "SYNTH-USER", "SYNTH-PASS"))
@@ -381,7 +408,7 @@ class WebApiContractTest {
         assertEquals(20000L, initial.getJSONObject(0).getJSONObject("progress").getLong("positionMs"))
         assertEquals(0L, initial.getJSONObject(1).getJSONObject("progress").getLong("positionMs"))
         assertEquals(1234L, repo.watch("$series|id|101")!!.watchedAt)
-        assertEquals("$series|id|101", repo.episode(id, legacy)!!.key)
+        assertNull(repo.episode(id, legacy)) // Two current versions cannot inherit an ambiguous old selection.
         call("player.open", JSONObject().put("ref", refs[1]))
         assertEquals(entries[1].url, engine.item!!.url)
         call("position.set", JSONObject().put("ref", refs[1]).put("positionMs", 60000).put("durationMs", 600000))

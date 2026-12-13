@@ -214,8 +214,10 @@ class WebApi(
         fun string(args: JSONObject, key: String): String = (args.opt(key) as? String) ?: throw IllegalArgumentException()
 
         // Legacy imports have no flag distinguishing a URL-derived fallback from a provider title.
-        fun displayTitle(name: String, url: String?, title: String = name): String =
-            if (name.isBlank() || (url != null && name == url.substringBefore('?').substringAfterLast('/'))) "Без названия" else display(title)
+        fun displayTitle(name: String, url: String?, title: String = name, originalName: String = name): String {
+            val filename = url?.substringBefore('?')?.substringAfterLast('/')
+            return if (name.isBlank() || (filename != null && (name == filename || originalName == filename))) "Без названия" else display(title)
+        }
 
         fun display(value: String) = value.replace(Regex("(?i)[a-z][a-z0-9+.-]*://\\S+"), "[address]").take(512)
     }
