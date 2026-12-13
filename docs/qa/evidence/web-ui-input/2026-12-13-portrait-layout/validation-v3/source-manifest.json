@@ -1,0 +1,47 @@
+{
+  "source_head": "01e1db8f2f72f980e8b04290c898cb9f47224ff8",
+  "sha256": {
+    "app-tv/src/main/java/app/iptvplayer/ui/LiveScreen.kt": "0e792a02cb4849e07a35694228f4205364d76a0c18e0a27c0c24056c1ce75419",
+    "app-tv/src/testDebug/java/app/iptvplayer/LiveNavigationTest.kt": "42fb0a2702e8394bfc4bb1dec992a50cf65011af5d14684e96845d8046855d69",
+    "tools/web-ui-perf/androidTest/NativeInputPerfTest.kt": "0d6e3b598fd9a2e71be072aeeec7a7eb70bb2fed756f2e52e43779d8527ef9f5",
+    "tools/web-ui-perf/run_pair.py": "5ed601b0d528d38325d1239e2a44c9651c21eea20ba318aab6cef7522edb3639",
+    "tools/web-ui-perf/profile.gradle": "1c492f33535338712f33cce4f03d77851a0e09caace8c62b85ae90e44012f60c",
+    "tools/run-scoped-check.py": "17d32862106156dc04459cc4590745672f5bf2ee2a8cde6cd68d158a2818bf78",
+    "gradle.properties": "48d5535e989478630218488d8f8393d7b08e442c1733a15c893a77e982070e33",
+    ".gradle/f86-host.init.gradle": "35ec33e3180f0374eaafb7887302871e29d6a7b54510c71d95bc645485a85a23"
+  },
+  "source_before_checks": "source-before-checks.json",
+  "test_only_correction": "host-correction.json",
+  "current_four_method_mapping": "host-combined.json",
+  "apk_sha256": {
+    "app-tv/build/outputs/apk/uiTest/app-tv-uiTest.apk": "4321e1e6a390d12c00e1dbb6be10a8683dcf206bdb347b8ae07448608dd351d8",
+    "app-tv/build/outputs/apk/androidTest/uiTest/app-tv-uiTest-androidTest.apk": "4681e6e442819a71c12eba28d534510164402bb375532c9a0f19b3356bd36d70"
+  },
+  "private_profile_archives": "Not published; original snapshot and immediate reread retained 0600 under private Linux output",
+  "artifacts_sha256": {
+    "apk-signatures.json": "c5271287e6340cb664151a6960d814f59b7f8633c47ffde9d233770192dc2b8e",
+    "build-output.txt": "a8d2933ceec727b506a109df1e275b50610e585d575061d86a03dc4cb1f12b97",
+    "build-result.json": "5f74ae3cfc757aad5300ff41fbb8526d8f322432521351c7a1ed0c858a463749",
+    "capture.json": "8cdc8fc6fa08078b3217888fb309469ddd95fba0bc0cb52c3e76a851dc142fbf",
+    "checks.json": "02383b16eda3419a1cfab0db56e7cf1d8210fce8f0b3b45cfee3e866dd4d06e5",
+    "compile-output.txt": "003ce42f691d3623b5479cd246cc13ffcce62861ab165d2c2addbb7c5b73acb4",
+    "compile-result.json": "ebae9508d99913f936b75f7644d150a8b27e48e9bcc17b3debaf6d083186cbe9",
+    "compose-diagnostic.json": "5ce6d29d9ae1e047e6413fd85904ca329239314361dba29c69ee33784c4f6595",
+    "compose-synthetic.png": "8a86f1c11b32df7e97618a870d2797b28414473a6b638148dd4a55140ebe25f7",
+    "device-result.json": "53883eb10748f5951a777bc1b60936795e37019b1577f1ab3dc8ff01db301345",
+    "device-summary.json": "d951aab848caf252b61442b1dd6e4841a4a416628fcadf7ab83ac656d67bdc98",
+    "host-combined.json": "e7101143073bf421e58d0b4fc9cfdd9d316b70611f846e945785f4db43cd9a80",
+    "host-correction-junit.xml": "c1e36a3416e014f656d529bff78c8aed1c1a2f9b7bb993548567c951cdce29ed",
+    "host-correction-output.txt": "98ae7d051542f5c9527029ab3c4f5dfda400eb5b9f60972b9a350f8331b96339",
+    "host-correction-result.json": "04a5ba67f5b4d2b0f5731ddee11cad858488386146eaec394c25404bed95738b",
+    "host-correction.json": "d3805d9c44fdc9cab563bc4d83c064d5dc3cdce56b728a2230bad87cb383dafe",
+    "host-initial-junit.xml": "72b2174e4d745154003dd71af09253be04e4d4460300a87d8ac24d88add907b0",
+    "host-initial-output.txt": "ef09c7c776d0ccebe2fb1ab5c181f12d0ad2398c8a602a5856ff0ad330ba0bcc",
+    "host-initial-result.json": "078e6409ea441ef21ab122b4dcf044b2e53d103d39e3e9912626317ab0698cc9",
+    "instrumentation.txt": "38f5d6b55c609373247dae65c128ac63c023df46f604a7b41caa20087fd0231a",
+    "plan.json": "bbde3d411bc43dafc6535e15e36942e43d1c3dc80a0b0058161a731e3c9ad09c",
+    "profile-verification.json": "057a158b1eea841b55b78acaab770ee0794204da9b45e19823c706cb8b507d05",
+    "source-before-apk.json": "6eee2a29cc5b7ff0f0e8da4e569e62afacad2b8e74307cadd4341b7c0f7409c3",
+    "source-before-checks.json": "1ea08322514543364226fb984da4655c59c4540e45579e67c22bc0bafb9eca13"
+  }
+}

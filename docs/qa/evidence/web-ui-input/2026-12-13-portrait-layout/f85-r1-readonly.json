@@ -1,0 +1,25 @@
+{
+  "assignment": "F85-R1",
+  "status": "MATCH",
+  "device_mutations": 0,
+  "instrumentation_runs": 0,
+  "restore_retries": 0,
+  "self_check": "PASS",
+  "f85_snapshot_sha256": "45eb75cd309aad8e26ee287bcfb1eb1061f8d5cbb529a12af8705644d7b05ccc",
+  "active_isolated_processes": 0,
+  "tar_exit_code": 0,
+  "current_archive_sha256": "6a99d919635e6319b9fbc5ba9db579672d40899af8b78c0b040b0565f4dd5f82",
+  "differences": {
+    "missing": 0,
+    "added": 0,
+    "type": 0,
+    "mode": 0,
+    "link": 0,
+    "hash": 0
+  },
+  "snapshot_entries": 74,
+  "current_entries": 74,
+  "stop_stage": "compare",
+  "elapsed_seconds": 0.635,
+  "historical_mismatch": "PRESERVED; cause not determined by this later read"
+}

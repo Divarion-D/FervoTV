@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<testsuite name="app.iptvplayer.LiveNavigationTest" tests="1" skipped="0" failures="0" errors="0" timestamp="2026-12-13T18:50:54" hostname="Divarion-D" time="19.349">
+  <properties />
+  <testcase name="portraitForcedTvCategoryMenuRemainsReachable" classname="app.iptvplayer.LiveNavigationTest" time="19.349" />
+  <system-out />
+  <system-err />
+</testsuite>

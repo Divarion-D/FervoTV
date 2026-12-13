@@ -1,0 +1,71 @@
+{
+  "assignment": "F86-V2",
+  "review_findings": [
+    "P1",
+    "A0"
+  ],
+  "previous_timeout": {
+    "commit": "18b3ada",
+    "exit_code": 124,
+    "elapsed_seconds": 300.928,
+    "executed_tests": 0,
+    "evidence": "../host-result.json"
+  },
+  "stages": [
+    {
+      "kind": "build",
+      "deadline_seconds": 720,
+      "tasks": [
+        ":app-tv:compileDebugUnitTestKotlin",
+        ":app-tv:compileDebugUnitTestJavaWithJavac"
+      ]
+    },
+    {
+      "kind": "host",
+      "deadline_seconds": 300,
+      "methods": [
+        "portraitForcedTvKeepsChannelAreaVisibleAndRemoteFocus",
+        "opensOnFirstChannelAndRemoteMovesToNext",
+        "compactLandscapeUsesCategoryChooserAndLeavesRoomForChannelNames",
+        "portraitForcedTvCategoryMenuRemainsReachable"
+      ]
+    },
+    {
+      "kind": "build",
+      "deadline_seconds": 720,
+      "tasks": [
+        ":app-tv:assembleUiTest",
+        ":app-tv:assembleUiTestAndroidTest"
+      ]
+    },
+    {
+      "kind": "host",
+      "deadline_seconds": 300,
+      "mode": "--compose-diagnostic",
+      "filter": "app.iptvplayer.NativeInputPerfTest#diagnoseComposeAccessibility"
+    }
+  ],
+  "stop_rule": "First nonzero/busy/OOM/timeout stops this assignment; no retry or next stage",
+  "unchanged_environment": {
+    "init_script": ".gradle/f86-host.init.gradle",
+    "init_script_sha256": "35ec33e3180f0374eaafb7887302871e29d6a7b54510c71d95bc645485a85a23",
+    "gradle_jvm_heap": "1g",
+    "test_jvm_heap": "512m",
+    "workers": 1,
+    "offline": true,
+    "no_daemon": true,
+    "no_watch_fs": true,
+    "kotlin_execution": "in-process",
+    "cache": ".gradle/web-ui-perf (existing F81 cache)",
+    "jdk": "/home/divarion_d/.local/share/jdk-17",
+    "sdk": "/home/divarion_d/Android/Sdk"
+  },
+  "prohibited": [
+    "full suite",
+    "other UI suites",
+    "input/performance device pair",
+    "heap/cache/readiness changes",
+    "old profile restore",
+    "phase/F79 acceptance"
+  ]
+}

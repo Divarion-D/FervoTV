@@ -1,0 +1,400 @@
+{
+  "assignment": "F86-V3",
+  "overall": "PARTIAL: layout readiness PASS; host four current methods PASS; profile restore verification FAIL",
+  "host_unique_current_pass": 4,
+  "host_actual_test_executions": 5,
+  "host_initial": {
+    "result": {
+      "head": "01e1db8f2f72f980e8b04290c898cb9f47224ff8",
+      "command": [
+        "./gradlew",
+        "-I",
+        ".gradle/f86-host.init.gradle",
+        "--offline",
+        "--no-daemon",
+        "--no-watch-fs",
+        "-Dorg.gradle.native=false",
+        "--max-workers=1",
+        "-Pkotlin.compiler.execution.strategy=in-process",
+        "--console=plain",
+        ":app-tv:testDebugUnitTest",
+        "--tests",
+        "app.iptvplayer.LiveNavigationTest.portraitForcedTvKeepsChannelAreaVisibleAndRemoteFocus",
+        "--tests",
+        "app.iptvplayer.LiveNavigationTest.opensOnFirstChannelAndRemoteMovesToNext",
+        "--tests",
+        "app.iptvplayer.LiveNavigationTest.compactLandscapeUsesCategoryChooserAndLeavesRoomForChannelNames",
+        "--tests",
+        "app.iptvplayer.LiveNavigationTest.portraitForcedTvCategoryMenuRemainsReachable"
+      ],
+      "filter": "F86-V3.LiveNavigationTest.fourMethods",
+      "kind": "host",
+      "deadline": 300,
+      "exit_code": 1,
+      "elapsed_seconds": 79.779,
+      "live_descendants": [],
+      "cleanup_errors": []
+    },
+    "tests": 4,
+    "passes": 3,
+    "failures": 1,
+    "errors": 0,
+    "skipped": 0
+  },
+  "host_correction": {
+    "result": {
+      "head": "01e1db8f2f72f980e8b04290c898cb9f47224ff8",
+      "command": [
+        "./gradlew",
+        "-I",
+        ".gradle/f86-host.init.gradle",
+        "--offline",
+        "--no-daemon",
+        "--no-watch-fs",
+        "-Dorg.gradle.native=false",
+        "--max-workers=1",
+        "-Pkotlin.compiler.execution.strategy=in-process",
+        "--console=plain",
+        ":app-tv:testDebugUnitTest",
+        "--tests",
+        "app.iptvplayer.LiveNavigationTest.portraitForcedTvCategoryMenuRemainsReachable"
+      ],
+      "filter": "F86-V3.LiveNavigationTest.portraitForcedTvCategoryMenuRemainsReachable.correction",
+      "kind": "host",
+      "deadline": 300,
+      "exit_code": 0,
+      "elapsed_seconds": 124.215,
+      "live_descendants": [],
+      "cleanup_errors": []
+    },
+    "tests": 1,
+    "passes": 1,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "budget_used": 1,
+    "only_failed_method_changed": true,
+    "hash_mapping": "host-correction.json"
+  },
+  "host_combined": {
+    "actual_current_methods": [
+      {
+        "method": "portraitForcedTvCategoryMenuRemainsReachable",
+        "outcome": "PASS",
+        "evidence": "host-correction-junit.xml"
+      },
+      {
+        "method": "compactLandscapeUsesCategoryChooserAndLeavesRoomForChannelNames",
+        "outcome": "PASS",
+        "evidence": "host-initial-junit.xml"
+      },
+      {
+        "method": "portraitForcedTvKeepsChannelAreaVisibleAndRemoteFocus",
+        "outcome": "PASS",
+        "evidence": "host-initial-junit.xml"
+      },
+      {
+        "method": "opensOnFirstChannelAndRemoteMovesToNext",
+        "outcome": "PASS",
+        "evidence": "host-initial-junit.xml"
+      }
+    ],
+    "gate": "4 current methods PASS",
+    "mapping": "3 unchanged method hashes and shared fixture/production; only failed method corrected and rerun",
+    "mapping_evidence": "host-correction.json",
+    "initial_failed_result_preserved": true,
+    "corrections_used": 1
+  },
+  "compile": {
+    "head": "01e1db8f2f72f980e8b04290c898cb9f47224ff8",
+    "command": [
+      "./gradlew",
+      "-I",
+      ".gradle/f86-host.init.gradle",
+      "--offline",
+      "--no-daemon",
+      "--no-watch-fs",
+      "-Dorg.gradle.native=false",
+      "--max-workers=1",
+      "-Pkotlin.compiler.execution.strategy=in-process",
+      "--console=plain",
+      ":app-tv:compileDebugUnitTestKotlin",
+      ":app-tv:compileDebugUnitTestJavaWithJavac"
+    ],
+    "filter": "F86-V3.compileDebugUnitTest",
+    "kind": "build",
+    "deadline": 720,
+    "exit_code": 0,
+    "elapsed_seconds": 109.613,
+    "live_descendants": [],
+    "cleanup_errors": []
+  },
+  "build": {
+    "head": "01e1db8f2f72f980e8b04290c898cb9f47224ff8",
+    "command": [
+      "./gradlew",
+      "-I",
+      "tools/web-ui-perf/profile.gradle",
+      "--offline",
+      "--no-daemon",
+      "--no-watch-fs",
+      "-Dorg.gradle.native=false",
+      "--max-workers=1",
+      "-Pkotlin.compiler.execution.strategy=in-process",
+      "--console=plain",
+      ":app-tv:assembleUiTest",
+      ":app-tv:assembleUiTestAndroidTest"
+    ],
+    "filter": "F86-V3.UiTestApkPair",
+    "kind": "build",
+    "deadline": 720,
+    "exit_code": 0,
+    "elapsed_seconds": 330.607,
+    "live_descendants": [],
+    "cleanup_errors": []
+  },
+  "device": {
+    "attempts": 1,
+    "result": {
+      "head": "01e1db8f2f72f980e8b04290c898cb9f47224ff8",
+      "command": [
+        "python3",
+        "tools/web-ui-perf/run_pair.py",
+        "--compose-diagnostic",
+        "--serial",
+        "<explicit-serial>",
+        "--adb",
+        "/home/divarion_d/Android/Sdk/platform-tools/adb",
+        "--out",
+        "tools/web-ui-perf/build/validation-v3/compose-diagnostic"
+      ],
+      "filter": "app.iptvplayer.NativeInputPerfTest#diagnoseComposeAccessibility",
+      "kind": "host",
+      "deadline": 300,
+      "exit_code": 1,
+      "elapsed_seconds": 38.075,
+      "live_descendants": [],
+      "cleanup_errors": []
+    },
+    "instrumentation": "OK (1 test)",
+    "compose_readiness": "COMPLETE",
+    "catalog": {
+      "channels": 400,
+      "programmes": 57600,
+      "perf_001_count": 1,
+      "selected_channels": 400,
+      "selected_first_channel": "Perf 001",
+      "preview": false
+    },
+    "same_model_api_webview_as_F85": true,
+    "channel_area": {
+      "composed": true,
+      "observed": true,
+      "uptime_ms": 407355106,
+      "focus_callback": true,
+      "is_focused": false,
+      "has_focus": true,
+      "is_captured": false,
+      "measure_callback": true,
+      "constraints_px": [
+        0,
+        984,
+        1320,
+        1320
+      ],
+      "measured_px": [
+        984,
+        1320
+      ],
+      "placed": true,
+      "attached": true,
+      "size_px": [
+        984,
+        1320
+      ],
+      "position_in_window_px": [
+        48,
+        780
+      ],
+      "clipped_bounds_in_window_px": [
+        48,
+        780,
+        1032,
+        2100
+      ],
+      "visible_area": true,
+      "accessibility_matches": [
+        {
+          "index": 14,
+          "parent": 6,
+          "class": "android.view.View",
+          "text": null,
+          "resource_id": "geometry-channelArea",
+          "description": null,
+          "visible_to_user": true,
+          "focusable": false,
+          "focused": false,
+          "accessibility_focused": false,
+          "bounds": "[48,780][1032,2100]"
+        }
+      ]
+    },
+    "perf_001": {
+      "composed": true,
+      "observed": true,
+      "uptime_ms": 407355145,
+      "focus_callback": true,
+      "is_focused": true,
+      "has_focus": true,
+      "is_captured": false,
+      "measure_callback": true,
+      "constraints_px": [
+        0,
+        984,
+        0,
+        2147483647
+      ],
+      "measured_px": [
+        984,
+        216
+      ],
+      "placed": true,
+      "attached": true,
+      "size_px": [
+        984,
+        216
+      ],
+      "position_in_window_px": [
+        48,
+        1350
+      ],
+      "clipped_bounds_in_window_px": [
+        48,
+        1350,
+        1032,
+        1566
+      ],
+      "visible_area": true,
+      "accessibility_matches": [
+        {
+          "index": 28,
+          "parent": 26,
+          "class": "android.view.View",
+          "text": null,
+          "resource_id": "geometry-Perf 001",
+          "description": null,
+          "visible_to_user": true,
+          "focusable": true,
+          "focused": true,
+          "accessibility_focused": false,
+          "bounds": "[48,1350][1032,1566]"
+        }
+      ]
+    },
+    "focus": {
+      "window": true,
+      "view_input": {
+        "class": "androidx.compose.ui.platform.AndroidComposeView",
+        "id": -1,
+        "focused": true,
+        "has_focus": true
+      },
+      "compose_perf001_input": true,
+      "accessibility_input_nodes": [
+        {
+          "bounds": "[48,1350][1032,1566]"
+        }
+      ],
+      "accessibility_focus_nodes": []
+    },
+    "preparation_ms": 24044,
+    "route_ms": 4716,
+    "actions": [],
+    "pairs": 0,
+    "callbacks_are_input_latency_measurements": false
+  },
+  "cleanup": {
+    "route": {
+      "listener_removed": true,
+      "orientation_restored": true,
+      "scenario_closed": true,
+      "handler_thread_stopped": true
+    },
+    "screen": {
+      "stay_on_before": "0",
+      "stay_on_during": "7",
+      "wake_requested": true,
+      "keyguard_dismiss_requested": true
+    },
+    "driver": {
+      "errors": [
+        "PROFILE RESTORE FAILED: Restored profile archive differs from snapshot; immediate reread retained privately"
+      ],
+      "restored_profile": false,
+      "server_stopped": true,
+      "screen_setting_restored": true
+    },
+    "remaining_package_processes": [],
+    "saved_cleanup_ps_tar_processes": 0,
+    "host_live_descendants": [],
+    "supervisor_cleanup_errors": [],
+    "full_profile_final_state": "UNVERIFIED after primary MISMATCH",
+    "no_extra_profile_reads_or_restore_retries": true
+  },
+  "profile_verification": {
+    "status": "MISMATCH",
+    "backup_sha256": "45eb75cd309aad8e26ee287bcfb1eb1061f8d5cbb529a12af8705644d7b05ccc",
+    "immediate_reread_sha256": "ccb4c05379970d7e0a72017539de79be880c840b414d36ee2522acf6a54504db",
+    "immediate_reread_retained": true,
+    "differences": {
+      "missing": 59,
+      "added": 0,
+      "type": 0,
+      "mode": 0,
+      "link": 0,
+      "hash": 1
+    }
+  },
+  "private_archives": {
+    "profile-backup.tar": {
+      "retained": true,
+      "mode": "0o600",
+      "bytes": 1057792,
+      "sha256": "45eb75cd309aad8e26ee287bcfb1eb1061f8d5cbb529a12af8705644d7b05ccc"
+    },
+    "profile-immediate-reread.tar": {
+      "retained": true,
+      "mode": "0o600",
+      "bytes": 70716,
+      "sha256": "ccb4c05379970d7e0a72017539de79be880c840b414d36ee2522acf6a54504db"
+    }
+  },
+  "source_apk_hashes_match": true,
+  "metadata_tool_note": "apksigner first lacked java on PATH; metadata verified with the same approved JDK17, without repeating build/device stages",
+  "historical_results_preserved": {
+    "V1": "exit124 / 300.928s / 0 tests",
+    "V2": "compile PASS; host 3 PASS / 1 FAIL; fixture corrected afterwards",
+    "V3_initial": "3 PASS / 1 ordinary assertion FAIL; preserved with one permitted correction",
+    "F85": "runtime zero width and original restore mismatch preserved",
+    "F85_R1": "separate prior read-only MATCH, not proof of current restore"
+  },
+  "requirements": {
+    "MPT-009": "PARTIAL: geometry/initial visible focus confirmed on physical phone forced-TV; input/performance open",
+    "MPT-011": "PARTIAL: bounded evidence preserved; full profile restore unverified",
+    "MPT-014": "PARTIAL / NOT_VERIFIED: G1-G5 not fully accepted",
+    "QA-UI-001": "PARTIAL: narrow geometry confirmed; full visual/hardware/input acceptance open"
+  },
+  "skipped": [
+    "full suite",
+    "other UI suites",
+    "extra device attempts or profile reads",
+    "repeat restore after mismatch",
+    "DPAD/web input pair",
+    "input latency/performance",
+    "decoded frames/video/EPG load/memory budgets",
+    "physical TV",
+    "store/deploy",
+    "roadmap/phase acceptance",
+    "F79 enablement"
+  ]
+}

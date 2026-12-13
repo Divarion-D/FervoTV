@@ -1,0 +1,314 @@
+{
+  "outcome": "LAYOUT READINESS PASS / PROFILE RESTORE VERIFICATION FAIL / PARTIAL",
+  "context": {
+    "apk_sha256": "4321e1e6a390d12c00e1dbb6be10a8683dcf206bdb347b8ae07448608dd351d8",
+    "test_apk_sha256": "4681e6e442819a71c12eba28d534510164402bb375532c9a0f19b3356bd36d70",
+    "collector_sha256": "5ed601b0d528d38325d1239e2a44c9651c21eea20ba318aab6cef7522edb3639",
+    "instrumentation_sha256": "0d6e3b598fd9a2e71be072aeeec7a7eb70bb2fed756f2e52e43779d8527ef9f5",
+    "build_profile_sha256": "1c492f33535338712f33cce4f03d77851a0e09caace8c62b85ae90e44012f60c",
+    "head": "01e1db8f2f72f980e8b04290c898cb9f47224ff8",
+    "model": "TECNO CH6i",
+    "api": "33",
+    "webview": "(com.google.android.webview, 158.0.8127.92)",
+    "device_type": "physical_phone",
+    "mode": "phone-forced-tv",
+    "profile": "400 channels / 57600 programmes / preview off / uiTest debuggable",
+    "source": "synthetic cached catalogue; no media server"
+  },
+  "same_model_api_webview_as_F85": true,
+  "viewport": {
+    "orientation": 1,
+    "requested_orientation": 1,
+    "decor_px": [
+      1080,
+      2460
+    ],
+    "display_metrics": {
+      "width": 1080,
+      "height": 2232,
+      "density_dpi": 480,
+      "density": 3
+    },
+    "insets": [
+      0,
+      108,
+      0,
+      120
+    ],
+    "layout_branch": "phone",
+    "effective_tv": true,
+    "touch_mode": false
+  },
+  "geometry": {
+    "phoneRoot": {
+      "composed": true,
+      "observed": true,
+      "uptime_ms": 407355104,
+      "focus_callback": true,
+      "is_focused": false,
+      "has_focus": true,
+      "is_captured": false,
+      "measure_callback": true,
+      "constraints_px": [
+        1080,
+        1080,
+        2460,
+        2460
+      ],
+      "measured_px": [
+        1080,
+        2460
+      ],
+      "placed": true,
+      "attached": true,
+      "size_px": [
+        1080,
+        2460
+      ],
+      "position_in_window_px": [
+        0,
+        0
+      ],
+      "clipped_bounds_in_window_px": [
+        0,
+        0,
+        1080,
+        2460
+      ],
+      "visible_area": true,
+      "accessibility_matches": [
+        {
+          "index": 6,
+          "parent": 5,
+          "class": "android.view.View",
+          "text": null,
+          "resource_id": "geometry-phoneRoot",
+          "description": null,
+          "visible_to_user": true,
+          "focusable": false,
+          "focused": false,
+          "accessibility_focused": false,
+          "bounds": "[0,0][1080,2460]"
+        }
+      ]
+    },
+    "channelArea": {
+      "composed": true,
+      "observed": true,
+      "uptime_ms": 407355106,
+      "focus_callback": true,
+      "is_focused": false,
+      "has_focus": true,
+      "is_captured": false,
+      "measure_callback": true,
+      "constraints_px": [
+        0,
+        984,
+        1320,
+        1320
+      ],
+      "measured_px": [
+        984,
+        1320
+      ],
+      "placed": true,
+      "attached": true,
+      "size_px": [
+        984,
+        1320
+      ],
+      "position_in_window_px": [
+        48,
+        780
+      ],
+      "clipped_bounds_in_window_px": [
+        48,
+        780,
+        1032,
+        2100
+      ],
+      "visible_area": true,
+      "accessibility_matches": [
+        {
+          "index": 14,
+          "parent": 6,
+          "class": "android.view.View",
+          "text": null,
+          "resource_id": "geometry-channelArea",
+          "description": null,
+          "visible_to_user": true,
+          "focusable": false,
+          "focused": false,
+          "accessibility_focused": false,
+          "bounds": "[48,780][1032,2100]"
+        }
+      ]
+    },
+    "Perf 001": {
+      "composed": true,
+      "observed": true,
+      "uptime_ms": 407355145,
+      "focus_callback": true,
+      "is_focused": true,
+      "has_focus": true,
+      "is_captured": false,
+      "measure_callback": true,
+      "constraints_px": [
+        0,
+        984,
+        0,
+        2147483647
+      ],
+      "measured_px": [
+        984,
+        216
+      ],
+      "placed": true,
+      "attached": true,
+      "size_px": [
+        984,
+        216
+      ],
+      "position_in_window_px": [
+        48,
+        1350
+      ],
+      "clipped_bounds_in_window_px": [
+        48,
+        1350,
+        1032,
+        1566
+      ],
+      "visible_area": true,
+      "accessibility_matches": [
+        {
+          "index": 28,
+          "parent": 26,
+          "class": "android.view.View",
+          "text": null,
+          "resource_id": "geometry-Perf 001",
+          "description": null,
+          "visible_to_user": true,
+          "focusable": true,
+          "focused": true,
+          "accessibility_focused": false,
+          "bounds": "[48,1350][1032,1566]"
+        }
+      ]
+    }
+  },
+  "focus": {
+    "window": true,
+    "view_input": {
+      "class": "androidx.compose.ui.platform.AndroidComposeView",
+      "id": -1,
+      "focused": true,
+      "has_focus": true
+    },
+    "compose_perf001_input": true,
+    "accessibility_input_nodes": [
+      {
+        "bounds": "[48,1350][1032,1566]"
+      }
+    ],
+    "accessibility_focus_nodes": []
+  },
+  "visibility": {
+    "channel_area": true,
+    "perf001": true,
+    "first_channel_accessibility": true,
+    "tree_nodes": 68,
+    "tree_truncated": false
+  },
+  "catalog": {
+    "channels": 400,
+    "programmes": 57600,
+    "perf_001_count": 1,
+    "selected_channels": 400,
+    "selected_first_channel": "Perf 001",
+    "preview": false
+  },
+  "preparation_ms": 24044,
+  "route_ms": 4716,
+  "route_status": "COMPLETE",
+  "input_status": "COMPLETE",
+  "stop_stage": "compose.readiness.collected",
+  "actions": [],
+  "pairs": 0,
+  "window_callbacks": 15,
+  "callbacks_are_input_latency_measurements": false,
+  "route_cleanup": {
+    "listener_removed": true,
+    "orientation_restored": true,
+    "scenario_closed": true,
+    "handler_thread_stopped": true
+  },
+  "screen": {
+    "stay_on_before": "0",
+    "stay_on_during": "7",
+    "wake_requested": true,
+    "keyguard_dismiss_requested": true
+  },
+  "driver_cleanup": {
+    "errors": [
+      "PROFILE RESTORE FAILED: Restored profile archive differs from snapshot; immediate reread retained privately"
+    ],
+    "restored_profile": false,
+    "server_stopped": true,
+    "screen_setting_restored": true
+  },
+  "remaining_package_processes": [],
+  "supervisor": {
+    "head": "01e1db8f2f72f980e8b04290c898cb9f47224ff8",
+    "command": [
+      "python3",
+      "tools/web-ui-perf/run_pair.py",
+      "--compose-diagnostic",
+      "--serial",
+      "<explicit-serial>",
+      "--adb",
+      "/home/divarion_d/Android/Sdk/platform-tools/adb",
+      "--out",
+      "tools/web-ui-perf/build/validation-v3/compose-diagnostic"
+    ],
+    "filter": "app.iptvplayer.NativeInputPerfTest#diagnoseComposeAccessibility",
+    "kind": "host",
+    "deadline": 300,
+    "exit_code": 1,
+    "elapsed_seconds": 38.075,
+    "live_descendants": [],
+    "cleanup_errors": []
+  },
+  "profile_verification": {
+    "status": "MISMATCH",
+    "backup_sha256": "45eb75cd309aad8e26ee287bcfb1eb1061f8d5cbb529a12af8705644d7b05ccc",
+    "immediate_reread_sha256": "ccb4c05379970d7e0a72017539de79be880c840b414d36ee2522acf6a54504db",
+    "immediate_reread_retained": true,
+    "differences": {
+      "missing": 59,
+      "added": 0,
+      "type": 0,
+      "mode": 0,
+      "link": 0,
+      "hash": 1
+    }
+  },
+  "private_archives": {
+    "profile-backup.tar": {
+      "retained": true,
+      "mode": "0o600",
+      "bytes": 1057792,
+      "sha256": "45eb75cd309aad8e26ee287bcfb1eb1061f8d5cbb529a12af8705644d7b05ccc"
+    },
+    "profile-immediate-reread.tar": {
+      "retained": true,
+      "mode": "0o600",
+      "bytes": 70716,
+      "sha256": "ccb4c05379970d7e0a72017539de79be880c840b414d36ee2522acf6a54504db"
+    }
+  },
+  "screenshot_reviewed_as_synthetic": true,
+  "saved_cleanup_ps_tar_processes": 0,
+  "saved_cleanup_ps_found": true,
+  "additional_profile_reads_or_restore_retries_after_diagnostic": 0
+}

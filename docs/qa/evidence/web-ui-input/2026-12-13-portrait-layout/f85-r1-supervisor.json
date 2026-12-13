@@ -1,0 +1,14 @@
+{
+  "head": "84aab42e75fcbe7867119e56735f6b58d0105c09",
+  "command": [
+    "python3",
+    "<private F85-R1 verify.py>"
+  ],
+  "filter": "F85ProfileReadOnly",
+  "kind": "host",
+  "deadline": 60,
+  "exit_code": 0,
+  "elapsed_seconds": 0.77,
+  "live_descendants": [],
+  "cleanup_errors": []
+}

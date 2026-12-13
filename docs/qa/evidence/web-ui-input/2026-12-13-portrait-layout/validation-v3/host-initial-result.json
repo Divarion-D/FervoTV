@@ -1,0 +1,31 @@
+{
+  "head": "01e1db8f2f72f980e8b04290c898cb9f47224ff8",
+  "command": [
+    "./gradlew",
+    "-I",
+    ".gradle/f86-host.init.gradle",
+    "--offline",
+    "--no-daemon",
+    "--no-watch-fs",
+    "-Dorg.gradle.native=false",
+    "--max-workers=1",
+    "-Pkotlin.compiler.execution.strategy=in-process",
+    "--console=plain",
+    ":app-tv:testDebugUnitTest",
+    "--tests",
+    "app.iptvplayer.LiveNavigationTest.portraitForcedTvKeepsChannelAreaVisibleAndRemoteFocus",
+    "--tests",
+    "app.iptvplayer.LiveNavigationTest.opensOnFirstChannelAndRemoteMovesToNext",
+    "--tests",
+    "app.iptvplayer.LiveNavigationTest.compactLandscapeUsesCategoryChooserAndLeavesRoomForChannelNames",
+    "--tests",
+    "app.iptvplayer.LiveNavigationTest.portraitForcedTvCategoryMenuRemainsReachable"
+  ],
+  "filter": "F86-V3.LiveNavigationTest.fourMethods",
+  "kind": "host",
+  "deadline": 300,
+  "exit_code": 1,
+  "elapsed_seconds": 79.779,
+  "live_descendants": [],
+  "cleanup_errors": []
+}

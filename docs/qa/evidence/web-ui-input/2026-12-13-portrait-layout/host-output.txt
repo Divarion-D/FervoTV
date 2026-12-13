@@ -1,0 +1,44 @@
++ ./gradlew -I .gradle/f86-host.init.gradle --offline --no-daemon --no-watch-fs -Dorg.gradle.native=false --max-workers=1 -Pkotlin.compiler.execution.strategy=in-process --console=plain :app-tv:testDebugUnitTest --tests app.iptvplayer.LiveNavigationTest.portraitForcedTvKeepsChannelAreaVisibleAndRemoteFocus --tests app.iptvplayer.LiveNavigationTest.opensOnFirstChannelAndRemoteMovesToNext --tests app.iptvplayer.LiveNavigationTest.compactLandscapeUsesCategoryChooserAndLeavesRoomForChannelNames
+To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/8.11.1/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
+Daemon will be stopped at the end of the build
+
+> Configure project :app-tv
+Unable to initialize metrics, ensure <home>/.android is writable, details: <home>/.android/analytics.settings (Read-only file system)
+
+> Task :app-tv:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :app-tv:preBuild UP-TO-DATE
+> Task :app-tv:preDebugBuild UP-TO-DATE
+> Task :app-tv:generateDebugBuildConfig
+> Task :core:preBuild UP-TO-DATE
+> Task :core:preDebugBuild UP-TO-DATE
+> Task :core:writeDebugAarMetadata
+> Task :app-tv:checkDebugAarMetadata
+> Task :app-tv:generateDebugResValues
+> Task :core:generateDebugResValues
+> Task :core:generateDebugResources
+> Task :core:packageDebugResources
+> Task :app-tv:mapDebugSourceSetPaths
+> Task :app-tv:generateDebugResources
+> Task :app-tv:mergeDebugResources
+> Task :app-tv:packageDebugResources
+> Task :app-tv:parseDebugLocalResources
+> Task :app-tv:createDebugCompatibleScreenManifests
+> Task :app-tv:extractDeepLinksDebug
+> Task :core:extractDeepLinksDebug
+> Task :core:processDebugManifest
+> Task :app-tv:processDebugMainManifest
+> Task :app-tv:processDebugManifest
+> Task :app-tv:processDebugManifestForPackage
+> Task :core:compileDebugLibraryResources
+> Task :core:parseDebugLocalResources
+> Task :core:generateDebugRFile
+> Task :app-tv:processDebugResources
+> Task :core:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :core:kspDebugKotlin
+> Task :core:compileDebugKotlin
+w: file://<workspace>/core/src/main/java/app/iptvplayer/core/player/ExoEngine.kt:29:8 'class SingleSampleMediaSource : BaseMediaSource' is deprecated. Deprecated in Java.
+w: file://<workspace>/core/src/main/java/app/iptvplayer/core/player/ExoEngine.kt:156:36 'class SingleSampleMediaSource : BaseMediaSource' is deprecated. Deprecated in Java.
+w: file://<workspace>/core/src/main/java/app/iptvplayer/core/player/ExoEngine.kt:563:13 'val videoComponent: ExoPlayer.VideoComponent?' is deprecated. Deprecated in Java.
+w: file://<workspace>/core/src/main/java/app/iptvplayer/core/player/ExoEngine.kt:563:29 'fun setVideoSurface(p0: Surface?): Unit' is deprecated. Deprecated in Java.
+
+> Task :core:javaPreCompileDebug
