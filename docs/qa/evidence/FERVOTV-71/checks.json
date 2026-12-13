@@ -1,8 +1,8 @@
 {
   "task": "FERVOTV-71",
   "date": "2026-12-13",
-  "base_head": "e66193cad87e5bebb0b622619efc6e0845eba5e8",
-  "revision": "webOS second review rework before follow-up commit",
+  "base_head": "21aba2b895c161f23969ce4f20147ce4c4d3b327",
+  "revision": "device completion work before follow-up commit",
   "js": {
     "command": "node --test web-ui/tests/player-controls.test.js",
     "pass": 14,
@@ -32,18 +32,25 @@
       "live_descendants": [],
       "cleanup_errors": [],
       "local_evidence": ".gradle/scoped-check/run-nc07jywl/result.json"
+    },
+    "WebPlayerControlsUiTest-wake-test-apk": {
+      "exit_code": 0,
+      "elapsed_seconds": 176.98,
+      "live_descendants": [],
+      "cleanup_errors": [],
+      "local_evidence": ".gradle/scoped-check/run-ofp9dt40/result.json"
     }
   },
   "apk_sha256": {
     "app-tv/build/outputs/apk/uiTest/app-tv-uiTest.apk": "49efa4e172a0ceb75e39f44eb042e76d0685691db594cb826a80e58a3f99fd54",
-    "app-tv/build/outputs/apk/androidTest/uiTest/app-tv-uiTest-androidTest.apk": "47f89dc235484b2cbe8ea37da01929a8b1b55b744dd7600cb98216176dd7c82c"
+    "app-tv/build/outputs/apk/androidTest/uiTest/app-tv-uiTest-androidTest.apk": "a0e0a10f2c75bbe3d2eb70f0dd1658dd7403ba93dfa945582b04a5f34733d380"
   },
   "device": {
     "model": "TECNO CH6i",
     "type": "phone",
     "mode": "phone-forced-tv",
-    "api_level": null,
-    "api_level_note": "Not captured before USB disconnected",
+    "api_level": 33,
+    "api_level_note": "Verified via getprop ro.build.version.sdk after reconnect",
     "first_attempt": {
       "exit_code": 1,
       "local_evidence": ".gradle/scoped-check/run-4828o3rr/result.json",
@@ -61,8 +68,40 @@
       "local_evidence": ".gradle/scoped-check/run-p__uhtr2/result.json",
       "status": "BLOCKED before instrumentation: device not found, adb devices empty"
     },
-    "two_episode_positions": "NOT VERIFIED",
-    "manual_mute_represent": "NOT VERIFIED"
+    "two_episode_positions": "PASS assertions in reconnected_attempt; exact values not exported before later lifecycle failure",
+    "manual_mute_represent": "PASS in reconnected_attempt",
+    "reconnected_attempt": {
+      "exit_code": 1,
+      "elapsed_seconds": 113.575,
+      "local_evidence": ".gradle/scoped-check/run-ga_hmesl/result.json",
+      "passed_before_failure": [
+        "visible native TextureView frame and composited screenshot",
+        "pause and seek",
+        "real audio and subtitle selection",
+        "manual mute preserved by repeated player.open",
+        "Retry and next episode",
+        "both episodes saved independently",
+        "first episode resumed from stored position"
+      ],
+      "saved_position_assertions_ms": {
+        "first": [
+          24000,
+          30000
+        ],
+        "second": [
+          44000,
+          46000
+        ]
+      },
+      "failure": "ActivityScenario requested RESUMED but Activity remained STOPPED; dumpsys power showed Asleep. The fixture now keeps its own window awake and sends KEYCODE_WAKEUP before foreground. Corrected fixture compiled.",
+      "public_log": "connected-instrumentation-21aba2b.txt"
+    },
+    "wake_fixture_attempt": {
+      "exit_code": 1,
+      "status": "BLOCKED before instrumentation: phone missing again after rebuilding test APK",
+      "local_evidence": ".gradle/scoped-check/run-ehvcp1ym/result.json"
+    },
+    "paused_after_foreground": "NOT VERIFIED"
   },
   "cleanup": {
     "first_device_live_descendants": [],
@@ -70,7 +109,10 @@
     "last_server_local_evidence": ".gradle/scoped-check/run-j1qdocf2/result.json",
     "last_server_exit_code": 143,
     "last_server_live_descendants": [],
-    "last_server_cleanup_errors": []
+    "last_server_cleanup_errors": [],
+    "latest_server_local_evidence": ".gradle/scoped-check/run-5njehesq/result.json",
+    "latest_server_live_descendants": [],
+    "latest_server_cleanup_errors": []
   },
   "android_record_revision": "e66193c; Android runtime unchanged in this review round"
 }

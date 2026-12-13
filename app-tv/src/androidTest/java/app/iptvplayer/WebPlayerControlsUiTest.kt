@@ -41,7 +41,11 @@ class WebPlayerControlsUiTest {
         }
         ActivityScenario.launch(DesignActivity::class.java).use { scenario ->
             lateinit var activity: DesignActivity
-            scenario.onActivity { activity = it; it.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE }
+            scenario.onActivity {
+                activity = it
+                it.window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                it.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+            }
             fun web(view: View): WebView? = if (view is WebView) view else (view as? ViewGroup)?.let { group ->
                 (0 until group.childCount).firstNotNullOfOrNull { web(group.getChildAt(it)) }
             }
@@ -134,6 +138,10 @@ class WebPlayerControlsUiTest {
             waitFor("FervoData.live.state().ref===${JSONObject.quote(first)} && FervoData.live.state().positionMs>=24000 && !FervoData.live.state().buffering")
             click("player-toggle"); waitFor("FervoData.live.state().paused===true")
             scenario.moveToState(androidx.lifecycle.Lifecycle.State.CREATED)
+            // Paused VOD can let the phone sleep before the foreground transition.
+            android.os.ParcelFileDescriptor.AutoCloseInputStream(
+                instrumentation.uiAutomation.executeShellCommand("input keyevent KEYCODE_WAKEUP"),
+            ).use { it.readBytes() }
             scenario.moveToState(androidx.lifecycle.Lifecycle.State.RESUMED)
             assertTrue(state().getBoolean("paused"))
             context.openFileOutput("fervotv71-result.json", 0).bufferedWriter().use {
