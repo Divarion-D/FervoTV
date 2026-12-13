@@ -1,0 +1,11 @@
+{
+  "head": "25afb7d995cbbf9be98579fe7a2532c9a3bb7317",
+  "command": [],
+  "filter": "app.iptvplayer.PerfPairTest#diagnoseFirstInput",
+  "kind": "device",
+  "deadline": 60,
+  "exit_code": 0,
+  "elapsed_seconds": 14.323,
+  "live_descendants": [],
+  "cleanup_errors": []
+}

@@ -1,0 +1,269 @@
+# FERVOTV-75 — скорость и готовность маршрутов
+
+13.12.2026, база W5 `67fd254` эпики FERVOTV-59. Итог: **частично**.
+Сравнение и API-привязка не означают разрешение массового включения сайта.
+Ни один физический LG/Samsung и ни одна публикация здесь не приняты.
+
+Документ — назначенное FERVOTV-75 приложение к
+[MPT-009/011/014](../spec/34-multiplatform.md) и
+[QA-UI-001](../spec/90-roadmap.md#сквозная-задача-qa-ui-001).
+Общие `34-multiplatform.md`, roadmap и итог фазы обновляет финализатор после W6;
+они здесь не меняются. Существующие ID и статусы требований сохранены.
+
+## База и воспроизведение
+
+- Один универсальный Android `.uitest` APK: полный `web-ui/` и действующий Compose,
+  одинаковый build profile и SHA-256 для обоих маршрутов. Release/debug пользователя
+  не заменяется. Профиль сборки и instrumentation находятся только в
+  [tools/web-ui-perf](../../tools/web-ui-perf/README.md).
+- Общий синтетический источник loopback `multi.mp4` с одним SHA-256, 400 каналов,
+  57 600 передач: 144 получасовые передачи на канал. Источник, время начала EPG,
+  настройки и данные сохраняются между двумя измерениями. Демо-каталог не измеряется.
+- Порядок Compose → web фиксирован; **один парный прогон**. Для холодного старта и
+  первого кадра n=1 на маршрут: повторяемость и межпрогонный разброс не установлены.
+  Шесть клавиш/свайпов и три снимка PSS — наблюдения внутри пары, не новые пары.
+- Методика и границы каждой метрики — в README инструмента. `compare.py` сохраняет
+  n/median/min/max/stdev и относительную разницу web к Compose. Для n=1 stdev=null;
+  отсутствие метрики не превращается в ноль/PASS. Порог отсутствует → OPEN_THRESHOLD.
+
+## Результат ограниченной phone-пары
+
+Физический **TECNO CH6i, Android 13 / API 33**, приложение **phone forced-TV**,
+WebView **com.google.android.webview 158.0.8127.92**. Зафиксированный viewport Compose
+1080×2232 px: это TV-интерфейс на телефоне в портретной ориентации, не аппаратный TV
+и не замер в TV-разрешении. Оба холодных запуска используют этот же override.
+APK debuggable `.uitest`: `f5bfdd40…d85bc909`; test APK: `2f25fb56…4f248c0`.
+Полные SHA-256 APK, исходного MP4, collector/Kotlin/profile, base HEAD и время EPG:
+[capture.json](../../tools/web-ui-perf/evidence/2026-12-13/capture.json).
+
+| Метрика | Compose | Web | n / разброс | Порог / вывод |
+|---|---:|---:|---|---|
+| Process-cold launch, Android TotalTime | 1868 ms | 2140 ms | По 1; min=median=max указанному значению, stdev=null; межпрогонный разброс не установлен | OPEN_THRESHOLD; web +14.56% в этой единственной паре, статистического вывода нет |
+| Первый кадр Media3 после выбора канала | Не измерен | Не измерен | 0 / — | NOT_MEASURED |
+| Клавиша → следующий Window frame | Не измерен | Не измерен | 0 завершённых серий / — | NOT_MEASURED; первый wait завершился таймаутом |
+| Кадры при шести свайпах большого EPG | Не измерены | Не измерены | 0 / — | NOT_MEASURED |
+| PSS процесса приложения | Не измерен | Не измерен | 0 / — | NOT_MEASURED; общий WebView RAM также не измерен |
+
+Подготовка профиля: **1 test / PASS**. Холодные запуски: **2/2 COLD, Status ok**,
+фактические Activity — MainActivity и DesignActivity соответственно:
+[Compose](../../tools/web-ui-perf/evidence/2026-12-13/compose-cold.txt),
+[web](../../tools/web-ui-perf/evidence/2026-12-13/web-cold.txt).
+Затем `PerfPairTest#pair`: **1 test / 1 FAIL**, 23.845 s; `UI condition timeout`
+на первом ожидании FrameMetrics после DPAD_DOWN, до первого кадра/EPG/PSS:
+[instrumentation](../../tools/web-ui-perf/evidence/2026-12-13/pair-instrumentation.txt).
+Причина отсутствия подходящего callback не установлена: в этом прогоне нет
+достаточной диагностики clock/window focus/FrameMetrics. Это не доказанная
+регрессия Compose, WebView, сбой телефона или заключение о его блокировке.
+
+Повторная device-нагрузка после таймаута не запускалась согласно docs/TESTING.md.
+Это один выполненный парный сценарий с частичным результатом, **не PASS всего
+сравнения**. Четыре незавершённых измерения переданы арбитру в локальном HUMAN.md.
+Итог `compare.py`:
+[comparison.json](../../tools/web-ui-perf/evidence/2026-12-13/comparison.json),
+`acceptance=NOT_ACCEPTED`. Уборка завершена без ошибок: .uitest data/preferences/DB/
+WebView восстановлены из приватного backup; оба тестовых пакета остановлены,
+собственный reverse удалён, собственный сервер остановлен. Пользовательские пакеты
+не изменялись. Backup/serial/общий logcat не включены в evidence.
+
+Выполнены только назначенные проверки: два примера `compare.py` **2/2 PASS**,
+синтаксис трёх Python-файлов, адресная сборка `.uitest` и AndroidTest (включая
+изменённый Kotlin), один phone-парный сценарий с FAIL выше.
+[checks.json](../../tools/web-ui-perf/evidence/2026-12-13/checks.json) сохраняет коды,
+ранний signing FAIL, ожидания общего lock без запуска нагрузки и итоговые сборки.
+Полные тесты, чужие маршруты, магазины и повторная сверка Projects пропущены.
+
+## Доработка после двух ревью: защищённый сбор и короткая диагностика
+
+База доработки — `25afb7d`; исходные capture/comparison/FAIL выше сохранены
+без изменений. Оба P1/A0 замечания исправлены в `run_pair.py`:
+
+- Прежний `files/perf-pair.json` удаляется **host-драйвером до** `am instrument`.
+  Если instrumentation не дошла до тела теста, старые значения не читаются под SHA
+  нового APK; отсутствие свежего файла сохраняет исходную ошибку старта. Свежий
+  частичный файл при FAIL по-прежнему может быть прочитан.
+- До сохранения TotalTime проверяется точная Activity маршрута: MainActivity для
+  Compose, web.DesignActivity для web. Возврат web в Compose отклоняется как ошибка.
+  Старые два cold-лога уже содержат правильные Activity, поэтому эти потенциальные
+  дефекты не объявлены доказанной порчей исходных 1868/2140 ms.
+
+Адресные host-регрессии `test_run_pair.py` воспроизвели обе ошибки до правки
+(два метода, три отказа с учётом двух вариантов старта instrumentation), после
+правки **2/2 PASS**. ADB/server имитированы, устройство ими не использовалось.
+Python-синтаксис проверен; изменённый Kotlin скомпилирован, изолированные APK собраны.
+[Проверки, SHA исходников/APK и границы](../../tools/web-ui-perf/evidence/2026-12-13-rework/checks.json),
+[host до](../../tools/web-ui-perf/evidence/2026-12-13-rework/host-before.txt),
+[host после](../../tools/web-ui-perf/evidence/2026-12-13-rework/host-after.txt).
+Неизменённые арифметические примеры и исходный полный pair не повторялись.
+
+Назначенный `PerfPairTest#diagnoseFirstInput` выполнен **ровно один раз**:
+**1/1 PASS**, runner exit 0 / 14.323 s, deadline 60 s. Тот же физический
+TECNO CH6i/API33/WebView 158.0.8127.92, phone forced-TV; минимальный UiFixtures
+профиль из 24 каналов, без EPG-импорта/медиасервера/видео/PSS. BoundedDeviceRule
+включил landscape в тестовой Activity: viewport **2460×1080**, тогда как старый
+400-канальный прогон был portrait 1080×2232. Это диагностика, не новая парная
+оценка скорости и не приёмка физического TV.
+
+| Наблюдение | До одного DPAD | После DPAD, до контроля | Отдельный контроль вне интервала |
+|---|---|---|---|
+| Lifecycle / оконный фокус | RESUMED / true | RESUMED / true | RESUMED / true |
+| Decor | attached/shown/hardwareAccelerated=true, touch=false | То же | То же |
+| Compose mainClock | 192 ms, autoAdvance=true | **192 ms** | 256 ms после `compose.waitForIdle` |
+| Число native callbacks / drops на снимке | 4 / 0 | 7 / 0 | 8 / 0 |
+| Bounds фокуса | [864,546][1452,714] | **[864,726][1452,894]** | [864,720][1452,888] |
+
+После dispatch `383828814727415 ns` записан input-phase callback №7:
+intended vsync `383828863561618 ns`, callback `383828888954800 ns`.
+И intended vsync, и callback позже dispatch; это одна шкала с System.nanoTime /
+uptime. elapsedRealtime имеет другую базу из-за учёта сна и не использовался
+для вычитания этих timestamps. До контрольной синхронизации уже изменился фокус
+и появился новый native frame; посторонний фоновый кадр без изменения фокуса
+не считался бы достаточным результатом. Контроль не отправлял вторую клавишу и
+не создаёт performance sample. Сохранены сырые callbacks и все clock snapshots:
+[diagnostic.json](../../tools/web-ui-perf/evidence/2026-12-13-rework/diagnostic.json),
+[instrumentation](../../tools/web-ui-perf/evidence/2026-12-13-rework/probe-instrumentation.txt).
+
+**Вывод: REAL_INPUT_FRAME_OBSERVED.** В этой пробе остановка виртуального clock
+сама по себе **не остановила** native input frame, поэтому гипотеза clock stall
+не подтверждена. Ни отсутствие фокуса, ни несовместимость nano/vsync clocks здесь
+не обнаружены. Причина старого timeout остаётся **не установлена**: в старом
+capture нет этих признаков, а размер/ориентация нового профиля отличаются.
+Успешная проба не превращает старый FAIL в PASS и не заполняет четыре
+NOT_MEASURED метрики. MPT-009/011/014 и QA-UI-001 остаются частично/не проверено.
+
+Уборка новой пробы: listener снят, ActivityScenario закрыт, HandlerThread завершён;
+BoundedDeviceRule завершил восстановление preferences/forced-TV и очистку своего
+синтетического fixture. Device runner остановил оба .uitest-пакета, живых потомков
+и ошибок cleanup нет; reverse и сервер эта проба не создавала.
+[Runner result](../../tools/web-ui-perf/evidence/2026-12-13-rework/probe-result.json).
+
+## Следующий ограниченный измерительный этап — план, не выполнен
+
+Сначала в отдельном назначении арбитра убрать Compose test rule из измеряемого
+пути обоих маршрутов: readiness/поиск целей через ActivityScenario/UiAutomation,
+только production Choreographer и Window FrameMetrics. Не лечить отсутствие кадра
+увеличением timeout и не переносить диагностический redraw/clock-control в метрику.
+Для сближения с прежним отказом первым ограниченным input-профилем вернуть
+portrait 1080×2232 и 400 каналов, записывая readiness/focus/callbacks до ввода;
+причину старого отказа не приписывать виртуальному clock без нового доказательства.
+
+Для всех измерительных фаз закрепить одинаковые source/APK/profile/viewport для
+Compose и web, фактическое состояние кэшей и последовательность; подготовку
+400 каналов/57600 передач вынести из измеряемого интервала. Каждая фаза отдельно
+владеет serial/host locks, сохраняет частичные данные в finally и останавливается
+без автоматического повтора при timeout. Ниже предложены пределы **будущего**
+назначения; в этой доработке эти команды/нагрузки не запускались.
+
+| Фаза | Ограниченный сценарий | Предлагаемый предел | Доказательство и остаток |
+|---|---|---|---|
+| Input | Шесть одинаковых действий на каждом маршруте, dispatch → native frame при подтверждённом изменении фокуса/состояния | ≤60 s на маршрут | Raw timestamps/counts/drops; proxy отклика отдельно от конечных pixels и hardware remote |
+| Decoded first-frame | Тот же loopback MP4/SHA, выбор → Media3 onRenderedFirstFrame, подтверждение видимого decoded surface | ≤60 s на маршрут | Не выводить кадр только из position/buffering; warm и process-cold playback разделить |
+| EPG | Общие 400 каналов/57600 программ, шесть native свайпов production guide | ≤120 s на маршрут после отдельной подготовки | Изменившиеся видимые строки/scrollTop, Window frames и drops; без rAF/virtual-clock замены |
+| Memory | App PSS отдельно; UID/PID/starttime и доказанная привязка WebView child/GPU/decoder процессов, затем их доступные counters | ≤60 s на маршрут | Общий budget не равен Debug.MemoryInfo app. Неатрибутируемую shared/GPU/decoder память оставить открытой, пока нет воспроизводимого состава |
+
+Для разброса нужны отдельные независимые парные повторы; шесть действий/кадры/
+три снимка PSS внутри одной пары не являются такими повторами. Их число и
+общий бюджет следующего назначения задаёт арбитр; продуктовые пределы/допустимая
+регрессия остаются за владельцем. Ни новая диагностика, ни этот план не включают
+сайт по умолчанию и не принимают Go/No-Go, manual FERVOTV-76 или общий roadmap.
+
+## Готовность API и включения целого сайта
+
+| Маршрут | Основание API/ресурсов в W1–W5 | Фактический остаток | Решение о включении |
+|---|---|---|---|
+| Android Compose | Существующие Repository/Room/Media3; тот же профиль в паре | Прежняя QA-UI-001/железная приёмка не переименована в web PASS | Сохранить доступным до Go/No-Go |
+| Android полный сайт | `DesignActivity` локальный top-document/WebMessagePort; `api/contract.js` v1; sources/live/EPG/library/discovery/settings/player связаны с ядром. [Источники](web-sources-api.md), [настройки](web-settings-api.md), [поиск/история](web-discovery-api.md), [плеер](web-player-controls.md) | Полная матрица функций и perf-gates не приняты; один phone-прогон не проверяет все операции API и все страницы | Только существующее opt-in/debug включение; общий переход не разрешён |
+| LG общий сайт + IPK | [F67 packaging](../../platforms/webos/tools/evidence/checks.md): общий `web-ui/`, allowlist/entry scripts, ES5-проверка и распакованный IPK; [F70 data](../../platforms/webos/data/README.md): IndexedDB/transport/API; F71: player adapter и общий контроллер | Финализатор должен включить `webos/data/*` и bootstrap в пакет/порядок загрузки. Наличие исходников не подтверждает их наличие в нынешнем IPK. Реальная webOS storage/network/HTML5-video/пульт и память не измерены | Экспериментальный пакет; пользовательское включение/поддержка не подтверждены |
+| Samsung общий сайт + WGT | `web-ui/` — кандидат общего bundle. Android WebMessagePort и LG bootstrap не являются Samsung-адаптером | В базе нет `platforms/tizen`/WGT упаковки, Samsung data/storage/transport wiring, AVPlay adapter, привязки TVInputDevice/Return/Back, suspend/resume и store evidence | Не включать; отдельная работа FERVOTV-77 и аппаратная FERVOTV-76 |
+| Linux host Chromium | [F64 пакет/навигация](web-design-parity.md), F67 host HTML5 playback, JS/API-тесты W2–W5 | Современный host не проверяет старый WebKit/Chromium, Android WebView, LG/Samsung decoder, sandbox/привилегии и аппаратный пульт | Только инструментальное evidence; платформенная поддержка из него не следует |
+
+Прежняя пакетная сверка F64: missing=0, изменены `app.js/index.html/styles.css`,
+20/20 DOM-пар различались при равных PNG/вычисленных стилях/фокусе на её базе.
+Состояние «частично» и открытые DOM-расхождения не повышаются этим отчётом;
+проверка чужого маршрута заново не выполнялась.
+
+## Поколения и граница опубликованной поддержки
+
+Поколения ниже взяты из существующих локальных исследований от 30.11.2026:
+[LG](../MULTIPLATFORM_WEBOS.md), [Samsung](../MULTIPLATFORM_TIZEN.md).
+Это исходные цели и ограничения проекта, не новая сверка SDK/магазинов.
+Для каждого поколения launch / developer install / новая публикация / обновление
+магазина — отдельные evidence. Наличие API или современного браузера их не заменяет.
+
+| Android-маршрут | Runtime/устройство | API-привязка и целый сайт | Решение и остаток |
+|---|---|---|---|
+| API 21–22, прежний WebView | Сохранён minSdk21; `shouldLaunch` требует API ≥23 | Compose; WebView сайта не создаётся по этому guard | Сохранить Compose. Аппаратный прогон этой группы не выполнялся |
+| API ≥23, WebView без требуемого runtime/transport | Хост сайта имеет guard, timeout/error fallback | Не обещать запуск полного сайта по одному Android API | Возврат в Compose; проверить конкретную версию WebView отдельно |
+| API ≥23, современный WebView | Реализация Android API есть | Кандидат полного сайта; фактическое phone-evidence указано выше | Общая поддержка всех API/OEM из одного телефона не следует |
+| Физический Android/Google TV | Здесь недоступен | Та же Android-ветка, отдельные decoder/remote/lifecycle условия | Не проверено; FERVOTV-76 |
+
+| LG webOS TV | Исходная runtime-граница | API/пакет в этой базе | Решение для поколения |
+|---|---|---|---|
+| 1.x | WebKit 537.41 | Только общий кандидат; целевая совместимость не доказана | Вне MVP; дополнительное исследование |
+| 2.x | WebKit 538.2 | То же, legacy runtime/CSS/сеть открыты | Вне MVP; дополнительное исследование |
+| 3.x | Chromium 38, нижняя цель PoC | IPK/ES5 host evidence; F70 wiring ещё финализатору | Экспериментально; hardware/память/сеть/пульт не проверены |
+| 4.x | Chromium 53 | Общий IPK-кандидат; отдельных device результатов нет | Не проверено; FERVOTV-76 |
+| 5.x | Chromium 68 | То же | Не проверено; FERVOTV-76 |
+| 6.x | Chromium 79 | То же | Не проверено; FERVOTV-76 |
+| 22 | Chromium 87 | То же | Не проверено; FERVOTV-76 |
+| 23 | Chromium 94 | То же; учитывать обновлённый firmware | Не проверено; FERVOTV-76 |
+| 24 | Chromium 108 | То же | Не проверено; FERVOTV-76 |
+| 25 | Chromium 120 | То же | Не проверено; FERVOTV-76 |
+| 26 | Chromium 132 | То же; ACG/публикация отдельно | Не проверено; FERVOTV-76 |
+
+Для всех LG строк developer install и обе store-операции Fervo TV здесь
+**не проверены**. Упаковка/распаковка IPK не равна установке на телевизор.
+
+| Samsung | Исходная runtime-граница | Общий bundle / отдельные блокеры | Решение для поколения |
+|---|---|---|---|
+| Legacy до Tizen | Вне основного плана | Общая DOM-идея не добавляет legacy packaging/API | Не включать в заявленную поддержку |
+| Tizen 2.3 | WebKit r152340 | ES5/polyfills/TLS плюс отсутствующие WGT/input/AVPlay/data adapter | Дополнительное исследование, вне основной нижней цели |
+| Tizen 2.4 | WebKit r152340 | Нижняя цель PoC; тот же недостающий Samsung слой, старые инструменты требуют решения | Экспериментальная цель, не готово |
+| Tizen 3.0 | Chromium 47 | Практический кандидат первого выпуска по исследованию; Promise/polyfills, TLS, WGT/input/AVPlay открыты | Не готово; FERVOTV-77/76 |
+| Tizen 4.0 | Chromium 56 | Общий `web-ui/` кандидат; Samsung слой отсутствует | Не проверено; FERVOTV-77/76 |
+| Tizen 5.0 | Chromium 63 | То же | Не проверено; FERVOTV-77/76 |
+| Tizen 5.5 | Chromium 69 | То же; Wasm не требуется для DOM bundle | Не проверено; FERVOTV-77/76 |
+| Tizen 6.0 | Chromium 76 | То же | Не проверено; FERVOTV-77/76 |
+| Tizen 6.5 | Chromium 85 | То же | Не проверено; FERVOTV-77/76 |
+| Tizen 7.0 | Chromium 94 | То же; фактический firmware записать при приёмке | Не проверено; FERVOTV-77/76 |
+| Tizen 8.0 | Chromium 108 | То же | Не проверено; FERVOTV-77/76 |
+| Tizen 9.0 | Chromium 120 | То же | Не проверено; FERVOTV-77/76 |
+| Tizen 10.0 | Chromium 130 | То же | Не проверено; FERVOTV-77/76 |
+
+Для всех Samsung строк нет Fervo TV evidence запуска WGT, developer install,
+новой публикации или store update. Более новый Chromium не закрывает эти блокеры.
+Сертификаты/DUID/author identity, model groups, privileges и Seller Office — отдельные
+шаги владельца после конкретного пакета. В FERVOTV-75 они не создаются/не запрашиваются.
+
+## Возврат и Go/No-Go
+
+В текущей базе `MainActivity` принимает `compose=true`, а
+`DesignActivity.returnToCompose()` открывает весь прежний клиент через этот Intent.
+Настройки сайта вызывают существующее `settings.action` для возврата, а не только
+отдельный Compose-экран. `MainActivity.onNewIntent` сохраняет compose-extra текущего
+task. Ошибка/отсутствие runtime сайта также ведёт в Compose.
+Парный прогон использует этот явный Compose-вход; автоматический fallback и
+настройка постоянного режима в нём не переигрываются.
+
+Release по умолчанию сохраняет `ENABLE_WEB_UI=false`; `-PfervoWebUi=false` явно
+отключает сайт в профиле сборки. Debug по умолчанию включает сайт; тестовый профиль
+F75 включает его только для `.uitest`. Постоянная пользовательская обратимость,
+upgrade/перезапуск и полный переход сайта — отдельная FERVOTV-74 и её
+`web-ui-upgrade.md` после объединения W6. Не считать текущий session Intent доказанной
+постоянной настройкой и не объявлять ещё не объединённый результат соседа готовым.
+
+| Требование / gate | Фактический результат F75 | Статус и открытый остаток |
+|---|---|---|
+| MPT-009, ввод/большой EPG | Collector подготовлен; phone-сценарий остановился на первом ожидании кадра ввода | Не проверено по скорости ввода/EPG; не визуальная QA, hardware remote или legacy runtime |
+| MPT-011, воспроизводимость | Сохранены общий профиль, APK/source hashes, методы/пределы, n/разброс, два арифметических примера | Частично: один диагностический профиль не заменяет hardware/release manifest/store evidence |
+| MPT-014 G1 runtime | COLD/первый draw Android MainActivity и DesignActivity; остальные строки содержат базу/блокер | Частично: готовность DOM/API и минимальные LG/Tizen runtime/firmware не приняты |
+| MPT-014 G2 network | Контролируемый MP4 подготовлен; до playback сценарий не дошёл | Не проверено этим прогоном: provider TLS/CORS/redirect/headers и native TV пути открыты |
+| MPT-014 G3 memory/storage | Профиль подготовлен с одинаковым EPG; до PSS сценарий не дошёл | Не проверено: app/renderer/GPU/peak, quotas/storage и целевые размеры открыты |
+| MPT-014 G4 playback/remote | Collector ждёт событие Media3, но сценарий остановился раньше него | Не проверено этим прогоном; прежнее F71 evidence сохранено отдельно; physical TV — FERVOTV-76 |
+| MPT-014 G5 store | Только состояние локального пакета/адаптеров по базе | Не проверено; ни sideload, ни host не означают публикацию |
+| QA-UI-001 | Прежние статусы сохранены, тип устройства явно указан | Частично; полная геометрия, screenshots/design acceptance, physical TV отдельно |
+
+Открытое решение владельца: максимумы холодного запуска/первого кадра/отклика,
+кадровый бюджет EPG и допустимая регрессия web к Compose, бюджет **всей** памяти,
+целевые модели/каталоги и Go/No-Go включения. Порог 100 ms из другого сценария
+импорта P0 не переносится автоматически на EPG. Пока нет решения/evidence,
+`OPEN_THRESHOLD` и частичный результат не разрешают сменить клиент по умолчанию.

@@ -1,0 +1,14 @@
+{
+  "head": "25afb7d995cbbf9be98579fe7a2532c9a3bb7317",
+  "command": [
+    "python3",
+    "tools/web-ui-perf/test_run_pair.py"
+  ],
+  "filter": "web-ui-perf.DriverRegression",
+  "kind": "host",
+  "deadline": 30,
+  "exit_code": 1,
+  "elapsed_seconds": 0.237,
+  "live_descendants": [],
+  "cleanup_errors": []
+}
