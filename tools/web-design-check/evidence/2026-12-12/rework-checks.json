@@ -1,0 +1,279 @@
+{
+  "status": "passed",
+  "packageParity": "not_checked",
+  "browser": "141.0.7390.37",
+  "resourceChecks": {
+    "status": "passed",
+    "test": "test_compare.py",
+    "cases": [
+      "matching resource",
+      "missing packaged WOFF",
+      "changed packaged JS",
+      "VTT missing in both directories",
+      "changed original VTT",
+      "missing original entrypoint"
+    ],
+    "originalMatchesPinnedManifest": true,
+    "actualPackageStatus": "not_checked"
+  },
+  "selfComparison": {
+    "status": "equal",
+    "selfComparison": true,
+    "cases": [
+      {
+        "viewport": "360x800",
+        "states": 5,
+        "referenceErrors": [],
+        "targetErrors": [],
+        "differences": [],
+        "pngMatchesCommittedBaseline": true
+      },
+      {
+        "viewport": "844x390",
+        "states": 5,
+        "referenceErrors": [],
+        "targetErrors": [],
+        "differences": [],
+        "pngMatchesCommittedBaseline": true
+      },
+      {
+        "viewport": "1280x720",
+        "states": 5,
+        "referenceErrors": [],
+        "targetErrors": [],
+        "differences": [],
+        "pngMatchesCommittedBaseline": true
+      },
+      {
+        "viewport": "1920x1080",
+        "states": 5,
+        "referenceErrors": [],
+        "targetErrors": [],
+        "differences": [],
+        "pngMatchesCommittedBaseline": true
+      }
+    ]
+  },
+  "nonemptyOutput": {
+    "status": "passed",
+    "exitCode": 2,
+    "error": "OUTPUT_NOT_EMPTY",
+    "reportUnchanged": true
+  },
+  "faults": [
+    {
+      "name": "missing-navigation-and-secrets",
+      "exitCode": 1,
+      "status": "different",
+      "cases": [
+        {
+          "viewport": "360x800",
+          "referenceErrors": [],
+          "targetErrors": [
+            {
+              "code": "CONSOLE_ERROR",
+              "state": "open"
+            },
+            {
+              "code": "PAGE_ERROR",
+              "state": "open"
+            },
+            {
+              "code": "EXTERNAL_REQUEST_BLOCKED",
+              "state": "open"
+            },
+            {
+              "code": "CONSOLE_ERROR",
+              "state": "open"
+            },
+            {
+              "code": "STEP_TIMEOUT",
+              "state": "open"
+            }
+          ],
+          "differences": [
+            "home:missing",
+            "settings:missing",
+            "interface:missing",
+            "theme:missing",
+            "back:missing"
+          ]
+        },
+        {
+          "viewport": "844x390",
+          "referenceErrors": [],
+          "targetErrors": [
+            {
+              "code": "CONSOLE_ERROR",
+              "state": "open"
+            },
+            {
+              "code": "PAGE_ERROR",
+              "state": "open"
+            },
+            {
+              "code": "EXTERNAL_REQUEST_BLOCKED",
+              "state": "open"
+            },
+            {
+              "code": "CONSOLE_ERROR",
+              "state": "open"
+            },
+            {
+              "code": "STEP_TIMEOUT",
+              "state": "open"
+            }
+          ],
+          "differences": [
+            "home:missing",
+            "settings:missing",
+            "interface:missing",
+            "theme:missing",
+            "back:missing"
+          ]
+        },
+        {
+          "viewport": "1280x720",
+          "referenceErrors": [],
+          "targetErrors": [
+            {
+              "code": "CONSOLE_ERROR",
+              "state": "open"
+            },
+            {
+              "code": "PAGE_ERROR",
+              "state": "open"
+            },
+            {
+              "code": "EXTERNAL_REQUEST_BLOCKED",
+              "state": "open"
+            },
+            {
+              "code": "CONSOLE_ERROR",
+              "state": "open"
+            },
+            {
+              "code": "STEP_TIMEOUT",
+              "state": "open"
+            }
+          ],
+          "differences": [
+            "home:missing",
+            "settings:missing",
+            "interface:missing",
+            "theme:missing",
+            "back:missing"
+          ]
+        },
+        {
+          "viewport": "1920x1080",
+          "referenceErrors": [],
+          "targetErrors": [
+            {
+              "code": "CONSOLE_ERROR",
+              "state": "open"
+            },
+            {
+              "code": "EXTERNAL_REQUEST_BLOCKED",
+              "state": "open"
+            },
+            {
+              "code": "PAGE_ERROR",
+              "state": "open"
+            },
+            {
+              "code": "CONSOLE_ERROR",
+              "state": "open"
+            },
+            {
+              "code": "STEP_TIMEOUT",
+              "state": "open"
+            }
+          ],
+          "differences": [
+            "home:missing",
+            "settings:missing",
+            "interface:missing",
+            "theme:missing",
+            "back:missing"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "paused-animation",
+      "exitCode": 1,
+      "status": "different",
+      "cases": [
+        {
+          "viewport": "360x800",
+          "referenceErrors": [],
+          "targetErrors": [
+            {
+              "code": "SETTLE_TIMEOUT",
+              "state": "home"
+            }
+          ],
+          "differences": [
+            "home:missing",
+            "settings:missing",
+            "interface:missing",
+            "theme:missing",
+            "back:missing"
+          ]
+        },
+        {
+          "viewport": "844x390",
+          "referenceErrors": [],
+          "targetErrors": [
+            {
+              "code": "SETTLE_TIMEOUT",
+              "state": "home"
+            }
+          ],
+          "differences": [
+            "home:missing",
+            "settings:missing",
+            "interface:missing",
+            "theme:missing",
+            "back:missing"
+          ]
+        },
+        {
+          "viewport": "1280x720",
+          "referenceErrors": [],
+          "targetErrors": [
+            {
+              "code": "SETTLE_TIMEOUT",
+              "state": "home"
+            }
+          ],
+          "differences": [
+            "home:missing",
+            "settings:missing",
+            "interface:missing",
+            "theme:missing",
+            "back:missing"
+          ]
+        },
+        {
+          "viewport": "1920x1080",
+          "referenceErrors": [],
+          "targetErrors": [
+            {
+              "code": "SETTLE_TIMEOUT",
+              "state": "home"
+            }
+          ],
+          "differences": [
+            "home:missing",
+            "settings:missing",
+            "interface:missing",
+            "theme:missing",
+            "back:missing"
+          ]
+        }
+      ]
+    }
+  ]
+}

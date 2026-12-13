@@ -3,6 +3,21 @@ package app.iptvplayer.core.model
 /** The two halves of the library (VOD-001). Stored by name. */
 enum class VodKind { MOVIE, SERIES }
 
+/** A missing M3U caption is the URL filename, which can contain a private stream token. */
+fun safeDisplayTitle(name: String, url: String?, title: String = name, fallback: String = "Без названия"): String {
+    val filename = url?.substringBefore('?')?.substringAfterLast('/')
+    return if (name.isBlank() || (filename != null && name == filename)) fallback else title
+}
+
+fun VodItem.safeHistoryTitle(): String =
+    if (kind == VodKind.SERIES && name == providerName && nameSafe != true) "Без названия"
+    else safeDisplayTitle(name, url, title)
+
+fun Episode.safeHistoryTitle(): String {
+    val fallback = "Эпизод $episode"
+    return safeDisplayTitle(name, url, title?.takeIf { it.isNotBlank() } ?: fallback, fallback)
+}
+
 /**
  * Catalogue order (VOD-003). [PROVIDER] = the provider's with the user's manual order on top; [ADDED] = the
  * provider's date, else when Fervo TV first saw the title, newest first; [YEAR] and [RATING] highest first.
@@ -44,11 +59,17 @@ data class VodItem(
     /** Database row id; changes with every refresh, use [key] to refer to the item. */
     val id: Long = 0,
     val sourceId: String? = null,
+    /** Provider-order occurrence of this key within its source and kind, stable across identical imports. */
+    val occurrence: Int = 0,
+    val providerName: String = name,
+    /** Provider caption provenance, kept with the card independently of the episode cache. */
+    val nameSafe: Boolean? = null,
+    val duplicate: Boolean = false,
 )
 
 /**
  * An episode of a series. [title] is clean (VOD-007), null when nothing is left after cleaning (the app shows
- * "Episode 3"). [key]: M3U = stream URL, Xtream = series key|season|episode.
+ * "Episode 3"). [key]: M3U = stream URL, Xtream = series key|id|provider episode ID.
  */
 data class Episode(
     val key: String,
@@ -100,6 +121,8 @@ data class EpisodeEntry(
     val plot: String? = null,
     val duration: Long? = null,
     val released: String? = null,
+    /** Previous season/number key, for preserving existing watch rows at import. */
+    val legacyKey: String? = null,
 )
 
 /** VOD-010: continue at the saved position at once, ask, or always start over. */

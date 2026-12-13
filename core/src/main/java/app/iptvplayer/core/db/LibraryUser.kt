@@ -72,6 +72,8 @@ data class Watch(
     val watched: Boolean = false,
     val watchedAt: Long,
     val sourceId: String? = null,
+    /** Both captions were saved after rejecting URL-derived fallback names. */
+    @ColumnInfo(defaultValue = "0") val titleSafe: Boolean = false,
 )
 
 private const val ACTIVE = "(SELECT id FROM library WHERE sourceKey = :sourceKey AND savedAt IS NOT NULL)"
@@ -209,6 +211,12 @@ abstract class LibraryUserDao {
 
     @Query("SELECT * FROM watch WHERE vkey = :key")
     abstract suspend fun watch(key: String): Watch?
+
+    @Query("SELECT * FROM watch WHERE kind = 'SERIES' AND vkey = seriesKey || '|' || season || '|' || episode")
+    abstract fun legacyEpisodeWatches(): List<Watch>
+
+    @Query("UPDATE OR IGNORE watch SET vkey = :key WHERE vkey = :legacy")
+    abstract fun migrateEpisodeKey(legacy: String, key: String)
 
     @Query("DELETE FROM watch WHERE vkey IN (:keys)")
     abstract fun deleteWatch(keys: List<String>)
@@ -429,6 +437,13 @@ class LibraryUser(private val db: AppDb, private val clock: () -> Long = System:
     internal fun replaceWatched(list: List<Watch>) = db.runInTransaction {
         dao.clearWatch()
         list.distinctBy { it.vkey }.chunked(500).forEach(dao::putWatch)
+        for (row in dao.legacyEpisodeWatches()) {
+            val series = row.seriesKey ?: continue
+            val season = row.season ?: continue
+            val number = row.episode ?: continue
+            val target = db.library().legacyEpisodeCandidates(row.sourceId.orEmpty(), series, season, number).singleOrNull()
+            if (target != null) dao.migrateEpisodeKey(row.vkey, target.e.ckey)
+        }
     }
 }
 

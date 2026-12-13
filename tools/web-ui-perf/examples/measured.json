@@ -1,0 +1,15 @@
+{
+  "schema": 1,
+  "synthetic": true,
+  "context": {
+    "model": "EXAMPLE ONLY", "api": "33", "webview": "example",
+    "device_type": "synthetic", "mode": "phone-forced-tv",
+    "apk_sha256": "example", "profile": "same fixture", "source": "same synthetic source"
+  },
+  "thresholds": {"input_frame_ms": 100, "epg_frame_ms": 100, "cold_start_ms": 1500},
+  "routes": {
+    "compose": {"cold_start_ms": [1000], "first_frame_ms": [200, 300, 400], "input_frame_ms": [10, 20, 30], "epg_frame_ms": [10, 20, 120], "app_pss_kib": [100, 120, 140]},
+    "web": {"cold_start_ms": [1200], "first_frame_ms": [300, 400, 500], "input_frame_ms": [20, 30, 40], "epg_frame_ms": [20, 30, 40], "app_pss_kib": [110, 130, 150]}
+  },
+  "limitations": ["Synthetic arithmetic example; never device evidence."]
+}

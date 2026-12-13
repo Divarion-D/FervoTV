@@ -1,0 +1,26 @@
+{
+  "head": "67fd254cccd0cd6cdc9545d938bc7cea814d5900",
+  "command": [
+    "./gradlew",
+    "--no-daemon",
+    "--no-watch-fs",
+    "--max-workers=1",
+    "-Dorg.gradle.native=false",
+    "-Duser.home=/mnt/FILES/Programming/Video-and-Downloaders/IPTV_PLAYER-TASKS/FERVOTV-74/.gradle/runtime-home",
+    "-Pkotlin.compiler.execution.strategy=in-process",
+    "--console=plain",
+    "-I",
+    ".gradle/upgrade74/home.gradle",
+    "-I",
+    "tools/web-ui-upgrade/profile.gradle",
+    "-PupgradeWeb=true",
+    ":app-tv:assembleUiTestAndroidTest"
+  ],
+  "filter": "ProfileUpgradeUiTest",
+  "kind": "build",
+  "deadline": 720,
+  "exit_code": 0,
+  "elapsed_seconds": 79.859,
+  "live_descendants": [],
+  "cleanup_errors": []
+}

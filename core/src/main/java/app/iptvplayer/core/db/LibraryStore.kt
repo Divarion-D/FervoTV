@@ -99,6 +99,8 @@ data class VodRow(
     val ckey: String,
     /** Series: when its episodes were stored (M3U: with the import; Xtream: when opened), null = not yet. */
     val episodesAt: Long? = null,
+    /** Null = old import with unknown origin; false = a URL-derived fallback. */
+    val nameSafe: Boolean? = null,
 )
 
 /** Full-text index of [VodRow.name] ([searchText]), rowid = [VodRow.id]; filled by the import like [ChannelFts]. */
@@ -191,10 +193,14 @@ data class VodListRow(
     val favorite: Boolean,
     val hidden: Boolean,
     @Embedded(prefix = "w_") val progress: Progress?,
+    val occurrence: Int,
+    val providerName: String,
+    val nameSafe: Boolean?,
+    val duplicate: Boolean,
 ) {
     fun item() = VodItem(
         key, kind, name, title, year, tags.split(' ').filter { it.isNotEmpty() }, category, poster, backdrop, rating, added,
-        plot, genre, url, favorite, hidden, progress, id, sourceId,
+        plot, genre, url, favorite, hidden, progress, id, sourceId, occurrence, providerName, nameSafe, duplicate,
     )
 }
 
@@ -317,8 +323,24 @@ abstract class LibraryDao {
     )
     abstract suspend fun episodes(sourceKey: String, series: String): List<EpisodeWithProgress>
 
+    @Query("""SELECT $EPISODE_COLUMNS FROM episode e LEFT JOIN watch w ON w.vkey = e.ckey
+        WHERE e.libraryId IN $ACTIVE_LIBRARY AND e.seriesKey = :series
+        ORDER BY e.season = 0, e.season, e.episode, e.position LIMIT :limit OFFSET :offset""")
+    abstract suspend fun episodeSlice(sourceKey: String, series: String, offset: Long, limit: Int): List<EpisodeWithProgress>
+
     @Query("SELECT $EPISODE_COLUMNS FROM episode e LEFT JOIN watch w ON w.vkey = e.ckey WHERE e.libraryId IN $ACTIVE_LIBRARY AND e.ckey = :key LIMIT 1")
     abstract suspend fun episode(sourceKey: String, key: String): EpisodeWithProgress?
+
+    @Query("""SELECT $EPISODE_COLUMNS FROM episode e LEFT JOIN watch w ON w.vkey = e.ckey
+        WHERE e.libraryId IN $ACTIVE_LIBRARY AND e.seriesKey = :series AND e.season = :season AND e.episode = :number
+        AND substr(e.ckey, 1, length(:series) + 4) = :series || '|id|' GROUP BY e.libraryId, e.ckey ORDER BY e.position LIMIT 2""")
+    abstract fun legacyEpisodeCandidates(sourceKey: String, series: String, season: Int, number: Int): List<EpisodeWithProgress>
+
+    @Query("SELECT * FROM episode WHERE libraryId = :libraryId AND seriesKey = :series AND ckey = seriesKey || '|' || season || '|' || episode ORDER BY position")
+    abstract fun legacyEpisodes(libraryId: Long, series: String): List<EpisodeRow>
+
+    @Query("UPDATE episode SET ckey = :key WHERE id = :id")
+    abstract fun rekeyEpisode(id: Long, key: String)
 
     @Query("SELECT episodesAt FROM vod WHERE libraryId IN $ACTIVE_LIBRARY AND ckey = :series LIMIT 1")
     abstract suspend fun episodesAt(sourceKey: String, series: String): Long?
@@ -333,6 +355,14 @@ abstract class LibraryDao {
 /** The library of the saved source: import, catalogue lists, episodes. User data is [LibraryUser]. */
 class LibraryStore(private val db: AppDb, private val clock: () -> Long = System::currentTimeMillis) {
     private val dao = db.library()
+    private val normalizedEpisodes = hashSetOf<Pair<Long, String>>()
+
+    private fun deleteSnapshot(id: Long) {
+        db.runInTransaction {
+            dao.deleteLibrary(id)
+            normalizedEpisodes.removeAll { it.first == id }
+        }
+    }
 
     /**
      * Imports a source's library like [PlaylistStore.import]: [fill] hands items to [Import], written in batches; the
@@ -343,7 +373,7 @@ class LibraryStore(private val db: AppDb, private val clock: () -> Long = System
     fun import(
         sourceKey: String, userKey: String, savedAt: Long = clock(), onProgress: (Int) -> Unit = {}, fill: (Import) -> Unit,
     ): LibraryResult {
-        dao.unfinished().forEach(dao::deleteLibrary) // left by a killed process
+        dao.unfinished().forEach(::deleteSnapshot) // left by a killed process
         val old = dao.active(sourceKey)
         val id = dao.insertLibrary(LibraryRow(sourceKey = sourceKey, savedAt = null))
         try {
@@ -357,11 +387,11 @@ class LibraryStore(private val db: AppDb, private val clock: () -> Long = System
                     dao.removed(old, id)
                 }
                 dao.complete(id, savedAt)
-                dao.snapshots(sourceKey).filter { it != id }.forEach(dao::deleteLibrary)
+                dao.snapshots(sourceKey).filter { it != id }.forEach(::deleteSnapshot)
                 LibraryResult(import.movies, import.series, import.added, import.updated, removed)
             }
         } catch (e: Throwable) {
-            dao.deleteLibrary(id)
+            deleteSnapshot(id)
             throw e
         }
     }
@@ -392,13 +422,13 @@ class LibraryStore(private val db: AppDb, private val clock: () -> Long = System
 
         fun item(e: VodEntry) = add(e, null)
 
-        private fun add(e: VodEntry, episodesAt: Long?) {
+        private fun add(e: VodEntry, episodesAt: Long?, nameSafe: Boolean = e.name.isNotBlank() && e.name != e.url?.substringBefore('?')?.substringAfterLast('/')) {
             val clean = cleanTitle(e.name)
             items += VodRow(
                 libraryId = libraryId, categoryId = category(e.kind, e.category), kind = e.kind, position = position++,
                 name = e.name, title = clean.title, sortName = searchText(clean.title).trim(), year = e.year ?: clean.year,
                 tags = clean.tags.joinToString(" "), url = e.url, poster = e.poster, backdrop = e.backdrop, rating = e.rating,
-                added = e.added ?: 0, plot = e.plot, genre = e.genre, ckey = e.key, episodesAt = episodesAt,
+                added = e.added ?: 0, plot = e.plot, genre = e.genre, ckey = e.key, episodesAt = episodesAt, nameSafe = nameSafe,
             )
             if (e.kind == VodKind.MOVIE) movies++ else series++
             if (items.size >= Defaults.IMPORT_BATCH_SIZE) flushItems()
@@ -420,7 +450,10 @@ class LibraryStore(private val db: AppDb, private val clock: () -> Long = System
             }
             val show = shows.getOrPut(showKey(showName).ifEmpty { showName }) {
                 Show("$userKey|series|${showKey(showName).ifEmpty { showName }}").also {
-                    add(VodEntry(VodKind.SERIES, it.key, showName, ch.group, poster = ch.logo), episodesAt = now)
+                    val fromGroup = mark != null && mark.show.isEmpty() && ch.group != NO_GROUP
+                    val fromUrl = ch.name == ch.url.substringBefore('?').substringAfterLast('/')
+                    add(VodEntry(VodKind.SERIES, it.key, showName, ch.group, poster = ch.logo), episodesAt = now,
+                        nameSafe = showName.isNotBlank() && (fromGroup || !fromUrl))
                 }
             }
             show.count++
@@ -473,7 +506,7 @@ class LibraryStore(private val db: AppDb, private val clock: () -> Long = System
 
     /** Deletes only this source's snapshots, episodes and FTS; user data stays. Imports are serialized by the caller. */
     fun delete(sourceKey: String) = db.runInTransaction {
-        dao.snapshots(sourceKey).forEach(dao::deleteLibrary)
+        dao.snapshots(sourceKey).forEach(::deleteSnapshot)
     }
 
     /** When the saved library of the source was imported; null = none yet. */
@@ -529,11 +562,26 @@ class LibraryStore(private val db: AppDb, private val clock: () -> Long = System
         dao.items(f.query(ITEM_COLUMNS, order = true, limit = " LIMIT $n", progress = true)).map { it.item() }
     }
 
+    /** A bounded page for API consumers, using the same filter and order as the native catalogue. */
+    suspend fun slice(f: VodFilter, offset: Long, n: Int): List<VodItem> = withContext(Dispatchers.IO) {
+        require(offset >= 0 && n in 1..101)
+        dao.items(f.query(ITEM_COLUMNS, order = true, limit = " LIMIT $n OFFSET $offset", progress = true)).map { it.item() }
+    }
+
     /** A film or series of the saved library by key, hidden or not. */
-    suspend fun item(sourceKey: String, kind: VodKind, key: String): VodItem? = withContext(Dispatchers.IO) {
+    suspend fun item(sourceKey: String, kind: VodKind, key: String, occurrence: Int = 0): VodItem? = withContext(Dispatchers.IO) {
+        require(occurrence >= 0)
         val f = VodFilter(sourceKey, kind, visibility = Visibility.ALL)
-        dao.items(f.query(ITEM_COLUMNS, order = true, where = " AND v.ckey = ?", whereArgs = listOf(key), limit = " LIMIT 1", progress = true))
+        dao.items(f.query(ITEM_COLUMNS, order = true, where = " AND v.ckey = ?", whereArgs = listOf(key), limit = " LIMIT 1 OFFSET $occurrence", progress = true))
             .firstOrNull()?.item()
+    }
+
+    /** A shifted occurrence is recoverable only when its original provider name/URL identify one row. */
+    suspend fun matchingItem(sourceKey: String, kind: VodKind, key: String, name: String, url: String?): VodItem? = withContext(Dispatchers.IO) {
+        val f = VodFilter(sourceKey, kind, visibility = Visibility.ALL)
+        val where = " AND v.ckey = ? AND v.name = ? AND v.url " + if (url == null) "IS NULL" else "= ?"
+        dao.items(f.query(ITEM_COLUMNS, order = true, where = where, whereArgs = listOf(key, name) + listOfNotNull(url),
+            limit = " LIMIT 2", progress = true)).singleOrNull()?.item()
     }
 
     /** Position of [key] in the list (focus where the user left, HOME-012), null if it isn't there. */
@@ -544,10 +592,47 @@ class LibraryStore(private val db: AppDb, private val clock: () -> Long = System
         }
     }
 
-    /** Episodes of a series of the saved library with their progress; specials (season 0) last. */
-    suspend fun episodes(sourceKey: String, seriesKey: String): List<Episode> = dao.episodes(sourceKey, seriesKey).map { it.episode() }
+    /** Normalize saved Xtream episode keys once per snapshot/series, independently of the current Source type. */
+    private fun normalizeEpisodes(sourceKey: String, series: String) = db.runInTransaction {
+        val libraryId = dao.active(sourceKey) ?: return@runInTransaction
+        if (!series.contains("|series|") || (libraryId to series) in normalizedEpisodes) return@runInTransaction
+        val migrated = hashSetOf<String>()
+        for (row in dao.legacyEpisodes(libraryId, series)) {
+            val key = row.streamKey() ?: continue
+            // Old playback always resolved the first occurrence; give its shared position to that same stream ID.
+            if (migrated.add(row.ckey)) db.libraryUser().migrateEpisodeKey(row.ckey, key)
+            dao.rekeyEpisode(row.id, key)
+        }
+        normalizedEpisodes += libraryId to series
+    }
 
-    suspend fun episode(sourceKey: String, key: String): Episode? = dao.episode(sourceKey, key)?.episode()
+    /** Episodes with their progress; specials (season 0) last. */
+    suspend fun episodes(sourceKey: String, seriesKey: String): List<Episode> = withContext(Dispatchers.IO) {
+        normalizeEpisodes(sourceKey, seriesKey)
+        dao.episodes(sourceKey, seriesKey).map { it.episode() }
+    }
+
+    suspend fun episodeSlice(sourceKey: String, series: String, offset: Long, n: Int): List<Episode> = withContext(Dispatchers.IO) {
+        require(offset >= 0 && n in 1..101)
+        normalizeEpisodes(sourceKey, series)
+        dao.episodeSlice(sourceKey, series, offset, n).map { it.episode() }
+    }
+
+    suspend fun episode(sourceKey: String, key: String): Episode? = withContext(Dispatchers.IO) {
+        val row = dao.episode(sourceKey, key)
+        if (row != null) {
+            if (row.e.seriesKey.contains("|series|") && key == "${row.e.seriesKey}|${row.e.season}|${row.e.episode}") {
+                val selected = row.e.streamKey() ?: return@withContext null
+                normalizeEpisodes(sourceKey, row.e.seriesKey)
+                return@withContext dao.episode(sourceKey, selected)?.episode()
+            }
+            return@withContext row.episode()
+        }
+        val number = key.substringAfterLast('|').toIntOrNull() ?: return@withContext null
+        val prefix = key.substringBeforeLast('|', "")
+        val season = prefix.substringAfterLast('|').toIntOrNull() ?: return@withContext null
+        dao.legacyEpisodeCandidates(sourceKey, prefix.substringBeforeLast('|', ""), season, number).singleOrNull()?.episode()
+    }
 
     /** A changed Xtream connection makes its saved episode URLs unusable; watch rows keep their keys and positions. */
     fun invalidateEpisodes(sourceKey: String) = db.runInTransaction {
@@ -560,11 +645,18 @@ class LibraryStore(private val db: AppDb, private val clock: () -> Long = System
     /** SRC-011: the episodes of an Xtream series, as just loaded, replace its stored ones. */
     fun storeEpisodes(sourceKey: String, seriesKey: String, list: List<EpisodeEntry>, at: Long = clock()) = db.runInTransaction {
         val id = dao.active(sourceKey) ?: return@runInTransaction
+        normalizeEpisodes(sourceKey, seriesKey)
+        val migrated = hashSetOf<String>()
+        list.forEach { row -> row.legacyKey?.takeIf { migrated.add(it) }?.let { db.libraryUser().migrateEpisodeKey(it, row.key) } }
         dao.deleteEpisodes(id, seriesKey)
         dao.insertEpisodes(list.mapIndexed { i, e -> e.row(id, i) })
+        normalizedEpisodes.remove(id to seriesKey)
         dao.setEpisodesAt(id, seriesKey, at)
     }
 }
+
+private fun EpisodeRow.streamKey(): String? = url.substringBefore('?').substringBefore('#').substringAfterLast('/').substringBeforeLast('.')
+    .takeIf { it.isNotBlank() }?.let { "$seriesKey|id|$it" }
 
 private fun EpisodeEntry.row(libraryId: Long, position: Int) = EpisodeRow(
     libraryId = libraryId, seriesKey = seriesKey, season = season, episode = episode, position = position, name = name,
@@ -577,7 +669,7 @@ private const val SQL_VARS = 500
 internal val LIBRARY_TABLES = arrayOf("library", "vod_category", "vod", "vod_state", "vod_category_state", "watch", "vod_collection_item")
 
 private const val ITEM_COLUMNS =
-    "(SELECT CASE WHEN sourceKey GLOB '????????-????-????-????-????????????' THEN sourceKey END FROM library WHERE id = v.libraryId) AS sourceId, v.id AS id, v.ckey AS `key`, v.kind AS kind, COALESCE(st.name, v.name) AS name, COALESCE(st.name, v.title) AS title, " +
+    "(SELECT CASE WHEN sourceKey GLOB '????????-????-????-????-????????????' THEN sourceKey END FROM library WHERE id = v.libraryId) AS sourceId, v.id AS id, (SELECT COUNT(*) FROM vod previous INDEXED BY index_vod_libraryId_ckey WHERE previous.libraryId = v.libraryId AND previous.kind = v.kind AND previous.ckey = v.ckey AND previous.position < v.position) AS occurrence, v.ckey AS `key`, v.kind AS kind, v.name AS providerName, v.nameSafe AS nameSafe, EXISTS(SELECT 1 FROM vod d INDEXED BY index_vod_libraryId_ckey WHERE d.libraryId = v.libraryId AND d.kind = v.kind AND d.ckey = v.ckey AND d.id != v.id) AS duplicate, COALESCE(st.name, v.name) AS name, COALESCE(st.name, v.title) AS title, " +
         "v.year AS year, v.tags AS tags, cat.name AS category, v.poster AS poster, v.backdrop AS backdrop, v.rating AS rating, " +
         "v.added AS added, v.plot AS plot, v.genre AS genre, v.url AS url, st.favorite IS NOT NULL AS favorite, HIDDEN AS hidden, " +
         "w.position AS w_position, w.duration AS w_duration, w.watched AS w_watched, w.watchedAt AS w_at"

@@ -1,0 +1,50 @@
+{
+  "baselineCommit": "968ca4c1b0d93c0002b1abd54adc2d2f83fb4e9a",
+  "runtimeSha256": "6e507805e161171e3cfdfcee6b61a628356aae90e6776df485f69648e6a06f1b",
+  "testSha256": "ad1345a33b2d4dcb31c6cd95ae656c44b214248e223a2b95ce93aeb4eaa9686b",
+  "checks": [
+    {
+      "command": "node --check web-ui/app.js",
+      "exitCode": 0
+    },
+    {
+      "command": "node --check tools/web-design-check/navigation/navigation.test.js",
+      "exitCode": 0
+    },
+    {
+      "command": "NODE_PATH=/home/divarion_d/.npm/_npx/9833c18b2d85bc59/node_modules CHROMIUM_EXECUTABLE=/home/divarion_d/.cache/ms-playwright/chromium-1194/chrome-linux/chrome node --test tools/web-design-check/navigation/navigation.test.js",
+      "exitCode": 0,
+      "tests": 24,
+      "passed": 24,
+      "failed": 0
+    }
+  ],
+  "beforeFix": {
+    "command": "NODE_PATH=/home/divarion_d/.npm/_npx/9833c18b2d85bc59/node_modules CHROMIUM_EXECUTABLE=/home/divarion_d/.cache/ms-playwright/chromium-1194/chrome-linux/chrome node --test --test-name-pattern='switching playlist|another catalog mode|discarded layer|expired native|live query' tools/web-design-check/navigation/navigation.test.js",
+    "exitCode": 1,
+    "tests": 5,
+    "failed": 5,
+    "failures": [
+      "Playlist → Demo restores playlist Settings instead of demo movie.",
+      "popstate accepts a snapshot from another mode instead of resetting safely.",
+      "One Back after player reload leaves the movie card visible instead of the catalog.",
+      "Back to an expired native entry leaves Settings visible instead of Home.",
+      "Search query becomes empty after reload catalog → search → Back twice → Forward twice."
+    ]
+  },
+  "fixes": [
+    "Require mode:demo|playlist in every sanitized snapshot, including startup/native-popstate validation.",
+    "Keep live trail/cursor by stable native-entry fervo/index identity in document memory; preserve those labels when saving snapshots.",
+    "Skip identical restored page chains on backward traversal through discarded modal entries, except the root.",
+    "Invalid or expired native entries become Home and receive a repaired snapshot."
+  ],
+  "privacyEvidence": "The search query survives in document memory while JSON.stringify(history.state) excludes it. Existing synthetic credential-exclusion tests pass for native and local snapshots.",
+  "modeFixture": "Headless browser uses connected flag and a fervoClassic stub before app.js to exercise the actual open-demo action and reload. This is not an Android host/API test.",
+  "preservedCases": "All previous 18 cases remain. Five new regressions and a Home-player-root boundary case pass. Backward twenty-route scan still performs 10 catalog lookups in the long-session case.",
+  "androidProcessDeath": {
+    "status": "not_checked",
+    "owner": "FERVOTV-59 finalizer after W2 with FERVOTV-62 host",
+    "limitation": "Browser tests do not prove Android process death."
+  },
+  "preserved": "Earlier comparison manifests, PNGs, route/history check JSON and result logs unchanged. No repeated package comparison/full suite; no host/API/roadmap changes."
+}

@@ -1,0 +1,70 @@
+{
+  "base_head": "67fd254cccd0cd6cdc9545d938bc7cea814d5900",
+  "scope": [
+    "tools/web-ui-perf/**",
+    "docs/qa/web-ui-route-matrix.md"
+  ],
+  "checks": [
+    {
+      "label": "initial build: signing directory not writable",
+      "exit_code": 1,
+      "seconds": 244.839,
+      "live_descendants": [],
+      "cleanup_errors": []
+    },
+    {
+      "label": "build lock timeout: no Gradle command launched",
+      "exit_code": 124,
+      "seconds": 30.126,
+      "live_descendants": [],
+      "cleanup_errors": []
+    },
+    {
+      "label": "app APK build with writable copied key",
+      "exit_code": 0,
+      "seconds": 67.839,
+      "live_descendants": [],
+      "cleanup_errors": []
+    },
+    {
+      "label": "instrumentation build + two examples + Python syntax",
+      "exit_code": 0,
+      "seconds": 157.383,
+      "live_descendants": [],
+      "cleanup_errors": []
+    },
+    {
+      "label": "pair lock timeout: no device workload launched",
+      "exit_code": 124,
+      "seconds": 30.081,
+      "live_descendants": [],
+      "cleanup_errors": []
+    }
+  ],
+  "pair_command": "flock -w 180 /tmp/fervotv-p0p3-host.lock timeout --signal=TERM --kill-after=20s 300s python3 tools/web-ui-perf/run_pair.py --serial <private-serial> --adb /home/divarion_d/Android/Sdk/platform-tools/adb --media-dir .gradle/web-ui-perf/media --out .gradle/web-ui-perf/phone-pair",
+  "pair_exit_code": 1,
+  "pair_instrumentation": {
+    "tests": 1,
+    "failures": 1,
+    "seconds": 23.845,
+    "cause": "UI condition timeout at first DPAD frame wait; root cause not established"
+  },
+  "partial_result": "one cold launch per route; first-frame/input/EPG/PSS have no completed samples",
+  "cleanup": {
+    "errors": [],
+    "restored_profile": true,
+    "server_stopped": true
+  },
+  "skipped": [
+    "full suites",
+    "store release",
+    "foreign routes",
+    "repeat GitHub Projects audit",
+    "repeat device workload after timeout"
+  ],
+  "two_examples": {
+    "tests": 2,
+    "failures": 0,
+    "seconds": 0.004
+  }
+}

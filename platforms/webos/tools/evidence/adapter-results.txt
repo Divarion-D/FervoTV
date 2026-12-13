@@ -1,0 +1,18 @@
+✔ native HLS probe and VOD retain shared lifecycle, tracks, resume and bounded seek (4.812714ms)
+✔ seek clamps both film boundaries before checking seekable ranges (1.884117ms)
+✔ audio selection after a malformed open or stop does not throw or reload (2.046707ms)
+✔ unsupported HLS, DRM and headers stop the old stream with an actionable error (8.695348ms)
+✔ unknown codec maps DOM error 4 to UNSUPPORTED; network errors remain retryable (1.695823ms)
+✔ backgrounding saves position and pauses; visibility does not autoplay (1.568153ms)
+✔ packaged inventory contains exactly the explicit shared and platform resources (4.395411ms)
+✔ entry script dependencies are packaged safely and fixed resources reject symlinks (4248.192275ms)
+{"environment":"Linux host, headless Chrome/Chromium; offline file:// packaged staging","executable":"/opt/google/chrome/chrome","browser":"159.0.8154.58","engine":"DOM HTMLVideoElement","physicalTV":"NOT TESTED","oldRuntime":"Chromium 38 NOT TESTED","offlineStart":"PASS","pointer":"PASS","back":"PASS","rewindAtSixSeconds":"PASS: -10 reaches 0","codecErrorRetryFocus":"PASS: same button, Enter retries","vod":{"format":"MP4 / H.264 + AAC (synthetic assets/demo.mp4)","position":0.328049,"decodedFrames":12,"duration":48,"width":854,"height":480},"hls":{"result":"UNSUPPORTED on host file:// native HLS","format":"HLS v3 / MPEG-TS / H.264 + AAC, finite synthetic fixture","error":{"code":"UNSUPPORTED"},"position":0,"decodedFrames":0,"webosNative":"NOT TESTED"},"unsupported":"PASS"}
+✔ clean packaged UI starts offline, Magic pointer/Back work, MP4 decodes, HLS is reported honestly (1638.385351ms)
+ℹ tests 9
+ℹ suites 0
+ℹ pass 9
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 6724.718257

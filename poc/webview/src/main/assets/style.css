@@ -1,0 +1,15 @@
+* { box-sizing: border-box }
+body { margin: 0; color: #f7efe7; font: 18px/1.35 Roboto, sans-serif }
+main { position: absolute; top: 40%; left: 0; right: 0; bottom: 0; padding: 12px 5% 88px; background: #1f1b18; overflow: auto }
+h1 { margin: 0 0 12px; font-size: 24px }
+button { min-height: 48px; margin: 4px; padding: 8px 16px; color: inherit; background: #302923; border: 1px solid #a48e7b; border-radius: 10px; font: inherit }
+#rows button { display: block; width: 96%; text-align: left }
+button:focus { outline: 3px solid #ffa640; outline-offset: 1px }
+#rows [aria-pressed=true] { border-left: 6px solid #ff8c1a }
+#controls, #status, #retry { position: absolute; left: 3%; background: #1f1b18; padding: 5px 10px }
+#controls { bottom: 10%; right: 3% }
+#status { bottom: 1%; font-size: 15px; pointer-events: none }
+#retry { right: 3%; left: auto; bottom: 1% }
+@media (orientation: landscape) { #rows { display: flex } #rows button { width: auto } }
+video { position: absolute; top: 0; left: 0; width: 100%; height: 40%; object-fit: contain; background: black }
+video.full { height: 100% }

@@ -14,3 +14,8 @@ dependencyResolutionManagement {
 }
 rootProject.name = "FervoTV"
 include(":core", ":app-tv")
+
+if (providers.gradleProperty("webviewPilot").isPresent) {
+    include(":webview-pilot")
+    project(":webview-pilot").projectDir = file("poc/webview")
+}

@@ -143,11 +143,11 @@ internal fun readSeriesInfo(r: JsonReader, path: String, seriesKey: String, name
         val ext = f["container_extension"]?.takeIf { it.matches(EXTENSION) } ?: "mp4"
         val title = f["title"].orEmpty()
         out += EpisodeEntry(
-            key = episodeKey(seriesKey, s, e), seriesKey = seriesKey, season = s, episode = e,
+            key = "$seriesKey|id|$id", seriesKey = seriesKey, season = s, episode = e,
             name = title, title = episodeTitle(title, name), url = "$path/$id.$ext",
             image = f["info.movie_image"], plot = f["info.plot"],
             duration = f["info.duration_secs"]?.toLongOrNull()?.takeIf { it > 0 }?.times(1000) ?: hms(f["info.duration"]),
-            released = f["info.releasedate"] ?: f["info.air_date"],
+            released = f["info.releasedate"] ?: f["info.air_date"], legacyKey = episodeKey(seriesKey, s, e),
         )
     }
     /** A list of episodes; [season] = the group's key. Lists nested in it are groups too. */

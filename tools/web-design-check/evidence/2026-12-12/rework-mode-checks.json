@@ -1,0 +1,79 @@
+{
+  "status": "passed",
+  "packageParity": "not_checked",
+  "directoryModeCollision": {
+    "fullChecksExecuted": true,
+    "summaryPrinted": true
+  },
+  "boundedDirectoryCollision": {
+    "exitCode": 0,
+    "onlyParentFileCreated": true
+  },
+  "checks": {
+    "status": "passed",
+    "packageParity": "not_checked",
+    "browser": "141.0.7390.37",
+    "concurrent": {
+      "outputSuffix": "/.",
+      "exitCodes": [
+        0,
+        2
+      ],
+      "reportStatus": "equal",
+      "cases": [
+        {
+          "viewport": "360x800",
+          "states": 5,
+          "differences": []
+        },
+        {
+          "viewport": "844x390",
+          "states": 5,
+          "differences": []
+        },
+        {
+          "viewport": "1280x720",
+          "states": 5,
+          "differences": []
+        },
+        {
+          "viewport": "1920x1080",
+          "states": 5,
+          "differences": []
+        }
+      ]
+    },
+    "existingEmptyOutput": {
+      "exitCode": 2,
+      "error": "OUTPUT_EXISTS",
+      "untouched": true
+    },
+    "blockedParent": {
+      "exitCode": 2,
+      "error": "OUTPUT_CREATE_FAILED",
+      "filePreserved": true
+    },
+    "reusedHarnessOutput": {
+      "exitCode": 1,
+      "filePreserved": true
+    },
+    "boundedChildMode": {
+      "freshExitCode": 0,
+      "existingExitCode": 1,
+      "onlyParentFileCreated": true
+    },
+    "invalidUtf8Output": {
+      "exitCode": 2,
+      "error": "OUTPUT_CREATE_FAILED",
+      "neighborReportPreserved": true,
+      "reservedDirectoryEmpty": true
+    },
+    "symbolicParent": {
+      "existingExitCode": 2,
+      "error": "OUTPUT_EXISTS",
+      "existingFilePreserved": true,
+      "newOutputInPhysicalParent": true,
+      "noLexicalOutputCreated": true
+    }
+  }
+}

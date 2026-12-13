@@ -1,0 +1,53 @@
+{
+  "baselineCommit": "2b774e7a0a25ba3c9fc680ca6af46d227e37eb8f",
+  "runtimeSha256": "ab756aa46a9693aaf2c8a9eda48c9349e7155ad626cf9d567f0cee8084cf8a5f",
+  "testSha256": "9715d09d920f5413086a34fda4294117db477e86c4fda4378999d2477317c4a5",
+  "checks": [
+    {
+      "command": "node --check web-ui/app.js",
+      "exitCode": 0
+    },
+    {
+      "command": "node --check tools/web-design-check/navigation/navigation.test.js",
+      "exitCode": 0
+    },
+    {
+      "command": "NODE_PATH=/home/divarion_d/.npm/_npx/9833c18b2d85bc59/node_modules CHROMIUM_EXECUTABLE=/home/divarion_d/.cache/ms-playwright/chromium-1194/chrome-linux/chrome node --test tools/web-design-check/navigation/navigation.test.js",
+      "exitCode": 0,
+      "tests": 18,
+      "passed": 18,
+      "failed": 0
+    }
+  ],
+  "beforeFix": {
+    "command": "NODE_PATH=/home/divarion_d/.npm/_npx/9833c18b2d85bc59/node_modules CHROMIUM_EXECUTABLE=/home/divarion_d/.cache/ms-playwright/chromium-1194/chrome-linux/chrome node --test --test-name-pattern='reload after Back|current tab route|twenty routes' tools/web-design-check/navigation/navigation.test.js",
+    "exitCode": 1,
+    "tests": 3,
+    "failed": 3,
+    "failures": [
+      "Reload after Back removes the forward card: #detail-back wait times out after goForward().",
+      "Another tab changes localStorage: first tab does not restore its own movie after reload.",
+      "Final transition after 25 visits performs 25 catalog lookups instead of a bounded tail scan."
+    ]
+  },
+  "fixes": [
+    "Validated history.state.navigation of the current tab entry takes priority over shared localStorage; reload does not push native entries.",
+    "Each native entry retains its own sanitized snapshot; popstate from older documents restores that snapshot with a new JS session identity.",
+    "saveNavigation scans backwards and stops at 20 distinct valid routes after adjacent duplicate merging."
+  ],
+  "longSession": {
+    "movieVisits": 25,
+    "savedRoutes": 20,
+    "catalogLookupsBefore": 25,
+    "catalogLookupsAfter": 10
+  },
+  "forwardEvidence": "menu → movie → browser Back → reload → Forward restores the same movie, history.length unchanged; another Back → Forward also passes.",
+  "tabEvidence": "Two pages in the same context share localStorage. Second opens Settings, first reloads and remains on its movie; second stays on Settings.",
+  "privacyEvidence": "history.state.navigation equals the whitelisted localStorage snapshot in the synthetic search/playlist-credentials test.",
+  "androidProcessDeath": {
+    "status": "not_checked",
+    "owner": "FERVOTV-59 finalizer after W2 with FERVOTV-62 host",
+    "limitation": "Browser reload and independent contexts do not prove Android process death."
+  },
+  "preserved": "Previous comparison manifests, PNGs, route-check.json, verification.json and test results unchanged. No repeated package comparison/full suite; no Android host/API changes."
+}

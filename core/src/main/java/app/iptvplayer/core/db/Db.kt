@@ -205,7 +205,7 @@ data class ItemRow(
         LibraryRow::class, VodCategoryRow::class, VodRow::class, VodFts::class, EpisodeRow::class,
         VodState::class, VodCategoryState::class, VodOrder::class, VodCollection::class, VodCollectionItem::class, Watch::class,
     ],
-    version = 11,
+    version = 13,
 )
 abstract class AppDb : RoomDatabase() {
     abstract fun playlist(): PlaylistDao
@@ -219,7 +219,7 @@ abstract class AppDb : RoomDatabase() {
 
         fun get(ctx: Context): AppDb = instance ?: synchronized(this) {
             instance ?: Room.databaseBuilder(ctx.applicationContext, AppDb::class.java, "fervo.db")
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13)
                 .build().also { instance = it }
         }
     }
@@ -413,5 +413,19 @@ val MIGRATION_10_11 = object : Migration(10, 11) {
             WHEN ckey GLOB '????????-????-????-????-????????????|*' THEN substr(ckey, 1, 36)
             ELSE (SELECT CASE WHEN COUNT(DISTINCT s.sourceKey) = 1 THEN MIN(s.sourceKey) END FROM source s JOIN channel ch ON ch.sourceId = s.id
                   WHERE s.savedAt IS NOT NULL AND ch.ckey = recent.ckey) END""")
+    }
+}
+
+/** Old cached names have no proof of their origin; a fresh import supplies it without consulting episode order. */
+val MIGRATION_11_12 = object : Migration(11, 12) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE vod ADD COLUMN nameSafe INTEGER")
+    }
+}
+
+/** Old history captions may be private URL filenames; retain data without certifying their origin. */
+val MIGRATION_12_13 = object : Migration(12, 13) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE watch ADD COLUMN titleSafe INTEGER NOT NULL DEFAULT 0")
     }
 }

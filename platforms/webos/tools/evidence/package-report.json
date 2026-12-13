@@ -1,0 +1,1518 @@
+{
+  "app": "app.fervo.tv",
+  "version": "0.1.0",
+  "cli": "3.2.6",
+  "ipk": "app.fervo.tv_0.1.0_all.ipk",
+  "ipkSha256": "38c8462e7d10edfb2a9d2150b10e61aee10783725dd0282ad4bca3c7cca8159e",
+  "bytes": 14870044,
+  "contentVerification": "PASS: every extracted app file matches staging, no missing/extra files",
+  "allowlistVerification": "PASS: resources match tools/resources.json plus local entry scripts",
+  "entryScripts": [
+    "demo-data.js",
+    "playback.js",
+    "startup.js"
+  ],
+  "resources": [
+    {
+      "file": "api/client.js",
+      "sourceSha256": "7e664c22e7d19da1dc47b2d3e7e6467ac51d76365e67f9ca2301cd22ec9ca54c",
+      "packagedSha256": "7e664c22e7d19da1dc47b2d3e7e6467ac51d76365e67f9ca2301cd22ec9ca54c",
+      "change": "byte-identical"
+    },
+    {
+      "file": "api/contract.js",
+      "sourceSha256": "e175f6e21ab1902a1c49aad21b97c32b6721bf625063bebf63d95c31641cf696",
+      "packagedSha256": "e175f6e21ab1902a1c49aad21b97c32b6721bf625063bebf63d95c31641cf696",
+      "change": "byte-identical"
+    },
+    {
+      "file": "app.js",
+      "sourceSha256": "4f0cc7fa0186bfe5cac0fe370d263c8f7b02f7532e045575e6526624d8b9fab2",
+      "packagedSha256": "4f0cc7fa0186bfe5cac0fe370d263c8f7b02f7532e045575e6526624d8b9fab2",
+      "change": "byte-identical"
+    },
+    {
+      "file": "assets/demo-ambient.mp4",
+      "sourceSha256": "f0d925f3a00e06e93d0156b19ed910470d9dc86fa1130bf417c02c4bc93b1cd7",
+      "packagedSha256": "f0d925f3a00e06e93d0156b19ed910470d9dc86fa1130bf417c02c4bc93b1cd7",
+      "change": "byte-identical"
+    },
+    {
+      "file": "assets/demo-ru.vtt",
+      "sourceSha256": "c41e2814513117db3a190f070590d1c442b3141cbb15aa525832253ffb6f3547",
+      "packagedSha256": "c41e2814513117db3a190f070590d1c442b3141cbb15aa525832253ffb6f3547",
+      "change": "byte-identical"
+    },
+    {
+      "file": "assets/demo.mp4",
+      "sourceSha256": "351c7f31978b0923954877db2fff7de69615181a8f50d5a3ee18205a4b1ac028",
+      "packagedSha256": "351c7f31978b0923954877db2fff7de69615181a8f50d5a3ee18205a4b1ac028",
+      "change": "byte-identical"
+    },
+    {
+      "file": "assets/favicon.svg",
+      "sourceSha256": "a1b23ff643b6ce053dc88eae1a9ea5243df4fce5ce73505e6f231a4bbb17d553",
+      "packagedSha256": "a1b23ff643b6ce053dc88eae1a9ea5243df4fce5ce73505e6f231a4bbb17d553",
+      "change": "byte-identical"
+    },
+    {
+      "file": "assets/hero.jpg",
+      "sourceSha256": "459b04f8f4af11108e3f2933eb6824fa32c133386a925aaa23d29feb4fb0b787",
+      "packagedSha256": "459b04f8f4af11108e3f2933eb6824fa32c133386a925aaa23d29feb4fb0b787",
+      "change": "byte-identical"
+    },
+    {
+      "file": "assets/live-coast.mp4",
+      "sourceSha256": "e272596a1ae36ef47c7f6efac81eab5d3e0a3de0bb2a21033b75c6d819c7b45c",
+      "packagedSha256": "e272596a1ae36ef47c7f6efac81eab5d3e0a3de0bb2a21033b75c6d819c7b45c",
+      "change": "byte-identical"
+    },
+    {
+      "file": "assets/live-desert.mp4",
+      "sourceSha256": "85cc3a6bd8f887a3ff06a04ad01e886b4067f41f6f9ea3851d9d3b350706c52a",
+      "packagedSha256": "85cc3a6bd8f887a3ff06a04ad01e886b4067f41f6f9ea3851d9d3b350706c52a",
+      "change": "byte-identical"
+    },
+    {
+      "file": "assets/live-forest.mp4",
+      "sourceSha256": "e7176496cb2447cff2eb26c84ed18b60f38b180bb760e6f304615ad3ea3e3358",
+      "packagedSha256": "e7176496cb2447cff2eb26c84ed18b60f38b180bb760e6f304615ad3ea3e3358",
+      "change": "byte-identical"
+    },
+    {
+      "file": "assets/live-july.mp4",
+      "sourceSha256": "7236eaa37a6280d8766cd4521eed230a00af19a02ee72963b02c8ec40e527342",
+      "packagedSha256": "7236eaa37a6280d8766cd4521eed230a00af19a02ee72963b02c8ec40e527342",
+      "change": "byte-identical"
+    },
+    {
+      "file": "assets/live-neon.mp4",
+      "sourceSha256": "b206cca4b27decf30daa447f2f75674b44f15bd2f3a8b99d5b2a6918ba0e9538",
+      "packagedSha256": "b206cca4b27decf30daa447f2f75674b44f15bd2f3a8b99d5b2a6918ba0e9538",
+      "change": "byte-identical"
+    },
+    {
+      "file": "assets/live-orbit.mp4",
+      "sourceSha256": "f90a77dc30843fe85a0e397b98492a1b52429c1c69ce42e0224ef7a0ebb9716a",
+      "packagedSha256": "f90a77dc30843fe85a0e397b98492a1b52429c1c69ce42e0224ef7a0ebb9716a",
+      "change": "byte-identical"
+    },
+    {
+      "file": "assets/live.mp4",
+      "sourceSha256": "5b85236abd241586a4c24ed9f3cda68a3fa8d2bace64d15cfae947259b118dae",
+      "packagedSha256": "5b85236abd241586a4c24ed9f3cda68a3fa8d2bace64d15cfae947259b118dae",
+      "change": "byte-identical"
+    },
+    {
+      "file": "assets/manrope-400.woff",
+      "sourceSha256": "675fcd15545ce77bc2be36f3a41adf36f47b0bc9352f4a55b9c0833a50ff27f6",
+      "packagedSha256": "675fcd15545ce77bc2be36f3a41adf36f47b0bc9352f4a55b9c0833a50ff27f6",
+      "change": "byte-identical"
+    },
+    {
+      "file": "assets/manrope-700.woff",
+      "sourceSha256": "7e266177c8ffeb6b3604dac4a7acd8ffdede98579fc5800b47a561d6dde3b3bf",
+      "packagedSha256": "7e266177c8ffeb6b3604dac4a7acd8ffdede98579fc5800b47a561d6dde3b3bf",
+      "change": "byte-identical"
+    },
+    {
+      "file": "assets/Manrope-OFL.txt",
+      "sourceSha256": "58172e0c0fac2cda8a37b348164bb55e44b0e69051e557e92b1d3f6910141f7b",
+      "packagedSha256": "58172e0c0fac2cda8a37b348164bb55e44b0e69051e557e92b1d3f6910141f7b",
+      "change": "byte-identical"
+    },
+    {
+      "file": "assets/poster-coast.jpg",
+      "sourceSha256": "cd3b0db11ff9d085cede1da19043b212bd64385f4e15d58ffca38bcd1f1b4df8",
+      "packagedSha256": "cd3b0db11ff9d085cede1da19043b212bd64385f4e15d58ffca38bcd1f1b4df8",
+      "change": "byte-identical"
+    },
+    {
+      "file": "assets/poster-desert.jpg",
+      "sourceSha256": "f384b3a5329ab9be4b16d9c9853afbf69ecdd70bb885b2f421d1b640f37a8e73",
+      "packagedSha256": "f384b3a5329ab9be4b16d9c9853afbf69ecdd70bb885b2f421d1b640f37a8e73",
+      "change": "byte-identical"
+    },
+    {
+      "file": "assets/poster-forest.jpg",
+      "sourceSha256": "738b6a3e802cdafe786b0db1506211ff3ba547c1a300baa0ec93c5af97bccd92",
+      "packagedSha256": "738b6a3e802cdafe786b0db1506211ff3ba547c1a300baa0ec93c5af97bccd92",
+      "change": "byte-identical"
+    },
+    {
+      "file": "assets/poster-july.jpg",
+      "sourceSha256": "092b796b5a5653a95093b710835dded2d505fbad60ca2b368e76900ffa0ebb29",
+      "packagedSha256": "092b796b5a5653a95093b710835dded2d505fbad60ca2b368e76900ffa0ebb29",
+      "change": "byte-identical"
+    },
+    {
+      "file": "assets/poster-neon.jpg",
+      "sourceSha256": "0b230629fca3f3f9738cd986311e3d6c1e26460edc3a6e3b79c0bd7b5df9fee1",
+      "packagedSha256": "0b230629fca3f3f9738cd986311e3d6c1e26460edc3a6e3b79c0bd7b5df9fee1",
+      "change": "byte-identical"
+    },
+    {
+      "file": "assets/poster-orbit.jpg",
+      "sourceSha256": "1343eaa7c4b958bc67821c701e87342ad825a841e23ef7ecba7d43182538007b",
+      "packagedSha256": "1343eaa7c4b958bc67821c701e87342ad825a841e23ef7ecba7d43182538007b",
+      "change": "byte-identical"
+    },
+    {
+      "file": "assets/still-coast.jpg",
+      "sourceSha256": "f61d2e80379c425aab62aa383a3cc92b2860055a045111b6acd723bac0a9bf35",
+      "packagedSha256": "f61d2e80379c425aab62aa383a3cc92b2860055a045111b6acd723bac0a9bf35",
+      "change": "byte-identical"
+    },
+    {
+      "file": "assets/still-desert.jpg",
+      "sourceSha256": "78a90ba34db0a1c7417dce1b4a77193540b637a3b7ef5bb6ed7ca106e3e2fc5c",
+      "packagedSha256": "78a90ba34db0a1c7417dce1b4a77193540b637a3b7ef5bb6ed7ca106e3e2fc5c",
+      "change": "byte-identical"
+    },
+    {
+      "file": "assets/still-forest.jpg",
+      "sourceSha256": "6e09d8ff445947d382f1aee07526ea23a702bdb0a1faef625522927bade25f7f",
+      "packagedSha256": "6e09d8ff445947d382f1aee07526ea23a702bdb0a1faef625522927bade25f7f",
+      "change": "byte-identical"
+    },
+    {
+      "file": "assets/still-july.jpg",
+      "sourceSha256": "7e8d27622fd6c0c575523c5733f6cd5be4f6a6e073a104f141637a7b93d9d8e9",
+      "packagedSha256": "7e8d27622fd6c0c575523c5733f6cd5be4f6a6e073a104f141637a7b93d9d8e9",
+      "change": "byte-identical"
+    },
+    {
+      "file": "assets/still-neon.jpg",
+      "sourceSha256": "26eb472a1d02e8fc04878f8a837545d12201a290af1fef3b8e610a7a6e0b5be4",
+      "packagedSha256": "26eb472a1d02e8fc04878f8a837545d12201a290af1fef3b8e610a7a6e0b5be4",
+      "change": "byte-identical"
+    },
+    {
+      "file": "assets/still-orbit.jpg",
+      "sourceSha256": "f328416543b9a18e60f422ae6f214f9c02c9f3c3665560dfeefce6b1721ea40e",
+      "packagedSha256": "f328416543b9a18e60f422ae6f214f9c02c9f3c3665560dfeefce6b1721ea40e",
+      "change": "byte-identical"
+    },
+    {
+      "file": "demo-data.js",
+      "sourceSha256": "67f323b295ca19098c2671fa0df16bb4b4a3d426db4d7a45a79bf3755d101252",
+      "packagedSha256": "67f323b295ca19098c2671fa0df16bb4b4a3d426db4d7a45a79bf3755d101252",
+      "change": "byte-identical"
+    },
+    {
+      "file": "index.html",
+      "sourceSha256": "873cf72fa26c613ebb5ab5149eb878b16f9a5aab34a949109992c15d897d88af",
+      "packagedSha256": "ff7e0aa1ff6daf927668e4ee1e2d1b4dd99684f90ae63e79e048c82819c8de51",
+      "change": "insert webOS hooks before unchanged startup"
+    },
+    {
+      "file": "playback.js",
+      "sourceSha256": "6bc3b3173293d4114441e2d2c0a3e40d47e659d2e0c81ae7c5d311fc3d22399a",
+      "packagedSha256": "6bc3b3173293d4114441e2d2c0a3e40d47e659d2e0c81ae7c5d311fc3d22399a",
+      "change": "byte-identical"
+    },
+    {
+      "file": "startup.js",
+      "sourceSha256": "daa90d7cf8940478f477a35e33137ae283ef0bed90edeb05a1d03afef33a6b9e",
+      "packagedSha256": "daa90d7cf8940478f477a35e33137ae283ef0bed90edeb05a1d03afef33a6b9e",
+      "change": "byte-identical"
+    },
+    {
+      "file": "styles.css",
+      "sourceSha256": "b0fa105d98756139ece9a75278c3ae81b1c258b9550b547b83e3fdd8d99d378d",
+      "packagedSha256": "b0fa105d98756139ece9a75278c3ae81b1c258b9550b547b83e3fdd8d99d378d",
+      "change": "byte-identical"
+    }
+  ],
+  "compatibility": {
+    "baseline": "webOS TV 3.x / Chromium 38 (PoC, hardware unverified)",
+    "javascript": [
+      {
+        "file": "api/client.js",
+        "bytes": 8627,
+        "es5": "PASS"
+      },
+      {
+        "file": "api/contract.js",
+        "bytes": 981,
+        "es5": "PASS"
+      },
+      {
+        "file": "app.js",
+        "bytes": 104921,
+        "es5": "PASS"
+      },
+      {
+        "file": "demo-data.js",
+        "bytes": 15500,
+        "es5": "PASS"
+      },
+      {
+        "file": "playback.js",
+        "bytes": 5698,
+        "es5": "PASS"
+      },
+      {
+        "file": "startup.js",
+        "bytes": 5429,
+        "es5": "PASS"
+      },
+      {
+        "file": "webos/adapter.js",
+        "bytes": 4284,
+        "es5": "PASS"
+      },
+      {
+        "file": "webos/bootstrap.js",
+        "bytes": 1170,
+        "es5": "PASS"
+      }
+    ],
+    "css": [
+      {
+        "file": "styles.css",
+        "bytes": 69992,
+        "syntax": "PASS",
+        "fallbacks": [
+          {
+            "property": "color",
+            "line": 69,
+            "literalBefore": true
+          },
+          {
+            "property": "background",
+            "line": 71,
+            "literalBefore": true
+          },
+          {
+            "property": "font",
+            "line": 73,
+            "literalBefore": true
+          },
+          {
+            "property": "outline",
+            "line": 92,
+            "literalBefore": true
+          },
+          {
+            "property": "left",
+            "line": 109,
+            "literalBefore": true
+          },
+          {
+            "property": "padding",
+            "line": 113,
+            "literalBefore": true
+          },
+          {
+            "property": "width",
+            "line": 124,
+            "literalBefore": true
+          },
+          {
+            "property": "background",
+            "line": 127,
+            "literalBefore": true
+          },
+          {
+            "property": "border-color",
+            "line": 129,
+            "literalBefore": false
+          },
+          {
+            "property": "background-image",
+            "line": 142,
+            "literalBefore": true
+          },
+          {
+            "property": "color",
+            "line": 144,
+            "literalBefore": true
+          },
+          {
+            "property": "border-color",
+            "line": 153,
+            "literalBefore": false
+          },
+          {
+            "property": "border-radius",
+            "line": 163,
+            "literalBefore": true
+          },
+          {
+            "property": "color",
+            "line": 165,
+            "literalBefore": true
+          },
+          {
+            "property": "background",
+            "line": 170,
+            "literalBefore": true
+          },
+          {
+            "property": "color",
+            "line": 173,
+            "literalBefore": true
+          },
+          {
+            "property": "background",
+            "line": 175,
+            "literalBefore": true
+          },
+          {
+            "property": "box-shadow",
+            "line": 178,
+            "literalBefore": false
+          },
+          {
+            "property": "border-color",
+            "line": 189,
+            "literalBefore": false
+          },
+          {
+            "property": "background",
+            "line": 191,
+            "literalBefore": true
+          },
+          {
+            "property": "width",
+            "line": 194,
+            "literalBefore": true
+          },
+          {
+            "property": "box-shadow",
+            "line": 194,
+            "literalBefore": false
+          },
+          {
+            "property": "box-shadow",
+            "line": 201,
+            "literalBefore": false
+          },
+          {
+            "property": "background",
+            "line": 201,
+            "literalBefore": true
+          },
+          {
+            "property": "margin-bottom",
+            "line": 213,
+            "literalBefore": false
+          },
+          {
+            "property": "font-size",
+            "line": 217,
+            "literalBefore": true
+          },
+          {
+            "property": "color",
+            "line": 225,
+            "literalBefore": true
+          },
+          {
+            "property": "color",
+            "line": 228,
+            "literalBefore": true
+          },
+          {
+            "property": "min-width",
+            "line": 235,
+            "literalBefore": true
+          },
+          {
+            "property": "min-height",
+            "line": 237,
+            "literalBefore": true
+          },
+          {
+            "property": "border-radius",
+            "line": 241,
+            "literalBefore": true
+          },
+          {
+            "property": "background",
+            "line": 243,
+            "literalBefore": true
+          },
+          {
+            "property": "color",
+            "line": 246,
+            "literalBefore": true
+          },
+          {
+            "property": "box-shadow",
+            "line": 250,
+            "literalBefore": true
+          },
+          {
+            "property": "min-height",
+            "line": 254,
+            "literalBefore": true
+          },
+          {
+            "property": "min-width",
+            "line": 256,
+            "literalBefore": true
+          },
+          {
+            "property": "box-shadow",
+            "line": 259,
+            "literalBefore": true
+          },
+          {
+            "property": "background-image",
+            "line": 265,
+            "literalBefore": true
+          },
+          {
+            "property": "color",
+            "line": 267,
+            "literalBefore": true
+          },
+          {
+            "property": "background",
+            "line": 271,
+            "literalBefore": true
+          },
+          {
+            "property": "color",
+            "line": 274,
+            "literalBefore": true
+          },
+          {
+            "property": "background",
+            "line": 290,
+            "literalBefore": true
+          },
+          {
+            "property": "background",
+            "line": 291,
+            "literalBefore": true
+          },
+          {
+            "property": "border-color",
+            "line": 302,
+            "literalBefore": false
+          },
+          {
+            "property": "background",
+            "line": 304,
+            "literalBefore": true
+          },
+          {
+            "property": "box-shadow",
+            "line": 306,
+            "literalBefore": true
+          },
+          {
+            "property": "background",
+            "line": 315,
+            "literalBefore": true
+          },
+          {
+            "property": "color",
+            "line": 317,
+            "literalBefore": true
+          },
+          {
+            "property": "border-color",
+            "line": 319,
+            "literalBefore": true
+          },
+          {
+            "property": "box-shadow",
+            "line": 321,
+            "literalBefore": true
+          },
+          {
+            "property": "border-color",
+            "line": 332,
+            "literalBefore": false
+          },
+          {
+            "property": "border-radius",
+            "line": 334,
+            "literalBefore": true
+          },
+          {
+            "property": "background",
+            "line": 335,
+            "literalBefore": true
+          },
+          {
+            "property": "box-shadow",
+            "line": 337,
+            "literalBefore": true
+          },
+          {
+            "property": "color",
+            "line": 342,
+            "literalBefore": true
+          },
+          {
+            "property": "font-size",
+            "line": 342,
+            "literalBefore": true
+          },
+          {
+            "property": "background",
+            "line": 355,
+            "literalBefore": true
+          },
+          {
+            "property": "border-color",
+            "line": 364,
+            "literalBefore": false
+          },
+          {
+            "property": "border-radius",
+            "line": 366,
+            "literalBefore": true
+          },
+          {
+            "property": "background",
+            "line": 368,
+            "literalBefore": true
+          },
+          {
+            "property": "color",
+            "line": 371,
+            "literalBefore": true
+          },
+          {
+            "property": "box-shadow",
+            "line": 374,
+            "literalBefore": true
+          },
+          {
+            "property": "background",
+            "line": 377,
+            "literalBefore": true
+          },
+          {
+            "property": "box-shadow",
+            "line": 377,
+            "literalBefore": false
+          },
+          {
+            "property": "box-shadow",
+            "line": 378,
+            "literalBefore": false
+          },
+          {
+            "property": "background",
+            "line": 378,
+            "literalBefore": true
+          },
+          {
+            "property": "color",
+            "line": 379,
+            "literalBefore": true
+          },
+          {
+            "property": "color",
+            "line": 411,
+            "literalBefore": true
+          },
+          {
+            "property": "color",
+            "line": 412,
+            "literalBefore": true
+          },
+          {
+            "property": "color",
+            "line": 414,
+            "literalBefore": true
+          },
+          {
+            "property": "color",
+            "line": 421,
+            "literalBefore": true
+          },
+          {
+            "property": "background",
+            "line": 431,
+            "literalBefore": true
+          },
+          {
+            "property": "background-image",
+            "line": 435,
+            "literalBefore": false
+          },
+          {
+            "property": "border-radius",
+            "line": 448,
+            "literalBefore": true
+          },
+          {
+            "property": "background",
+            "line": 450,
+            "literalBefore": true
+          },
+          {
+            "property": "box-shadow",
+            "line": 452,
+            "literalBefore": true
+          },
+          {
+            "property": "border-top-color",
+            "line": 523,
+            "literalBefore": false
+          },
+          {
+            "property": "border-color",
+            "line": 540,
+            "literalBefore": false
+          },
+          {
+            "property": "border-radius",
+            "line": 542,
+            "literalBefore": true
+          },
+          {
+            "property": "background",
+            "line": 544,
+            "literalBefore": true
+          },
+          {
+            "property": "box-shadow",
+            "line": 546,
+            "literalBefore": false
+          },
+          {
+            "property": "background",
+            "line": 549,
+            "literalBefore": true
+          },
+          {
+            "property": "box-shadow",
+            "line": 549,
+            "literalBefore": false
+          },
+          {
+            "property": "color",
+            "line": 554,
+            "literalBefore": true
+          },
+          {
+            "property": "border-radius",
+            "line": 564,
+            "literalBefore": true
+          },
+          {
+            "property": "box-shadow",
+            "line": 566,
+            "literalBefore": false
+          },
+          {
+            "property": "color",
+            "line": 569,
+            "literalBefore": true
+          },
+          {
+            "property": "color",
+            "line": 570,
+            "literalBefore": true
+          },
+          {
+            "property": "background",
+            "line": 583,
+            "literalBefore": true
+          },
+          {
+            "property": "border-color",
+            "line": 585,
+            "literalBefore": false
+          },
+          {
+            "property": "border-radius",
+            "line": 587,
+            "literalBefore": true
+          },
+          {
+            "property": "box-shadow",
+            "line": 588,
+            "literalBefore": false
+          },
+          {
+            "property": "color",
+            "line": 599,
+            "literalBefore": true
+          },
+          {
+            "property": "background",
+            "line": 600,
+            "literalBefore": true
+          },
+          {
+            "property": "color",
+            "line": 608,
+            "literalBefore": true
+          },
+          {
+            "property": "border-radius",
+            "line": 620,
+            "literalBefore": true
+          },
+          {
+            "property": "background",
+            "line": 622,
+            "literalBefore": true
+          },
+          {
+            "property": "box-shadow",
+            "line": 624,
+            "literalBefore": true
+          },
+          {
+            "property": "color",
+            "line": 626,
+            "literalBefore": true
+          },
+          {
+            "property": "color",
+            "line": 638,
+            "literalBefore": true
+          },
+          {
+            "property": "color",
+            "line": 648,
+            "literalBefore": true
+          },
+          {
+            "property": "border-color",
+            "line": 654,
+            "literalBefore": false
+          },
+          {
+            "property": "border-radius",
+            "line": 656,
+            "literalBefore": true
+          },
+          {
+            "property": "background",
+            "line": 658,
+            "literalBefore": true
+          },
+          {
+            "property": "color",
+            "line": 660,
+            "literalBefore": true
+          },
+          {
+            "property": "color",
+            "line": 662,
+            "literalBefore": true
+          },
+          {
+            "property": "border-radius",
+            "line": 679,
+            "literalBefore": true
+          },
+          {
+            "property": "background",
+            "line": 680,
+            "literalBefore": true
+          },
+          {
+            "property": "box-shadow",
+            "line": 681,
+            "literalBefore": false
+          },
+          {
+            "property": "background",
+            "line": 683,
+            "literalBefore": true
+          },
+          {
+            "property": "width",
+            "line": 688,
+            "literalBefore": true
+          },
+          {
+            "property": "height",
+            "line": 697,
+            "literalBefore": true
+          },
+          {
+            "property": "left",
+            "line": 698,
+            "literalBefore": true
+          },
+          {
+            "property": "color",
+            "line": 716,
+            "literalBefore": true
+          },
+          {
+            "property": "background",
+            "line": 718,
+            "literalBefore": true
+          },
+          {
+            "property": "top",
+            "line": 728,
+            "literalBefore": true
+          },
+          {
+            "property": "width",
+            "line": 730,
+            "literalBefore": true
+          },
+          {
+            "property": "height",
+            "line": 734,
+            "literalBefore": true
+          },
+          {
+            "property": "color",
+            "line": 751,
+            "literalBefore": true
+          },
+          {
+            "property": "top",
+            "line": 755,
+            "literalBefore": true
+          },
+          {
+            "property": "left",
+            "line": 757,
+            "literalBefore": true
+          },
+          {
+            "property": "background",
+            "line": 774,
+            "literalBefore": true
+          },
+          {
+            "property": "color",
+            "line": 776,
+            "literalBefore": true
+          },
+          {
+            "property": "background",
+            "line": 779,
+            "literalBefore": true
+          },
+          {
+            "property": "background",
+            "line": 780,
+            "literalBefore": true
+          },
+          {
+            "property": "background",
+            "line": 781,
+            "literalBefore": true
+          },
+          {
+            "property": "color",
+            "line": 783,
+            "literalBefore": true
+          },
+          {
+            "property": "background",
+            "line": 792,
+            "literalBefore": true
+          },
+          {
+            "property": "border-color",
+            "line": 824,
+            "literalBefore": false
+          },
+          {
+            "property": "background",
+            "line": 827,
+            "literalBefore": true
+          },
+          {
+            "property": "border-color",
+            "line": 830,
+            "literalBefore": true
+          },
+          {
+            "property": "background",
+            "line": 830,
+            "literalBefore": true
+          },
+          {
+            "property": "color",
+            "line": 835,
+            "literalBefore": true
+          },
+          {
+            "property": "background-image",
+            "line": 892,
+            "literalBefore": false
+          },
+          {
+            "property": "color",
+            "line": 892,
+            "literalBefore": true
+          },
+          {
+            "property": "box-shadow",
+            "line": 905,
+            "literalBefore": false
+          },
+          {
+            "property": "border-radius",
+            "line": 940,
+            "literalBefore": true
+          },
+          {
+            "property": "background",
+            "line": 942,
+            "literalBefore": true
+          },
+          {
+            "property": "color",
+            "line": 959,
+            "literalBefore": true
+          },
+          {
+            "property": "background",
+            "line": 961,
+            "literalBefore": true
+          },
+          {
+            "property": "color",
+            "line": 966,
+            "literalBefore": true
+          },
+          {
+            "property": "background",
+            "line": 966,
+            "literalBefore": true
+          },
+          {
+            "property": "background",
+            "line": 982,
+            "literalBefore": true
+          },
+          {
+            "property": "box-shadow",
+            "line": 985,
+            "literalBefore": false
+          },
+          {
+            "property": "border-bottom-color",
+            "line": 1012,
+            "literalBefore": false
+          },
+          {
+            "property": "width",
+            "line": 1035,
+            "literalBefore": true
+          },
+          {
+            "property": "height",
+            "line": 1037,
+            "literalBefore": true
+          },
+          {
+            "property": "background",
+            "line": 1042,
+            "literalBefore": true
+          },
+          {
+            "property": "background",
+            "line": 1044,
+            "literalBefore": true
+          },
+          {
+            "property": "border-top-color",
+            "line": 1061,
+            "literalBefore": false
+          },
+          {
+            "property": "background",
+            "line": 1062,
+            "literalBefore": true
+          },
+          {
+            "property": "font-size",
+            "line": 1079,
+            "literalBefore": true
+          },
+          {
+            "property": "color",
+            "line": 1081,
+            "literalBefore": true
+          },
+          {
+            "property": "border-color",
+            "line": 1241,
+            "literalBefore": false
+          },
+          {
+            "property": "border-radius",
+            "line": 1243,
+            "literalBefore": true
+          },
+          {
+            "property": "background",
+            "line": 1245,
+            "literalBefore": true
+          },
+          {
+            "property": "box-shadow",
+            "line": 1247,
+            "literalBefore": true
+          },
+          {
+            "property": "border-color",
+            "line": 1257,
+            "literalBefore": false
+          },
+          {
+            "property": "background",
+            "line": 1259,
+            "literalBefore": true
+          },
+          {
+            "property": "color",
+            "line": 1261,
+            "literalBefore": true
+          },
+          {
+            "property": "box-shadow",
+            "line": 1263,
+            "literalBefore": true
+          },
+          {
+            "property": "color",
+            "line": 1268,
+            "literalBefore": true
+          },
+          {
+            "property": "color",
+            "line": 1269,
+            "literalBefore": true
+          },
+          {
+            "property": "border-top-color",
+            "line": 1271,
+            "literalBefore": false
+          },
+          {
+            "property": "border-bottom-color",
+            "line": 1271,
+            "literalBefore": false
+          },
+          {
+            "property": "color",
+            "line": 1272,
+            "literalBefore": true
+          },
+          {
+            "property": "color",
+            "line": 1274,
+            "literalBefore": true
+          },
+          {
+            "property": "color",
+            "line": 1276,
+            "literalBefore": true
+          },
+          {
+            "property": "background",
+            "line": 1277,
+            "literalBefore": true
+          },
+          {
+            "property": "box-shadow",
+            "line": 1278,
+            "literalBefore": false
+          },
+          {
+            "property": "color",
+            "line": 1279,
+            "literalBefore": true
+          },
+          {
+            "property": "border-color",
+            "line": 1288,
+            "literalBefore": false
+          },
+          {
+            "property": "border-radius",
+            "line": 1290,
+            "literalBefore": true
+          },
+          {
+            "property": "background",
+            "line": 1291,
+            "literalBefore": true
+          },
+          {
+            "property": "box-shadow",
+            "line": 1293,
+            "literalBefore": true
+          },
+          {
+            "property": "border-color",
+            "line": 1302,
+            "literalBefore": false
+          },
+          {
+            "property": "background",
+            "line": 1305,
+            "literalBefore": true
+          },
+          {
+            "property": "box-shadow",
+            "line": 1308,
+            "literalBefore": true
+          },
+          {
+            "property": "border-color",
+            "line": 1312,
+            "literalBefore": false
+          },
+          {
+            "property": "color",
+            "line": 1312,
+            "literalBefore": true
+          },
+          {
+            "property": "background",
+            "line": 1312,
+            "literalBefore": true
+          },
+          {
+            "property": "box-shadow",
+            "line": 1312,
+            "literalBefore": false
+          },
+          {
+            "property": "color",
+            "line": 1314,
+            "literalBefore": true
+          },
+          {
+            "property": "color",
+            "line": 1316,
+            "literalBefore": true
+          },
+          {
+            "property": "background",
+            "line": 1318,
+            "literalBefore": true
+          },
+          {
+            "property": "box-shadow",
+            "line": 1318,
+            "literalBefore": false
+          },
+          {
+            "property": "border-color",
+            "line": 1321,
+            "literalBefore": false
+          },
+          {
+            "property": "background",
+            "line": 1321,
+            "literalBefore": true
+          },
+          {
+            "property": "box-shadow",
+            "line": 1321,
+            "literalBefore": false
+          },
+          {
+            "property": "border-bottom-color",
+            "line": 1322,
+            "literalBefore": false
+          },
+          {
+            "property": "color",
+            "line": 1322,
+            "literalBefore": true
+          },
+          {
+            "property": "color",
+            "line": 1323,
+            "literalBefore": true
+          },
+          {
+            "property": "border-bottom-color",
+            "line": 1332,
+            "literalBefore": false
+          },
+          {
+            "property": "color",
+            "line": 1338,
+            "literalBefore": true
+          },
+          {
+            "property": "color",
+            "line": 1339,
+            "literalBefore": true
+          },
+          {
+            "property": "background",
+            "line": 1340,
+            "literalBefore": true
+          },
+          {
+            "property": "background",
+            "line": 1342,
+            "literalBefore": true
+          },
+          {
+            "property": "box-shadow",
+            "line": 1342,
+            "literalBefore": false
+          },
+          {
+            "property": "border-color",
+            "line": 1343,
+            "literalBefore": false
+          },
+          {
+            "property": "background",
+            "line": 1343,
+            "literalBefore": true
+          },
+          {
+            "property": "box-shadow",
+            "line": 1343,
+            "literalBefore": false
+          },
+          {
+            "property": "color",
+            "line": 1345,
+            "literalBefore": true
+          },
+          {
+            "property": "border-top-color",
+            "line": 1348,
+            "literalBefore": false
+          },
+          {
+            "property": "border-color",
+            "line": 1350,
+            "literalBefore": false
+          },
+          {
+            "property": "background",
+            "line": 1350,
+            "literalBefore": true
+          },
+          {
+            "property": "box-shadow",
+            "line": 1350,
+            "literalBefore": false
+          },
+          {
+            "property": "border-color",
+            "line": 1351,
+            "literalBefore": false
+          },
+          {
+            "property": "background",
+            "line": 1351,
+            "literalBefore": true
+          },
+          {
+            "property": "background",
+            "line": 1355,
+            "literalBefore": true
+          },
+          {
+            "property": "box-shadow",
+            "line": 1355,
+            "literalBefore": false
+          },
+          {
+            "property": "background-image",
+            "line": 1356,
+            "literalBefore": false
+          },
+          {
+            "property": "background",
+            "line": 1357,
+            "literalBefore": true
+          },
+          {
+            "property": "box-shadow",
+            "line": 1357,
+            "literalBefore": false
+          },
+          {
+            "property": "background-image",
+            "line": 1358,
+            "literalBefore": false
+          },
+          {
+            "property": "border-color",
+            "line": 1359,
+            "literalBefore": false
+          },
+          {
+            "property": "box-shadow",
+            "line": 1359,
+            "literalBefore": false
+          },
+          {
+            "property": "border-color",
+            "line": 1363,
+            "literalBefore": false
+          },
+          {
+            "property": "background",
+            "line": 1363,
+            "literalBefore": true
+          },
+          {
+            "property": "box-shadow",
+            "line": 1363,
+            "literalBefore": false
+          },
+          {
+            "property": "color",
+            "line": 1365,
+            "literalBefore": true
+          },
+          {
+            "property": "color",
+            "line": 1366,
+            "literalBefore": true
+          },
+          {
+            "property": "background",
+            "line": 1374,
+            "literalBefore": true
+          },
+          {
+            "property": "background",
+            "line": 1386,
+            "literalBefore": true
+          },
+          {
+            "property": "background-image",
+            "line": 1388,
+            "literalBefore": false
+          },
+          {
+            "property": "background",
+            "line": 1389,
+            "literalBefore": true
+          },
+          {
+            "property": "color",
+            "line": 1431,
+            "literalBefore": false
+          },
+          {
+            "property": "color",
+            "line": 1432,
+            "literalBefore": false
+          },
+          {
+            "property": "border-color",
+            "line": 1438,
+            "literalBefore": false
+          },
+          {
+            "property": "background",
+            "line": 1441,
+            "literalBefore": true
+          },
+          {
+            "property": "box-shadow",
+            "line": 1442,
+            "literalBefore": false
+          },
+          {
+            "property": "color",
+            "line": 1447,
+            "literalBefore": true
+          },
+          {
+            "property": "border-color",
+            "line": 1448,
+            "literalBefore": false
+          },
+          {
+            "property": "border-color",
+            "line": 1463,
+            "literalBefore": false
+          },
+          {
+            "property": "background",
+            "line": 1466,
+            "literalBefore": true
+          },
+          {
+            "property": "box-shadow",
+            "line": 1467,
+            "literalBefore": false
+          },
+          {
+            "property": "background-image",
+            "line": 1476,
+            "literalBefore": false
+          },
+          {
+            "property": "box-shadow",
+            "line": 1478,
+            "literalBefore": false
+          },
+          {
+            "property": "background",
+            "line": 1498,
+            "literalBefore": false
+          },
+          {
+            "property": "min-height",
+            "line": 1539,
+            "literalBefore": true
+          },
+          {
+            "property": "border-color",
+            "line": 1540,
+            "literalBefore": false
+          },
+          {
+            "property": "box-shadow",
+            "line": 1541,
+            "literalBefore": false
+          },
+          {
+            "property": "font-size",
+            "line": 1553,
+            "literalBefore": false
+          },
+          {
+            "property": "color",
+            "line": 1559,
+            "literalBefore": true
+          },
+          {
+            "property": "border-color",
+            "line": 1562,
+            "literalBefore": false
+          },
+          {
+            "property": "background",
+            "line": 1562,
+            "literalBefore": true
+          },
+          {
+            "property": "box-shadow",
+            "line": 1562,
+            "literalBefore": false
+          },
+          {
+            "property": "box-shadow",
+            "line": 1563,
+            "literalBefore": false
+          }
+        ],
+        "note": "Static fallback inventory; no claim of layout/runtime acceptance on Chromium 38"
+      }
+    ],
+    "runtime": "not verified on Chromium 38 or physical webOS"
+  }
+}

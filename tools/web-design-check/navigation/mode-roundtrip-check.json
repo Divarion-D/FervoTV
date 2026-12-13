@@ -1,0 +1,27 @@
+{
+  "baselineCommit": "24d80b27155a98f6595ea7635eb63a6862acea32",
+  "runtimeSha256": "6e507805e161171e3cfdfcee6b61a628356aae90e6776df485f69648e6a06f1b",
+  "runtimeUnchangedFromTestedFix": true,
+  "testSha256": "7498641f13ea523b20c9e07bc910a0b8f69073a5862826e74141f6894351a318",
+  "checks": [
+    {
+      "command": "node --check tools/web-design-check/navigation/navigation.test.js",
+      "exitCode": 0
+    },
+    {
+      "command": "NODE_PATH=/home/divarion_d/.npm/_npx/9833c18b2d85bc59/node_modules CHROMIUM_EXECUTABLE=/home/divarion_d/.cache/ms-playwright/chromium-1194/chrome-linux/chrome node --test tools/web-design-check/navigation/navigation.test.js",
+      "exitCode": 0,
+      "tests": 24,
+      "passed": 24,
+      "failed": 0
+    }
+  ],
+  "modeEvidence": "Actual UI actions in a browser fixture: connected Sources → open-demo → saved demo movie → demo Sources → open-classic stub → connected Sources. Connected flag and native mode become playlist; both saved mode-specific route snapshots remain correct and demo is not overwritten on return.",
+  "fixture": "fervoClassic stub clears the demo flag and reloads the connected test document. Initial localStorage seed is written only if absent, never overwritten on reload. This emulates a catalog-mode roundtrip, not an Android host/API integration.",
+  "searchEvidence": "After catalog reload, a query with many results is entered; a lower row is focused with nonzero main.scrollTop. Two Back and two Forward restore query, exact focus ID and exact scrollTop. The serialized history.state excludes the query.",
+  "androidProcessDeath": {
+    "status": "not_checked",
+    "owner": "FERVOTV-59 finalizer after W2 with FERVOTV-62 host"
+  },
+  "preserved": "Production app.js and prior reports/images unchanged. Only navigation test coverage, assigned QA and new evidence changed. No package comparison/full suite/host/API/roadmap changes."
+}

@@ -1,0 +1,798 @@
+{
+  "baseHead": "145daf166a4d60e15660087775278a5eed5d56d7",
+  "scope": "uncommitted final-review rework; no merge or deployment",
+  "date": "2026-12-13",
+  "phase": "partial",
+  "sourceSha256": {
+    "app-tv/src/androidTest/java/app/iptvplayer/WebPlayerControlsUiTest.kt": "1b18ca1e6cee2935c81b9cef40cfc53c11000e284905a2af1ace5439372c316e",
+    "app-tv/src/main/java/app/iptvplayer/web/DesignActivity.kt": "c33d5e953fa14f99dc6b8a2487698a1da5774e3e03e46b759e910843a80fe9b0",
+    "app-tv/src/main/java/app/iptvplayer/webapi/sources/SourceOperations.kt": "3e5d38ce91fc2ecca86a3fa3bc2ef02b906a6169b99d6de0b58d62d058701a51",
+    "app-tv/src/testDebug/java/app/iptvplayer/WebRouteFallbackTest.kt": "3bc7327dfd5a7b46b567ca78ebfa66050d4e90dc1d5e88dfe601412a8ca8ddb1",
+    "app-tv/src/testDebug/java/app/iptvplayer/webapi/sources/SourceImportTest.kt": "d010cfffc3b78c84751db55db0ae4c0ee1e603443719c4c3d5ccf6dbf60d1685",
+    "platforms/webos/data/README.md": "087011fe84ee297867933eea524005b89245b200f21b4bfb5c576afcbca8f0de",
+    "platforms/webos/data/api.js": "70c54870a3edd68d0af669dde0ea87b729aa5caf121bd7e9b32d7cede2ea61c0",
+    "platforms/webos/tests/data/recovery.test.js": "7a2371a27f0233b68ebedb8bd01e68309c291291d34df6d0493d7dceadfcd689",
+    "platforms/webos/tests/player/adapter.test.js": "5992f7863c2e5fc252b8421b94463db55de76d16e92d123792cb10914c66a118",
+    "platforms/webos/tools/README.md": "eda686ad4db2dd7139df942829da3122874585a35c14fa5ea00db89c6a4be80f",
+    "platforms/webos/tools/build.cjs": "a8d3a2ac86217a6d5a7c7b1f69c6ea31a4d5bd6749f7503237e7a023afbf72cd",
+    "platforms/webos/tools/resources.json": "eecf02653b6561e3b8501656ccdc18c6fd61dfa72a53f1818047a9c7ce28b64b",
+    "tools/tests/source-import.test.js": "c86711e8e9efea9a2f30ae0281f45d82878b4561b99a5341e3e5a3e2fb4c89dd",
+    "tools/tests/webview-rework.test.cjs": "bfd7de46a89845d2738c01f6050575a4ece0cb9cf702c865e7578610f9383ca3",
+    "tools/web-design-check/test_capture_modes.cjs": "4183bfa75b43bff46ffe2552c7b8cb41771a44bca2f5b554603d3a319a75f896",
+    "web-ui/app.js": "8862c6d3dcd51696d39871b0551d4069a5ba92c891afa9b8056cb78f7be2484a",
+    "web-ui/tests/api/guide-data.test.js": "aab91d55a91ad684364b2fe5a8aa1932d428669847b366e87235c1fad1470d74",
+    "web-ui/tests/api/live.test.js": "55b2c10e72f357a43a78703db5efa4030278d040a3a215ebdd3baa92d89dcd44",
+    "platforms/webos/tests/data/shared-ui.test.js": "c0da9b1a5bdf5a44e2b8796b2ea3504f2a1598ca6faa792906822cf9e7dce7b8",
+    "tools/web-design-check/test_capture_modes_safety.cjs": "aa840bb3ccf9ed7a3aa3b893f5e78614a0dc517eb61b36110af9ae99d3a0f7f8"
+  },
+  "artifacts": {
+    "app-tv/build/outputs/apk/uiTest/app-tv-uiTest.apk": {
+      "bytes": 34473079,
+      "sha256": "a7d2736c92af86605b84d8a68636f204e6b2cf4b70c17d8fc98eb37ed9852f64"
+    },
+    "app-tv/build/outputs/apk/androidTest/uiTest/app-tv-uiTest-androidTest.apk": {
+      "bytes": 1354154,
+      "sha256": "6950a4a16a3da1300f5dcc7af24f00d4b87871b91fc1ee103c03f5b7b663d2b0"
+    },
+    "platforms/webos/build/app.fervo.tv_0.1.0_all.ipk": {
+      "bytes": 14916058,
+      "sha256": "aa53607fa4500971b4a88643cf048be7ae5d3e6922aa231f1cc264529908a873"
+    }
+  },
+  "deviceRun": "NOT RUN: no connected ADB devices; no original F75 probe/pair repeated",
+  "buildProfile": {
+    "gradleHeap": "1g",
+    "testHeap": "512m",
+    "workers": 1,
+    "jdk": "17",
+    "uiTestWebEnabled": true,
+    "releaseDefaultChanged": false
+  },
+  "localInitScripts": {
+    "checks.init.gradle": "beforeSettings { it.caches.cleanup = org.gradle.api.cache.Cleanup.DISABLED }\ngradle.beforeProject { p ->\n    p.plugins.withId('com.android.application') {\n        p.android.signingConfigs.getByName('debug').storeFile = p.rootProject.file('.gradle/w5-merge/java-home/debug.keystore')\n    }\n}\nallprojects {\n    tasks.withType(Test).configureEach {\n        systemProperty 'user.home', rootProject.file('.gradle/w5-merge/java-home').absolutePath\n        systemProperty 'robolectric.offline', 'true'\n        systemProperty 'robolectric.dependency.dir', rootProject.file('.gradle/final-rework/robolectric-sdk').absolutePath\n        maxParallelForks = 1\n        maxHeapSize = project.path == ':core' ? '256m' : '512m'\n    }\n}\n",
+    "web-profile.init.gradle": "gradle.beforeProject { p ->\n    p.plugins.withId('com.android.application') {\n        p.androidComponents.finalizeDsl { dsl ->\n            dsl.buildTypes.getByName('uiTest').buildConfigField('boolean', 'ENABLE_WEB_UI', 'true')\n            dsl.sourceSets.getByName('uiTest').assets.srcDir(p.rootProject.file('web-ui'))\n        }\n    }\n}\n"
+  },
+  "legacyFallbackXml": {
+    "name": "app.iptvplayer.WebRouteFallbackTest",
+    "tests": "2",
+    "skipped": "0",
+    "failures": "0",
+    "errors": "0",
+    "timestamp": "2026-12-13T13:29:13",
+    "hostname": "Divarion-D",
+    "time": "8.813",
+    "testCases": [
+      {
+        "name": "oldAndroidUsesComposeWithoutCreatingWebView[21]",
+        "classname": "app.iptvplayer.WebRouteFallbackTest",
+        "time": "5.575"
+      },
+      {
+        "name": "oldAndroidUsesComposeWithoutCreatingWebView",
+        "classname": "app.iptvplayer.WebRouteFallbackTest",
+        "time": "3.238"
+      }
+    ]
+  },
+  "node": "v24.15.0",
+  "checks": [
+    {
+      "head": "145daf166a4d60e15660087775278a5eed5d56d7",
+      "command": [
+        "node",
+        "--test",
+        "web-ui/tests/api/live.test.js"
+      ],
+      "filter": "final-rework.live",
+      "kind": "host",
+      "deadline": 35,
+      "exit_code": 1,
+      "elapsed_seconds": 0.272,
+      "live_descendants": [],
+      "cleanup_errors": [],
+      "run": "run-i557l8fa",
+      "outputSha256": "d111523efcc5fa681b1a5acb6bb24229bfc8e8fd99060b62273da924df2c47db",
+      "nodeCounts": {
+        "tests": 42,
+        "pass": 30,
+        "fail": 12,
+        "cancelled": 0,
+        "skipped": 0
+      }
+    },
+    {
+      "head": "145daf166a4d60e15660087775278a5eed5d56d7",
+      "command": [
+        "node",
+        "--test",
+        "web-ui/tests/api/live.test.js",
+        "tools/web-design-check/test_capture_modes_safety.cjs"
+      ],
+      "filter": "final-rework.live-and-paths",
+      "kind": "host",
+      "deadline": 35,
+      "exit_code": 1,
+      "elapsed_seconds": 0.271,
+      "live_descendants": [],
+      "cleanup_errors": [],
+      "run": "run-0i230w85",
+      "outputSha256": "a098e3943ad8dfe2eaae4664e69c6a7b81539a8c3d001e49e331ff53e628cd37",
+      "nodeCounts": {
+        "tests": 44,
+        "pass": 43,
+        "fail": 1,
+        "cancelled": 0,
+        "skipped": 0
+      }
+    },
+    {
+      "head": "145daf166a4d60e15660087775278a5eed5d56d7",
+      "command": [
+        "node",
+        "platforms/webos/tools/build.cjs"
+      ],
+      "filter": "final-rework.webos-build",
+      "kind": "host",
+      "deadline": 60,
+      "exit_code": 0,
+      "elapsed_seconds": 3.581,
+      "live_descendants": [],
+      "cleanup_errors": [],
+      "run": "run-j6fzl7re",
+      "outputSha256": "7747a28d754fe38c9ffdd012002046e62ad107af2518ae0839c89f768f917c77",
+      "nodeCounts": {}
+    },
+    {
+      "head": "145daf166a4d60e15660087775278a5eed5d56d7",
+      "command": [
+        "node",
+        "--test",
+        "web-ui/tests/api/live.test.js",
+        "tools/tests/webview-rework.test.cjs",
+        "tools/web-design-check/test_capture_modes_safety.cjs"
+      ],
+      "filter": "final-rework.live-startup-paths",
+      "kind": "host",
+      "deadline": 35,
+      "exit_code": 0,
+      "elapsed_seconds": 0.271,
+      "live_descendants": [],
+      "cleanup_errors": [],
+      "run": "run-99z354zf",
+      "outputSha256": "3ca7a058951a4244ee2a1c7e9d94bf5839cbd870bf6a4d1666bf626a0c6abddd",
+      "nodeCounts": {
+        "tests": 52,
+        "pass": 52,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0
+      }
+    },
+    {
+      "head": "145daf166a4d60e15660087775278a5eed5d56d7",
+      "command": [
+        "node",
+        "--test",
+        "web-ui/tests/api/guide-data.test.js"
+      ],
+      "filter": "final-rework.guide",
+      "kind": "host",
+      "deadline": 120,
+      "exit_code": 1,
+      "elapsed_seconds": 32.718,
+      "live_descendants": [],
+      "cleanup_errors": [],
+      "run": "run-tkl38vuz",
+      "outputSha256": "4361c97d5f37fbcef36f3f7502b95ce017da55c8c454241c766f8200133030d7",
+      "nodeCounts": {
+        "tests": 68,
+        "pass": 67,
+        "fail": 1,
+        "cancelled": 0,
+        "skipped": 0
+      }
+    },
+    {
+      "head": "145daf166a4d60e15660087775278a5eed5d56d7",
+      "command": [
+        "node",
+        "--test",
+        "platforms/webos/tests/data/recovery.test.js"
+      ],
+      "filter": "final-rework.webos-data",
+      "kind": "host",
+      "deadline": 120,
+      "exit_code": 1,
+      "elapsed_seconds": 39.646,
+      "live_descendants": [],
+      "cleanup_errors": [],
+      "run": "run-urjj3_ft",
+      "outputSha256": "6e75c5edb0972d0ee8feca873a9fb40fad3d84edbd1ecca6403a2aa8812ca8f0",
+      "nodeCounts": {
+        "tests": 34,
+        "pass": 33,
+        "fail": 1,
+        "cancelled": 0,
+        "skipped": 0
+      }
+    },
+    {
+      "head": "145daf166a4d60e15660087775278a5eed5d56d7",
+      "command": [
+        "/home/divarion_d/.gradle/wrapper/dists/gradle-8.11.1-bin/bpt9gzteqjrbo1mjrsomdt32c/gradle-8.11.1/bin/gradle",
+        "--no-daemon",
+        "--offline",
+        "--no-watch-fs",
+        "--max-workers=1",
+        "-Dorg.gradle.native=false",
+        "-Pkotlin.compiler.execution.strategy=in-process",
+        "--console=plain",
+        "-I",
+        ".gradle/final-rework/checks.init.gradle",
+        ":app-tv:testDebugUnitTest",
+        "--tests",
+        "app.iptvplayer.webapi.sources.SourceImportTest",
+        "--tests",
+        "app.iptvplayer.WebRouteFallbackTest"
+      ],
+      "filter": "final-rework.SourceImport-WebRouteFallback",
+      "kind": "build",
+      "deadline": 600,
+      "exit_code": 1,
+      "elapsed_seconds": 142.059,
+      "live_descendants": [],
+      "cleanup_errors": [],
+      "run": "run-8fezo83z",
+      "outputSha256": "676de703400cc694ab816b2f58522657a6d182bcee3ef31a99056beb2600e404",
+      "nodeCounts": {}
+    },
+    {
+      "head": "145daf166a4d60e15660087775278a5eed5d56d7",
+      "command": [
+        "node",
+        "--test",
+        "--test-concurrency=1",
+        "platforms/webos/tests/data/recovery.test.js",
+        "platforms/webos/tests/data/shared-ui.test.js"
+      ],
+      "filter": "final-rework.webos-data-ui",
+      "kind": "host",
+      "deadline": 120,
+      "exit_code": 1,
+      "elapsed_seconds": 16.27,
+      "live_descendants": [],
+      "cleanup_errors": [],
+      "run": "run-uk2ka_ju",
+      "outputSha256": "310c54e3aca4bfa35aa8d74da604df5db4bb150e878580c1e2aebad303b23043",
+      "nodeCounts": {
+        "tests": 35,
+        "pass": 34,
+        "fail": 1,
+        "cancelled": 0,
+        "skipped": 0
+      }
+    },
+    {
+      "head": "145daf166a4d60e15660087775278a5eed5d56d7",
+      "command": [
+        "node",
+        "--test",
+        "platforms/webos/tests/data/shared-ui.test.js"
+      ],
+      "filter": "final-rework.webos-shared-ui",
+      "kind": "host",
+      "deadline": 35,
+      "exit_code": 1,
+      "elapsed_seconds": 6.5,
+      "live_descendants": [],
+      "cleanup_errors": [],
+      "run": "run-ny_07ttp",
+      "outputSha256": "c213522b549e223e5507834c5326a3981df1617687c264a0e6524e6e962ee576",
+      "nodeCounts": {
+        "tests": 1,
+        "pass": 0,
+        "fail": 1,
+        "cancelled": 0,
+        "skipped": 0
+      }
+    },
+    {
+      "head": "145daf166a4d60e15660087775278a5eed5d56d7",
+      "command": [
+        "node",
+        "--test",
+        "--test-concurrency=1",
+        "platforms/webos/tests/player/adapter.test.js",
+        "platforms/webos/tests/data/shared-ui.test.js"
+      ],
+      "filter": "final-rework.webos-player-and-ui",
+      "kind": "host",
+      "deadline": 120,
+      "exit_code": 1,
+      "elapsed_seconds": 17.49,
+      "live_descendants": [],
+      "cleanup_errors": [],
+      "run": "run-f7fqfkty",
+      "outputSha256": "623782a9df41584c43cbab28c19b4caa7495a9eb33f7f8bd68a6bd859f9978d6",
+      "nodeCounts": {
+        "tests": 10,
+        "pass": 8,
+        "fail": 2,
+        "cancelled": 0,
+        "skipped": 0
+      }
+    },
+    {
+      "head": "145daf166a4d60e15660087775278a5eed5d56d7",
+      "command": [
+        "/home/divarion_d/.gradle/wrapper/dists/gradle-8.11.1-bin/bpt9gzteqjrbo1mjrsomdt32c/gradle-8.11.1/bin/gradle",
+        "--no-daemon",
+        "--offline",
+        "--no-watch-fs",
+        "--max-workers=1",
+        "-Dorg.gradle.native=false",
+        "-Pkotlin.compiler.execution.strategy=in-process",
+        "--console=plain",
+        "-I",
+        ".gradle/final-rework/checks.init.gradle",
+        ":app-tv:testDebugUnitTest",
+        "--tests",
+        "app.iptvplayer.webapi.sources.SourceImportTest",
+        "--tests",
+        "app.iptvplayer.WebRouteFallbackTest"
+      ],
+      "filter": "final-rework.SourceImport-WebRouteFallback",
+      "kind": "build",
+      "deadline": 600,
+      "exit_code": 1,
+      "elapsed_seconds": 126.365,
+      "live_descendants": [],
+      "cleanup_errors": [],
+      "run": "run-shg6t5_3",
+      "outputSha256": "344350fe5b9364668598004d5eadefd1720b7ce00f5c4df9f017f0a4acd2527d",
+      "nodeCounts": {}
+    },
+    {
+      "head": "145daf166a4d60e15660087775278a5eed5d56d7",
+      "command": [
+        "node",
+        "--test",
+        "--test-name-pattern",
+        "^(visibility resumes|clean packaged UI)",
+        "platforms/webos/tests/player/adapter.test.js"
+      ],
+      "filter": "final-rework.webos-codecs-lifecycle",
+      "kind": "host",
+      "deadline": 60,
+      "exit_code": 1,
+      "elapsed_seconds": 13.23,
+      "live_descendants": [],
+      "cleanup_errors": [],
+      "run": "run-y_z3znva",
+      "outputSha256": "0a2e60aeece067280cea8fc8b15b9374def43e15eccb97d9074a5434823cf211",
+      "nodeCounts": {
+        "tests": 2,
+        "pass": 1,
+        "fail": 1,
+        "cancelled": 0,
+        "skipped": 0
+      }
+    },
+    {
+      "head": "145daf166a4d60e15660087775278a5eed5d56d7",
+      "command": [
+        "node",
+        "--test",
+        "--test-name-pattern",
+        "^(visibility resumes|clean packaged UI)",
+        "platforms/webos/tests/player/adapter.test.js"
+      ],
+      "filter": "final-rework.webos-codecs-lifecycle",
+      "kind": "host",
+      "deadline": 60,
+      "exit_code": 0,
+      "elapsed_seconds": 2.78,
+      "live_descendants": [],
+      "cleanup_errors": [],
+      "run": "run-9hkla2m7",
+      "outputSha256": "bca350a89b94c82f90ec8320607e714abc84c7907d70e2c7b30bfa906f3ef88b",
+      "nodeCounts": {
+        "tests": 2,
+        "pass": 2,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0
+      }
+    },
+    {
+      "head": "145daf166a4d60e15660087775278a5eed5d56d7",
+      "command": [
+        "/home/divarion_d/.gradle/wrapper/dists/gradle-8.11.1-bin/bpt9gzteqjrbo1mjrsomdt32c/gradle-8.11.1/bin/gradle",
+        "--no-daemon",
+        "--offline",
+        "--no-watch-fs",
+        "--max-workers=1",
+        "-Dorg.gradle.native=false",
+        "-Pkotlin.compiler.execution.strategy=in-process",
+        "--console=plain",
+        "-I",
+        ".gradle/final-rework/checks.init.gradle",
+        ":app-tv:testDebugUnitTest",
+        "--tests",
+        "app.iptvplayer.WebRouteFallbackTest.visiblePlaybackOwnsScreenWakeFlag"
+      ],
+      "filter": "final-rework.screen-wake",
+      "kind": "build",
+      "deadline": 180,
+      "exit_code": 0,
+      "elapsed_seconds": 78.304,
+      "live_descendants": [],
+      "cleanup_errors": [],
+      "run": "run-ac1f7q6k",
+      "outputSha256": "999faa0ccedc10994edb77d2e1260d71c390a6b1e31845060a304e04f449e7d6",
+      "nodeCounts": {}
+    },
+    {
+      "head": "145daf166a4d60e15660087775278a5eed5d56d7",
+      "command": [
+        "/home/divarion_d/.gradle/wrapper/dists/gradle-8.11.1-bin/bpt9gzteqjrbo1mjrsomdt32c/gradle-8.11.1/bin/gradle",
+        "--no-daemon",
+        "--offline",
+        "--no-watch-fs",
+        "--max-workers=1",
+        "-Dorg.gradle.native=false",
+        "-Pkotlin.compiler.execution.strategy=in-process",
+        "--console=plain",
+        "-I",
+        ".gradle/final-rework/checks.init.gradle",
+        ":app-tv:testDebugUnitTest",
+        "--tests",
+        "app.iptvplayer.webapi.sources.SourceImportTest"
+      ],
+      "filter": "final-rework.source-import",
+      "kind": "build",
+      "deadline": 180,
+      "exit_code": 0,
+      "elapsed_seconds": 43.984,
+      "live_descendants": [],
+      "cleanup_errors": [],
+      "run": "run-fsw9tung",
+      "outputSha256": "6abe9723072ef52be24f50c713402d65a6e643e9f20612766834abc61d1368a6",
+      "nodeCounts": {}
+    },
+    {
+      "head": "145daf166a4d60e15660087775278a5eed5d56d7",
+      "command": [
+        "node",
+        "--test",
+        "web-ui/tests/api/library-data.test.js"
+      ],
+      "filter": "final-rework.library-data",
+      "kind": "host",
+      "deadline": 120,
+      "exit_code": 1,
+      "elapsed_seconds": 20.087,
+      "live_descendants": [],
+      "cleanup_errors": [],
+      "run": "run-cyn8nr1o",
+      "outputSha256": "0a229349b8fe26185fc87121f07f79a64a737be21381bf734d15cc5352deca96",
+      "nodeCounts": {
+        "tests": 12,
+        "pass": 10,
+        "fail": 2,
+        "cancelled": 0,
+        "skipped": 0
+      }
+    },
+    {
+      "head": "145daf166a4d60e15660087775278a5eed5d56d7",
+      "command": [
+        "node",
+        "--test",
+        "web-ui/tests/api/settings-data.test.js"
+      ],
+      "filter": "final-rework.settings-data",
+      "kind": "host",
+      "deadline": 120,
+      "exit_code": 0,
+      "elapsed_seconds": 14.16,
+      "live_descendants": [],
+      "cleanup_errors": [],
+      "run": "run-qskjc3xl",
+      "outputSha256": "5148d4c8d597a574b32f8d0af2956a2709a29f84b630362c0e299bba704dd0dc",
+      "nodeCounts": {
+        "tests": 17,
+        "pass": 17,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0
+      }
+    },
+    {
+      "head": "145daf166a4d60e15660087775278a5eed5d56d7",
+      "command": [
+        "node",
+        "--test",
+        "--test-name-pattern",
+        "^season → episode",
+        "web-ui/tests/api/library-data.test.js"
+      ],
+      "filter": "final-rework.library-unknown-ref",
+      "kind": "host",
+      "deadline": 60,
+      "exit_code": 0,
+      "elapsed_seconds": 13.373,
+      "live_descendants": [],
+      "cleanup_errors": [],
+      "run": "run-2mh7zsvs",
+      "outputSha256": "073e11696264eb7f5dad0e4c8dbbf4a1a0e4f59bbde2328730722ceb2b105fca",
+      "nodeCounts": {
+        "tests": 2,
+        "pass": 2,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0
+      }
+    },
+    {
+      "head": "145daf166a4d60e15660087775278a5eed5d56d7",
+      "command": [
+        "node",
+        "--test",
+        "web-ui/tests/api/discovery.test.js"
+      ],
+      "filter": "final-rework.discovery",
+      "kind": "host",
+      "deadline": 120,
+      "exit_code": 0,
+      "elapsed_seconds": 5.996,
+      "live_descendants": [],
+      "cleanup_errors": [],
+      "run": "run-0sprlct4",
+      "outputSha256": "ac072d4c7fcec068f75f91dbe07bedc2a33390532fcb5f437f5526cbb11271e9",
+      "nodeCounts": {
+        "tests": 13,
+        "pass": 13,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0
+      }
+    },
+    {
+      "head": "145daf166a4d60e15660087775278a5eed5d56d7",
+      "command": [
+        "node",
+        "--test",
+        "web-ui/tests/player-controls.test.js"
+      ],
+      "filter": "final-rework.player-controls",
+      "kind": "host",
+      "deadline": 120,
+      "exit_code": 0,
+      "elapsed_seconds": 4.546,
+      "live_descendants": [],
+      "cleanup_errors": [],
+      "run": "run-33zgi6b9",
+      "outputSha256": "afd949d97bbe45db3c32891ead199ca5124bbd32b6a8402c581cec99f8512e84",
+      "nodeCounts": {
+        "tests": 14,
+        "pass": 14,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0
+      }
+    },
+    {
+      "head": "145daf166a4d60e15660087775278a5eed5d56d7",
+      "command": [
+        "node",
+        "--test",
+        "tools/tests/source-import.test.js"
+      ],
+      "filter": "final-rework.source-import",
+      "kind": "host",
+      "deadline": 120,
+      "exit_code": 0,
+      "elapsed_seconds": 11.415,
+      "live_descendants": [],
+      "cleanup_errors": [],
+      "run": "run-yiu7mjpi",
+      "outputSha256": "09406da30d463b7dbbb868dc536afbcfd68aec07e6a726eca063a2b6c7f01455",
+      "nodeCounts": {
+        "tests": 11,
+        "pass": 11,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0
+      }
+    },
+    {
+      "head": "145daf166a4d60e15660087775278a5eed5d56d7",
+      "command": [
+        "node",
+        "--test",
+        "--test-name-pattern",
+        "^Favorites screen retries",
+        "web-ui/tests/api/guide-data.test.js"
+      ],
+      "filter": "final-rework.guide-favorites",
+      "kind": "host",
+      "deadline": 60,
+      "exit_code": 0,
+      "elapsed_seconds": 1.776,
+      "live_descendants": [],
+      "cleanup_errors": [],
+      "run": "run-youe1ll6",
+      "outputSha256": "53d9a13d3b6b2ef9111dc77723b5e61a6d6c849d807aaa48de4c7fae4b1d3e20",
+      "nodeCounts": {
+        "tests": 1,
+        "pass": 1,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0
+      }
+    },
+    {
+      "head": "145daf166a4d60e15660087775278a5eed5d56d7",
+      "command": [
+        "/home/divarion_d/.gradle/wrapper/dists/gradle-8.11.1-bin/bpt9gzteqjrbo1mjrsomdt32c/gradle-8.11.1/bin/gradle",
+        "--no-daemon",
+        "--offline",
+        "--no-watch-fs",
+        "--max-workers=1",
+        "-Dorg.gradle.native=false",
+        "-Pkotlin.compiler.execution.strategy=in-process",
+        "--console=plain",
+        "-I",
+        ".gradle/final-rework/checks.init.gradle",
+        ":app-tv:testDebugUnitTest",
+        "--tests",
+        "app.iptvplayer.WebRouteFallbackTest.oldAndroidUsesComposeWithoutCreatingWebView"
+      ],
+      "filter": "final-rework.old-android",
+      "kind": "build",
+      "deadline": 180,
+      "exit_code": 0,
+      "elapsed_seconds": 40.182,
+      "live_descendants": [],
+      "cleanup_errors": [],
+      "run": "run-ex7xlni7",
+      "outputSha256": "eb8146dc7d90fb98a3cc61fc09319f66daf669891db94ced61698537dc853528",
+      "nodeCounts": {}
+    },
+    {
+      "head": "145daf166a4d60e15660087775278a5eed5d56d7",
+      "command": [
+        "/home/divarion_d/.gradle/wrapper/dists/gradle-8.11.1-bin/bpt9gzteqjrbo1mjrsomdt32c/gradle-8.11.1/bin/gradle",
+        "--no-daemon",
+        "--offline",
+        "--no-watch-fs",
+        "--max-workers=1",
+        "-Dorg.gradle.native=false",
+        "-Pkotlin.compiler.execution.strategy=in-process",
+        "--console=plain",
+        "-I",
+        ".gradle/final-rework/checks.init.gradle",
+        "-I",
+        ".gradle/final-rework/web-profile.init.gradle",
+        ":app-tv:assembleUiTest",
+        ":app-tv:assembleUiTestAndroidTest"
+      ],
+      "filter": "final-rework.web-uitest-apk",
+      "kind": "build",
+      "deadline": 600,
+      "exit_code": 0,
+      "elapsed_seconds": 207.967,
+      "live_descendants": [],
+      "cleanup_errors": [],
+      "run": "run-wacg0qsf",
+      "outputSha256": "e8788953b236f09f55612eef08da12c9fe82efbc57120202be34a098f1754b3f",
+      "nodeCounts": {}
+    },
+    {
+      "head": "145daf166a4d60e15660087775278a5eed5d56d7",
+      "command": [
+        "node",
+        "platforms/webos/tools/build.cjs"
+      ],
+      "filter": "final-rework.webos-final-build",
+      "kind": "host",
+      "deadline": 60,
+      "exit_code": 0,
+      "elapsed_seconds": 4.685,
+      "live_descendants": [],
+      "cleanup_errors": [],
+      "run": "run-taomf_ny",
+      "outputSha256": "d79ced6fe99a0491edea752280c0a06d67b63a3cd359b170f1f887af4326490c",
+      "nodeCounts": {}
+    },
+    {
+      "head": "145daf166a4d60e15660087775278a5eed5d56d7",
+      "command": [
+        "node",
+        "--test",
+        "platforms/webos/tests/player/adapter.test.js",
+        "platforms/webos/tests/data/shared-ui.test.js"
+      ],
+      "filter": "final-rework.webos-final-ui-player",
+      "kind": "host",
+      "deadline": 120,
+      "exit_code": 0,
+      "elapsed_seconds": 8.905,
+      "live_descendants": [],
+      "cleanup_errors": [],
+      "run": "run-m5o4xr64",
+      "outputSha256": "478462064ffa9b3ea7b2400847fbb83addebbe6845e727cc083db9ed40e8ed65",
+      "nodeCounts": {
+        "tests": 10,
+        "pass": 10,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0
+      }
+    },
+    {
+      "head": "145daf166a4d60e15660087775278a5eed5d56d7",
+      "command": [
+        "node",
+        "tools/web-design-check/test_capture_modes.cjs",
+        "/home/divarion_d/Рабочий стол/fervo-tv"
+      ],
+      "filter": "final-rework.capture-modes",
+      "kind": "host",
+      "deadline": 180,
+      "exit_code": 0,
+      "elapsed_seconds": 132.055,
+      "live_descendants": [],
+      "cleanup_errors": [],
+      "run": "run-v_aftd4z",
+      "outputSha256": "66b15289a9de4991a1a0c3fbe5a0d80236afac31b129bcb70b67aa414eff974d",
+      "nodeCounts": {}
+    },
+    {
+      "head": "145daf166a4d60e15660087775278a5eed5d56d7",
+      "command": [
+        "/home/divarion_d/.gradle/wrapper/dists/gradle-8.11.1-bin/bpt9gzteqjrbo1mjrsomdt32c/gradle-8.11.1/bin/gradle",
+        "--no-daemon",
+        "--offline",
+        "--no-watch-fs",
+        "--max-workers=1",
+        "-Dorg.gradle.native=false",
+        "-Pkotlin.compiler.execution.strategy=in-process",
+        "--console=plain",
+        "-I",
+        ".gradle/final-rework/checks.init.gradle",
+        ":app-tv:testDebugUnitTest",
+        "--tests",
+        "*oldAndroidUsesComposeWithoutCreatingWebView*"
+      ],
+      "filter": "final-rework.old-android-both-sdks",
+      "kind": "build",
+      "deadline": 180,
+      "exit_code": 0,
+      "elapsed_seconds": 47.095,
+      "live_descendants": [],
+      "cleanup_errors": [],
+      "run": "run-22o7ndzl",
+      "outputSha256": "e35070c557569fef2c4e9b12de5533deddbfc98ebae8db5209a2084e3a9c67cd",
+      "nodeCounts": {}
+    },
+    {
+      "head": "145daf166a4d60e15660087775278a5eed5d56d7",
+      "command": [
+        "python3",
+        ".gradle/final-rework/validate.py"
+      ],
+      "filter": "final-rework.static-validation",
+      "kind": "host",
+      "deadline": 60,
+      "exit_code": 0,
+      "elapsed_seconds": 1.073,
+      "live_descendants": [],
+      "cleanup_errors": [],
+      "run": "run-2kmavzi7",
+      "outputSha256": "7d5e876ede7f25cbb37cce7a4ab9f48650c3fd441bdc93a4c0ae81c6852df913",
+      "nodeCounts": {}
+    }
+  ]
+}

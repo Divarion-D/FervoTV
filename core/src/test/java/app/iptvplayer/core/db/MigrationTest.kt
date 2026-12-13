@@ -46,9 +46,46 @@ class MigrationTest {
     }
 
     private fun open(file: File) = Room.databaseBuilder(RuntimeEnvironment.getApplication(), AppDb::class.java, file.path)
-        .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11)
+        .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13)
         .allowMainThreadQueries()
         .build()
+
+    @Test @org.robolectric.annotation.Config(sdk = [34])
+    fun version12To13KeepsHistoryWithoutCertifyingOldCaptions() {
+        val file = oldDatabase(12) { old ->
+            old.execSQL("INSERT INTO watch(vkey, kind, title, position, duration, watched, watchedAt) VALUES ('old', 'MOVIE', 'PRIVATE-TOKEN.mp4', 20000, 120000, 0, 42)")
+        }
+        val db = open(file)
+        try {
+            val watch = runBlocking { LibraryUser(db).watch("old") }!!
+            assertEquals("PRIVATE-TOKEN.mp4", watch.title)
+            assertEquals(false, watch.titleSafe)
+            assertEquals(20_000L, watch.position)
+        } finally { db.close() }
+    }
+
+    @Test @org.robolectric.annotation.Config(sdk = [34])
+    fun version11To12RetainsLibraryAndHistoryButLeavesOldNameOriginUnknown() {
+        val file = oldDatabase(11) { old ->
+            old.execSQL("INSERT INTO library(id, sourceKey, savedAt) VALUES (1, 'source', 42)")
+            old.execSQL("INSERT INTO vod_category(id, libraryId, kind, name, position, ckey) VALUES (1, 1, 'SERIES', 'Shows', 0, 'category')")
+            old.execSQL("""INSERT INTO vod(libraryId, categoryId, kind, position, name, title, sortName, tags, added, ckey)
+                VALUES (1, 1, 'SERIES', 0, 'SYNTH-TOKEN', 'SYNTH-TOKEN', 'synthtoken', '', 42, 'series')""")
+            old.execSQL("INSERT INTO watch(vkey, kind, title, position, duration, watched, watchedAt) VALUES ('episode', 'SERIES', 'Show', 20000, 120000, 0, 42)")
+        }
+        val db = open(file)
+        try {
+            val row = runBlocking { LibraryStore(db).item("source", app.iptvplayer.core.model.VodKind.SERIES, "series") }!!
+            assertEquals("SYNTH-TOKEN", row.name) // Data stays intact; the API decides whether it may be displayed.
+            assertEquals(null, row.nameSafe)
+            assertEquals(20000L, runBlocking { LibraryUser(db).watch("episode") }!!.position)
+            LibraryStore(db).import("source", "source") { sink -> sink.m3u(
+                app.iptvplayer.core.model.Channel("S01E01.mp4", "https://synthetic.invalid/S01E01.mp4", "Sherlock"), app.iptvplayer.core.model.VodKind.SERIES) }
+            val fresh = runBlocking { LibraryStore(db).first(VodFilter("source", app.iptvplayer.core.model.VodKind.SERIES), 10) }.single()
+            assertEquals("Sherlock", fresh.name)
+            assertEquals(true, fresh.nameSafe)
+        } finally { db.close() }
+    }
 
     @Test fun version10To11PreservesRecentAndRecoversOnlyKnownOrigins() {
         val a = "11111111-1111-1111-1111-111111111111"

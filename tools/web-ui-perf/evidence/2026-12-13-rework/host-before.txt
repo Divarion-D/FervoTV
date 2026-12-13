@@ -1,0 +1,61 @@
++ python3 tools/web-ui-perf/test_run_pair.py
+FFF
+======================================================================
+FAIL: test_instrumentation_start_failure_cannot_read_old_metrics (__main__.DriverRegression.test_instrumentation_start_failure_cannot_read_old_metrics) (start_exit=0)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/mnt/FILES/Programming/Video-and-Downloaders/IPTV_PLAYER-TASKS/FERVOTV-75/tools/web-ui-perf/test_run_pair.py", line 93, in test_instrumentation_start_failure_cannot_read_old_metrics
+    self.assertEqual([], stale_reads)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^
+AssertionError: Lists differ: [] != [['fake-adb', '-s', 'fake-f75-review', 'ex[84 chars]on']]
+
+Second list contains 1 additional elements.
+First extra element 0:
+['fake-adb', '-s', 'fake-f75-review', 'exec-out', 'run-as', 'io.github.divarion_d.fervotv.uitest', 'cat', 'files/perf-pair.json']
+
+- []
++ [['fake-adb',
++   '-s',
++   'fake-f75-review',
++   'exec-out',
++   'run-as',
++   'io.github.divarion_d.fervotv.uitest',
++   'cat',
++   'files/perf-pair.json']]
+
+======================================================================
+FAIL: test_instrumentation_start_failure_cannot_read_old_metrics (__main__.DriverRegression.test_instrumentation_start_failure_cannot_read_old_metrics) (start_exit=1)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/mnt/FILES/Programming/Video-and-Downloaders/IPTV_PLAYER-TASKS/FERVOTV-75/tools/web-ui-perf/test_run_pair.py", line 93, in test_instrumentation_start_failure_cannot_read_old_metrics
+    self.assertEqual([], stale_reads)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^
+AssertionError: Lists differ: [] != [['fake-adb', '-s', 'fake-f75-review', 'ex[84 chars]on']]
+
+Second list contains 1 additional elements.
+First extra element 0:
+['fake-adb', '-s', 'fake-f75-review', 'exec-out', 'run-as', 'io.github.divarion_d.fervotv.uitest', 'cat', 'files/perf-pair.json']
+
+- []
++ [['fake-adb',
++   '-s',
++   'fake-f75-review',
++   'exec-out',
++   'run-as',
++   'io.github.divarion_d.fervotv.uitest',
++   'cat',
++   'files/perf-pair.json']]
+
+======================================================================
+FAIL: test_web_fallback_cannot_be_recorded_as_web_launch (__main__.DriverRegression.test_web_fallback_cannot_be_recorded_as_web_launch)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/mnt/FILES/Programming/Video-and-Downloaders/IPTV_PLAYER-TASKS/FERVOTV-75/tools/web-ui-perf/test_run_pair.py", line 105, in test_web_fallback_cannot_be_recorded_as_web_launch
+    self.assertIn("expected", capture["error"])
+    ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 'expected' not found in 'pair: instrumentation did not pass; see private log'
+
+----------------------------------------------------------------------
+Ran 2 tests in 0.021s
+
+FAILED (failures=3)

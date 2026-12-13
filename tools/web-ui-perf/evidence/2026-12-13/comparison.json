@@ -1,0 +1,70 @@
+{
+  "schema": 1,
+  "context": {
+    "model": "TECNO CH6i",
+    "api": "33",
+    "webview": "(com.google.android.webview, 158.0.8127.92)",
+    "device_type": "physical_phone",
+    "mode": "phone-forced-tv",
+    "apk_sha256": "f5bfdd40d288f1cf76c8e9e1b63c78feecd5682523a9a0a631088e27d85bc909",
+    "test_apk_sha256": "2f25fb564d3692a270126e45f425dc9829e2b656faf372b8741cf296e4f248c0",
+    "profile": "400 channels / 57600 programmes / preview off / uiTest debuggable",
+    "source": "loopback multi.mp4 sha256=43d3932aec3a598bf4295f0e7435ff0a63ad53300ab4b3b5ed072cead0d5c248",
+    "collector_sha256": "f1abb670537b43b6e715c64d43e1f96cf85e6ac4eaff26d6dc0de53715c3e208",
+    "instrumentation_sha256": "e9b60015f1402413fc31769d715d895512bc05748962df55891066c9334ebde8",
+    "build_profile_sha256": "1c492f33535338712f33cce4f03d77851a0e09caace8c62b85ae90e44012f60c",
+    "head": "67fd254cccd0cd6cdc9545d938bc7cea814d5900"
+  },
+  "synthetic": false,
+  "acceptance": "NOT_ACCEPTED",
+  "metrics": {
+    "cold_start_ms": {
+      "compose": {
+        "n": 1,
+        "median": 1868,
+        "min": 1868,
+        "max": 1868,
+        "stdev": null
+      },
+      "web": {
+        "n": 1,
+        "median": 2140,
+        "min": 2140,
+        "max": 2140,
+        "stdev": null
+      },
+      "max_allowed": null,
+      "status": "OPEN_THRESHOLD",
+      "web_delta_percent": 14.5610278372591
+    },
+    "first_frame_ms": {
+      "compose": null,
+      "web": null,
+      "max_allowed": null,
+      "status": "NOT_MEASURED",
+      "web_delta_percent": null
+    },
+    "input_frame_ms": {
+      "compose": null,
+      "web": null,
+      "max_allowed": null,
+      "status": "NOT_MEASURED",
+      "web_delta_percent": null
+    },
+    "epg_frame_ms": {
+      "compose": null,
+      "web": null,
+      "max_allowed": null,
+      "status": "NOT_MEASURED",
+      "web_delta_percent": null
+    },
+    "app_pss_kib": {
+      "compose": null,
+      "web": null,
+      "max_allowed": null,
+      "status": "NOT_MEASURED",
+      "web_delta_percent": null
+    }
+  },
+  "limitations": []
+}

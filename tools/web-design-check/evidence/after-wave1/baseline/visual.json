@@ -1,0 +1,2192 @@
+{
+  "fixedTime": "2026-12-12T09:00:00.000Z",
+  "browser": "141.0.7390.37",
+  "original": "/home/divarion_d/Рабочий стол/fervo-tv",
+  "packaged": "/mnt/FILES/Programming/Video-and-Downloaders/IPTV_PLAYER-TASKS/FERVOTV-64/web-ui",
+  "cases": [
+    {
+      "viewport": "360x800",
+      "mode": "mobile",
+      "reference": {
+        "states": [
+          {
+            "name": "home",
+            "domSha256": "d49591333c9ae794801cfc268761e6e24d162ed55695b12d89aeacabf1ae0363",
+            "stylesSha256": "4b4477bc32dc78fed14af10d0f3a123362d1192db1c54df2a82df6ccc435d137",
+            "pngSha256": "706a4fa712ea77a6549e0e6eefcd227c58e57f0e48625d8ec436a86481fac9e8",
+            "focus": {
+              "id": "",
+              "outline": "rgb(247, 239, 231) none 0px",
+              "offset": "0px",
+              "visible": false,
+              "rect": {
+                "x": 0,
+                "y": 0,
+                "width": 360,
+                "height": 800,
+                "top": 0,
+                "right": 360,
+                "bottom": 800,
+                "left": 0
+              }
+            },
+            "readability": {
+              "headings": [
+                "Главная",
+                "Красный горизонт",
+                "Сейчас в эфире",
+                "Фильмы и сериалы"
+              ],
+              "fonts": [
+                {
+                  "family": "Manrope",
+                  "weight": "400",
+                  "status": "loaded"
+                },
+                {
+                  "family": "Manrope",
+                  "weight": "700",
+                  "status": "loaded"
+                }
+              ],
+              "horizontalOverflow": false,
+              "brokenImageCount": 0,
+              "textSizes": [
+                "11px",
+                "12px",
+                "13px",
+                "14px",
+                "15px",
+                "18px",
+                "22px",
+                "23px",
+                "32px",
+                "43px"
+              ]
+            }
+          },
+          {
+            "name": "settings",
+            "domSha256": "7bfcf8cec65cae3d1dd0812f59949d56b2dfff387db65725873ebe81c9e89e72",
+            "stylesSha256": "9413b4b01969abafed4decaaa03d15c829e11f6ad351e08f6d5b911cd1fa53ae",
+            "pngSha256": "02f253f99a154aace80e4e85f6dad4f1e842bf87d04b0227cb733f3bc3c79684",
+            "focus": {
+              "id": "nav-settings",
+              "outline": "rgb(255, 166, 64) solid 2px",
+              "offset": "2px",
+              "visible": true,
+              "rect": {
+                "x": 300,
+                "y": 10.5,
+                "width": 44,
+                "height": 44,
+                "top": 10.5,
+                "right": 344,
+                "bottom": 54.5,
+                "left": 300
+              }
+            },
+            "readability": {
+              "headings": [
+                "Настройки"
+              ],
+              "fonts": [
+                {
+                  "family": "Manrope",
+                  "weight": "400",
+                  "status": "loaded"
+                },
+                {
+                  "family": "Manrope",
+                  "weight": "700",
+                  "status": "loaded"
+                }
+              ],
+              "horizontalOverflow": false,
+              "brokenImageCount": 0,
+              "textSizes": [
+                "10px",
+                "11px",
+                "12px",
+                "16px",
+                "23px",
+                "32px"
+              ]
+            }
+          },
+          {
+            "name": "interface",
+            "domSha256": "1dc69c6e1fd416a9c69cf1042359a05b23f682e99f9453e03bf13c80ca5ef9c0",
+            "stylesSha256": "c1cbfd2e34b9156716ea9d726fc7cef1a40930a04123b5baafdea1c2a029913f",
+            "pngSha256": "f49f25e0ef9d6d9067c039c3b6df51cd087471eb10f8f4799c29cabffacbd7da",
+            "focus": {
+              "id": "",
+              "outline": "rgb(247, 239, 231) none 0px",
+              "offset": "0px",
+              "visible": false,
+              "rect": {
+                "x": 0,
+                "y": 0,
+                "width": 360,
+                "height": 800,
+                "top": 0,
+                "right": 360,
+                "bottom": 800,
+                "left": 0
+              }
+            },
+            "readability": {
+              "headings": [
+                "Оформление",
+                "Тёплый графит"
+              ],
+              "fonts": [
+                {
+                  "family": "Manrope",
+                  "weight": "400",
+                  "status": "loaded"
+                },
+                {
+                  "family": "Manrope",
+                  "weight": "700",
+                  "status": "loaded"
+                }
+              ],
+              "horizontalOverflow": false,
+              "brokenImageCount": 0,
+              "textSizes": [
+                "11px",
+                "12px",
+                "13px",
+                "15px",
+                "22px",
+                "23px",
+                "32px"
+              ]
+            }
+          },
+          {
+            "name": "theme",
+            "domSha256": "b6614a10f68f7492cfaf5714ceca175826b65f3f7b769128b10039d242c06e39",
+            "stylesSha256": "c1c460fb6dd9a83877a02aa73c005de0dc83f4993ad59ca668887a570ba7d216",
+            "pngSha256": "3c190315540b1265d1db3358f47cf754ec0c655957bcb5d9cd7d9a64322fbda1",
+            "focus": {
+              "id": "theme-graphite",
+              "outline": "rgb(255, 166, 64) solid 2px",
+              "offset": "2px",
+              "visible": true,
+              "rect": {
+                "x": 29,
+                "y": 321.5,
+                "width": 302,
+                "height": 47,
+                "top": 321.5,
+                "right": 331,
+                "bottom": 368.5,
+                "left": 29
+              }
+            },
+            "readability": {
+              "headings": [
+                "Оформление",
+                "Тёплый графит",
+                "Тема оформления"
+              ],
+              "fonts": [
+                {
+                  "family": "Manrope",
+                  "weight": "400",
+                  "status": "loaded"
+                },
+                {
+                  "family": "Manrope",
+                  "weight": "700",
+                  "status": "loaded"
+                }
+              ],
+              "horizontalOverflow": false,
+              "brokenImageCount": 0,
+              "textSizes": [
+                "11px",
+                "12px",
+                "13px",
+                "15px",
+                "22px",
+                "23px",
+                "32px"
+              ]
+            }
+          },
+          {
+            "name": "back",
+            "domSha256": "1dc69c6e1fd416a9c69cf1042359a05b23f682e99f9453e03bf13c80ca5ef9c0",
+            "stylesSha256": "049058c745a03fa07bb818403360de09755d3082892a4dad40400940e7f24468",
+            "pngSha256": "60b206fc99684f4ce4c7430eb46ad67f1982a7c9a0f98c480b1ee25821079dc0",
+            "focus": {
+              "id": "setting-theme",
+              "outline": "rgb(255, 166, 64) solid 2px",
+              "offset": "2px",
+              "visible": true,
+              "rect": {
+                "x": 22,
+                "y": 344,
+                "width": 316,
+                "height": 88,
+                "top": 344,
+                "right": 338,
+                "bottom": 432,
+                "left": 22
+              }
+            },
+            "readability": {
+              "headings": [
+                "Оформление",
+                "Тёплый графит"
+              ],
+              "fonts": [
+                {
+                  "family": "Manrope",
+                  "weight": "400",
+                  "status": "loaded"
+                },
+                {
+                  "family": "Manrope",
+                  "weight": "700",
+                  "status": "loaded"
+                }
+              ],
+              "horizontalOverflow": false,
+              "brokenImageCount": 0,
+              "textSizes": [
+                "11px",
+                "12px",
+                "13px",
+                "15px",
+                "22px",
+                "23px",
+                "32px"
+              ]
+            }
+          }
+        ],
+        "errors": []
+      },
+      "target": {
+        "states": [
+          {
+            "name": "home",
+            "domSha256": "038c46641f0b008da046dc4bb06d2caaa632a558cc08e15490f2d5f64a0e0466",
+            "stylesSha256": "4b4477bc32dc78fed14af10d0f3a123362d1192db1c54df2a82df6ccc435d137",
+            "pngSha256": "706a4fa712ea77a6549e0e6eefcd227c58e57f0e48625d8ec436a86481fac9e8",
+            "focus": {
+              "id": "",
+              "outline": "rgb(247, 239, 231) none 0px",
+              "offset": "0px",
+              "visible": false,
+              "rect": {
+                "x": 0,
+                "y": 0,
+                "width": 360,
+                "height": 800,
+                "top": 0,
+                "right": 360,
+                "bottom": 800,
+                "left": 0
+              }
+            },
+            "readability": {
+              "headings": [
+                "Главная",
+                "Красный горизонт",
+                "Сейчас в эфире",
+                "Фильмы и сериалы"
+              ],
+              "fonts": [
+                {
+                  "family": "Manrope",
+                  "weight": "400",
+                  "status": "loaded"
+                },
+                {
+                  "family": "Manrope",
+                  "weight": "700",
+                  "status": "loaded"
+                }
+              ],
+              "horizontalOverflow": false,
+              "brokenImageCount": 0,
+              "textSizes": [
+                "11px",
+                "12px",
+                "13px",
+                "14px",
+                "15px",
+                "18px",
+                "22px",
+                "23px",
+                "32px",
+                "43px"
+              ]
+            }
+          },
+          {
+            "name": "settings",
+            "domSha256": "02f07f14474b1e558daefa905b93114fb7a287f36bfb3f5027e3a693af0acd45",
+            "stylesSha256": "9413b4b01969abafed4decaaa03d15c829e11f6ad351e08f6d5b911cd1fa53ae",
+            "pngSha256": "02f253f99a154aace80e4e85f6dad4f1e842bf87d04b0227cb733f3bc3c79684",
+            "focus": {
+              "id": "nav-settings",
+              "outline": "rgb(255, 166, 64) solid 2px",
+              "offset": "2px",
+              "visible": true,
+              "rect": {
+                "x": 300,
+                "y": 10.5,
+                "width": 44,
+                "height": 44,
+                "top": 10.5,
+                "right": 344,
+                "bottom": 54.5,
+                "left": 300
+              }
+            },
+            "readability": {
+              "headings": [
+                "Настройки"
+              ],
+              "fonts": [
+                {
+                  "family": "Manrope",
+                  "weight": "400",
+                  "status": "loaded"
+                },
+                {
+                  "family": "Manrope",
+                  "weight": "700",
+                  "status": "loaded"
+                }
+              ],
+              "horizontalOverflow": false,
+              "brokenImageCount": 0,
+              "textSizes": [
+                "10px",
+                "11px",
+                "12px",
+                "16px",
+                "23px",
+                "32px"
+              ]
+            }
+          },
+          {
+            "name": "interface",
+            "domSha256": "9a6ee877050fa0500c8c47c1db56ed1c4c98fd649eaee78fb676e1edde2c62fc",
+            "stylesSha256": "c1cbfd2e34b9156716ea9d726fc7cef1a40930a04123b5baafdea1c2a029913f",
+            "pngSha256": "f49f25e0ef9d6d9067c039c3b6df51cd087471eb10f8f4799c29cabffacbd7da",
+            "focus": {
+              "id": "",
+              "outline": "rgb(247, 239, 231) none 0px",
+              "offset": "0px",
+              "visible": false,
+              "rect": {
+                "x": 0,
+                "y": 0,
+                "width": 360,
+                "height": 800,
+                "top": 0,
+                "right": 360,
+                "bottom": 800,
+                "left": 0
+              }
+            },
+            "readability": {
+              "headings": [
+                "Оформление",
+                "Тёплый графит"
+              ],
+              "fonts": [
+                {
+                  "family": "Manrope",
+                  "weight": "400",
+                  "status": "loaded"
+                },
+                {
+                  "family": "Manrope",
+                  "weight": "700",
+                  "status": "loaded"
+                }
+              ],
+              "horizontalOverflow": false,
+              "brokenImageCount": 0,
+              "textSizes": [
+                "11px",
+                "12px",
+                "13px",
+                "15px",
+                "22px",
+                "23px",
+                "32px"
+              ]
+            }
+          },
+          {
+            "name": "theme",
+            "domSha256": "2365ff07da81e402460825534f477eebd66ce8d7bf867a3da20630534bae2270",
+            "stylesSha256": "c1c460fb6dd9a83877a02aa73c005de0dc83f4993ad59ca668887a570ba7d216",
+            "pngSha256": "3c190315540b1265d1db3358f47cf754ec0c655957bcb5d9cd7d9a64322fbda1",
+            "focus": {
+              "id": "theme-graphite",
+              "outline": "rgb(255, 166, 64) solid 2px",
+              "offset": "2px",
+              "visible": true,
+              "rect": {
+                "x": 29,
+                "y": 321.5,
+                "width": 302,
+                "height": 47,
+                "top": 321.5,
+                "right": 331,
+                "bottom": 368.5,
+                "left": 29
+              }
+            },
+            "readability": {
+              "headings": [
+                "Оформление",
+                "Тёплый графит",
+                "Тема оформления"
+              ],
+              "fonts": [
+                {
+                  "family": "Manrope",
+                  "weight": "400",
+                  "status": "loaded"
+                },
+                {
+                  "family": "Manrope",
+                  "weight": "700",
+                  "status": "loaded"
+                }
+              ],
+              "horizontalOverflow": false,
+              "brokenImageCount": 0,
+              "textSizes": [
+                "11px",
+                "12px",
+                "13px",
+                "15px",
+                "22px",
+                "23px",
+                "32px"
+              ]
+            }
+          },
+          {
+            "name": "back",
+            "domSha256": "9a6ee877050fa0500c8c47c1db56ed1c4c98fd649eaee78fb676e1edde2c62fc",
+            "stylesSha256": "049058c745a03fa07bb818403360de09755d3082892a4dad40400940e7f24468",
+            "pngSha256": "60b206fc99684f4ce4c7430eb46ad67f1982a7c9a0f98c480b1ee25821079dc0",
+            "focus": {
+              "id": "setting-theme",
+              "outline": "rgb(255, 166, 64) solid 2px",
+              "offset": "2px",
+              "visible": true,
+              "rect": {
+                "x": 22,
+                "y": 344,
+                "width": 316,
+                "height": 88,
+                "top": 344,
+                "right": 338,
+                "bottom": 432,
+                "left": 22
+              }
+            },
+            "readability": {
+              "headings": [
+                "Оформление",
+                "Тёплый графит"
+              ],
+              "fonts": [
+                {
+                  "family": "Manrope",
+                  "weight": "400",
+                  "status": "loaded"
+                },
+                {
+                  "family": "Manrope",
+                  "weight": "700",
+                  "status": "loaded"
+                }
+              ],
+              "horizontalOverflow": false,
+              "brokenImageCount": 0,
+              "textSizes": [
+                "11px",
+                "12px",
+                "13px",
+                "15px",
+                "22px",
+                "23px",
+                "32px"
+              ]
+            }
+          }
+        ],
+        "errors": []
+      },
+      "differences": [
+        "home:domSha256",
+        "settings:domSha256",
+        "interface:domSha256",
+        "theme:domSha256",
+        "back:domSha256"
+      ]
+    },
+    {
+      "viewport": "844x390",
+      "mode": "mobile",
+      "reference": {
+        "states": [
+          {
+            "name": "home",
+            "domSha256": "d49591333c9ae794801cfc268761e6e24d162ed55695b12d89aeacabf1ae0363",
+            "stylesSha256": "057a00201aa6dd44b29a89aa5ea813ce5a2794e1d898b795eada2775279b6098",
+            "pngSha256": "ee42873866582dcc0e0e1d4a22df5b92189c012d064078970e3ed9064b4aad9e",
+            "focus": {
+              "id": "",
+              "outline": "rgb(247, 239, 231) none 0px",
+              "offset": "0px",
+              "visible": false,
+              "rect": {
+                "x": 0,
+                "y": 0,
+                "width": 844,
+                "height": 390,
+                "top": 0,
+                "right": 844,
+                "bottom": 390,
+                "left": 0
+              }
+            },
+            "readability": {
+              "headings": [
+                "Главная",
+                "Красный горизонт",
+                "Сейчас в эфире"
+              ],
+              "fonts": [
+                {
+                  "family": "Manrope",
+                  "weight": "400",
+                  "status": "loaded"
+                },
+                {
+                  "family": "Manrope",
+                  "weight": "700",
+                  "status": "loaded"
+                }
+              ],
+              "horizontalOverflow": false,
+              "brokenImageCount": 0,
+              "textSizes": [
+                "11px",
+                "12px",
+                "14px",
+                "15px",
+                "22px",
+                "23px",
+                "29px",
+                "43px"
+              ]
+            }
+          },
+          {
+            "name": "settings",
+            "domSha256": "7bfcf8cec65cae3d1dd0812f59949d56b2dfff387db65725873ebe81c9e89e72",
+            "stylesSha256": "30842a319cd338b4c1d09350ca0a6342c65c69b24e054fc24d5d27d3db5c409e",
+            "pngSha256": "d912f7a2bfc416c7e6f89cf1543a1760f87820cac95903ebd672ba98f90fee47",
+            "focus": {
+              "id": "nav-settings",
+              "outline": "rgb(255, 166, 64) solid 2px",
+              "offset": "2px",
+              "visible": true,
+              "rect": {
+                "x": 784,
+                "y": 5.5,
+                "width": 44,
+                "height": 44,
+                "top": 5.5,
+                "right": 828,
+                "bottom": 49.5,
+                "left": 784
+              }
+            },
+            "readability": {
+              "headings": [
+                "Настройки"
+              ],
+              "fonts": [
+                {
+                  "family": "Manrope",
+                  "weight": "400",
+                  "status": "loaded"
+                },
+                {
+                  "family": "Manrope",
+                  "weight": "700",
+                  "status": "loaded"
+                }
+              ],
+              "horizontalOverflow": false,
+              "brokenImageCount": 0,
+              "textSizes": [
+                "10px",
+                "11px",
+                "12px",
+                "16px",
+                "23px",
+                "29px"
+              ]
+            }
+          },
+          {
+            "name": "interface",
+            "domSha256": "1dc69c6e1fd416a9c69cf1042359a05b23f682e99f9453e03bf13c80ca5ef9c0",
+            "stylesSha256": "92929eeefbe012f9732cbd2f81676ce50198c5886bfd3e7d73de936a17e3f9b1",
+            "pngSha256": "ec24ac5b5d174bbbcaeef0f0e503157a06f254865ee14f6c26f1c20f49868fd8",
+            "focus": {
+              "id": "",
+              "outline": "rgb(247, 239, 231) none 0px",
+              "offset": "0px",
+              "visible": false,
+              "rect": {
+                "x": 0,
+                "y": 0,
+                "width": 844,
+                "height": 390,
+                "top": 0,
+                "right": 844,
+                "bottom": 390,
+                "left": 0
+              }
+            },
+            "readability": {
+              "headings": [
+                "Оформление"
+              ],
+              "fonts": [
+                {
+                  "family": "Manrope",
+                  "weight": "400",
+                  "status": "loaded"
+                },
+                {
+                  "family": "Manrope",
+                  "weight": "700",
+                  "status": "loaded"
+                }
+              ],
+              "horizontalOverflow": false,
+              "brokenImageCount": 0,
+              "textSizes": [
+                "11px",
+                "12px",
+                "13px",
+                "15px",
+                "23px",
+                "29px"
+              ]
+            }
+          },
+          {
+            "name": "theme",
+            "domSha256": "b6614a10f68f7492cfaf5714ceca175826b65f3f7b769128b10039d242c06e39",
+            "stylesSha256": "131bab5a13b4443f3205b55906b58874b1d32728cadfba7afb9d1a13aedda181",
+            "pngSha256": "6383232907484307de08a3d088a2145163b0405b1b8655b4c82ff191e7479837",
+            "focus": {
+              "id": "theme-graphite",
+              "outline": "rgb(255, 166, 64) solid 2px",
+              "offset": "2px",
+              "visible": true,
+              "rect": {
+                "x": 165.5,
+                "y": 116.5,
+                "width": 513,
+                "height": 47,
+                "top": 116.5,
+                "right": 678.5,
+                "bottom": 163.5,
+                "left": 165.5
+              }
+            },
+            "readability": {
+              "headings": [
+                "Оформление",
+                "Тема оформления"
+              ],
+              "fonts": [
+                {
+                  "family": "Manrope",
+                  "weight": "400",
+                  "status": "loaded"
+                },
+                {
+                  "family": "Manrope",
+                  "weight": "700",
+                  "status": "loaded"
+                }
+              ],
+              "horizontalOverflow": false,
+              "brokenImageCount": 0,
+              "textSizes": [
+                "11px",
+                "12px",
+                "13px",
+                "15px",
+                "22px",
+                "23px",
+                "29px"
+              ]
+            }
+          },
+          {
+            "name": "back",
+            "domSha256": "1dc69c6e1fd416a9c69cf1042359a05b23f682e99f9453e03bf13c80ca5ef9c0",
+            "stylesSha256": "28848f7cc2ccc3e27ab244668c69ee11d751f1b7aa76a8f3038a4e423f5afa24",
+            "pngSha256": "6a72583b3f4ef80cd27019928d1394eeb4007e4cbe2a2fd2fb84bd325ebba484",
+            "focus": {
+              "id": "setting-theme",
+              "outline": "rgb(255, 166, 64) solid 2px",
+              "offset": "2px",
+              "visible": true,
+              "rect": {
+                "x": 22,
+                "y": 244,
+                "width": 800,
+                "height": 88,
+                "top": 244,
+                "right": 822,
+                "bottom": 332,
+                "left": 22
+              }
+            },
+            "readability": {
+              "headings": [
+                "Оформление"
+              ],
+              "fonts": [
+                {
+                  "family": "Manrope",
+                  "weight": "400",
+                  "status": "loaded"
+                },
+                {
+                  "family": "Manrope",
+                  "weight": "700",
+                  "status": "loaded"
+                }
+              ],
+              "horizontalOverflow": false,
+              "brokenImageCount": 0,
+              "textSizes": [
+                "11px",
+                "12px",
+                "13px",
+                "15px",
+                "23px",
+                "29px"
+              ]
+            }
+          }
+        ],
+        "errors": []
+      },
+      "target": {
+        "states": [
+          {
+            "name": "home",
+            "domSha256": "038c46641f0b008da046dc4bb06d2caaa632a558cc08e15490f2d5f64a0e0466",
+            "stylesSha256": "057a00201aa6dd44b29a89aa5ea813ce5a2794e1d898b795eada2775279b6098",
+            "pngSha256": "ee42873866582dcc0e0e1d4a22df5b92189c012d064078970e3ed9064b4aad9e",
+            "focus": {
+              "id": "",
+              "outline": "rgb(247, 239, 231) none 0px",
+              "offset": "0px",
+              "visible": false,
+              "rect": {
+                "x": 0,
+                "y": 0,
+                "width": 844,
+                "height": 390,
+                "top": 0,
+                "right": 844,
+                "bottom": 390,
+                "left": 0
+              }
+            },
+            "readability": {
+              "headings": [
+                "Главная",
+                "Красный горизонт",
+                "Сейчас в эфире"
+              ],
+              "fonts": [
+                {
+                  "family": "Manrope",
+                  "weight": "400",
+                  "status": "loaded"
+                },
+                {
+                  "family": "Manrope",
+                  "weight": "700",
+                  "status": "loaded"
+                }
+              ],
+              "horizontalOverflow": false,
+              "brokenImageCount": 0,
+              "textSizes": [
+                "11px",
+                "12px",
+                "14px",
+                "15px",
+                "22px",
+                "23px",
+                "29px",
+                "43px"
+              ]
+            }
+          },
+          {
+            "name": "settings",
+            "domSha256": "02f07f14474b1e558daefa905b93114fb7a287f36bfb3f5027e3a693af0acd45",
+            "stylesSha256": "30842a319cd338b4c1d09350ca0a6342c65c69b24e054fc24d5d27d3db5c409e",
+            "pngSha256": "d912f7a2bfc416c7e6f89cf1543a1760f87820cac95903ebd672ba98f90fee47",
+            "focus": {
+              "id": "nav-settings",
+              "outline": "rgb(255, 166, 64) solid 2px",
+              "offset": "2px",
+              "visible": true,
+              "rect": {
+                "x": 784,
+                "y": 5.5,
+                "width": 44,
+                "height": 44,
+                "top": 5.5,
+                "right": 828,
+                "bottom": 49.5,
+                "left": 784
+              }
+            },
+            "readability": {
+              "headings": [
+                "Настройки"
+              ],
+              "fonts": [
+                {
+                  "family": "Manrope",
+                  "weight": "400",
+                  "status": "loaded"
+                },
+                {
+                  "family": "Manrope",
+                  "weight": "700",
+                  "status": "loaded"
+                }
+              ],
+              "horizontalOverflow": false,
+              "brokenImageCount": 0,
+              "textSizes": [
+                "10px",
+                "11px",
+                "12px",
+                "16px",
+                "23px",
+                "29px"
+              ]
+            }
+          },
+          {
+            "name": "interface",
+            "domSha256": "9a6ee877050fa0500c8c47c1db56ed1c4c98fd649eaee78fb676e1edde2c62fc",
+            "stylesSha256": "92929eeefbe012f9732cbd2f81676ce50198c5886bfd3e7d73de936a17e3f9b1",
+            "pngSha256": "ec24ac5b5d174bbbcaeef0f0e503157a06f254865ee14f6c26f1c20f49868fd8",
+            "focus": {
+              "id": "",
+              "outline": "rgb(247, 239, 231) none 0px",
+              "offset": "0px",
+              "visible": false,
+              "rect": {
+                "x": 0,
+                "y": 0,
+                "width": 844,
+                "height": 390,
+                "top": 0,
+                "right": 844,
+                "bottom": 390,
+                "left": 0
+              }
+            },
+            "readability": {
+              "headings": [
+                "Оформление"
+              ],
+              "fonts": [
+                {
+                  "family": "Manrope",
+                  "weight": "400",
+                  "status": "loaded"
+                },
+                {
+                  "family": "Manrope",
+                  "weight": "700",
+                  "status": "loaded"
+                }
+              ],
+              "horizontalOverflow": false,
+              "brokenImageCount": 0,
+              "textSizes": [
+                "11px",
+                "12px",
+                "13px",
+                "15px",
+                "23px",
+                "29px"
+              ]
+            }
+          },
+          {
+            "name": "theme",
+            "domSha256": "2365ff07da81e402460825534f477eebd66ce8d7bf867a3da20630534bae2270",
+            "stylesSha256": "131bab5a13b4443f3205b55906b58874b1d32728cadfba7afb9d1a13aedda181",
+            "pngSha256": "6383232907484307de08a3d088a2145163b0405b1b8655b4c82ff191e7479837",
+            "focus": {
+              "id": "theme-graphite",
+              "outline": "rgb(255, 166, 64) solid 2px",
+              "offset": "2px",
+              "visible": true,
+              "rect": {
+                "x": 165.5,
+                "y": 116.5,
+                "width": 513,
+                "height": 47,
+                "top": 116.5,
+                "right": 678.5,
+                "bottom": 163.5,
+                "left": 165.5
+              }
+            },
+            "readability": {
+              "headings": [
+                "Оформление",
+                "Тема оформления"
+              ],
+              "fonts": [
+                {
+                  "family": "Manrope",
+                  "weight": "400",
+                  "status": "loaded"
+                },
+                {
+                  "family": "Manrope",
+                  "weight": "700",
+                  "status": "loaded"
+                }
+              ],
+              "horizontalOverflow": false,
+              "brokenImageCount": 0,
+              "textSizes": [
+                "11px",
+                "12px",
+                "13px",
+                "15px",
+                "22px",
+                "23px",
+                "29px"
+              ]
+            }
+          },
+          {
+            "name": "back",
+            "domSha256": "9a6ee877050fa0500c8c47c1db56ed1c4c98fd649eaee78fb676e1edde2c62fc",
+            "stylesSha256": "28848f7cc2ccc3e27ab244668c69ee11d751f1b7aa76a8f3038a4e423f5afa24",
+            "pngSha256": "6a72583b3f4ef80cd27019928d1394eeb4007e4cbe2a2fd2fb84bd325ebba484",
+            "focus": {
+              "id": "setting-theme",
+              "outline": "rgb(255, 166, 64) solid 2px",
+              "offset": "2px",
+              "visible": true,
+              "rect": {
+                "x": 22,
+                "y": 244,
+                "width": 800,
+                "height": 88,
+                "top": 244,
+                "right": 822,
+                "bottom": 332,
+                "left": 22
+              }
+            },
+            "readability": {
+              "headings": [
+                "Оформление"
+              ],
+              "fonts": [
+                {
+                  "family": "Manrope",
+                  "weight": "400",
+                  "status": "loaded"
+                },
+                {
+                  "family": "Manrope",
+                  "weight": "700",
+                  "status": "loaded"
+                }
+              ],
+              "horizontalOverflow": false,
+              "brokenImageCount": 0,
+              "textSizes": [
+                "11px",
+                "12px",
+                "13px",
+                "15px",
+                "23px",
+                "29px"
+              ]
+            }
+          }
+        ],
+        "errors": []
+      },
+      "differences": [
+        "home:domSha256",
+        "settings:domSha256",
+        "interface:domSha256",
+        "theme:domSha256",
+        "back:domSha256"
+      ]
+    },
+    {
+      "viewport": "1280x720",
+      "mode": "tv",
+      "reference": {
+        "states": [
+          {
+            "name": "home",
+            "domSha256": "1f6c71b463ebacce6f7cbdfbc26e772b15ff20dcc10a4045641b03db5acccdfc",
+            "stylesSha256": "d77ac9fc347721a266e46e926945a1d2be2550793262db4d965b281eaca4895a",
+            "pngSha256": "92de1f98b89f845d0c7dafb453814a097f8efcff8f693f536f0a0d66b02636aa",
+            "focus": {
+              "id": "home-watch",
+              "outline": "rgb(255, 166, 64) solid 3px",
+              "offset": "2px",
+              "visible": true,
+              "rect": {
+                "x": 191,
+                "y": 380.59375,
+                "width": 139.453125,
+                "height": 48,
+                "top": 380.59375,
+                "right": 330.453125,
+                "bottom": 428.59375,
+                "left": 191
+              }
+            },
+            "readability": {
+              "headings": [
+                "Главная",
+                "Красный горизонт",
+                "Сейчас в эфире"
+              ],
+              "fonts": [
+                {
+                  "family": "Manrope",
+                  "weight": "400",
+                  "status": "loaded"
+                },
+                {
+                  "family": "Manrope",
+                  "weight": "700",
+                  "status": "loaded"
+                }
+              ],
+              "horizontalOverflow": false,
+              "brokenImageCount": 0,
+              "textSizes": [
+                "11px",
+                "12px",
+                "13px",
+                "14px",
+                "15px",
+                "16px",
+                "18px",
+                "21px",
+                "25px",
+                "42px",
+                "67.84px"
+              ]
+            }
+          },
+          {
+            "name": "settings",
+            "domSha256": "2a4753828a24da330370de65b1ea848e54026d08015c8d90a6d2ddbca52f298e",
+            "stylesSha256": "2c71b8aaccc597abd4091157c909c5ed6ef43d34e199973a615f361d81670e39",
+            "pngSha256": "b7a3d077309313f0dc9a584d7475eb90c35fa757a51a67dd7e6c452df1cd2261",
+            "focus": {
+              "id": "settings-tab-quick",
+              "outline": "rgb(255, 166, 64) solid 3px",
+              "offset": "2px",
+              "visible": true,
+              "rect": {
+                "x": 427,
+                "y": 207,
+                "width": 253.328125,
+                "height": 180,
+                "top": 207,
+                "right": 680.328125,
+                "bottom": 387,
+                "left": 427
+              }
+            },
+            "readability": {
+              "headings": [
+                "Настройки",
+                "Быстрый доступ"
+              ],
+              "fonts": [
+                {
+                  "family": "Manrope",
+                  "weight": "400",
+                  "status": "loaded"
+                },
+                {
+                  "family": "Manrope",
+                  "weight": "700",
+                  "status": "loaded"
+                }
+              ],
+              "horizontalOverflow": false,
+              "brokenImageCount": 0,
+              "textSizes": [
+                "11px",
+                "12px",
+                "13px",
+                "14px",
+                "20px",
+                "21px",
+                "42px"
+              ]
+            }
+          },
+          {
+            "name": "interface",
+            "domSha256": "4188b2adf60683fd1739a8f1723d76114cfe592d337c67ba7309e533f51d0431",
+            "stylesSha256": "a618d4d93b871a3c81a5a6b415c571b180212898e498550806b1201df72677a8",
+            "pngSha256": "6be5dfedbaa06c87fc97e3ddea2c5ada5b072d4bce60d6220f9bdd5d2cf74c27",
+            "focus": {
+              "id": "setting-shadows",
+              "outline": "rgb(255, 166, 64) solid 3px",
+              "offset": "-3px",
+              "visible": true,
+              "rect": {
+                "x": 159,
+                "y": 246,
+                "width": 760,
+                "height": 87,
+                "top": 246,
+                "right": 919,
+                "bottom": 333,
+                "left": 159
+              }
+            },
+            "readability": {
+              "headings": [
+                "Оформление",
+                "Тёплый графит"
+              ],
+              "fonts": [
+                {
+                  "family": "Manrope",
+                  "weight": "400",
+                  "status": "loaded"
+                },
+                {
+                  "family": "Manrope",
+                  "weight": "700",
+                  "status": "loaded"
+                }
+              ],
+              "horizontalOverflow": false,
+              "brokenImageCount": 0,
+              "textSizes": [
+                "11px",
+                "12px",
+                "13px",
+                "14px",
+                "15px",
+                "16px",
+                "21px",
+                "22px",
+                "42px"
+              ]
+            }
+          },
+          {
+            "name": "theme",
+            "domSha256": "4f191a7a6e0470cf1b16c8c04f59e2356d724a44f303478965c2cc8fea277524",
+            "stylesSha256": "08a7e5dafd77f214228a34251b619b5d113867f05886ed42403692830ddc57c0",
+            "pngSha256": "b86782b39782f9dc1bdce055721c704a47674a469107669ba653be8f00664d33",
+            "focus": {
+              "id": "theme-graphite",
+              "outline": "rgb(255, 166, 64) solid 3px",
+              "offset": "2px",
+              "visible": true,
+              "rect": {
+                "x": 389.5,
+                "y": 283.5,
+                "width": 501,
+                "height": 47,
+                "top": 283.5,
+                "right": 890.5,
+                "bottom": 330.5,
+                "left": 389.5
+              }
+            },
+            "readability": {
+              "headings": [
+                "Оформление",
+                "Тёплый графит",
+                "Тема оформления"
+              ],
+              "fonts": [
+                {
+                  "family": "Manrope",
+                  "weight": "400",
+                  "status": "loaded"
+                },
+                {
+                  "family": "Manrope",
+                  "weight": "700",
+                  "status": "loaded"
+                }
+              ],
+              "horizontalOverflow": false,
+              "brokenImageCount": 0,
+              "textSizes": [
+                "11px",
+                "12px",
+                "13px",
+                "14px",
+                "15px",
+                "16px",
+                "21px",
+                "22px",
+                "25px",
+                "42px"
+              ]
+            }
+          },
+          {
+            "name": "back",
+            "domSha256": "4188b2adf60683fd1739a8f1723d76114cfe592d337c67ba7309e533f51d0431",
+            "stylesSha256": "4c35d5d2320758d15691e0848ffabf98b332b49e1a374251750d80899a0683c8",
+            "pngSha256": "5214b4f89d10e43e1319011a5f28511dc27227eb42d4eb4f2b12b7c9f4ae7acd",
+            "focus": {
+              "id": "setting-theme",
+              "outline": "rgb(255, 166, 64) solid 3px",
+              "offset": "-3px",
+              "visible": true,
+              "rect": {
+                "x": 159,
+                "y": 333,
+                "width": 760,
+                "height": 87,
+                "top": 333,
+                "right": 919,
+                "bottom": 420,
+                "left": 159
+              }
+            },
+            "readability": {
+              "headings": [
+                "Оформление",
+                "Тёплый графит"
+              ],
+              "fonts": [
+                {
+                  "family": "Manrope",
+                  "weight": "400",
+                  "status": "loaded"
+                },
+                {
+                  "family": "Manrope",
+                  "weight": "700",
+                  "status": "loaded"
+                }
+              ],
+              "horizontalOverflow": false,
+              "brokenImageCount": 0,
+              "textSizes": [
+                "11px",
+                "12px",
+                "13px",
+                "14px",
+                "15px",
+                "16px",
+                "21px",
+                "22px",
+                "42px"
+              ]
+            }
+          }
+        ],
+        "errors": []
+      },
+      "target": {
+        "states": [
+          {
+            "name": "home",
+            "domSha256": "50894991a319e89f02935a7d5563c39b55da3c1fb564d4a36ab1c895e7bf0f53",
+            "stylesSha256": "d77ac9fc347721a266e46e926945a1d2be2550793262db4d965b281eaca4895a",
+            "pngSha256": "92de1f98b89f845d0c7dafb453814a097f8efcff8f693f536f0a0d66b02636aa",
+            "focus": {
+              "id": "home-watch",
+              "outline": "rgb(255, 166, 64) solid 3px",
+              "offset": "2px",
+              "visible": true,
+              "rect": {
+                "x": 191,
+                "y": 380.59375,
+                "width": 139.453125,
+                "height": 48,
+                "top": 380.59375,
+                "right": 330.453125,
+                "bottom": 428.59375,
+                "left": 191
+              }
+            },
+            "readability": {
+              "headings": [
+                "Главная",
+                "Красный горизонт",
+                "Сейчас в эфире"
+              ],
+              "fonts": [
+                {
+                  "family": "Manrope",
+                  "weight": "400",
+                  "status": "loaded"
+                },
+                {
+                  "family": "Manrope",
+                  "weight": "700",
+                  "status": "loaded"
+                }
+              ],
+              "horizontalOverflow": false,
+              "brokenImageCount": 0,
+              "textSizes": [
+                "11px",
+                "12px",
+                "13px",
+                "14px",
+                "15px",
+                "16px",
+                "18px",
+                "21px",
+                "25px",
+                "42px",
+                "67.84px"
+              ]
+            }
+          },
+          {
+            "name": "settings",
+            "domSha256": "f83aec3a6ca722f2e242d7d1beecef8d2ade65d59cc42e3a01425b46c95f4a41",
+            "stylesSha256": "2c71b8aaccc597abd4091157c909c5ed6ef43d34e199973a615f361d81670e39",
+            "pngSha256": "b7a3d077309313f0dc9a584d7475eb90c35fa757a51a67dd7e6c452df1cd2261",
+            "focus": {
+              "id": "settings-tab-quick",
+              "outline": "rgb(255, 166, 64) solid 3px",
+              "offset": "2px",
+              "visible": true,
+              "rect": {
+                "x": 427,
+                "y": 207,
+                "width": 253.328125,
+                "height": 180,
+                "top": 207,
+                "right": 680.328125,
+                "bottom": 387,
+                "left": 427
+              }
+            },
+            "readability": {
+              "headings": [
+                "Настройки",
+                "Быстрый доступ"
+              ],
+              "fonts": [
+                {
+                  "family": "Manrope",
+                  "weight": "400",
+                  "status": "loaded"
+                },
+                {
+                  "family": "Manrope",
+                  "weight": "700",
+                  "status": "loaded"
+                }
+              ],
+              "horizontalOverflow": false,
+              "brokenImageCount": 0,
+              "textSizes": [
+                "11px",
+                "12px",
+                "13px",
+                "14px",
+                "20px",
+                "21px",
+                "42px"
+              ]
+            }
+          },
+          {
+            "name": "interface",
+            "domSha256": "271413fe21e09069279fe75af33595389290de467f4bb357e6bbe4476a02f42a",
+            "stylesSha256": "a618d4d93b871a3c81a5a6b415c571b180212898e498550806b1201df72677a8",
+            "pngSha256": "6be5dfedbaa06c87fc97e3ddea2c5ada5b072d4bce60d6220f9bdd5d2cf74c27",
+            "focus": {
+              "id": "setting-shadows",
+              "outline": "rgb(255, 166, 64) solid 3px",
+              "offset": "-3px",
+              "visible": true,
+              "rect": {
+                "x": 159,
+                "y": 246,
+                "width": 760,
+                "height": 87,
+                "top": 246,
+                "right": 919,
+                "bottom": 333,
+                "left": 159
+              }
+            },
+            "readability": {
+              "headings": [
+                "Оформление",
+                "Тёплый графит"
+              ],
+              "fonts": [
+                {
+                  "family": "Manrope",
+                  "weight": "400",
+                  "status": "loaded"
+                },
+                {
+                  "family": "Manrope",
+                  "weight": "700",
+                  "status": "loaded"
+                }
+              ],
+              "horizontalOverflow": false,
+              "brokenImageCount": 0,
+              "textSizes": [
+                "11px",
+                "12px",
+                "13px",
+                "14px",
+                "15px",
+                "16px",
+                "21px",
+                "22px",
+                "42px"
+              ]
+            }
+          },
+          {
+            "name": "theme",
+            "domSha256": "24e58c952c581e6237a31b29c823d9093e9f5d6ab976fa703e8853f257838998",
+            "stylesSha256": "08a7e5dafd77f214228a34251b619b5d113867f05886ed42403692830ddc57c0",
+            "pngSha256": "b86782b39782f9dc1bdce055721c704a47674a469107669ba653be8f00664d33",
+            "focus": {
+              "id": "theme-graphite",
+              "outline": "rgb(255, 166, 64) solid 3px",
+              "offset": "2px",
+              "visible": true,
+              "rect": {
+                "x": 389.5,
+                "y": 283.5,
+                "width": 501,
+                "height": 47,
+                "top": 283.5,
+                "right": 890.5,
+                "bottom": 330.5,
+                "left": 389.5
+              }
+            },
+            "readability": {
+              "headings": [
+                "Оформление",
+                "Тёплый графит",
+                "Тема оформления"
+              ],
+              "fonts": [
+                {
+                  "family": "Manrope",
+                  "weight": "400",
+                  "status": "loaded"
+                },
+                {
+                  "family": "Manrope",
+                  "weight": "700",
+                  "status": "loaded"
+                }
+              ],
+              "horizontalOverflow": false,
+              "brokenImageCount": 0,
+              "textSizes": [
+                "11px",
+                "12px",
+                "13px",
+                "14px",
+                "15px",
+                "16px",
+                "21px",
+                "22px",
+                "25px",
+                "42px"
+              ]
+            }
+          },
+          {
+            "name": "back",
+            "domSha256": "271413fe21e09069279fe75af33595389290de467f4bb357e6bbe4476a02f42a",
+            "stylesSha256": "4c35d5d2320758d15691e0848ffabf98b332b49e1a374251750d80899a0683c8",
+            "pngSha256": "5214b4f89d10e43e1319011a5f28511dc27227eb42d4eb4f2b12b7c9f4ae7acd",
+            "focus": {
+              "id": "setting-theme",
+              "outline": "rgb(255, 166, 64) solid 3px",
+              "offset": "-3px",
+              "visible": true,
+              "rect": {
+                "x": 159,
+                "y": 333,
+                "width": 760,
+                "height": 87,
+                "top": 333,
+                "right": 919,
+                "bottom": 420,
+                "left": 159
+              }
+            },
+            "readability": {
+              "headings": [
+                "Оформление",
+                "Тёплый графит"
+              ],
+              "fonts": [
+                {
+                  "family": "Manrope",
+                  "weight": "400",
+                  "status": "loaded"
+                },
+                {
+                  "family": "Manrope",
+                  "weight": "700",
+                  "status": "loaded"
+                }
+              ],
+              "horizontalOverflow": false,
+              "brokenImageCount": 0,
+              "textSizes": [
+                "11px",
+                "12px",
+                "13px",
+                "14px",
+                "15px",
+                "16px",
+                "21px",
+                "22px",
+                "42px"
+              ]
+            }
+          }
+        ],
+        "errors": []
+      },
+      "differences": [
+        "home:domSha256",
+        "settings:domSha256",
+        "interface:domSha256",
+        "theme:domSha256",
+        "back:domSha256"
+      ]
+    },
+    {
+      "viewport": "1920x1080",
+      "mode": "tv",
+      "reference": {
+        "states": [
+          {
+            "name": "home",
+            "domSha256": "1f6c71b463ebacce6f7cbdfbc26e772b15ff20dcc10a4045641b03db5acccdfc",
+            "stylesSha256": "953c1b2c41761f387e359bbdd0915acf0984b131b758e89937392b0c044dc602",
+            "pngSha256": "9818d88279e398b7ad9f4590ccf48af2d0d9c55867bd00cf68b718c82e92b5c5",
+            "focus": {
+              "id": "home-watch",
+              "outline": "rgb(255, 166, 64) solid 3px",
+              "offset": "2px",
+              "visible": true,
+              "rect": {
+                "x": 236,
+                "y": 531.03125,
+                "width": 154.15625,
+                "height": 54,
+                "top": 531.03125,
+                "right": 390.15625,
+                "bottom": 585.03125,
+                "left": 236
+              }
+            },
+            "readability": {
+              "headings": [
+                "Главная",
+                "Красный горизонт",
+                "Сейчас в эфире",
+                "Фильмы и сериалы"
+              ],
+              "fonts": [
+                {
+                  "family": "Manrope",
+                  "weight": "400",
+                  "status": "loaded"
+                },
+                {
+                  "family": "Manrope",
+                  "weight": "700",
+                  "status": "loaded"
+                }
+              ],
+              "horizontalOverflow": false,
+              "brokenImageCount": 0,
+              "textSizes": [
+                "12px",
+                "13px",
+                "14px",
+                "15px",
+                "16px",
+                "18px",
+                "19px",
+                "21px",
+                "25px",
+                "52px",
+                "96px"
+              ]
+            }
+          },
+          {
+            "name": "settings",
+            "domSha256": "2a4753828a24da330370de65b1ea848e54026d08015c8d90a6d2ddbca52f298e",
+            "stylesSha256": "1312282f9fe7d8da4ca423340675845c5b4b205b7038d9ce8dc515f7c781a579",
+            "pngSha256": "78dedaf16585e328e318a1167e128eb2476829d595f525152325fd6a3f90e6bc",
+            "focus": {
+              "id": "settings-tab-quick",
+              "outline": "rgb(255, 166, 64) solid 3px",
+              "offset": "2px",
+              "visible": true,
+              "rect": {
+                "x": 528,
+                "y": 226.234375,
+                "width": 428.65625,
+                "height": 213,
+                "top": 226.234375,
+                "right": 956.65625,
+                "bottom": 439.234375,
+                "left": 528
+              }
+            },
+            "readability": {
+              "headings": [
+                "Настройки",
+                "Быстрый доступ"
+              ],
+              "fonts": [
+                {
+                  "family": "Manrope",
+                  "weight": "400",
+                  "status": "loaded"
+                },
+                {
+                  "family": "Manrope",
+                  "weight": "700",
+                  "status": "loaded"
+                }
+              ],
+              "horizontalOverflow": false,
+              "brokenImageCount": 0,
+              "textSizes": [
+                "12px",
+                "13px",
+                "14px",
+                "16px",
+                "17px",
+                "21px",
+                "25px",
+                "26px",
+                "52px"
+              ]
+            }
+          },
+          {
+            "name": "interface",
+            "domSha256": "4188b2adf60683fd1739a8f1723d76114cfe592d337c67ba7309e533f51d0431",
+            "stylesSha256": "5f23149609369af627d6177b1bda3e04304a9f5c60666a658cfa69a3041560dc",
+            "pngSha256": "31e2b70d900c184143a9ea6c6a7d21e387ab7a6fecfbc87a5c32e913b551ac79",
+            "focus": {
+              "id": "setting-shadows",
+              "outline": "rgb(255, 166, 64) solid 3px",
+              "offset": "-3px",
+              "visible": true,
+              "rect": {
+                "x": 204,
+                "y": 262.234375,
+                "width": 1274,
+                "height": 104.5,
+                "top": 262.234375,
+                "right": 1478,
+                "bottom": 366.734375,
+                "left": 204
+              }
+            },
+            "readability": {
+              "headings": [
+                "Оформление",
+                "Тёплый графит"
+              ],
+              "fonts": [
+                {
+                  "family": "Manrope",
+                  "weight": "400",
+                  "status": "loaded"
+                },
+                {
+                  "family": "Manrope",
+                  "weight": "700",
+                  "status": "loaded"
+                }
+              ],
+              "horizontalOverflow": false,
+              "brokenImageCount": 0,
+              "textSizes": [
+                "11px",
+                "12px",
+                "13px",
+                "15px",
+                "16px",
+                "19px",
+                "21px",
+                "22px",
+                "52px"
+              ]
+            }
+          },
+          {
+            "name": "theme",
+            "domSha256": "4f191a7a6e0470cf1b16c8c04f59e2356d724a44f303478965c2cc8fea277524",
+            "stylesSha256": "4e09a8e714c2211739e9bbb6c09c6c090dc4cbd828dca6bc5ab85fe4375e61ca",
+            "pngSha256": "55220f0f84f147650f1b0fcbf6da969842a2566aa285014feba3efb48b152e96",
+            "focus": {
+              "id": "theme-graphite",
+              "outline": "rgb(255, 166, 64) solid 3px",
+              "offset": "2px",
+              "visible": true,
+              "rect": {
+                "x": 709.5,
+                "y": 466.5,
+                "width": 501,
+                "height": 47,
+                "top": 466.5,
+                "right": 1210.5,
+                "bottom": 513.5,
+                "left": 709.5
+              }
+            },
+            "readability": {
+              "headings": [
+                "Оформление",
+                "Тёплый графит",
+                "Тема оформления"
+              ],
+              "fonts": [
+                {
+                  "family": "Manrope",
+                  "weight": "400",
+                  "status": "loaded"
+                },
+                {
+                  "family": "Manrope",
+                  "weight": "700",
+                  "status": "loaded"
+                }
+              ],
+              "horizontalOverflow": false,
+              "brokenImageCount": 0,
+              "textSizes": [
+                "11px",
+                "12px",
+                "13px",
+                "15px",
+                "16px",
+                "19px",
+                "21px",
+                "22px",
+                "25px",
+                "52px"
+              ]
+            }
+          },
+          {
+            "name": "back",
+            "domSha256": "4188b2adf60683fd1739a8f1723d76114cfe592d337c67ba7309e533f51d0431",
+            "stylesSha256": "6666630a3a933178a38d809988cdc94e1a8bc7ce45cea8f68f0c596597c914fd",
+            "pngSha256": "26df8087dc9bf22e5532812143e31126340a2f03d7a33bf6f32c7799a3a1b795",
+            "focus": {
+              "id": "setting-theme",
+              "outline": "rgb(255, 166, 64) solid 3px",
+              "offset": "-3px",
+              "visible": true,
+              "rect": {
+                "x": 204,
+                "y": 366.734375,
+                "width": 1274,
+                "height": 104.5,
+                "top": 366.734375,
+                "right": 1478,
+                "bottom": 471.234375,
+                "left": 204
+              }
+            },
+            "readability": {
+              "headings": [
+                "Оформление",
+                "Тёплый графит"
+              ],
+              "fonts": [
+                {
+                  "family": "Manrope",
+                  "weight": "400",
+                  "status": "loaded"
+                },
+                {
+                  "family": "Manrope",
+                  "weight": "700",
+                  "status": "loaded"
+                }
+              ],
+              "horizontalOverflow": false,
+              "brokenImageCount": 0,
+              "textSizes": [
+                "11px",
+                "12px",
+                "13px",
+                "15px",
+                "16px",
+                "19px",
+                "21px",
+                "22px",
+                "52px"
+              ]
+            }
+          }
+        ],
+        "errors": []
+      },
+      "target": {
+        "states": [
+          {
+            "name": "home",
+            "domSha256": "50894991a319e89f02935a7d5563c39b55da3c1fb564d4a36ab1c895e7bf0f53",
+            "stylesSha256": "953c1b2c41761f387e359bbdd0915acf0984b131b758e89937392b0c044dc602",
+            "pngSha256": "9818d88279e398b7ad9f4590ccf48af2d0d9c55867bd00cf68b718c82e92b5c5",
+            "focus": {
+              "id": "home-watch",
+              "outline": "rgb(255, 166, 64) solid 3px",
+              "offset": "2px",
+              "visible": true,
+              "rect": {
+                "x": 236,
+                "y": 531.03125,
+                "width": 154.15625,
+                "height": 54,
+                "top": 531.03125,
+                "right": 390.15625,
+                "bottom": 585.03125,
+                "left": 236
+              }
+            },
+            "readability": {
+              "headings": [
+                "Главная",
+                "Красный горизонт",
+                "Сейчас в эфире",
+                "Фильмы и сериалы"
+              ],
+              "fonts": [
+                {
+                  "family": "Manrope",
+                  "weight": "400",
+                  "status": "loaded"
+                },
+                {
+                  "family": "Manrope",
+                  "weight": "700",
+                  "status": "loaded"
+                }
+              ],
+              "horizontalOverflow": false,
+              "brokenImageCount": 0,
+              "textSizes": [
+                "12px",
+                "13px",
+                "14px",
+                "15px",
+                "16px",
+                "18px",
+                "19px",
+                "21px",
+                "25px",
+                "52px",
+                "96px"
+              ]
+            }
+          },
+          {
+            "name": "settings",
+            "domSha256": "f83aec3a6ca722f2e242d7d1beecef8d2ade65d59cc42e3a01425b46c95f4a41",
+            "stylesSha256": "1312282f9fe7d8da4ca423340675845c5b4b205b7038d9ce8dc515f7c781a579",
+            "pngSha256": "78dedaf16585e328e318a1167e128eb2476829d595f525152325fd6a3f90e6bc",
+            "focus": {
+              "id": "settings-tab-quick",
+              "outline": "rgb(255, 166, 64) solid 3px",
+              "offset": "2px",
+              "visible": true,
+              "rect": {
+                "x": 528,
+                "y": 226.234375,
+                "width": 428.65625,
+                "height": 213,
+                "top": 226.234375,
+                "right": 956.65625,
+                "bottom": 439.234375,
+                "left": 528
+              }
+            },
+            "readability": {
+              "headings": [
+                "Настройки",
+                "Быстрый доступ"
+              ],
+              "fonts": [
+                {
+                  "family": "Manrope",
+                  "weight": "400",
+                  "status": "loaded"
+                },
+                {
+                  "family": "Manrope",
+                  "weight": "700",
+                  "status": "loaded"
+                }
+              ],
+              "horizontalOverflow": false,
+              "brokenImageCount": 0,
+              "textSizes": [
+                "12px",
+                "13px",
+                "14px",
+                "16px",
+                "17px",
+                "21px",
+                "25px",
+                "26px",
+                "52px"
+              ]
+            }
+          },
+          {
+            "name": "interface",
+            "domSha256": "271413fe21e09069279fe75af33595389290de467f4bb357e6bbe4476a02f42a",
+            "stylesSha256": "5f23149609369af627d6177b1bda3e04304a9f5c60666a658cfa69a3041560dc",
+            "pngSha256": "31e2b70d900c184143a9ea6c6a7d21e387ab7a6fecfbc87a5c32e913b551ac79",
+            "focus": {
+              "id": "setting-shadows",
+              "outline": "rgb(255, 166, 64) solid 3px",
+              "offset": "-3px",
+              "visible": true,
+              "rect": {
+                "x": 204,
+                "y": 262.234375,
+                "width": 1274,
+                "height": 104.5,
+                "top": 262.234375,
+                "right": 1478,
+                "bottom": 366.734375,
+                "left": 204
+              }
+            },
+            "readability": {
+              "headings": [
+                "Оформление",
+                "Тёплый графит"
+              ],
+              "fonts": [
+                {
+                  "family": "Manrope",
+                  "weight": "400",
+                  "status": "loaded"
+                },
+                {
+                  "family": "Manrope",
+                  "weight": "700",
+                  "status": "loaded"
+                }
+              ],
+              "horizontalOverflow": false,
+              "brokenImageCount": 0,
+              "textSizes": [
+                "11px",
+                "12px",
+                "13px",
+                "15px",
+                "16px",
+                "19px",
+                "21px",
+                "22px",
+                "52px"
+              ]
+            }
+          },
+          {
+            "name": "theme",
+            "domSha256": "24e58c952c581e6237a31b29c823d9093e9f5d6ab976fa703e8853f257838998",
+            "stylesSha256": "4e09a8e714c2211739e9bbb6c09c6c090dc4cbd828dca6bc5ab85fe4375e61ca",
+            "pngSha256": "55220f0f84f147650f1b0fcbf6da969842a2566aa285014feba3efb48b152e96",
+            "focus": {
+              "id": "theme-graphite",
+              "outline": "rgb(255, 166, 64) solid 3px",
+              "offset": "2px",
+              "visible": true,
+              "rect": {
+                "x": 709.5,
+                "y": 466.5,
+                "width": 501,
+                "height": 47,
+                "top": 466.5,
+                "right": 1210.5,
+                "bottom": 513.5,
+                "left": 709.5
+              }
+            },
+            "readability": {
+              "headings": [
+                "Оформление",
+                "Тёплый графит",
+                "Тема оформления"
+              ],
+              "fonts": [
+                {
+                  "family": "Manrope",
+                  "weight": "400",
+                  "status": "loaded"
+                },
+                {
+                  "family": "Manrope",
+                  "weight": "700",
+                  "status": "loaded"
+                }
+              ],
+              "horizontalOverflow": false,
+              "brokenImageCount": 0,
+              "textSizes": [
+                "11px",
+                "12px",
+                "13px",
+                "15px",
+                "16px",
+                "19px",
+                "21px",
+                "22px",
+                "25px",
+                "52px"
+              ]
+            }
+          },
+          {
+            "name": "back",
+            "domSha256": "271413fe21e09069279fe75af33595389290de467f4bb357e6bbe4476a02f42a",
+            "stylesSha256": "6666630a3a933178a38d809988cdc94e1a8bc7ce45cea8f68f0c596597c914fd",
+            "pngSha256": "26df8087dc9bf22e5532812143e31126340a2f03d7a33bf6f32c7799a3a1b795",
+            "focus": {
+              "id": "setting-theme",
+              "outline": "rgb(255, 166, 64) solid 3px",
+              "offset": "-3px",
+              "visible": true,
+              "rect": {
+                "x": 204,
+                "y": 366.734375,
+                "width": 1274,
+                "height": 104.5,
+                "top": 366.734375,
+                "right": 1478,
+                "bottom": 471.234375,
+                "left": 204
+              }
+            },
+            "readability": {
+              "headings": [
+                "Оформление",
+                "Тёплый графит"
+              ],
+              "fonts": [
+                {
+                  "family": "Manrope",
+                  "weight": "400",
+                  "status": "loaded"
+                },
+                {
+                  "family": "Manrope",
+                  "weight": "700",
+                  "status": "loaded"
+                }
+              ],
+              "horizontalOverflow": false,
+              "brokenImageCount": 0,
+              "textSizes": [
+                "11px",
+                "12px",
+                "13px",
+                "15px",
+                "16px",
+                "19px",
+                "21px",
+                "22px",
+                "52px"
+              ]
+            }
+          }
+        ],
+        "errors": []
+      },
+      "differences": [
+        "home:domSha256",
+        "settings:domSha256",
+        "interface:domSha256",
+        "theme:domSha256",
+        "back:domSha256"
+      ]
+    }
+  ],
+  "selfComparison": false,
+  "status": "different"
+}

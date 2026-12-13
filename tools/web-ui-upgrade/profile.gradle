@@ -1,0 +1,14 @@
+// Isolated APK pair from the same revision; never replaces a user's installation.
+gradle.beforeProject { p ->
+    p.plugins.withId('com.android.application') {
+        p.extensions.getByName('androidComponents').finalizeDsl { android ->
+            android.signingConfigs.getByName('debug').storeFile = new File(System.getenv('UPGRADE_KEYSTORE'))
+            android.buildTypes.getByName('uiTest').applicationIdSuffix = '.uitest.upgrade74'
+            boolean web = p.providers.gradleProperty('upgradeWeb').get().toBoolean()
+            android.defaultConfig.versionCode = web ? 7 : 6
+            android.buildTypes.getByName('uiTest').buildConfigField('boolean', 'ENABLE_WEB_UI', web.toString())
+            if (web) android.sourceSets.getByName('uiTest').assets.srcDir(p.rootProject.file('web-ui'))
+            android.sourceSets.getByName('androidTest').java.setSrcDirs([p.rootProject.file('tools/web-ui-upgrade')])
+        }
+    }
+}

@@ -1,0 +1,41 @@
+INSTRUMENTATION_STATUS: class=app.iptvplayer.WebPlayerControlsUiTest
+INSTRUMENTATION_STATUS: current=1
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=1
+INSTRUMENTATION_STATUS: stream=
+app.iptvplayer.WebPlayerControlsUiTest:
+INSTRUMENTATION_STATUS: test=panelTracksSeekRetryAndTwoEpisodes
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=app.iptvplayer.WebPlayerControlsUiTest
+INSTRUMENTATION_STATUS: current=1
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=1
+INSTRUMENTATION_STATUS: stack=java.lang.AssertionError: Activity never becomes requested state "[RESUMED]" (last lifecycle transition = "STOPPED")
+	at androidx.test.core.app.ActivityScenario.waitForActivityToBecomeAnyOf(ActivityScenario.java:449)
+	at androidx.test.core.app.ActivityScenario.moveToState(ActivityScenario.java:684)
+	at app.iptvplayer.WebPlayerControlsUiTest.panelTracksSeekRetryAndTwoEpisodes(WebPlayerControlsUiTest.kt:137)
+
+INSTRUMENTATION_STATUS: stream=
+Error in panelTracksSeekRetryAndTwoEpisodes(app.iptvplayer.WebPlayerControlsUiTest):
+java.lang.AssertionError: Activity never becomes requested state "[RESUMED]" (last lifecycle transition = "STOPPED")
+	at androidx.test.core.app.ActivityScenario.waitForActivityToBecomeAnyOf(ActivityScenario.java:449)
+	at androidx.test.core.app.ActivityScenario.moveToState(ActivityScenario.java:684)
+	at app.iptvplayer.WebPlayerControlsUiTest.panelTracksSeekRetryAndTwoEpisodes(WebPlayerControlsUiTest.kt:137)
+
+INSTRUMENTATION_STATUS: test=panelTracksSeekRetryAndTwoEpisodes
+INSTRUMENTATION_STATUS_CODE: -2
+INSTRUMENTATION_RESULT: stream=
+
+Time: 106,216
+There was 1 failure:
+1) panelTracksSeekRetryAndTwoEpisodes(app.iptvplayer.WebPlayerControlsUiTest)
+java.lang.AssertionError: Activity never becomes requested state "[RESUMED]" (last lifecycle transition = "STOPPED")
+	at androidx.test.core.app.ActivityScenario.waitForActivityToBecomeAnyOf(ActivityScenario.java:449)
+	at androidx.test.core.app.ActivityScenario.moveToState(ActivityScenario.java:684)
+	at app.iptvplayer.WebPlayerControlsUiTest.panelTracksSeekRetryAndTwoEpisodes(WebPlayerControlsUiTest.kt:137)
+
+FAILURES!!!
+Tests run: 1,  Failures: 1
+
+
+INSTRUMENTATION_CODE: -1

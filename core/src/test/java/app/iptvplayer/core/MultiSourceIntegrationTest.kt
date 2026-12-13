@@ -60,7 +60,7 @@ class MultiSourceIntegrationTest {
 
     private fun openDatabase() {
         db = Room.databaseBuilder(ctx, AppDb::class.java, databaseFile.path)
-            .addMigrations(MIGRATION_9_10, MIGRATION_10_11)
+            .addMigrations(MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13)
             .allowMainThreadQueries().build()
         repo = Repository(ctx, db, MutableStateFlow(multiSourceNow))
     }
