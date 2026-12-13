@@ -1730,8 +1730,11 @@
         break;
       case 'details': openPage(kind === 'movies' ? 'movie' : 'show', { id: id }, from); break;
       case 'favorite': toggleFavorite(kind, id, from); break;
-      case 'guide-for': openPage('guide', { channel: id, guideRows: data.live ? data.live.items.slice() : null,
-        guideFilter: data.live ? data.live.currentFilter : null }, from); break;
+      case 'guide-for':
+        var selection = data.live && data.live.guideSelection();
+        openPage('guide', {channel: id, guideRows: selection ? selection.rows : null,
+          guideFilter: selection ? selection.filter : null, guideCategory: selection ? selection.category : null}, from);
+        break;
       case 'guide-now': jumpToNow(); break;
       case 'guide-row':
         // shortcut: the original guide has no preview surface, add windowed OK when its layout is approved.
@@ -2197,20 +2200,25 @@
     return !data.live || layer.type !== 'player' || layer.kind !== 'live' || layer === playerLayer || !!data.item('channels', layer.id);
   }
 
-  function guideFavoriteDepth() {
-    var depth = 0, trails = new Set([trail]);
+  function guideScopes() {
+    var depth = 0, categories = new Map(), trails = new Set([trail]);
     Object.keys(historyFrames).forEach(function (key) { trails.add(historyFrames[key].trail); });
     trails.forEach(function (savedTrail) {
       savedTrail.forEach(function (entry) {
         if (entry.page.screen === 'guide' && entry.page.guideFilter === 'favorites' && entry.page.guideRows) {
           depth = Math.max(depth, entry.page.guideRows.length);
+        } else if (entry.page.screen === 'guide' && entry.page.guideCategory && entry.page.guideRows) {
+          var old = categories.get(entry.page.guideFilter);
+          if (!old || old.depth < entry.page.guideRows.length) categories.set(entry.page.guideFilter,
+            {filter: entry.page.guideFilter, category: entry.page.guideCategory, depth: entry.page.guideRows.length});
         }
       });
     });
-    return depth;
+    return {favorites: depth, categories: Array.from(categories.values())};
   }
 
-  function clearGuideFrames(keepPlayer, previousFilter) {
+  function clearGuideFrames(keepPlayer, refreshed) {
+    var previousFilter = refreshed && refreshed.previousFilter;
     var trails = new Set([trail]);
     Object.keys(historyFrames).forEach(function (key) { trails.add(historyFrames[key].trail); });
     trails.forEach(function (savedTrail) {
@@ -2222,16 +2230,18 @@
           if (origin === previousFilter || origin === data.live.currentFilter) {
             entry.page.guideRows = data.live.items.slice();
             entry.page.guideFilter = data.live.currentFilter;
+            entry.page.guideCategory = refreshed.categoryIdentity || null;
           } else if (origin === 'favorites') {
             entry.page.guideRows = data.live.collections.favorites.items.slice(0, entry.page.guideRows.length);
+          } else if (origin === 'all') {
+            entry.page.guideRows = catalogs.channels.slice(0, entry.page.guideRows.length);
           } else {
-            entry.page.guideRows = entry.page.guideRows.map(function (row) {
-              var fresh = data.item('channels', row.id);
-              return fresh && fresh.sourceId === row.sourceId ? fresh : null;
-            }).filter(Boolean);
+            var view = refreshed.guides && refreshed.guides.get(origin);
+            entry.page.guideRows = view ? view.rows.slice(0, entry.page.guideRows.length) : [];
+            if (view) { entry.page.guideFilter = view.filter; entry.page.guideCategory = view.category; }
           }
         } else {
-          delete entry.page.guideRows; delete entry.page.guideFilter;
+          delete entry.page.guideRows; delete entry.page.guideFilter; delete entry.page.guideCategory;
         }
         if (keepPlayer && data.item('channels', entry.page.channel)) return;
         entry.page.channel = null;
@@ -2275,10 +2285,11 @@
       if (selected.screen === 'guide' && !el('epg-retry') && main.querySelector('.guide-tools')) {
         main.querySelector('.guide-tools').insertAdjacentHTML('afterend', guideRetry(selected, date));
       }
-      data.live.refreshReferences(guideFavoriteDepth()).then(function (page) {
+      var scopes = guideScopes();
+      data.live.refreshReferences(scopes.favorites, scopes.categories).then(function (page) {
         if (guideRecovery !== recovery || !page) return;
         data.guide.invalidate();
-        clearGuideFrames(true, page.previousFilter);
+        clearGuideFrames(true, page);
         var pane = el('preview'), playingPreview = previewId, activeId = document.activeElement.id;
         suppressPreview = true;
         try {

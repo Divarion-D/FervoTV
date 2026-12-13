@@ -10,7 +10,7 @@
     var playerQueue = Promise.resolve(), intent = 0, polling = false, state = {ref: null, generation: 0};
     var collections = {search: {items: [], query: null}, favorites: {items: [], query: null}};
     var favoriteVersion = 0, favoriteChanges = Object.create(null);
-    var sourceVersion = 0, categoryPages = new WeakMap();
+    var sourceVersion = 0, categoryPages = new WeakMap(), selectedCategory = null, guideSnapshots = new Map();
     var originalItem = data.item;
     data.liveCategories = [];
     function request(offset, chosen) {
@@ -25,20 +25,49 @@
         return page;
       });
     }
+    function scanCategories(current, offset, items) {
+      return categoryPage(offset).then(function (page) {
+        if (!current()) return null;
+        items = items.concat(page.items);
+        if (page.nextOffset !== null) {
+          if (!Number.isSafeInteger(page.nextOffset) || page.nextOffset <= offset || !page.items.length) throw new Error('INVALID_PAGE');
+          return scanCategories(current, page.nextOffset, items);
+        }
+        return {items: items};
+      });
+    }
+    function categoryFromList(identity, items, current) {
+      var matches = items.filter(function (row) { return identity && row.sourceId === identity.sourceId && row.title === identity.title; });
+      var candidate = matches.filter(function (row) { return row.ref === identity.ref; })[0] || (matches.length === 1 ? matches[0] : null);
+      if (!candidate) return Promise.resolve(null);
+      return categoryPage(categoryPages.get(candidate) || 0).then(function (page) {
+        if (!current()) return null;
+        var fresh = page.items.filter(function (row) { return row.sourceId === identity.sourceId && row.title === identity.title; });
+        return fresh.filter(function (row) { return row.ref === candidate.ref; })[0] ||
+          (matches.length === 1 && fresh.length === 1 ? fresh[0] : null);
+      });
+    }
+    function replaceCategory(items, identity, fresh) {
+      var known = items.filter(function (row) { return row.sourceId === identity.sourceId && row.title === identity.title; });
+      return items.map(function (row) {
+        return row.ref === identity.ref || (known.length === 1 && row === known[0]) ? fresh : row;
+      });
+    }
     function renewCategory(identity, current) {
       if (!identity) return Promise.resolve(null);
-      return categoryPage(categoryPages.get(identity) || 0).then(function (page) {
+      return categoryFromList(identity, data.liveCategories, current).then(function (fresh) {
         if (!current()) return null;
-        var matches = page.items.filter(function (row) { return row.sourceId === identity.sourceId && row.title === identity.title; });
-        var exact = matches.filter(function (row) { return row.ref === identity.ref; });
-        var known = data.liveCategories.filter(function (row) { return row.sourceId === identity.sourceId && row.title === identity.title; });
-        if (!exact.length && known.length !== 1) return null;
-        var fresh = exact[0] || (matches.length === 1 ? matches[0] : null);
-        if (!fresh) return null;
-        data.liveCategories = data.liveCategories.map(function (row) {
-          return row.ref === identity.ref || (known.length === 1 && row === known[0]) ? fresh : row;
+        if (fresh) return fresh;
+        return scanCategories(current, 0, []).then(function (page) {
+          if (!page || !current()) return null;
+          data.liveCategories = page.items;
+          live.nextCategory = null;
+          return categoryFromList(identity, page.items, current);
         });
-        return 'category:' + fresh.ref;
+      }).then(function (fresh) {
+        if (!fresh || !current()) return null;
+        data.liveCategories = replaceCategory(data.liveCategories, identity, fresh);
+        return fresh;
       });
     }
     function rows(page, version) {
@@ -59,7 +88,11 @@
           for (var j = 0; j < lists[i].length; j++) if (lists[i][j].id === id) return lists[i][j];
         }
       }
-      return originalItem.call(data, kind, id);
+      var guideItem = null;
+      if (kind === 'channels') guideSnapshots.forEach(function (view) {
+        view.rows.forEach(function (row) { if (row.id === id) guideItem = row; });
+      });
+      return guideItem || originalItem.call(data, kind, id);
     };
     function categories(more) {
       if (categoryRequest) return categoryRequest;
@@ -114,7 +147,7 @@
       var ticket = more ? epoch : ++epoch;
       var wanted = chosen || filter, offset = more ? next : 0;
       var category = wanted.indexOf('category:') === 0;
-      var identity = category && data.liveCategories.filter(function (row) { return row.ref === wanted.slice(9); })[0];
+      var identity = category && ((wanted === filter && selectedCategory) || data.liveCategories.filter(function (row) { return row.ref === wanted.slice(9); })[0]);
       var version = favoriteVersion;
       loading = true;
       var reading = category ? null : request(offset, wanted);
@@ -123,7 +156,7 @@
         return renewCategory(identity, function () { return ticket === epoch; });
       }).then(function (fresh) {
         if (ticket !== epoch) return null;
-        wanted = fresh || 'category:missing';
+        wanted = fresh ? 'category:' + fresh.ref : 'category:missing';
         return request(offset, wanted);
       });
       return Promise.all([reading, categoryRead]).then(function (values) {
@@ -132,9 +165,11 @@
           return;
         }
         var page = values[0];
+        if (page.categoryMissing) more = false;
         live.items = more ? live.items.concat(rows(page, version)) : rows(page, version);
         if (wanted === 'all') data.catalogs.channels = live.items;
         filter = wanted;
+        selectedCategory = category && !page.categoryMissing ? identity : null;
         live.currentFilter = wanted;
         next = page.nextOffset;
         dirty = false;
@@ -187,12 +222,18 @@
       items: [], collections: collections, currentFilter: 'all', nextCategory: null,
       load: function (chosen) { return load(chosen, false, false, undefined, categoriesLoaded && (!chosen || chosen === filter)); },
       referenceGuard: referenceGuard,
-      refreshReferences: function (guideDepth) {
+      guideSelection: function () {
+        var view = {rows: live.items.slice(), filter: filter, category: selectedCategory};
+        var old = guideSnapshots.get(filter);
+        if (filter !== 'all' && (!old || old.rows.length <= view.rows.length)) guideSnapshots.set(filter, view);
+        return view;
+      },
+      refreshReferences: function (guideDepth, guideCategories) {
         if (loading) return Promise.resolve();
-        guideDepth = guideDepth || 0;
+        guideDepth = guideDepth || 0; guideCategories = guideCategories || [];
         var current = referenceGuard(), chosen = filter, version = favoriteVersion;
         var category = chosen.indexOf('category:') === 0;
-        var identity = category && data.liveCategories.filter(function (row) { return row.ref === chosen.slice(9); })[0];
+        var identity = category && (selectedCategory || data.liveCategories.filter(function (row) { return row.ref === chosen.slice(9); })[0]);
         var chosenNow = chosen;
         function read(chosen, wanted, offset, items) {
           return request(offset, chosen).then(function (page) {
@@ -203,52 +244,57 @@
             return {items: items, nextOffset: page.nextOffset};
           });
         }
-        function readCategories(offset, items, offsets) {
-          return categoryPage(offset).then(function (page) {
-            if (!current() || loading) return null;
-            page.items.forEach(function (row) { offsets[row.ref] = offset; });
-            items = items.concat(page.items);
-            if (page.nextOffset !== null) {
-              if (!Number.isSafeInteger(page.nextOffset) || page.nextOffset <= offset || !page.items.length) throw new Error('INVALID_PAGE');
-              return readCategories(page.nextOffset, items, offsets);
-            }
-            return {items: items, offsets: offsets};
+        var freshCategories = category || guideCategories.length ? scanCategories(function () { return current() && !loading; }, 0, []) : Promise.resolve(null);
+        function readCategory(identity, depth) {
+          return freshCategories.then(function (page) {
+            if (!page || !current() || loading) return null;
+            return categoryFromList(identity, page.items, function () { return current() && !loading; }).then(function (fresh) {
+              if (!current() || loading) return null;
+              if (!fresh) return {items: [], nextOffset: null, categoryMissing: true, categoryFilter: 'category:missing'};
+              page.items = replaceCategory(page.items, identity, fresh);
+              return read('category:' + fresh.ref, depth, 0, []).then(function (result) {
+                if (result) { result.categoryFilter = 'category:' + fresh.ref; result.categoryIdentity = fresh; }
+                return result;
+              });
+            });
           });
         }
-        var freshCategories = category ? readCategories(0, [], Object.create(null)) : Promise.resolve(null);
-        var selectedRead = category ? freshCategories.then(function (page) {
-          if (!page || !current() || loading) return null;
-          var matches = page.items.filter(function (row) { return identity && row.sourceId === identity.sourceId && row.title === identity.title; });
-          if (matches.length !== 1) { chosenNow = 'category:missing'; return request(0, chosenNow); }
-          // Reissue the selected page last: a long listing can evict its earliest document references.
-          return categoryPage(page.offsets[matches[0].ref]).then(function (last) {
-            if (!current() || loading) return null;
-            var fresh = last.items.filter(function (row) { return row.sourceId === identity.sourceId && row.title === identity.title; });
-            if (fresh.length !== 1) { chosenNow = 'category:missing'; return request(0, chosenNow); }
-            page.items[page.items.indexOf(matches[0])] = fresh[0];
-            chosenNow = 'category:' + fresh[0].ref;
-            return read(chosenNow, Math.max(100, live.items.length), 0, []);
-          });
-        }) : chosen === 'all' ? Promise.resolve(null) : read(chosen, Math.max(100, live.items.length, guideDepth), 0, []);
+        var selectedDepth = Math.max(100, live.items.length);
+        guideCategories.forEach(function (guide) { if (guide.filter === chosen) selectedDepth = Math.max(selectedDepth, guide.depth); });
+        var selectedRead = category ? readCategory(identity, selectedDepth) :
+          chosen === 'all' ? Promise.resolve(null) : read(chosen, Math.max(selectedDepth, guideDepth), 0, []);
+        var categoryGuides = Promise.all(guideCategories.map(function (guide) {
+          return guide.filter === chosen ? selectedRead : readCategory(guide.category, guide.depth);
+        }));
         var guideFavorites = !guideDepth ? Promise.resolve(null) : chosen === 'favorites' ? selectedRead : read('favorites', guideDepth, 0, []);
-        return Promise.all([read('all', Math.max(100, data.catalogs.channels.length), 0, []), selectedRead, freshCategories, guideFavorites]).then(function (pages) {
-          if (!current() || loading || !pages[0] || (chosen !== 'all' && !pages[1])) return;
+        return Promise.all([read('all', Math.max(100, data.catalogs.channels.length), 0, []), selectedRead, freshCategories, guideFavorites, categoryGuides]).then(function (pages) {
+          if (!current() || loading || !pages[0] || (chosen !== 'all' && !pages[1]) || pages[4].some(function (page) { return !page; })) return;
           var selected = chosen === 'all' ? pages[0] : pages[1];
           Object.keys(collections).forEach(function (name) {
             collections[name] = {items: [], query: collections[name].query, invalidated: true, dirty: true, nextOffset: 0};
           });
+          guideSnapshots = new Map();
           data.catalogs.channels = rows(pages[0], version);
           live.items = chosen === 'all' ? data.catalogs.channels : rows(selected, version);
           if (pages[3]) collections.favorites = {items: rows(pages[3], version), query: '', nextOffset: pages[3].nextOffset};
-          if (category) {
+          if (pages[2]) {
             data.liveCategories = pages[2].items;
             ++categoryEpoch; categoryRequest = null; categoriesLoaded = true; live.nextCategory = null;
           }
+          if (category) {
+            chosenNow = selected.categoryFilter;
+            selectedCategory = selected.categoryIdentity || null;
+          }
+          pages[4].forEach(function (page, index) {
+            var view = {rows: rows(page, version), filter: page.categoryFilter, category: page.categoryIdentity};
+            guideSnapshots.set(guideCategories[index].filter, view);
+            guideSnapshots.set(view.filter, view);
+          });
           filter = live.currentFilter = chosenNow;
           next = selected.nextOffset; dirty = false; live.readError = false; data.catalogAvailable = true;
           ++epoch;
           notify({references: true});
-          selected.previousFilter = chosen;
+          selected.previousFilter = chosen; selected.guides = guideSnapshots;
           return selected;
         }, function (error) { if (current() && !loading) throw error; });
       },
@@ -307,7 +353,7 @@
         return cache.pending;
       },
       invalidate: function () {
-        ++sourceVersion;
+        ++sourceVersion; selectedCategory = null; guideSnapshots.clear();
         ++epoch; ++categoryEpoch;
         loading = false; next = null; dirty = false; live.readError = false; categoryRequest = null; categoriesLoaded = false;
         live.items = []; live.currentFilter = filter = 'all'; live.nextCategory = null;

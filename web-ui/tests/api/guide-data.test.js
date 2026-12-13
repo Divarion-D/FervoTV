@@ -168,7 +168,10 @@ async function site(t, mode) {
         .filter(row => (op !== 'favorite.list' || row.favorite) &&
           (!args.categoryRef || (window.categoryRefs[args.categoryRef] || []).includes(row.ref))), nextOffset: null};
       else if (op === 'favorite.set') value = args.enabled;
-      else if (op === 'catalog.categories') value = {items: window.categoryRows || [], nextOffset: null};
+      else if (op === 'catalog.categories') {
+        const items = window.categoryRows || [], offset = args.offset || 0, end = offset + (args.limit || 100);
+        value = window.pagedCategories ? {items: items.slice(offset, end), nextOffset: end < items.length ? end : null} : {items, nextOffset: null};
+      }
       else if (op === 'epg.window') {
         const now = Date.now(), m = 60000;
         value = (window.epgRows && window.epgRows[args.ref]) || (args.ref === 'one' ? [] : [
@@ -929,9 +932,10 @@ test('removing the pending preview also cancels its delayed open before it can p
   assert.equal(await page.evaluate(() => window.requests.filter(r => r.op === 'player.present').length), 0);
 });
 
-function categoryFixture() {
+function categoryFixture(channelCount = 1) {
   const registry = new Map(), identities = new Map(), removed = new Set(), calls = [];
   let serial = 0;
+  const fail = {category: false};
   const data = {catalogs: {channels: []}, item(kind, id) { return this.catalogs[kind].find(row => row.id === id); }};
   const live = require('../../api/live.js').create(data, {async call(op, args) {
     calls.push({op, args});
@@ -948,13 +952,17 @@ function categoryFixture() {
       }), nextOffset: end < available.length ? end : null};
     }
     let index = 0;
+    if (args.categoryRef && fail.category) throw new Error('offline');
     if (args.categoryRef) {
       if (!registry.has(args.categoryRef)) throw Object.assign(new Error('UNKNOWN_REF'), {code: 'UNKNOWN_REF'});
       index = registry.get(args.categoryRef);
     }
-    return {items: [{ref: 'channel-' + index, sourceId: 'source', title: 'Channel'}], nextOffset: null};
+    const offset = args.offset || 0, end = offset + (args.limit || 100);
+    return {items: Array.from({length: channelCount}, (_, i) => ({
+      ref: 'channel-' + index + (channelCount > 1 ? '-' + i : ''), sourceId: 'source', title: 'Channel'
+    })).slice(offset, end), nextOffset: end < channelCount ? end : null};
   }});
-  return {data, live, registry, removed, calls};
+  return {data, live, registry, removed, calls, fail};
 }
 
 test('2100 visible categories renew an evicted reference from its page before opening', async () => {
@@ -1039,4 +1047,96 @@ test('late successful Favorite shows both the notice and selected heart after re
   await page.waitForFunction(() => document.getElementById('notice').textContent.includes('Добавлено в избранное'));
   assert.equal(await page.locator('#ch-favorite-one').getAttribute('aria-pressed'), 'true');
   assert.equal(await page.evaluate(() => window.FervoData.item('channels', 'one').favorite), true);
+});
+
+test('removing a category during More clears its old 100 rows and finishes pagination', async () => {
+  const f = categoryFixture(150); await f.live.load('all');
+  await f.live.load('category:' + f.data.liveCategories[0].ref);
+  assert.equal(f.live.items.length, 100); assert.equal(f.live.hasMore(), true);
+  f.removed.add(0);
+  await f.live.more();
+  assert.deepEqual(f.live.items, []);
+  assert.equal(f.live.currentFilter, 'category:missing');
+  assert.equal(f.live.hasMore(), false);
+});
+
+test('category identity survives a renewed ref followed by a failed channel read and retry', async () => {
+  const f = categoryFixture(); await f.live.load('all');
+  await f.live.load('category:' + f.data.liveCategories[0].ref);
+  const old = f.live.currentFilter;
+  f.registry.clear(); f.fail.category = true;
+  await assert.rejects(f.live.load(f.live.currentFilter), /offline/);
+  assert.equal(f.live.currentFilter, old);
+  f.fail.category = false;
+  await f.live.load(f.live.currentFilter);
+  assert.notEqual(f.live.currentFilter, 'category:missing');
+  assert.equal(f.live.items[0].ref, 'channel-0');
+  assert.ok(f.data.liveCategories.some(row => 'category:' + row.ref === f.live.currentFilter));
+});
+
+test('101-category UI keeps the last category when removing its neighbour moves it to the previous page', {timeout: 30000}, async t => {
+  const page = await site(t, 'tv');
+  await page.locator('#nav-settings').click();
+  await page.evaluate(async () => {
+    window.pagedCategories = true;
+    window.categoryRows = Array.from({length: 101}, (_, i) => ({ref: 'cat-' + i, sourceId: 's1', title: 'Category ' + i}));
+    window.categoryRefs = {'cat-100': ['two']};
+    await window.FervoData.live.load('all');
+  });
+  await page.locator('#nav-channels').click();
+  await page.locator('#live-categories-more').click();
+  await page.locator('[data-action="filter"][data-value="category:cat-100"]').click();
+  await page.waitForFunction(() => window.FervoData.live.currentFilter === 'category:cat-100' && window.FervoData.live.state().ref === 'two');
+  await settlePlayback(page);
+  await page.evaluate(() => {
+    window.categoryRows.shift();
+    const load = window.FervoData.live.load;
+    window.FervoData.live.load = function () { window.lastListRead = load.apply(this, arguments); return window.lastListRead; };
+  });
+  await page.locator('#live-refresh').click();
+  await page.evaluate(() => window.lastListRead);
+  await settlePlayback(page);
+  assert.equal(await page.evaluate(() => window.FervoData.live.currentFilter), 'category:cat-100');
+  await page.locator('#ch-two').waitFor();
+  assert.equal(await page.locator('[data-action="filter"][data-value="category:cat-100"]').getAttribute('aria-pressed'), 'true');
+});
+
+test('historical category guide reloads its own rows outside All after the category ref changes', {timeout: 30000}, async t => {
+  const page = await site(t, 'tv');
+  await page.locator('#nav-settings').click();
+  const refs = await page.evaluate(async () => {
+    const target = Array.from({length: 20}, (_, i) => 'target-' + i);
+    window.pagedCatalog = true; window.catalogSource = 'operator';
+    window.catalogRefs = ['one', 'two', ...Array.from({length: 148}, (_, i) => 'ordinary-' + i), ...target];
+    window.categoryRows = [{ref: 'target-category', sourceId: 'operator', title: 'Target'}];
+    window.categoryRefs = {'target-category': target};
+    await window.FervoData.live.load('all');
+    return window.catalogRefs.map(ref => ref === 'two' ? 'fresh-two' : ref);
+  });
+  await page.locator('#nav-channels').click();
+  await page.locator('[data-action="filter"][data-value="category:target-category"]').click();
+  await page.waitForFunction(() => window.FervoData.live.currentFilter === 'category:target-category' && window.FervoData.live.state().ref === 'target-0');
+  await settlePlayback(page);
+  await page.locator('#preview-guide').click();
+  assert.equal(await page.locator('.guide-channel-label').count(), 20);
+  await page.locator('#nav-channels').click();
+  await page.locator('#channel-filter-0').click();
+  await page.waitForFunction(() => window.FervoData.live.currentFilter === 'all');
+  await settlePlayback(page);
+  const oldReads = await page.evaluate(() => window.requests.filter(r => r.args.categoryRef === 'target-category').length);
+  await page.evaluate(() => {
+    window.expiredCategories = ['target-category'];
+    window.categoryRows = [{ref: 'renewed-target', sourceId: 'operator', title: 'Target'}];
+    window.categoryRefs = {'renewed-target': Array.from({length: 20}, (_, i) => 'target-' + i)};
+  });
+  await pendingRecovery(page, refs);
+  await finishRecovery(page);
+  assert.equal(await page.evaluate(() => window.FervoData.catalogs.channels.length), 100);
+  assert.equal(await page.evaluate(() => window.FervoData.live.currentFilter), 'all');
+  assert.equal(await page.evaluate(() => window.requests.filter(r => r.args.categoryRef === 'target-category').length), oldReads);
+  await page.goBack();
+  assert.equal(await page.locator('.guide-channel-label').count(), 20);
+  await page.locator('#guide-channel-target-19').focus();
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(() => window.FervoData.live.state().ref === 'target-19');
 });
