@@ -68,10 +68,8 @@
     function renewCategory(identity, current) {
       if (!identity) return Promise.resolve(null);
       identity = categoryIdentity(identity);
-      // The first page cannot prove that a same-title category is absent on a later page.
-      var known = identity.unique === null || live.nextCategory !== null ? Promise.resolve(null) :
-        categoryFromList(identity, data.liveCategories, current, false);
-      return known.then(function (fresh) {
+      // Use the confirmed ref before a full scan can evict it from the native registry.
+      return categoryFromList(identity, data.liveCategories, current, false).then(function (fresh) {
         if (!current()) return null;
         if (fresh) return fresh;
         return scanCategories(current, 0, []).then(function (page) {
@@ -174,7 +172,10 @@
       }).then(function (fresh) {
         if (ticket !== epoch) return null;
         wanted = fresh ? 'category:' + fresh.ref : 'category:missing';
-        if (fresh) identity = categoryIdentity(fresh, identity);
+        if (fresh) {
+          identity = categoryIdentity(fresh, identity);
+          if (live.nextCategory !== null && identity.unique === true) identity.unique = null;
+        }
         return request(offset, wanted);
       });
       return Promise.all([reading, categoryRead]).then(function (values) {

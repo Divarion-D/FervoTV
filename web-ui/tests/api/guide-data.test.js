@@ -1064,7 +1064,7 @@ test('removing a category during More clears its old 100 rows and finishes pagin
 });
 
 test('category identity survives a renewed ref followed by a failed channel read and retry', async () => {
-  const f = categoryFixture(); await f.live.load('all');
+  const f = categoryFixture(1, 2); await f.live.load('all');
   await f.live.load('category:' + f.data.liveCategories[0].ref);
   const old = f.live.currentFilter;
   f.registry.clear(); f.fail.category = true;
@@ -1225,7 +1225,7 @@ test('same-title category on an unseen page cannot replace the deleted selection
   await f.live.load('all');
   assert.equal(f.data.liveCategories.length, 100);
   await f.live.load('category:' + f.data.liveCategories[99].ref);
-  assert.equal(f.live.guideSelection().category.unique, false);
+  assert.notEqual(f.live.guideSelection().category.unique, true);
   f.removed.add(99);
   await f.live.more();
   assert.deepEqual(f.live.items, []);
@@ -1251,14 +1251,14 @@ test('complete catalog with the same surviving ref clears ambiguity before later
   assert.ok(f.live.items.every(row => row.ref.startsWith('channel-0-')));
 });
 
-test('a newly paged catalog rechecks uniqueness beyond its first page before trusting the old proof', async () => {
+test('a newly paged catalog clears the old uniqueness proof after confirming the current ref', async () => {
   const f = categoryFixture(150, 2); f.titles.set(0, 'Sport');
   await f.live.load('all');
   await f.live.load('category:' + f.data.liveCategories[0].ref);
   assert.equal(f.live.guideSelection().category.unique, true);
   f.size.value = 101; f.titles.set(100, 'Sport');
   await f.live.load(f.live.currentFilter);
-  assert.equal(f.live.guideSelection().category.unique, false);
+  assert.equal(f.live.guideSelection().category.unique, null);
   f.removed.add(0);
   await f.live.more();
   assert.equal(f.live.currentFilter, 'category:missing');
@@ -1290,4 +1290,38 @@ test('UI More does not mix Sport categories across the first page boundary', {ti
   await page.locator('[data-action="filter"][data-value="category:cat-100"]').click();
   await page.waitForFunction(() => window.FervoData.live.currentFilter === 'category:cat-100');
   assert.equal(await page.evaluate(() => window.FervoData.live.items.every(row => row.ref.startsWith('second-'))), true);
+});
+
+for (const duplicate of [100, 2099]) {
+  test(`2100 categories with duplicate Sport at ${duplicate + 1} read the confirmed category before any full scan`, async () => {
+    const f = categoryFixture(150, 2100);
+    f.titles.set(0, 'Sport'); f.titles.set(duplicate, 'Sport');
+    await f.live.load('all');
+    assert.equal(f.data.liveCategories.length, 100);
+    const ref = f.data.liveCategories[0].ref, start = f.calls.length;
+    await f.live.load('category:' + ref);
+    assert.equal(f.live.items.length, 100);
+    assert.equal(f.live.currentFilter, 'category:' + ref);
+    assert.equal(f.live.guideSelection().category.unique, null);
+    assert.equal(f.registry.has(ref), true);
+    await f.live.more();
+    assert.equal(f.live.items.length, 150);
+    assert.ok(f.live.items.every(row => row.ref.startsWith('channel-0-')));
+    assert.equal(f.calls.slice(start).some(call => call.op === 'catalog.categories' && call.args.offset > 0), false);
+    assert.deepEqual(f.calls.slice(start).filter(call => call.op === 'catalog.list').map(call =>
+      [call.args.categoryRef, call.args.offset]), [[ref, 0], [ref, 100]]);
+  });
+}
+
+test('an expired ref with unknown original uniqueness cannot be replaced by title', async () => {
+  const f = categoryFixture(150, 2100);
+  await f.live.load('all');
+  await f.live.load('category:' + f.data.liveCategories[0].ref);
+  assert.equal(f.live.guideSelection().category.unique, null);
+  f.registry.clear();
+  const start = f.calls.length;
+  await f.live.load(f.live.currentFilter);
+  assert.equal(f.live.currentFilter, 'category:missing');
+  assert.deepEqual(f.live.items, []);
+  assert.equal(f.calls.slice(start).some(call => call.op === 'catalog.list' && call.args.categoryRef), false);
 });
