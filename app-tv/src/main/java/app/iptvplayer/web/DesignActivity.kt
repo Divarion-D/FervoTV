@@ -61,6 +61,8 @@ class DesignActivity : ComponentActivity() {
     private fun present(value: JSONObject?) {
         bounds = value
         surface.visibility = if (value == null) View.GONE else View.VISIBLE
+        val state = session.state.value
+        surface.keepScreenOn = value != null && session.currentItem.value != null && !state.paused && !state.ended && state.error == null
         subtitles?.visibility = surface.visibility
         if (value == null || frame.width == 0 || frame.height == 0) return
         val width = (value.getDouble("width") * frame.width).roundToInt().coerceAtLeast(1)

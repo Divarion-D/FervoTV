@@ -8,6 +8,7 @@ import app.iptvplayer.core.Repository
 import app.iptvplayer.core.model.Source
 import app.iptvplayer.core.model.SourceScope
 import app.iptvplayer.core.model.SourceEntry
+import app.iptvplayer.core.db.LibraryState
 import app.iptvplayer.webapi.WebApiOperation
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
@@ -76,7 +77,7 @@ class SourceOperations(private val repo: Repository) {
                     .put("activeConnections", info.activeConnections ?: JSONObject.NULL)
                     .put("maxConnections", info.maxConnections ?: JSONObject.NULL)
             }
-            "retry" -> repo.loadSource(if (args.has("sourceId")) id(args) else requireNotNull(repo.sources.value.primaryId))
+            "retry" -> load(if (args.has("sourceId")) id(args) else requireNotNull(repo.sources.value.primaryId))
             "refresh" -> {
                 val scope = if (args.opt("sourceId") == JSONObject.NULL) SourceScope.All else SourceScope.One(id(args))
                 check(repo.refreshSources(scope).isEmpty())
@@ -97,7 +98,7 @@ class SourceOperations(private val repo: Repository) {
                         repo.updateSource(primary.id, title, label, source)
                     else repo.addSource(title, label, source)
                 }
-                val count = repo.loadSource(entry.id)
+                val count = load(entry.id)
                 return if (args.has("connection")) item(entry) else count
             }
             "update" -> {
@@ -105,11 +106,18 @@ class SourceOperations(private val repo: Repository) {
                 val entry = repo.sources.value.entries.first { it.id == sourceId }
                 val source = if (args.has("connection")) repo.recognize(connection(args.getJSONObject("connection"), entry.source)) else entry.source
                 val updated = repo.updateSource(sourceId, text(args, "title", entry.name, 80), text(args, "label", entry.label, 32), source)
-                if (source != entry.source || repo.refreshRequired(sourceId)) repo.loadSource(sourceId)
+                if (source != entry.source || repo.refreshRequired(sourceId)) load(sourceId)
                 return item(updated)
             }
         }
         return true
+    }
+
+    private suspend fun load(sourceId: String): Int {
+        val count = repo.loadSource(sourceId)
+        val state = repo.sourceLibraryStates.first { it[sourceId] !is LibraryState.Running }[sourceId]
+        if (state is LibraryState.Failed) throw state.error
+        return count
     }
 
     private fun item(entry: SourceEntry) = JSONObject().put("sourceId", entry.id)

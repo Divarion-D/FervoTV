@@ -152,7 +152,7 @@ test('unknown codec maps DOM error 4 to UNSUPPORTED; network errors remain retry
   assert.equal(f.video.loads, loads + 1);
 });
 
-test('backgrounding saves position and pauses; visibility does not autoplay', () => {
+test('visibility resumes previously playing VOD and preserves an explicit pause', () => {
   const f = fixture();
   f.adapter.open(vod());
   f.events.loadedmetadata();
@@ -161,6 +161,13 @@ test('backgrounding saves position and pauses; visibility does not autoplay', ()
   f.documentEvents.visibilitychange();
   assert.equal(f.saved['synthetic-vod'].position, 8);
   assert.equal(f.video.paused, true);
+  f.document.hidden = false;
+  f.documentEvents.visibilitychange();
+  assert.equal(f.video.paused, false);
+  f.adapter.toggle();
+  assert.equal(f.video.paused, true);
+  f.document.hidden = true;
+  f.documentEvents.visibilitychange();
   f.document.hidden = false;
   f.documentEvents.visibilitychange();
   assert.equal(f.video.paused, true);
@@ -176,7 +183,7 @@ test('packaged inventory contains exactly the explicit shared and platform resou
       files(path.join(dir, entry.name), prefix + entry.name + '/') : [prefix + entry.name]);
   }
   const expected = [...sharedFiles, ...allowlist.app.map(name => name === 'bootstrap.js' ?
-    'webos/bootstrap.js' : name), 'webos/adapter.js', 'LICENSE'];
+    'webos/bootstrap.js' : name), ...allowlist.data.map(name => 'webos/data/' + name), 'webos/adapter.js', 'LICENSE'];
   assert.deepEqual(files(path.join(platform, 'build/app')).sort(), expected.sort());
 });
 
@@ -196,6 +203,7 @@ test('entry script dependencies are packaged safely and fixed resources reject s
     copy(path.join(repo, 'web-ui'), name);
   }
   for (const name of allowlist.app) copy(path.join(platform, 'app'), name);
+  for (const name of allowlist.data) copy(path.join(platform, 'data'), name);
   for (const name of ['tools/build.cjs', 'tools/resources.json', 'player/adapter.js']) copy(platform, name);
   copy(repo, 'LICENSE');
   fs.symlinkSync(path.join(platform, 'tools/node_modules'), path.join(fixtureTools, 'node_modules'), 'dir');
@@ -243,6 +251,8 @@ test('entry script dependencies are packaged safely and fixed resources reject s
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
   await page.goto(pathToFileURL(path.join(app, 'index.html')).href + '?mode=tv');
+  await page.waitForFunction(() => !document.getElementById('import-playlist').disabled);
+  await page.locator('#demo-mode').click();
   await page.locator('#nav-movies').waitFor({ timeout: 10000 });
   assert.equal(await page.evaluate(() => window.fixtureEntry.synthetic && window.f67RootEntry), true);
   assert.deepEqual(errors, []);
@@ -265,6 +275,8 @@ test('clean packaged UI starts offline, Magic pointer/Back work, MP4 decodes, HL
   page.on('pageerror', error => errors.push(error.message));
   page.on('request', request => { if (/^https?:/.test(request.url())) external.push(request.url()); });
   await page.goto(pathToFileURL(path.join(platform, 'build/app/index.html')).href);
+  await page.waitForFunction(() => !document.getElementById('import-playlist').disabled);
+  await page.locator('#demo-mode').click();
   await page.locator('#nav-movies').waitFor();
   assert.match(page.url(), /mode=tv/);
   assert.equal(await page.locator('html').getAttribute('class'), 'mode-tv');
@@ -358,6 +370,8 @@ test('clean packaged UI starts offline, Magic pointer/Back work, MP4 decodes, HL
   assert.equal(unsupported.code, 'UNSUPPORTED');
   await page.evaluate(() => { localStorage.removeItem('fervo-tv.navigation'); history.replaceState(null, ''); });
   await page.goto(pathToFileURL(path.join(platform, 'build/app/index.html')).href + '?mode=tv');
+  await page.waitForFunction(() => !document.getElementById('import-playlist').disabled);
+  await page.locator('#demo-mode').click();
   await page.locator('#nav-movies').waitFor();
   await page.evaluate(() => document.dispatchEvent(new KeyboardEvent('keydown', { keyCode: 461, bubbles: true, cancelable: true })));
   await page.waitForFunction(() => window.platformExits === 1);

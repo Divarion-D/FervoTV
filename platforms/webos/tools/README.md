@@ -1,7 +1,7 @@
 # LG webOS package (FERVOTV-67)
 
-Experimental packaged synthetic demo, **not an accepted TV release**. No user
-playlist transport, TV database or store publication is introduced by this slice.
+Experimental shared UI with local source import and IndexedDB, **not an accepted TV release**.
+FERVOTV-59 connects the data/bootstrap and player adapter; store publication is not accepted.
 The shared `web-ui/` remains the source of every screen, stylesheet and demo asset.
 
 ## Build and scoped checks
@@ -24,7 +24,7 @@ proprietary codecs will fail this playback assertion, even if its MIME probe pas
 files listed in `tools/resources.json` plus local scripts explicitly referenced by
 `web-ui/index.html`, adds the adapter/license and
 runs pinned `ares-package --no-minify`. The only shared resource transformation
-is insertion of two classic script tags in the packaged `index.html`, immediately
+is insertion of the platform/data classic script tags in the packaged `index.html`, immediately
 before the unchanged `startup.js`. All other shared resources are byte-identical.
 No external server, CDN, font, API or service worker is needed for startup.
 Files outside the allowlist and entry script references (including local playlists

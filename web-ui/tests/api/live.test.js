@@ -15,6 +15,16 @@ function fixture() {
 const row = (ref, sourceId = 'a') => ({ref, sourceId, title: 'Same', favorite: false, favoriteGroup: 'family-' + sourceId});
 const page = (items, nextOffset = null) => ({items, nextOffset});
 const tick = () => new Promise(setImmediate);
+async function confirmCategory(f) {
+  await tick();
+  const request = f.pending.at(-1);
+  assert.equal(request.op, 'catalog.categories');
+  const end = request.args.offset + request.args.limit;
+  request.resolve(page(f.data.liveCategories.slice(request.args.offset, end), end < f.data.liveCategories.length ? end : null));
+  await tick();
+  assert.equal(f.pending.at(-1).op, 'catalog.list');
+  return f.pending.at(-1);
+}
 
 test('pages keep duplicate names and occurrences; categories and favorites use opaque refs', async () => {
   const f = fixture();
@@ -33,12 +43,13 @@ test('pages keep duplicate names and occurrences; categories and favorites use o
   await favorite;
   assert.deepEqual(f.data.catalogs.channels.map(r => r.favorite), [true, true, false]);
   const category = f.live.load('category:cat');
-  assert.equal(f.pending[4].args.categoryRef, 'cat');
-  f.pending[4].resolve(page([row('b1', 'b')]));
+  const categoryRequest = await confirmCategory(f);
+  assert.equal(categoryRequest.args.categoryRef, 'cat');
+  categoryRequest.resolve(page([row('b1', 'b')]));
   await category;
   const favorites = f.live.load('favorites');
-  assert.equal(f.pending[5].op, 'favorite.list');
-  f.pending[5].resolve(page([]));
+  assert.equal(f.pending.at(-1).op, 'favorite.list');
+  f.pending.at(-1).resolve(page([]));
   await favorites;
   assert.deepEqual(f.live.items, []);
 });
@@ -112,14 +123,21 @@ function startup(sources) {
     nodes[id] = {value: '', focus() {}};
   }
   const demo = {catalogs: {channels: [{id: 'demo'}], movies: [], series: []}};
-  const window = {FervoData: demo, FervoApi: apiClient, FervoLive: {create}, FervoSources: sources || {create() { return {read() { return Promise.resolve(); }}; }}, addEventListener(name, fn) { events[name] = fn; }};
+  const window = {FervoData: demo, FervoApi: apiClient, FervoLive: {create},
+    FervoGuide: require('../../api/guide.js'), FervoSettings: require('../../api/settings.js'),
+    FervoSources: sources || {create() { return {read() { return Promise.resolve(); }}; }}, addEventListener(name, fn) { events[name] = fn; }};
   const timers = new Map(); let timer = 0;
   vm.runInNewContext(fs.readFileSync(require.resolve('../../startup.js'), 'utf8'), {
     window, location: {search: '?host=android'}, sessionStorage: {getItem() {}},
     setTimeout(fn) { timers.set(++timer, fn); return timer; }, clearTimeout(id) { timers.delete(id); },
     document: {getElementById(id) { return nodes[id]; }, createElement() { return {}; }, body: {appendChild() {}}}
   });
-  const port = {postMessage(raw) { if (raw !== 'fervo-design-ready-v1') sent.push(JSON.parse(raw)); }};
+  const port = {postMessage(raw) {
+    if (raw === 'fervo-design-ready-v1') return;
+    const request = JSON.parse(raw); sent.push(request);
+    if (request.op === 'settings.get') queueMicrotask(() => port.onmessage({data: JSON.stringify({v: 1, id: request.id,
+      value: {values: {theme: 'graphite', shadows: true, muted: false, cover: false}}})}));
+  }};
   const reply = (op, value) => {
     const request = sent.findLast(r => r.op === op);
     port.onmessage({data: JSON.stringify({v: 1, id: request.id, value})});
@@ -132,7 +150,7 @@ test('startup connects the actual transport and a late catalogue cannot replace 
   const f = startup();
   f.reply('source.state', {configured: true, pending: false});
   await tick();
-  assert.deepEqual(f.sent.map(r => r.op), ['source.state', 'catalog.list', 'catalog.categories']);
+  assert.deepEqual(f.sent.map(r => r.op), ['source.state', 'catalog.list', 'catalog.categories', 'settings.get']);
   assert.notEqual(f.sent[0].id, f.sent[1].id);
   f.nodes['demo-mode'].onclick();
   f.reply('catalog.list', page([row('private')])); f.reply('catalog.categories', page([]));
@@ -156,15 +174,15 @@ test('search and the favorites screen query the entire selected source, independ
   const f = fixture();
   const all = f.live.load('all');
   f.pending[0].resolve(page([row('first-page')])); f.pending[1].resolve(page([{ref: 'cat'}])); await all;
-  const category = f.live.load('category:cat'); f.pending[2].resolve(page([row('in-category')])); await category;
+  const category = f.live.load('category:cat'); (await confirmCategory(f)).resolve(page([row('in-category')])); await category;
   assert.deepEqual(f.data.catalogs.channels.map(r => r.id), ['first-page']);
   const search = f.live.collect('search', 'outside');
-  assert.equal(f.pending[3].op, 'search.list');
-  assert.deepEqual(f.pending[3].args, {kind: 'live', offset: 0, limit: 100, query: 'outside'});
-  f.pending[3].resolve(page([row('outside-category')])); await search;
+  assert.equal(f.pending.at(-1).op, 'search.list');
+  assert.deepEqual(f.pending.at(-1).args, {kind: 'live', offset: 0, limit: 100, query: 'outside'});
+  f.pending.at(-1).resolve(page([row('outside-category')])); await search;
   const favorites = f.live.collect('favorites');
-  assert.equal(f.pending[4].op, 'favorite.list');
-  f.pending[4].resolve(page([{...row('favorite-on-page-two'), favorite: true}])); await favorites;
+  assert.equal(f.pending.at(-1).op, 'favorite.list');
+  f.pending.at(-1).resolve(page([{...row('favorite-on-page-two'), favorite: true}])); await favorites;
   assert.equal(f.data.item('channels', 'outside-category').ref, 'outside-category');
   assert.equal(f.data.item('channels', 'favorite-on-page-two').favorite, true);
   assert.deepEqual(f.live.items.map(r => r.id), ['in-category']);
@@ -232,11 +250,13 @@ test('category pagination shares one pending request and survives selecting a ca
   assert.equal(f.pending.length, 3);
   f.pending[2].resolve(page([{ref: 'cat-100'}])); await a;
   const choose = f.live.load('category:cat-100');
-  assert.equal(f.pending[3].args.categoryRef, 'cat-100');
-  f.pending[3].resolve(page([row('chosen')])); await choose;
+  const chosenRequest = await confirmCategory(f);
+  assert.equal(chosenRequest.args.categoryRef, 'cat-100');
+  assert.equal(f.pending.at(-2).args.offset, 100);
+  chosenRequest.resolve(page([row('chosen')])); await choose;
   assert.equal(f.data.liveCategories.length, 101);
   assert.equal(f.data.liveCategories.at(-1).ref, 'cat-100');
-  assert.equal(f.pending.filter(p => p.op === 'catalog.categories').length, 2);
+  assert.equal(f.pending.filter(p => p.op === 'catalog.categories').length, 3);
 });
 
 test('search ignores older responses and source invalidation clears every live view', async () => {
@@ -348,12 +368,13 @@ test('an obsolete opening cannot refresh a newer search query', async () => {
 
 test('a favorite write does not cancel a category request started before its reply', async () => {
   const f = fixture();
-  const first = f.live.load('favorites'); f.pending[0].resolve(page([{...row('saved'), favorite: true}])); f.pending[1].resolve(page([])); await first;
+  const first = f.live.load('favorites'); f.pending[0].resolve(page([{...row('saved'), favorite: true}])); f.pending[1].resolve(page([{ref: 'new'}])); await first;
   const save = f.data.setFavorite('saved', false);
   const category = f.live.load('category:new');
+  const categoryRequest = await confirmCategory(f);
   f.pending[2].resolve(false); assert.equal(await save, false);
-  assert.equal(f.pending.length, 4, 'saving did not issue another favorite filter request');
-  f.pending[3].resolve(page([row('category-result')])); await category;
+  assert.equal(f.pending.length, 5, 'saving did not issue another favorite filter request');
+  categoryRequest.resolve(page([row('category-result')])); await category;
   assert.equal(f.live.currentFilter, 'category:new');
   assert.equal(f.live.items[0].ref, 'category-result');
 });
@@ -504,9 +525,10 @@ test('a non-advancing page fails once and releases the collection request', asyn
 test('a failed category change preserves the current list and its next offset', async () => {
   const f = fixture(), all = Array.from({length: 300}, (_, i) => row('channel-' + i));
   const first = f.live.load('all');
-  f.pending[0].resolve(page(all.slice(0, 100), 100)); f.pending[1].resolve(page([])); await first;
+  f.pending[0].resolve(page(all.slice(0, 100), 100)); f.pending[1].resolve(page([{ref: 'unavailable'}])); await first;
   const second = f.live.more(); f.pending[2].resolve(page(all.slice(100, 200), 200)); await second;
-  const category = f.live.load('category:missing');
+  const category = f.live.load('category:unavailable');
+  await tick();
   f.pending[3].reject(new Error('offline')); await assert.rejects(category, /offline/);
   assert.equal(f.live.currentFilter, 'all');
   assert.equal(f.live.items.length, 200);
@@ -629,31 +651,33 @@ for (const outcome of ['failure', 'success']) for (const order of ['save-first',
     const f = fixture();
     const all = Array.from({length: 101}, (_, i) => ({...row('ref-' + i), favoriteGroup: 'key-' + i, favorite: true}));
     const initial = f.live.load('favorites');
-    f.pending[0].resolve(page(all.slice(0, 100), 100)); f.pending[1].resolve(page([])); await initial;
+    f.pending[0].resolve(page(all.slice(0, 100), 100)); f.pending[1].resolve(page([{ref: 'new'}])); await initial;
     const save = f.data.setFavorite('ref-0', false);
     const category = f.live.load('category:new');
     const loaded = outcome === 'failure' ? assert.rejects(category, /offline/) : category;
+    const categoryRequest = await confirmCategory(f);
     const replyCategory = () => {
-      if (outcome === 'failure') f.pending[3].reject(new Error('offline'));
-      else f.pending[3].resolve(page([row('category-row')], 100));
+      if (outcome === 'failure') categoryRequest.reject(new Error('offline'));
+      else categoryRequest.resolve(page([row('category-row')], 100));
     };
     if (order === 'save-first') { f.pending[2].resolve(false); await save; replyCategory(); await loaded; }
     else { replyCategory(); await loaded; f.pending[2].resolve(false); await save; }
-    assert.equal(f.pending.length, 4, 'saving did not supersede the newer category request');
+    assert.equal(f.pending.length, 5, 'saving did not supersede the newer category request');
     const more = f.live.more();
     if (outcome === 'failure') {
       assert.equal(f.live.currentFilter, 'favorites');
-      assert.equal(f.pending[4].op, 'favorite.list');
-      assert.equal(f.pending[4].args.offset, 0);
-      f.pending[4].resolve(page(all.slice(1))); await more;
+      assert.equal(f.pending.at(-1).op, 'favorite.list');
+      assert.equal(f.pending.at(-1).args.offset, 0);
+      f.pending.at(-1).resolve(page(all.slice(1))); await more;
       assert.deepEqual(f.live.items.map(item => item.ref), all.slice(1).map(item => item.ref));
       assert.equal(f.live.items.length, 100);
       assert.equal(f.live.items.at(-1).ref, 'ref-100');
     } else {
       assert.equal(f.live.currentFilter, 'category:new');
-      assert.equal(f.pending[4].args.categoryRef, 'new');
-      assert.equal(f.pending[4].args.offset, 100);
-      f.pending[4].resolve(page([row('category-more')])); await more;
+      const moreRequest = await confirmCategory(f);
+      assert.equal(moreRequest.args.categoryRef, 'new');
+      assert.equal(moreRequest.args.offset, 100);
+      moreRequest.resolve(page([row('category-more')])); await more;
       assert.deepEqual(f.live.items.map(item => item.ref), ['category-row', 'category-more']);
     }
     assert.equal(f.pending.filter(p => p.op === 'favorite.set').length, 1);

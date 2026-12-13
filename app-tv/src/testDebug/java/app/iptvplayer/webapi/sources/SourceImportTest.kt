@@ -11,6 +11,8 @@ import app.iptvplayer.core.model.Source
 import app.iptvplayer.core.model.SourceScope
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import java.io.File
 import java.net.ServerSocket
 import java.net.SocketException
@@ -27,6 +29,53 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
 class SourceImportTest {
+    @Test fun xtreamAddWaitsForItsBackgroundLibrary() = runBlocking {
+        val context: Context = RuntimeEnvironment.getApplication()
+        for (name in listOf("iptv", "settings", "series")) context.getSharedPreferences(name, 0).edit().clear().commit()
+        for (suffix in listOf("", ".bak", ".new")) File(context.filesDir, "sources.json$suffix").delete()
+        val db = Room.inMemoryDatabaseBuilder(context, AppDb::class.java).allowMainThreadQueries().build()
+        val server = ServerSocket(0)
+        val entered = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val worker = thread {
+            try {
+                while (!server.isClosed) server.accept().use { socket ->
+                    val path = socket.getInputStream().bufferedReader().readLine().orEmpty()
+                    val body = when {
+                        "/player_api.php" in path && "action=" !in path -> """{"user_info":{"auth":1}}"""
+                        "get_live_streams" in path -> """[{"stream_id":1,"name":"Live"}]"""
+                        "get_vod_streams" in path -> {
+                            entered.countDown()
+                            check(release.await(5, TimeUnit.SECONDS))
+                            """[{"stream_id":7,"name":"Imported film","container_extension":"mp4"}]"""
+                        }
+                        else -> "[]"
+                    }.toByteArray()
+                    socket.getOutputStream().write("HTTP/1.1 200 OK\r\nContent-Length: ${body.size}\r\nConnection: close\r\n\r\n".toByteArray() + body)
+                }
+            } catch (_: SocketException) { }
+        }
+        try {
+            val repo = Repository(context, db)
+            val api = SourceOperations(repo)
+            val added = async(Dispatchers.IO) { api.operations.getValue("source.add")(JSONObject().put("connection", JSONObject()
+                .put("type", "XTREAM").put("server", "http://127.0.0.1:${server.localPort}").put("user", "synthetic").put("pass", "synthetic"))) }
+            withContext(Dispatchers.IO) { assertTrue(entered.await(5, TimeUnit.SECONDS)) }
+            assertFalse(added.isCompleted)
+            assertTrue((api.operations.getValue("source.state")(JSONObject()) as JSONObject).getBoolean("loading"))
+            release.countDown()
+            withTimeout(5_000) { added.await() }
+            val movies = repo.vodPage(app.iptvplayer.core.db.VodFilter("", app.iptvplayer.core.model.VodKind.MOVIE), 0, 10)
+            assertEquals("Imported film", movies.single().title)
+        } finally {
+            release.countDown()
+            server.close()
+            withContext(Dispatchers.IO) { worker.join(5_000) }
+            assertFalse(worker.isAlive)
+            db.close()
+        }
+    }
+
     @Test fun editAndRestartKeepOtherSourceAndSelectionWithCacheAndRetry() = runBlocking {
         val context: Context = RuntimeEnvironment.getApplication()
         fun clear() {

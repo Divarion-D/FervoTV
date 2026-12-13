@@ -36,6 +36,7 @@
     "startup.js",
     "styles.css"
   ],
+  "data": ["store.js", "transport.js", "parsers.js", "api.js", "bootstrap.js"],
   "app": [
     "appinfo.json",
     "bootstrap.js",

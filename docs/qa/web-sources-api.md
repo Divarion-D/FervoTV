@@ -96,6 +96,11 @@ Xtream `{type:"XTREAM",server,user,pass,hls?,userAgent?,referer?}`.
 UUID. Повтор одинакового подключения переиспользует запись.
 Ответ add с connection и update — безопасная запись `{sourceId,title,label,type}`.
 Прежний add без connection (`{url}`) возвращает число импортированных каналов.
+При финализации add/update/retry на Android дожидаются фоновой видеотеки Xtream
+до успешного ответа; ошибка её загрузки возвращается форме. Поэтому первое чтение
+фильмов/сериалов после импорта не закрепляет промежуточный пустой каталог.
+Регрессия с задержанным ответом провайдера — `SourceImportTest.xtreamAddWaitsForItsBackgroundLibrary`;
+итог и границы проверки — [финализация эпики](web-ui-finalization.md).
 Remove требует `{sourceId,confirmed:true}` и возвращает `{removed:true}`.
 Refresh принимает UUID или `null` для всех и возвращает `{savedAtMs}`.
 Select принимает UUID или `null` (All), возвращает состояние.

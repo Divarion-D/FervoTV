@@ -1322,7 +1322,10 @@
       if (data.live) {
         playback = window.FervoPlayback.createPlatform(data.live, data.api, function (state) {
           var ref = playerMedia && (playerMedia.ref || playerMedia.channel && playerMedia.channel.id);
-          if (data.live.state().ref === ref) updatePlayer(state);
+          if (data.live.state().ref === ref) {
+            if (state.error === 'UNKNOWN_REF') playback.open();
+            else updatePlayer(state);
+          }
         });
         playback.open = function () { presentLive(playerLayer.id, true); };
         playback.stop = function () {

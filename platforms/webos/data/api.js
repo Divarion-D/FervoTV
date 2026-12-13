@@ -417,6 +417,7 @@
       var kind = args.kind === undefined ? (mode === 'favorites' ? 'live' : null) : string(args.kind);
       var query = args.query === undefined ? '' : string(args.query, 256).trim().toLowerCase();
       if (kind !== null && kinds.indexOf(kind) < 0) throw data.error('UNSUPPORTED');
+      if (mode === 'history' && own(args, 'unfinished') && typeof args.unfinished !== 'boolean') throw data.error('INVALID');
       return scopeSources(args).then(function (sources) {
         var active = Object.create(null);
         sources.forEach(function (s) { active[s.id] = s; });
@@ -428,19 +429,35 @@
             if (!cursor) { done({items: items, nextOffset: null}); return; }
             var user = cursor.value, s = active[user.sourceId];
             if (!s || !s.generation || user.account !== accountKey(s.connection) || kind && user.kind !== kind) { cursor.continue(); return; }
+            if (mode === 'history' && (!user.position || args.unfinished === true &&
+                (user.position.watched || user.position.positionMs <= 0))) { cursor.continue(); return; }
             var prefix = [s.id, s.generation, user.kind, user.identity];
             // Resolve one occurrence through the identity index, never scan the whole provider for favorites/history.
             tx.objectStore('rows').index('identity').openCursor(root.IDBKeyRange.bound(prefix, prefix.concat([[]]))).onsuccess = function (event) {
               var found = event.target.result, row = found ? found.value : episodeSnapshot(user, s);
               if (!row || query && row.search.indexOf(query) !== 0) { cursor.continue(); return; }
-              if (skipped++ < offset) { cursor.continue(); return; }
-              var item = dto(row, user, s);
-              if (mode === 'history') {
-                Object.keys(user.position).forEach(function (key) { item[key] = user.position[key]; }); item.atMs = user.atMs;
+              function append(item) {
+                if (skipped++ < offset) { cursor.continue(); return; }
+                if (mode === 'history') {
+                  Object.keys(user.position).forEach(function (key) { item[key] = user.position[key]; });
+                  item.progress = progress(user); item.watchedAt = user.atMs;
+                  if (row.kind !== 'live') item.playback = {ref: reference(row), kind: row.kind, title: publicText(row.title, s),
+                    season: row.season, episode: row.episode, progress: progress(user)};
+                }
+                items.push(item);
+                if (items.length > limit) { done({items: items.slice(0, limit), nextOffset: offset + limit}); return; }
+                cursor.continue();
               }
-              items.push(item);
-              if (items.length > limit) { done({items: items.slice(0, limit), nextOffset: offset + limit}); return; }
-              cursor.continue();
+              if (mode !== 'history' || row.kind !== 'episode') { append(dto(row, user, s)); return; }
+              var parentKey = [s.id, s.generation, 'series', 'series:' + row.parentId];
+              tx.objectStore('rows').index('identity').openCursor(root.IDBKeyRange.bound(parentKey, parentKey.concat([[]]))).onsuccess = function (parentEvent) {
+                var parent = parentEvent.target.result;
+                if (!parent) { cursor.continue(); return; }
+                var series = parent.value;
+                tx.objectStore('users').get(userKey(series, s.connection)).onsuccess = function (seriesUser) {
+                  append(dto(series, seriesUser.target.result, s));
+                };
+              };
             };
           };
         });

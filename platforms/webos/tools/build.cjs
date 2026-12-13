@@ -85,7 +85,8 @@ for (const name of sharedFiles) {
     const anchor = '  <script src="startup.js"></script>';
     assert.equal(original.toString().split(anchor).length, 2, 'Shared entry insertion point changed');
     body = Buffer.from(original.toString().replace(anchor,
-      '  <script src="webos/adapter.js"></script>\n  <script src="webos/bootstrap.js"></script>\n' + anchor));
+      '  <script src="webos/adapter.js"></script>\n  <script src="webos/bootstrap.js"></script>\n' +
+      allowlist.data.map(name => '  <script src="webos/data/' + name + '"></script>\n').join('') + anchor));
   }
   write(name, body);
   resources.push({ file: name, sourceSha256: hash(original), packagedSha256: hash(body),
@@ -95,9 +96,10 @@ for (const name of allowlist.app) {
   write(name === 'bootstrap.js' ? 'webos/bootstrap.js' : name, resource(path.join(platform, 'app'), name));
 }
 write('webos/adapter.js', resource(platform, 'player/adapter.js'));
+for (const name of allowlist.data) write('webos/data/' + name, resource(path.join(platform, 'data'), name));
 write('LICENSE', resource(repo, 'LICENSE'));
 const expected = sharedFiles.concat(allowlist.app.map(name => name === 'bootstrap.js' ?
-  'webos/bootstrap.js' : name), ['webos/adapter.js', 'LICENSE']);
+  'webos/bootstrap.js' : name), allowlist.data.map(name => 'webos/data/' + name), ['webos/adapter.js', 'LICENSE']);
 assert.deepEqual(files(stage).sort(), expected.sort(), 'Only explicitly allowlisted runtime resources may be packaged');
 const stagedCompatibility = compatibility(stage);
 // APPDATA keeps CLI metadata local without changing the developer's home or devices.

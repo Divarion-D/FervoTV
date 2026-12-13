@@ -1,0 +1,32 @@
+{
+  "environment": "Linux host, headless Chrome/Chromium; offline file:// packaged staging",
+  "executable": "/opt/google/chrome/chrome",
+  "browser": "159.0.8154.58",
+  "engine": "DOM HTMLVideoElement",
+  "physicalTV": "NOT TESTED",
+  "oldRuntime": "Chromium 38 NOT TESTED",
+  "offlineStart": "PASS",
+  "pointer": "PASS",
+  "back": "PASS",
+  "rewindAtSixSeconds": "PASS: -10 reaches 0",
+  "codecErrorRetryFocus": "PASS: same button, Enter retries",
+  "vod": {
+    "format": "MP4 / H.264 + AAC (synthetic assets/demo.mp4)",
+    "position": 0.324087,
+    "decodedFrames": 12,
+    "duration": 48,
+    "width": 854,
+    "height": 480
+  },
+  "hls": {
+    "result": "UNSUPPORTED on host file:// native HLS",
+    "format": "HLS v3 / MPEG-TS / H.264 + AAC, finite synthetic fixture",
+    "error": {
+      "code": "UNSUPPORTED"
+    },
+    "position": 0,
+    "decodedFrames": 0,
+    "webosNative": "NOT TESTED"
+  },
+  "unsupported": "PASS"
+}

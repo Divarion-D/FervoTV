@@ -7,8 +7,10 @@
 Документ — назначенное FERVOTV-75 приложение к
 [MPT-009/011/014](../spec/34-multiplatform.md) и
 [QA-UI-001](../spec/90-roadmap.md#сквозная-задача-qa-ui-001).
-Общие `34-multiplatform.md`, roadmap и итог фазы обновляет финализатор после W6;
-они здесь не меняются. Существующие ID и статусы требований сохранены.
+Общие `34-multiplatform.md`, roadmap и [итог интеграции](web-ui-finalization.md)
+обновлены финализатором после W6 со статусом «частично». Существующие ID и исходное
+performance-evidence F75 сохранены; probe/pair не повторяются. F81 после F59 — отдельный
+input-only этап, F79 сохраняет after-76/78/81. Пороги и physical TV — manual F76 владельца.
 
 ## База и воспроизведение
 
@@ -172,7 +174,7 @@ Compose и web, фактическое состояние кэшей и посл
 |---|---|---|---|
 | Android Compose | Существующие Repository/Room/Media3; тот же профиль в паре | Прежняя QA-UI-001/железная приёмка не переименована в web PASS | Сохранить доступным до Go/No-Go |
 | Android полный сайт | `DesignActivity` локальный top-document/WebMessagePort; `api/contract.js` v1; sources/live/EPG/library/discovery/settings/player связаны с ядром. [Источники](web-sources-api.md), [настройки](web-settings-api.md), [поиск/история](web-discovery-api.md), [плеер](web-player-controls.md) | Полная матрица функций и perf-gates не приняты; один phone-прогон не проверяет все операции API и все страницы | Только существующее opt-in/debug включение; общий переход не разрешён |
-| LG общий сайт + IPK | [F67 packaging](../../platforms/webos/tools/evidence/checks.md): общий `web-ui/`, allowlist/entry scripts, ES5-проверка и распакованный IPK; [F70 data](../../platforms/webos/data/README.md): IndexedDB/transport/API; F71: player adapter и общий контроллер | Финализатор должен включить `webos/data/*` и bootstrap в пакет/порядок загрузки. Наличие исходников не подтверждает их наличие в нынешнем IPK. Реальная webOS storage/network/HTML5-video/пульт и память не измерены | Экспериментальный пакет; пользовательское включение/поддержка не подтверждены |
+| LG общий сайт + IPK | [F67 packaging](../../platforms/webos/tools/evidence/checks.md): общий `web-ui/`, allowlist/entry scripts, ES5-проверка и распакованный IPK; [F70 data](../../platforms/webos/data/README.md): IndexedDB/transport/API; F71: player adapter и общий контроллер | Финализатор включил `webos/data/*` и bootstrap в инвентарь IPK; [проверки интеграции](web-ui-finalization.md). Реальная webOS storage/network/HTML5-video/пульт и память не измерены | Экспериментальный пакет; пользовательское включение/поддержка не подтверждены |
 | Samsung общий сайт + WGT | `web-ui/` — кандидат общего bundle. Android WebMessagePort и LG bootstrap не являются Samsung-адаптером | В базе нет `platforms/tizen`/WGT упаковки, Samsung data/storage/transport wiring, AVPlay adapter, привязки TVInputDevice/Return/Back, suspend/resume и store evidence | Не включать; отдельная работа FERVOTV-77 и аппаратная FERVOTV-76 |
 | Linux host Chromium | [F64 пакет/навигация](web-design-parity.md), F67 host HTML5 playback, JS/API-тесты W2–W5 | Современный host не проверяет старый WebKit/Chromium, Android WebView, LG/Samsung decoder, sandbox/привилегии и аппаратный пульт | Только инструментальное evidence; платформенная поддержка из него не следует |
 
@@ -200,7 +202,7 @@ Compose и web, фактическое состояние кэшей и посл
 |---|---|---|---|
 | 1.x | WebKit 537.41 | Только общий кандидат; целевая совместимость не доказана | Вне MVP; дополнительное исследование |
 | 2.x | WebKit 538.2 | То же, legacy runtime/CSS/сеть открыты | Вне MVP; дополнительное исследование |
-| 3.x | Chromium 38, нижняя цель PoC | IPK/ES5 host evidence; F70 wiring ещё финализатору | Экспериментально; hardware/память/сеть/пульт не проверены |
+| 3.x | Chromium 38, нижняя цель PoC | IPK/ES5 host evidence; F70 wiring включён в F59; legacy runtime не принят | Экспериментально; hardware/память/сеть/пульт не проверены |
 | 4.x | Chromium 53 | Общий IPK-кандидат; отдельных device результатов нет | Не проверено; FERVOTV-76 |
 | 5.x | Chromium 68 | То же | Не проверено; FERVOTV-76 |
 | 6.x | Chromium 79 | То же | Не проверено; FERVOTV-76 |

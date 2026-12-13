@@ -1,6 +1,6 @@
 # 34. Мультиплатформенность
 
-Срез: **30.11.2026**, исходники 6bba66981067df726414d968b5ae59080a4b6bbe. Продолжение существующей спецификации, не отмена P0–P6. Все MPT требования **⬜ запланированы**; аудит и proposed ADR не являются реализацией. MPT — требования, MP — задачи, номера независимы.
+Срез: **13.12.2026**, интеграция FERVOTV-59 на базе `145daf1`. Итог этапа — **частично**: общий сайт, Android API и экспериментальный LG bundle реализованы, аппаратная/производительная приёмка не закрыта. Продолжение существующей спецификации, не отмена P0–P6. MPT — требования, MP — задачи, номера независимы; аудит и proposed ADR сами по себе не являются реализацией.
 
 Evidence/матрицы/ограничения: [аудит](../MULTIPLATFORM_AUDIT.md), [код](../MULTIPLATFORM_CODE_AUDIT.md), [LG](../MULTIPLATFORM_WEBOS.md), [Samsung](../MULTIPLATFORM_TIZEN.md). Матрицы являются приложениями к этому разделу, а не конкурирующей спецификацией.
 
@@ -14,8 +14,8 @@ Evidence/матрицы/ограничения: [аудит](../MULTIPLATFORM_AU
 - **Сценарий:** пользователь открывает свои источники на поддержанном устройстве и видит доступные функции и понятные ограничения.
 - **Критерии приёмки:** Upgrade без clear-data сохраняет keys/favorites/history/backup; прежние targeted tests и API21 checks проходят; зависимости не повышают minSdk молча.
 - **Фаза:** P0; техническая дорожка M0–M4.
-- **Статус:** ⬜
-- **Сведения:** нет; документация подготовлена, реализация и hardware acceptance не выполнены
+- **Статус:** 🟡
+- **Сведения:** Сохранены Compose, minSdk 21 и Room; локальный WebView имеет отказ в Compose. [Пять снимков обновления профиля и возврата](../qa/web-ui-upgrade.md) — PASS на синтетическом физическом телефоне, MPT целиком частично. Все старые Android/OEM и process-death маршруты не приняты.
 - **Задачи:** MP-001, MP-012, MP-018, MP-046, MP-047 в [реестре](../MULTIPLATFORM_TASKS.md).
 
 ### MPT-002 Разделять совместимость, установку и публикацию
@@ -24,8 +24,8 @@ Evidence/матрицы/ограничения: [аудит](../MULTIPLATFORM_AU
 - **Сценарий:** пользователь открывает свои источники на поддержанном устройстве и видит доступные функции и понятные ограничения.
 - **Критерии приёмки:** Android21+,webOS3+,Tizen2.4+ — цели PoC; webOS1/2,Tizen2.3 дополнительные; поддержка только после hardware/store evidence.
 - **Фаза:** P0; техническая дорожка M0–M4.
-- **Статус:** ⬜
-- **Сведения:** нет; документация подготовлена, реализация и hardware acceptance не выполнены
+- **Статус:** 🟡
+- **Сведения:** [Матрица маршрутов и поколений](../qa/web-ui-route-matrix.md) разделяет host, phone, package и hardware/store. Android реализован, LG IPK экспериментальный, Samsung отдельно; установка и публикация на целевых TV не проверены.
 - **Задачи:** MP-001, MP-010, MP-053, MP-065, MP-055, MP-056 в [реестре](../MULTIPLATFORM_TASKS.md).
 
 ### MPT-003 Выделять общие правила без SDK типов
@@ -44,8 +44,8 @@ Evidence/матрицы/ограничения: [аудит](../MULTIPLATFORM_AU
 - **Сценарий:** пользователь открывает свои источники на поддержанном устройстве и видит доступные функции и понятные ограничения.
 - **Критерии приёмки:** Release bundle/UI/workers/polyfills AST+runtime/coroutines/serialization/Unicode/Long на baseline, без обязательных ESM/dynamic import/Wasm; размер известен; при No-Go утверждён TS fallback.
 - **Фаза:** P0; техническая дорожка M0–M4.
-- **Статус:** ⬜
-- **Сведения:** нет; документация подготовлена, реализация и hardware acceptance не выполнены
+- **Статус:** 🟡
+- **Сведения:** Конечные JS-файлы IPK проходят ES5 AST, инвентарь и распаковку. [Пакет и ограничения](../../platforms/webos/tools/README.md). Запуск Chromium 38/старых WebKit, polyfills и итоговая legacy-вёрстка не проверены; AST не означает runtime PASS.
 - **Задачи:** MP-002, MP-011, MP-050 в [реестре](../MULTIPLATFORM_TASKS.md).
 
 ### MPT-005 Сохранять прямую сеть и честные ограничения
@@ -54,8 +54,8 @@ Evidence/матрицы/ограничения: [аудит](../MULTIPLATFORM_AU
 - **Сценарий:** пользователь открывает свои источники на поддержанном устройстве и видит доступные функции и понятные ограничения.
 - **Критерии приёмки:** Echo trace CORS/headers/redirect/auth/HTTP/TLS/timeout/cancel/gzip packaged app; невозможные UA/Referer сообщаются; local service только официальный.
 - **Фаза:** P0; техническая дорожка M0–M4.
-- **Статус:** ⬜
-- **Сведения:** нет; документация подготовлена, реализация и hardware acceptance не выполнены
+- **Статус:** 🟡
+- **Сведения:** Android использует native сеть Repository; webOS — прямые streaming fetch/CORS с явным отказом неподдерживаемых заголовков. [Сетевые проверки и ограничения](../../platforms/webos/data/README.md). CORS/TLS/redirect/headers на физических LG/Samsung не проверены.
 - **Задачи:** MP-003, MP-023, MP-024, MP-025, MP-064 в [реестре](../MULTIPLATFORM_TASKS.md).
 
 ### MPT-006 Импортировать большие источники с bounded памятью
@@ -64,8 +64,8 @@ Evidence/матрицы/ограничения: [аудит](../MULTIPLATFORM_AU
 - **Сценарий:** пользователь открывает свои источники на поддержанном устройстве и видит доступные функции и понятные ограничения.
 - **Критерии приёмки:** Compressed/expanded размеры отдельно; bounded parse/gzip/batch/backpressure/cancel/rollback; Android <8MiB growth/256MiB tests не ослаблены; TV budgets измерены; unsafe import отказ до OOM.
 - **Фаза:** P0; техническая дорожка M0–M4.
-- **Статус:** ⬜
-- **Сведения:** нет; документация подготовлена, реализация и hardware acceptance не выполнены
+- **Статус:** 🟡
+- **Сведения:** [webOS импорт](../../platforms/webos/data/README.md) ограничивает запись/ответ, ждёт IDB batches и сохраняет старое поколение при сбое. Большие целевые каталоги, compressed/expanded бюджеты и память TV не измерены; прежняя Android-приёмка не переносится на DOM/IPK.
 - **Задачи:** MP-004, MP-020, MP-021, MP-022, MP-064 в [реестре](../MULTIPLATFORM_TASKS.md).
 
 ### MPT-007 Хранить каталоги, EPG и правки безопасно
@@ -74,8 +74,8 @@ Evidence/матрицы/ограничения: [аудит](../MULTIPLATFORM_AU
 - **Сценарий:** пользователь открывает свои источники на поддержанном устройстве и видит доступные функции и понятные ограничения.
 - **Критерии приёмки:** Quota/crash/versionchange не стирают active generation/favorites/history; IDs/search совпадают corpus; SQLite не предполагается без official API.
 - **Фаза:** P0; техническая дорожка M0–M4.
-- **Статус:** ⬜
-- **Сведения:** нет; документация подготовлена, реализация и hardware acceptance не выполнены
+- **Статус:** 🟡
+- **Сведения:** Room остаётся Android-хранилищем; [webOS IDB](../../platforms/webos/data/README.md) разделяет staging, active generation и пользовательские данные. Host rollback/quota-fault/migration проверки частичные; реальные квоты/падение процесса на LG и Android–TV–Android перенос не приняты.
 - **Задачи:** MP-005, MP-026, MP-027, MP-028, MP-029, MP-063 в [реестре](../MULTIPLATFORM_TASKS.md).
 
 ### MPT-008 Управлять playback через capabilities
@@ -84,8 +84,8 @@ Evidence/матрицы/ограничения: [аудит](../MULTIPLATFORM_AU
 - **Сценарий:** пользователь открывает свои источники на поддержанном устройстве и видит доступные функции и понятные ограничения.
 - **Критерии приёмки:** Android/HTML5-LG/AVPlay adapters; HLS/TS/codec/DRM/tracks/offset/speed/seek/scaling/PiP/multistream матрица device/content; preview-fullscreen без нового open/prepare.
 - **Фаза:** P3; техническая дорожка M0–M4.
-- **Статус:** ⬜
-- **Сведения:** нет; документация подготовлена, реализация и hardware acceptance не выполнены
+- **Статус:** 🟡
+- **Сведения:** [Общий player API](../qa/web-player-controls.md) связан с Android PlayerSession/Media3 и HTML5-LG adapter. Есть ограниченное phone evidence треков/позиции/lifecycle. Физические TV/кодеки/пульты и Samsung AVPlay не проверены; аппаратного паритета не заявлено.
 - **Задачи:** MP-006, MP-032, MP-033, MP-034, MP-035, MP-044, MP-045 в [реестре](../MULTIPLATFORM_TASKS.md).
 
 ### MPT-009 Сохранить стиль и управление пультом
@@ -94,8 +94,8 @@ Evidence/матрицы/ограничения: [аудит](../MULTIPLATFORM_AU
 - **Сценарий:** пользователь открывает свои источники на поддержанном устройстве и видит доступные функции и понятные ограничения.
 - **Критерии приёмки:** Tokens/messages/icons без дрейфа, visible/restored focus,DPAD/Back/CH/IME/pointer,virtual lists/EPG/overlay/safe viewport; нет обязательных Menu/color/digits.
 - **Фаза:** P1; техническая дорожка M0–M4.
-- **Статус:** ⬜
-- **Сведения:** нет; документация подготовлена, реализация и hardware acceptance не выполнены
+- **Статус:** 🟡
+- **Сведения:** [Пакет/навигация](../qa/web-design-parity.md), Live/EPG и восстановление фокуса имеют host evidence; DOM-расхождения с эталоном остаются открыты. [F75](../qa/web-ui-route-matrix.md): 24-channel landscape input-frame наблюдался, старый portrait/400 timeout не объяснён. Скорость ввода/EPG, process death и физический пульт не приняты.
 - **Задачи:** MP-007, MP-037, MP-038, MP-039, MP-040, MP-041, MP-042, MP-043, MP-044, MP-045 в [реестре](../MULTIPLATFORM_TASKS.md).
 
 ### MPT-010 Выпускать платформы независимо по правилам магазинов
@@ -104,8 +104,8 @@ Evidence/матрицы/ограничения: [аудит](../MULTIPLATFORM_AU
 - **Сценарий:** пользователь открывает свои источники на поддержанном устройстве и видит доступные функции и понятные ограничения.
 - **Критерии приёмки:** Play без sideload updater/permission; актуальный target,ABI/16KB; LG ACG/QA,Samsung author/privileges/Partner/groups; privacy/legal demo/reviewer instructions.
 - **Фаза:** P0; техническая дорожка M0–M4.
-- **Статус:** ⬜
-- **Сведения:** нет; документация подготовлена, реализация и hardware acceptance не выполнены
+- **Статус:** 🟡
+- **Сведения:** Есть локальные независимые APK/IPK tooling и [проверенный инвентарь IPK](../../platforms/webos/tools/README.md). WGT, signing/store QA, кабинеты/публикация, ACG/privileges и политики платформ остаются не проверены; действия владельца отдельно.
 - **Задачи:** MP-008, MP-009, MP-046, MP-047, MP-048, MP-049, MP-054, MP-055, MP-056 в [реестре](../MULTIPLATFORM_TASKS.md).
 
 ### MPT-011 Собирать и тестировать воспроизводимо
@@ -114,8 +114,8 @@ Evidence/матрицы/ограничения: [аудит](../MULTIPLATFORM_AU
 - **Сценарий:** пользователь открывает свои источники на поддержанном устройстве и видит доступные функции и понятные ограничения.
 - **Критерии приёмки:** Pinned deps/SDK,independent release manifest,secrets вне Git,SBOM/license,all-assets ES5/size/types; hardware/emulator/host evidence отдельно; old schemas/phases не удалены.
 - **Фаза:** P0; техническая дорожка M0–M4.
-- **Статус:** ⬜
-- **Сведения:** нет; документация подготовлена, реализация и hardware acceptance не выполнены
+- **Статус:** 🟡
+- **Сведения:** Pinned tooling, ограниченные JS/Android проверки, инвентарь/хеши и [итог интеграции](../qa/web-ui-finalization.md) добавлены. [Upgrade evidence](../qa/web-ui-upgrade.md) и [F75 evidence](../qa/web-ui-route-matrix.md) сохраняются раздельно. Полный suite, release/hardware и статистически принятые perf-gates этим этапом не закрыты.
 - **Задачи:** MP-013, MP-050, MP-051, MP-066, MP-067, MP-059 в [реестре](../MULTIPLATFORM_TASKS.md).
 
 ### MPT-012 Защищать секреты и переносить копии
@@ -124,8 +124,8 @@ Evidence/матрицы/ограничения: [аудит](../MULTIPLATFORM_AU
 - **Сценарий:** пользователь открывает свои источники на поддержанном устройстве и видит доступные функции и понятные ограничения.
 - **Критерии приёмки:** No-secret copy без sentinel даже в M3U/ckey/XMLTV; Android-TV-Android roundtrip/prevalidate/recovery; текущий ZIP не encrypted; XSS/DTD/size/bomb/CSP/redirect tests.
 - **Фаза:** P5; техническая дорожка M0–M4.
-- **Статус:** ⬜
-- **Сведения:** нет; документация подготовлена, реализация и hardware acceptance не выполнены
+- **Статус:** 🟡
+- **Сведения:** [API источников](../qa/web-sources-api.md) выдаёт безопасные DTO, [webOS data](../../platforms/webos/data/README.md) изолирует аккаунты/историю и отказывает DTD/неподдерживаемой сети. [Upgrade](../qa/web-ui-upgrade.md) сохраняет синтетический профиль Android. Общий Android–TV–Android backup/security corpus не принят.
 - **Задачи:** MP-018, MP-030, MP-052 в [реестре](../MULTIPLATFORM_TASKS.md).
 
 ### MPT-013 Работать без рекламного провайдера
@@ -144,9 +144,13 @@ Evidence/матрицы/ограничения: [аудит](../MULTIPLATFORM_AU
 - **Сценарий:** пользователь открывает свои источники на поддержанном устройстве и видит доступные функции и понятные ограничения.
 - **Критерии приёмки:** G1 runtime,G2 network,G3 memory/storage,G4 playback/remote,G5 store имеют evidence; план не реализация; каждый slice сохраняет Android с конкретными проверками/rollback.
 - **Фаза:** P0; техническая дорожка M0–M4.
-- **Статус:** ⬜
-- **Сведения:** нет; документация подготовлена, реализация и hardware acceptance не выполнены
+- **Статус:** 🟡
+- **Сведения:** Go/No-Go не принят: [G1–G5 и остатки F75](../qa/web-ui-route-matrix.md) частичные/не проверены. F81 после F59 проверяет только input; input/decoded-first-frame/EPG/total-memory производительность не принята. Пороги и physical TV — manual F76 владельца; F79 сохраняет after-76/78/81. Merge и диагностическая PASS не включают сайт по умолчанию.
 - **Задачи:** MP-010, MP-011, MP-012, MP-047, MP-050, MP-053, MP-059 в [реестре](../MULTIPLATFORM_TASKS.md).
+
+## Итог интеграции FERVOTV-59
+
+**Частично.** [Проверки объединённого изменения и открытый остаток](../qa/web-ui-finalization.md) дополняют evidence подзадач; merge не означает приёмку фазы. Release сохраняет `ENABLE_WEB_UI=false`; существующее debug/явное включение не расширяет опубликованную поддержку. Исходные F75 probe/pair не повторяются, диагностическая PASS малого landscape-профиля не объясняет portrait/400 timeout. F81 — отдельный input-only этап после F59; Compose-база F79 сохраняет after-76/78/81. Пороги, физические TV и Go/No-Go manual F76 остаются за владельцем.
 
 ## Применимость прежних требований
 

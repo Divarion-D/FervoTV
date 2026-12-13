@@ -6,12 +6,16 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
+const { isUtf8 } = require('node:buffer');
 
 const originalArgument = process.argv[2];
 assert(originalArgument, 'Usage: test_capture_modes.cjs ORIGINAL');
-const original = fs.realpathSync.native(originalArgument);
+const originalBytes = fs.realpathSync.native(originalArgument, {encoding: 'buffer'});
+assert(isUtf8(originalBytes), 'Original path must be valid UTF-8');
+const original = originalBytes.toString('utf8');
 const temporary = fs.mkdtempSync(path.join(os.tmpdir(), 'fervo-modes-'));
 let defaultTemporary;
+let passed = false;
 const test = path.join(__dirname, 'test_capture_io.cjs');
 
 function childDiagnostics(result) {
@@ -48,19 +52,18 @@ try {
   for (const c of defaultReport.writeFailure.cases) {
     assert(c.targetErrors.some(error => error.code === 'ARTIFACT_WRITE_FAILED' && error.state === 'home'));
   }
+  passed = true;
   console.log(JSON.stringify({ status: 'passed', packageParity: 'not_checked',
     relativeOriginalResolved: !path.isAbsolute(originalArgument),
     directoryModeCollision: { fullChecksExecuted: true, summaryPrinted: true },
     boundedDirectoryCollision: { exitCode: bounded.status, onlyParentFileCreated: true }, checks: report,
     defaultDirectoryCollision: { writeFailureChecked: true, checks: defaultReport } }, null, 2));
 } catch (error) {
-  const failure = fs.mkdtempSync(path.join(os.tmpdir(), 'fervo-modes-failure-'));
-  fs.writeFileSync(path.join(failure, 'error.log'), error.stack || String(error));
-  console.error('Failure evidence: ' + failure);
-  fs.cpSync(temporary, path.join(failure, 'paths-only'), { recursive: true });
-  if (defaultTemporary) fs.cpSync(defaultTemporary, path.join(failure, 'default'), { recursive: true });
+  console.error('Failure evidence: ' + temporary + (defaultTemporary ? '\n' + defaultTemporary : ''));
   throw error;
 } finally {
-  fs.rmSync(temporary, { recursive: true, force: true });
-  if (defaultTemporary) fs.rmSync(defaultTemporary, { recursive: true, force: true });
+  if (passed) {
+    fs.rmSync(temporary, { recursive: true, force: true });
+    if (defaultTemporary) fs.rmSync(defaultTemporary, { recursive: true, force: true });
+  }
 }

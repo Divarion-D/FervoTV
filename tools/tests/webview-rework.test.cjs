@@ -54,6 +54,7 @@ function startup(reply) {
     nodes[id] = {value: '', disabled: false, focus() {}};
   }
   const window = {FervoData: {catalogs: {}}, FervoApi: require('../../web-ui/api/client.js'),
+    FervoGuide: require('../../web-ui/api/guide.js'), FervoSettings: require('../../web-ui/api/settings.js'),
     FervoLive: require('../../web-ui/api/live.js'), addEventListener: (name, fn) => events[name] = fn};
   load('web-ui/api/sources.js', Object.assign(window, {...timers}));
   load('web-ui/startup.js', {window, ...timers, location: {search: '?host=android'},
@@ -63,6 +64,10 @@ function startup(reply) {
     if (raw === 'fervo-design-ready-v1') return;
     const request = JSON.parse(raw);
     requests.push(request);
+    if (request.op === 'settings.get') {
+      port.onmessage({data: JSON.stringify({v: 1, id: request.id, value: {values: {}, writable: []}})});
+      return;
+    }
     const response = reply(request, requests.length);
     if (response) port.onmessage({data: JSON.stringify({v: 1, id: request.id, ...response})});
   }};

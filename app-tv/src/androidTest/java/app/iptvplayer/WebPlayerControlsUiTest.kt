@@ -49,7 +49,6 @@ class WebPlayerControlsUiTest {
             lateinit var activity: DesignActivity
             scenario.onActivity {
                 activity = it
-                it.window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
                 it.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
             }
             fun web(view: View): WebView? = if (view is WebView) view else (view as? ViewGroup)?.let { group ->
@@ -97,6 +96,7 @@ class WebPlayerControlsUiTest {
                 val parent = web(activity.window.decorView)!!.parent as ViewGroup
                 val texture = (0 until parent.childCount).map { parent.getChildAt(it) }.filterIsInstance<TextureView>().single()
                 assertTrue("Native surface is shown", texture.isShown)
+                assertTrue("Production playback keeps the screen awake", texture.keepScreenOn)
                 texture.bitmap?.let { bitmap ->
                     val colors = (0..8).map { i -> bitmap.getPixel((bitmap.width - 1) * i / 8, bitmap.height / 2) }.toSet()
                     colored = colors.size > 2

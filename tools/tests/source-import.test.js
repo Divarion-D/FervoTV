@@ -25,10 +25,12 @@ function registry() {
           title: this.redact ? e.title.replaceAll(this.redact, '[private]') : e.title,
           label: this.redact ? e.label.replaceAll(this.redact, '[private]') : e.label})), selected, primaryId};
       if (op === 'settings.get') return {values: {}, writable: []};
+      if (op === 'history.list') return {items: [], nextOffset: null};
       if (op === 'player.close') return {ref: null, generation: 0};
-      if (op === 'catalog.categories') return {items: [{ref: 'category-' + selected, title: 'News'}], nextOffset: null};
+      if (op === 'catalog.categories') return {items: args.kind === 'live' ? [{ref: 'category-' + selected, title: 'News'}] : [], nextOffset: null};
       if (op === this.failLive) { this.failLive = null; throw Error('UNAVAILABLE'); }
       if (op === 'catalog.list' || op === 'favorite.list') {
+        if (args.kind && args.kind !== 'live') return {items: [], nextOffset: null};
         if (this.catalogFailures > 0) { this.catalogFailures--; throw Error('UNAVAILABLE'); }
         assert.ok(!args.categoryRef || args.categoryRef === 'category-' + selected, 'category must belong to selected source');
         return {items: entries.filter(e => !selected || e.sourceId === selected).filter(e => e.savedAt && (op !== 'favorite.list' || e.favorite))

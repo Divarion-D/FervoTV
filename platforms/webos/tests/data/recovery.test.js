@@ -97,7 +97,7 @@ before(async () => {
         '<input id="startup-user"><input id="startup-password"></div><input id="playlist-url">' +
         '<button id="import-playlist">Import</button></form><p id="setup-status"></p>' +
         '<button id="demo-mode">Demo</button><button id="classic-mode">Classic</button></div>' +
-        scripts.concat(['web-ui/api/client.js', 'web-ui/api/live.js', 'web-ui/api/sources.js', 'web-ui/demo-data.js',
+        scripts.concat(['web-ui/api/client.js', 'web-ui/api/live.js', 'web-ui/api/sources.js', 'web-ui/api/guide.js', 'web-ui/api/settings.js', 'web-ui/demo-data.js',
           'platforms/webos/data/bootstrap.js', 'web-ui/startup.js']).map(name => `<script src="/${name}"></script>`).join('')); return;
     }
     if (file === 'app.js') { res.end('window.FervoAppStarted = true;'); return; }
@@ -106,7 +106,7 @@ before(async () => {
       res.end(scripts.map(name => `<script src="/${name}"></script>`).join('')); return;
     }
     if (scripts.includes(file) || ['platforms/webos/data/bootstrap.js', 'web-ui/api/client.js', 'web-ui/api/live.js',
-      'web-ui/api/sources.js', 'web-ui/demo-data.js', 'web-ui/startup.js'].includes(file)) {
+      'web-ui/api/sources.js', 'web-ui/api/guide.js', 'web-ui/api/settings.js', 'web-ui/demo-data.js', 'web-ui/startup.js'].includes(file)) {
       res.setHeader('Content-Type', 'text/javascript; charset=utf-8'); res.end(fs.readFileSync(path.join(repo, file))); return;
     }
     res.writeHead(404); res.end();
@@ -446,13 +446,14 @@ test('episode history and actionable progress survive catalog refresh without lo
   await f.reopen();
   const start = requests.length;
   const history = await f.call('history.list');
-  assert.equal(history.items.length, 1); assert.equal(history.items[0].title, 'Episode');
+  assert.equal(history.items.length, 1); assert.equal(history.items[0].title, 'Series');
+  assert.equal(history.items[0].kind, 'series'); assert.equal(history.items[0].playback.title, 'Episode');
   assert.deepEqual(history.items[0].progress, expected);
-  assert.deepEqual(await f.call('position.get', {ref: history.items[0].ref}), expected);
-  const media = await f.page.evaluate(ref => api.media(ref), history.items[0].ref);
+  assert.deepEqual(await f.call('position.get', {ref: history.items[0].playback.ref}), expected);
+  const media = await f.page.evaluate(ref => api.media(ref), history.items[0].playback.ref);
   assert.equal(media.source.src, remote + '/series/synthetic-user/' + sentinel + '/7.mp4');
   assert.equal(requests.length, start);
-  await f.call('history.remove', {ref: history.items[0].ref});
+  await f.call('history.remove', {ref: history.items[0].playback.ref});
   assert.equal((await f.call('history.list')).items.length, 0);
 });
 
@@ -562,9 +563,9 @@ test('user state belongs to provider and account while password rotation preserv
   const start = requests.length;
   const history = (await f.call('history.list')).items;
   assert.equal(history.length, 2);
-  const resumed = history.find(row => row.kind === 'episode');
+  const resumed = history.find(row => row.playback && row.playback.kind === 'episode');
   assert.equal(resumed.positionMs, 15000);
-  const media = await f.page.evaluate(ref => api.media(ref), resumed.ref);
+  const media = await f.page.evaluate(ref => api.media(ref), resumed.playback.ref);
   assert.equal(media.source.src, remote + '/provider-a/series/account-a/' + newPass + '/7.mp4');
   assert.equal(requests.length, start);
   for (const next of [connection(remote + '/provider-b', 'account-a', newPass), connection(remote + '/provider-a', 'account-b', newPass)]) {
@@ -580,7 +581,7 @@ test('user state belongs to provider and account while password rotation preserv
   }
   await f.call('source.update', {sourceId: s.sourceId, connection: {...initial, pass: newPass}});
   assert.equal((await f.call('catalog.list', {kind: 'movie'})).items[0].progress.positionMs, 12000);
-  assert.equal((await f.call('history.list')).items.find(row => row.kind === 'episode').positionMs, 15000);
+  assert.equal((await f.call('history.list')).items.find(row => row.playback && row.playback.kind === 'episode').positionMs, 15000);
   assert.equal((await f.call('favorite.list', {kind: 'episode'})).items.length, 1);
 });
 
@@ -745,7 +746,7 @@ test('legacy episode URLs longer than the network limit do not block migration o
   await f.reopen();
   const history = (await f.call('history.list')).items;
   assert.equal(history.length, 1); assert.equal(history[0].positionMs, 15000);
-  const media = await f.page.evaluate(ref => api.media(ref), history[0].ref);
+  const media = await f.page.evaluate(ref => api.media(ref), history[0].playback.ref);
   assert.equal(media.source.src, remote + '/series/synthetic-user/' + sentinel + '/7.mp4');
 });
 
@@ -852,7 +853,7 @@ test('v1 snapshots with discarded credentials never expose unverifiable old labe
   await f.reopen();
   const history = (await f.call('history.list')).items;
   assert.equal(history.length, 1); assert.equal(history[0].positionMs, 15000);
-  assert.equal(history[0].title, 'Без названия'); assert.equal(history[0].category, '');
+  assert.equal(history[0].playback.title, 'Без названия'); assert.equal(history[0].kind, 'series');
   assert.ok(!JSON.stringify(history).includes(oldPass)); assert.ok(!JSON.stringify(history).includes('%2f'));
 });
 
@@ -887,7 +888,7 @@ test('all legacy snapshot labels are unsafe even with snapshotConnection when ol
     await f.reopen();
     const history = (await f.call('history.list')).items;
     assert.equal(history.length, 1); assert.equal(history[0].positionMs, 15000);
-    assert.equal(history[0].title, 'Без названия'); assert.equal(history[0].category, '');
+    assert.equal(history[0].playback.title, 'Без названия'); assert.equal(history[0].kind, 'series');
     const favorites = await f.call('favorite.list', {kind: 'episode'});
     assert.equal(favorites.items.length, 1); assert.equal(favorites.items[0].title, 'Без названия');
     const saved = await f.page.evaluate(({id, account}) => store.get('users', [id, account, 'episode:7']),
@@ -895,7 +896,7 @@ test('all legacy snapshot labels are unsafe even with snapshotConnection when ol
     for (const variant of variants) assert.ok(!JSON.stringify([history, favorites, saved]).includes(variant));
     const show = (await f.call('catalog.list', {kind: 'series'})).items[0];
     assert.equal((await f.call('catalog.episodes', {ref: show.ref})).items[0].progress.positionMs, 15000);
-    assert.equal((await f.call('history.list')).items[0].title, 'Episode');
+    assert.equal((await f.call('history.list')).items[0].playback.title, 'Episode');
   }
 });
 
@@ -924,7 +925,7 @@ test('previously accepted array extensions migrate to strings and do not block c
   await f.reopen();
   const history = (await f.call('history.list')).items;
   assert.equal(history.length, 1); assert.equal(history[0].positionMs, 15000);
-  const media = await f.page.evaluate(ref => api.media(ref), history[0].ref);
+  const media = await f.page.evaluate(ref => api.media(ref), history[0].playback.ref);
   assert.equal(media.source.src, remote + '/array-extension/series/synthetic-user/' + sentinel + '/7.mp4');
   const saved = await f.page.evaluate(({id, account}) => store.get('users', [id, account, 'episode:7']),
     {id: s.sourceId, account: JSON.stringify(['XTREAM', remote + '/array-extension', conn.user])});

@@ -162,12 +162,14 @@ async function site(t, mode) {
       window.requests.push({op, args});
       let value;
       if (op === 'source.state') value = {configured: true, cached: true, items: [], selected: null};
+      else if (op === 'history.list') value = {items: [], nextOffset: null};
       else if (op === 'settings.get') value = {values: {theme: 'graphite', shadows: true, muted: false, cover: false},
         about: {version: 'test', build: 1, debug: true, author: 'test', repository: 'https://github.com/Divarion-D/FervoTV'}};
       else if (['catalog.list', 'favorite.list', 'search.list'].includes(op)) value = {items: (window.catalogRefs || ['one', 'two'])
         .map((ref, i) => ({ref, sourceId: window.catalogSource || 's' + i, title: 'Same channel', number: i + 1,
           favoriteGroup: ref, favorite: (window.favoriteRefs || ['one']).includes(ref)}))
         .filter(row => (op !== 'favorite.list' || row.favorite) &&
+          (!args.kind || args.kind === 'live') &&
           (!args.categoryRef || (window.categoryRefs[args.categoryRef] || []).includes(row.ref))), nextOffset: null};
       else if (op === 'favorite.set') value = args.enabled;
       else if (op === 'catalog.categories') {
@@ -184,6 +186,8 @@ async function site(t, mode) {
         state = {...state, ref: args.ref, generation: state.generation + (state.ref === args.ref ? 0 : 1)}; value = state;
       } else if (op === 'player.close') { state = {...state, ref: null}; value = state; }
       else if (op === 'player.present' || op === 'player.state') value = state;
+      else if (op === 'player.subscribe') value = {subscription: 'guide-test', state};
+      else if (op === 'player.unsubscribe') value = {unsubscribed: true};
       else throw new Error('Unexpected API ' + op);
       if (window.pagedCatalog && ['catalog.list', 'favorite.list', 'search.list'].includes(op)) {
         const offset = args.offset || 0, end = offset + (args.limit || 100), items = value.items;
@@ -875,16 +879,16 @@ for (const name of ['favorites', 'search']) {
 
 test('Favorites screen retries a refused read only after the user presses Retry', {timeout: 30000}, async t => {
   const page = await site(t, 'mobile');
-  const before = await page.evaluate(() => window.requests.filter(r => r.op === 'favorite.list').length);
+  const before = await page.evaluate(() => window.requests.filter(r => r.op === 'favorite.list' && r.args.kind === 'live').length);
   await page.evaluate(() => { window.catalogErrors = {'favorite.list': 'UNAVAILABLE'}; });
   await page.locator('#nav-favorites').click();
   await page.locator('#collection-more').waitFor();
   await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
-  assert.equal(await page.evaluate(() => window.requests.filter(r => r.op === 'favorite.list').length), before + 1);
+  assert.equal(await page.evaluate(() => window.requests.filter(r => r.op === 'favorite.list' && r.args.kind === 'live').length), before + 1);
   await page.evaluate(() => { window.catalogErrors = {}; });
   await page.locator('#collection-more').click();
   await page.locator('#result-channels-one').waitFor();
-  assert.equal(await page.evaluate(() => window.requests.filter(r => r.op === 'favorite.list').length), before + 2);
+  assert.equal(await page.evaluate(() => window.requests.filter(r => r.op === 'favorite.list' && r.args.kind === 'live').length), before + 2);
 });
 
 test('late favorite confirmation survives reference cache replacement in the same source', async () => {

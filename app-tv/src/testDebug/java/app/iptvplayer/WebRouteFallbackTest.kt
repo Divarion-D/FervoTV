@@ -6,6 +6,14 @@ import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebSettings
 import android.webkit.WebMessage
 import android.webkit.WebView
+import android.view.TextureView
+import android.view.View
+import app.iptvplayer.core.player.PlaybackEngine
+import app.iptvplayer.core.player.PlaybackError
+import app.iptvplayer.core.player.PlaybackState
+import app.iptvplayer.core.player.PlayerSession
+import app.iptvplayer.core.player.PlayItem
+import kotlinx.coroutines.flow.MutableStateFlow
 import app.iptvplayer.web.DesignActivity
 import org.junit.Assert.*
 import org.junit.Assume.assumeTrue
@@ -24,6 +32,51 @@ import java.time.Duration
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
 class WebRouteFallbackTest {
+    @Test fun visiblePlaybackOwnsScreenWakeFlag() {
+        assumeTrue(BuildConfig.ENABLE_WEB_UI)
+        Robolectric.buildActivity(DesignActivity::class.java).create().use { host ->
+            val activity = host.get()
+            val delegate = DesignActivity::class.java.getDeclaredField("session\$delegate").apply { isAccessible = true }
+            val session = (delegate.get(activity) as Lazy<*>).value as PlayerSession
+            val engineState = MutableStateFlow(PlaybackState())
+            val engine = object : PlaybackEngine {
+                override val state = engineState
+                override fun play(item: PlayItem) { state.value = PlaybackState(paused = false) }
+                override fun pause() { state.value = state.value.copy(paused = true) }
+                override fun resume() { state.value = state.value.copy(paused = false) }
+                override fun stop() { state.value = PlaybackState() }
+                override fun retry() = Unit
+                override fun setMuted(muted: Boolean) = Unit
+                override val position = 0L
+                override val duration = 0L
+                override fun seekTo(ms: Long) = Unit
+                override fun setVideoView(view: View?) = Unit
+                override fun release() = Unit
+            }
+            session.reconfigure { engine }
+            val surface = DesignActivity::class.java.getDeclaredField("surface").apply { isAccessible = true }.get(activity) as TextureView
+            val present = DesignActivity::class.java.getDeclaredMethod("present", org.json.JSONObject::class.java).apply { isAccessible = true }
+            val bounds = org.json.JSONObject().put("x", 0).put("y", 0).put("width", 1).put("height", 1)
+            fun idle() = shadowOf(android.os.Looper.getMainLooper()).idle()
+            session.open(PlayItem("https://synthetic.invalid/film.mp4", live = false))
+            idle()
+            assertFalse("Hidden playback must not keep the screen awake", surface.keepScreenOn)
+            present.invoke(activity, bounds)
+            assertTrue(surface.keepScreenOn)
+            session.setPaused(true); idle(); assertFalse(surface.keepScreenOn)
+            session.setPaused(false); idle(); assertTrue(surface.keepScreenOn)
+            engineState.value = engineState.value.copy(error = PlaybackError(PlaybackError.Kind.Network, "synthetic"))
+            idle(); assertFalse(surface.keepScreenOn)
+            engineState.value = PlaybackState(paused = false, ended = true)
+            idle(); assertFalse(surface.keepScreenOn)
+            engineState.value = PlaybackState(paused = false)
+            idle(); assertTrue(surface.keepScreenOn)
+            present.invoke(activity, null)
+            assertFalse(surface.keepScreenOn)
+            session.close(); idle(); assertFalse(surface.keepScreenOn)
+        }
+    }
+
     @Test fun launcherRespectsWebBuildFlag() {
         Robolectric.buildActivity(MainActivity::class.java).create().use { host ->
             if (BuildConfig.ENABLE_WEB_UI) {
