@@ -731,8 +731,9 @@ class Repository(private val ctx: Context, private val db: AppDb = AppDb.get(ctx
         sourceState.flatMapLatest { withContext(Dispatchers.IO) { prepareSources() }; store.guide(scoped(f), settings.epgShift, from, to, initialKey, clock ?: app.iptvplayer.core.db.minuteTicks()) }
 
     /** EPG-010 "Поиск" in the grid: programmes of the list by title, from [from] on, soonest first (channel key, programme). */
-    suspend fun findProgrammes(f: ChannelFilter, text: String, from: Long): List<ProgrammeHit> =
-        withContext(Dispatchers.IO) { prepareSources(); store.findProgrammes(scoped(f), settings.epgShift, text, from, Defaults.GUIDE_SEARCH_LIMIT) }
+    suspend fun findProgrammes(f: ChannelFilter, text: String, from: Long,
+        limit: Int = Defaults.GUIDE_SEARCH_LIMIT, to: Long = Long.MAX_VALUE): List<ProgrammeHit> =
+        withContext(Dispatchers.IO) { prepareSources(); store.findProgrammes(scoped(f), settings.epgShift, text, from, limit, to) }
 
     /** Includes settings changes while the player outlives its screen. */
     @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
@@ -1003,14 +1004,13 @@ class Repository(private val ctx: Context, private val db: AppDb = AppDb.get(ctx
     private suspend fun searchKeys(key: String, ids: List<String>?, q: String, now: Long, limit: Int): SearchResults {
         withContext(Dispatchers.IO) { prepareSources() }
         if (searchText(q).isBlank()) return SearchResults(q)
-        val shift = settings.epgShift
         val ch = ChannelFilter(key, search = q, sourceKeys = ids)
         fun vod(kind: VodKind) = VodFilter(key, kind, search = q, sourceKeys = ids)
         return coroutineScope {
             val channels = async(Dispatchers.IO) { store.first(ch, limit) }
             val channelCount = async(Dispatchers.IO) { store.countOf(ch) }
             val programmes = async(Dispatchers.IO) {
-                store.findProgrammes(ChannelFilter(key, sourceKeys = ids), shift, q, now, limit, now + Defaults.SEARCH_AHEAD_MS)
+                findProgrammes(ChannelFilter(key, sourceKeys = ids), q, now, limit, now + Defaults.SEARCH_AHEAD_MS)
             }
             val movies = async(Dispatchers.IO) { library.first(vod(VodKind.MOVIE), limit) }
             val movieCount = async(Dispatchers.IO) { library.count(vod(VodKind.MOVIE)) }

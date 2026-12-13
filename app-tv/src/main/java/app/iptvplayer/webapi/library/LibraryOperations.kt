@@ -36,8 +36,10 @@ internal class LibraryOperations(private val repo: Repository) {
     private val refs = hashMapOf<String, Reference>()
     private val references = hashMapOf<Identity, MutableList<String>>()
     private val categories = linkedMapOf<String, Category>()
+    private val unavailableHistory = hashMapOf<String, Watch>()
 
     fun owns(ref: String) = ref in refs
+    fun ownsHistory(ref: String) = owns(ref) || ref in unavailableHistory
     private fun kind(args: JSONObject) = when (WebApi.string(args, "kind")) {
         "movie" -> VodKind.MOVIE
         "series" -> VodKind.SERIES
@@ -166,8 +168,17 @@ internal class LibraryOperations(private val repo: Repository) {
     }
 
     suspend fun historyItem(watch: Watch): JSONObject? {
-        val id = watch.sourceId ?: return null
-        if (repo.sourceFor(id) == null || (watch.kind == VodKind.SERIES && watch.seriesKey == null)) return null
+        val id = watch.sourceId
+        if (id == null || repo.sourceFor(id) == null) {
+            val ref = unavailableHistory.entries.firstOrNull { it.value.vkey == watch.vkey }?.key
+                ?: UUID.randomUUID().toString()
+            unavailableHistory[ref] = watch
+            return JSONObject().put("ref", ref).put("kind", if (watch.kind == VodKind.MOVIE) "movie" else "series")
+                .put("available", false).put("title", WebApi.displayTitle(watch.title, null))
+                .put("episodeTitle", WebApi.display(watch.episodeTitle.orEmpty()))
+                .put("watchedAt", watch.watchedAt).put("progress", progress(watch.position, watch.duration, watch.watched))
+        }
+        if (watch.kind == VodKind.SERIES && watch.seriesKey == null) return null
         val row = repo.vodItem(id, watch.kind, watch.seriesKey ?: watch.vkey)?.takeUnless { it.hidden || it.duplicate } ?: return null
         val episode = if (watch.seriesKey != null) repo.episode(id, watch.vkey)
             ?.takeIf { it.seriesKey == row.key } ?: return null else null
@@ -179,6 +190,13 @@ internal class LibraryOperations(private val repo: Repository) {
     }
 
     suspend fun forget(ref: String) {
+        unavailableHistory[ref]?.let { previous ->
+            val watch = repo.watch(previous.vkey) ?: throw WebApi.UnknownRef()
+            if (watch.sourceId != previous.sourceId || (watch.sourceId != null && repo.sourceFor(watch.sourceId) != null)) throw WebApi.UnknownRef()
+            repo.forget(listOf(watch.vkey))
+            unavailableHistory.remove(ref)
+            return
+        }
         val (row, episode) = resolve(ref)
         require(row.kind == VodKind.MOVIE || episode != null)
         repo.forget(listOf(episode?.key ?: row.key))

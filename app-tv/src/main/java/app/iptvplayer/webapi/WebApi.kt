@@ -5,6 +5,7 @@ import app.iptvplayer.webapi.live.LiveCatalog
 import app.iptvplayer.core.Repository
 import app.iptvplayer.core.db.ChannelGroup
 import app.iptvplayer.core.db.ChannelFilter
+import app.iptvplayer.core.db.Visibility
 import app.iptvplayer.core.model.ChannelItem
 import app.iptvplayer.core.model.Source
 import app.iptvplayer.core.model.SourceScope
@@ -41,7 +42,7 @@ class WebApi(
     private val running = ConcurrentHashMap<String, Deferred<Any>>()
     private val registeredExtensions = extensions(::resolve)
     private val guide = GuideOperations(repo)
-    private val discovery = DiscoveryOperations(repo, library, ::channelDto, ::resolve)
+    private val discovery = DiscoveryOperations(repo, library, ::channelDto) { resolve(it, Visibility.ALL) }
     // The only registration point. Later waves supply exact reserved operations, without replacing core handlers.
     private val adapters: Map<String, WebApiOperation> = buildMap {
         put("source.list") { sources() }
@@ -200,10 +201,12 @@ class WebApi(
         return ref
     }
 
-    private suspend fun resolve(ref: String): ChannelItem {
+    private suspend fun resolve(ref: String) = resolve(ref, Visibility.VISIBLE)
+
+    private suspend fun resolve(ref: String, visibility: Visibility): ChannelItem {
         val identity = refs[ref] ?: throw UnknownRef()
         if (repo.sourceFor(identity.sourceId) != identity.source) throw UnknownRef()
-        val filter = ChannelFilter(sourceKey = identity.sourceId)
+        val filter = ChannelFilter(sourceKey = identity.sourceId, visibility = visibility)
         val index = repo.indexOf(filter, identity.key, identity.occurrence) ?: throw UnknownRef()
         return repo.channelAt(filter, index)?.takeIf {
             it.channel.key == identity.key && it.occurrence == identity.occurrence

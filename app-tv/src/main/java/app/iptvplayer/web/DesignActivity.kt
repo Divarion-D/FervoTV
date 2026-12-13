@@ -5,6 +5,7 @@ import android.content.ActivityNotFoundException
 import android.net.Uri
 import android.os.Bundle
 import android.os.Build
+import android.os.SystemClock
 import android.view.ViewGroup
 import android.view.TextureView
 import android.view.View
@@ -12,6 +13,7 @@ import android.widget.FrameLayout
 import android.graphics.Color
 import app.iptvplayer.core.player.ExoEngine
 import app.iptvplayer.core.player.PlayerSession
+import app.iptvplayer.core.player.WatchTimer
 import app.iptvplayer.webapi.WebApi
 import app.iptvplayer.webapi.live.LivePlayer
 import kotlin.math.roundToInt
@@ -20,6 +22,8 @@ import androidx.activity.ComponentActivity
 import androidx.activity.addCallback
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import app.iptvplayer.MainActivity
 import app.iptvplayer.BuildConfig
 import app.iptvplayer.core.Repository
@@ -27,6 +31,7 @@ import app.iptvplayer.webapi.sources.SourceOperations
 import app.iptvplayer.isTv
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import org.json.JSONObject
@@ -109,6 +114,18 @@ class DesignActivity : ComponentActivity() {
         web = WebView(this)
         web.setBackgroundColor(Color.TRANSPARENT)
         lifecycleScope.launch { session.state.collect { present(bounds) } }
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                val timer = WatchTimer()
+                while (true) {
+                    val state = session.state.value
+                    val item = session.currentItem.value
+                    val key = item?.takeIf { it.live && !state.paused && state.error == null }?.key
+                    timer.update(key, SystemClock.elapsedRealtime())?.let { repo.watched(it) }
+                    delay(1_000)
+                }
+            }
+        }
         frame.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> present(bounds) }
         web.settings.apply {
             javaScriptEnabled = true

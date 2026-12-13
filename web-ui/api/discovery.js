@@ -58,13 +58,12 @@
       return state.pending;
     }
     function historyRow(value, at) {
+      if (value.available === false) return {item: Object.assign({id: value.ref, seasons: [], source: {}}, value),
+        kind: value.kind === 'movie' ? 'movies' : 'series', available: false, watchedAt: value.watchedAt};
       var item = accept(value, at), playback = value.playback;
       if (playback && playback.kind === 'episode') {
         var episode = data.library.accept(Object.assign({}, playback, {sourceId: value.sourceId, kind: 'episode'}));
         episode.number = playback.episode; episode.seriesRef = item.ref;
-        var season = item.seasons.filter(function (s) { return s.number === playback.season; })[0];
-        if (!season) { season = {number: playback.season, episodes: []}; item.seasons.push(season); }
-        if (!season.episodes.some(function (e) { return e.ref === episode.ref; })) season.episodes.push(episode);
         data.library.positions['episode:' + episode.ref] = {position: playback.progress.positionMs / 1000,
           duration: playback.progress.durationMs / 1000, complete: playback.progress.watched};
       }

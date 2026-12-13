@@ -113,12 +113,46 @@ test('home continuation, episodes and history removal share Repository refs and 
   assert.equal(f.data.home.feature, 'm');
   assert.deepEqual(f.data.home.picks.map(p => p.id).sort(), ['m', 's']);
   assert.equal(f.discovery.home().continue[0].playback.ref, 'e');
-  assert.equal(f.data.item('series', 's').seasons[0].episodes[0].ref, 'e');
+  assert.deepEqual(f.data.item('series', 's').seasons, [], 'history must not become the episode catalogue');
   assert.equal(f.data.library.positions['episode:e'].position, 20);
   await f.discovery.remove(f.discovery.home().history[0]);
   assert.equal(calls.find(c => c.op === 'history.remove').args.ref, 'e');
   assert.equal(f.discovery.home().history.length, 2);
   assert.equal(f.data.library.positions['episode:e'], undefined);
+});
+
+test('history order cannot reverse next episode, including a catalogue page boundary', async () => {
+  const ep = n => ({...episode, ref: 'e' + n, episode: n});
+  const calls = [];
+  const f = fixture((op, args) => {
+    calls.push({op, args});
+    if (op === 'history.list') return page([3, 2].map(n => ({...show, watchedAt: n, playback: ep(n)})));
+    if (op === 'catalog.episodes') return args.offset ? page([ep(4)]) : page([ep(1), ep(2), ep(3)], 3);
+    return page(args.kind === 'series' ? [show] : []);
+  });
+  await f.discovery.ensureHome();
+  const prepared = await f.data.library.prepareEpisode('s', 'e3');
+  assert.deepEqual(prepared.seasons[0].episodes.map(e => e.ref), ['e1', 'e2', 'e3', 'e4']);
+  assert.deepEqual(calls.filter(c => c.op === 'catalog.episodes').map(c => c.args.offset), [0, 3]);
+});
+
+test('unavailable history keeps its title and progress outside playable catalogues', async () => {
+  const offline = {...movie, ref: 'old', available: false, title: 'Saved offline film'};
+  const calls = [];
+  const f = fixture((op, args) => {
+    calls.push({op, args});
+    if (op === 'history.list') return page([offline]);
+    if (op === 'history.remove') return true;
+    return page([]);
+  });
+  await f.discovery.ensureHome();
+  const entry = f.discovery.home().history[0];
+  assert.equal(entry.available, false);
+  assert.equal(entry.item.title, offline.title);
+  assert.deepEqual(entry.item.progress, progress);
+  assert.equal(f.data.item('movies', 'old'), undefined);
+  await f.discovery.remove(entry);
+  assert.deepEqual(calls.find(c => c.op === 'history.remove').args, {ref: 'old'});
 });
 
 for (const mode of ['mobile', 'tv']) test('search → card → Back, reentry, favorites and home (' + mode + ')', async t => {
@@ -145,14 +179,18 @@ for (const mode of ['mobile', 'tv']) test('search → card → Back, reentry, fa
   await tab.goto('http://fervo.test/index.html?host=android&mode=' + mode);
   await tab.evaluate(({channel, movie, show, programme, episode}) => {
     const port = new MessageChannel();
+    const previous = {...episode, ref: 'e2', episode: 2};
+    const next = {...episode, ref: 'e4', episode: 4};
     const host = window.testHost = {calls: [], rows: {live: [channel], movie: [movie], series: [show], programme: [programme]},
-      watches: [{...show, watchedAt: 3, playback: episode}, {...movie, watchedAt: 2, playback: {...movie}}],
+      watches: [{...show, watchedAt: 3, playback: episode}, {...show, watchedAt: 2.5, playback: previous},
+        {...movie, watchedAt: 2, playback: {...movie}}, {...movie, ref: 'old', available: false, title: 'Saved offline film', watchedAt: 0}],
+      episodes: [previous, episode, next],
       state: {ref: null, generation: 0}, fail: false};
     port.port1.onmessage = event => {
       if (event.data === 'fervo-design-ready-v1') return;
       const request = JSON.parse(event.data), {op, args} = request; host.calls.push(request);
       let value, error;
-      const page = items => ({items, nextOffset: null});
+      const page = (items, nextOffset = null) => ({items, nextOffset});
       if (op === 'source.state') value = {configured: true, cached: true};
       else if (op === 'source.list') value = {items: [], selected: null};
       else if (op === 'catalog.categories') value = page([]);
@@ -165,7 +203,7 @@ for (const mode of ['mobile', 'tv']) test('search → card → Back, reentry, fa
         Object.values(host.rows).flat().forEach(r => { if (r.ref === args.ref) r.favorite = args.enabled; }); value = args.enabled;
       } else if (op === 'history.list') value = page(host.watches);
       else if (op === 'history.remove') { host.watches = host.watches.filter(r => (r.playback || r).ref !== args.ref); value = true; }
-      else if (op === 'catalog.episodes') value = page([episode]);
+      else if (op === 'catalog.episodes') value = args.offset ? page(host.episodes.slice(2)) : page(host.episodes.slice(0, 2), 2);
       else if (op === 'position.get') value = movie.progress;
       else if (op === 'player.open') value = host.state = {ref: args.ref, generation: host.state.generation + 1, positionMs: 20000, durationMs: 600000, paused: false, seekable: true};
       else if (op === 'player.close') value = host.state = {...host.state, ref: null};
@@ -176,8 +214,13 @@ for (const mode of ['mobile', 'tv']) test('search → card → Back, reentry, fa
     window.postMessage('fervo-design-v1', '*', [port.port2]);
   }, {channel, movie, show, programme, episode});
   await tab.locator('#history-series-e').waitFor();
+  assert.equal(await tab.locator('#history-movies-old').isDisabled(), true);
+  assert.equal(await tab.locator('#history-movies-old .meter').getAttribute('aria-valuenow'), '3');
   await tab.locator('#continue-series-e').click();
   await tab.waitForFunction(() => window.testHost.state.ref === 'e');
+  await tab.locator('#player-next-episode').click();
+  await tab.waitForFunction(() => window.testHost.state.ref === 'e4');
+  assert.equal(await tab.evaluate(() => window.testHost.calls.filter(c => c.op === 'player.open' && c.args.ref === 'e2').length), 0);
   await tab.locator('#player-back').click();
   await tab.locator('#nav-search').click();
   await tab.locator('#search-input').fill('Match');
@@ -214,6 +257,8 @@ for (const mode of ['mobile', 'tv']) test('search → card → Back, reentry, fa
   await tab.locator('#search-input').fill('empty');
   await tab.getByText('Ничего не найдено', {exact: true}).waitFor();
   await tab.locator('#nav-home').click();
+  await tab.locator('#history-movies-old-remove').click();
+  await tab.waitForFunction(() => !document.getElementById('history-movies-old'));
   await tab.locator('#history-series-e-remove').click();
   await tab.waitForFunction(() => !document.getElementById('history-series-e'));
   assert.equal(await tab.evaluate(() => localStorage.getItem('fervo-tv.positions')), '{"movies:demo":{"position":123}}');

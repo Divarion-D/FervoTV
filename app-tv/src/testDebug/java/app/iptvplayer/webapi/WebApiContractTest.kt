@@ -92,6 +92,67 @@ class WebApiContractTest {
 
     private suspend fun call(op: String, args: JSONObject = JSONObject()) = JSONObject(requireNotNull(api.reply(request(op, args))))
 
+    @Test fun historyAcceptsItsOffsetBeyondFiveHundredWhenChannelsAreMerged() = runBlocking {
+        withContext(Dispatchers.IO) {
+            db.libraryUser().putWatch((1..500).map { n ->
+                Watch("old-$n", VodKind.MOVIE, title = "Saved $n", watchedAt = n.toLong())
+            })
+        }
+        for (id in ids) repo.watched("$id|https://stream/SENTINEL-stream")
+        val first = call("history.list", JSONObject().put("offset", 500).put("limit", 1)).getJSONObject("value")
+        assertEquals(501, first.getInt("nextOffset"))
+        val last = call("history.list", JSONObject().put("offset", first.getInt("nextOffset")).put("limit", 1)).getJSONObject("value")
+        assertEquals(1, last.getJSONArray("items").length())
+        assertTrue(last.isNull("nextOffset"))
+        val beyond = call("search.list", JSONObject().put("kind", "programme").put("query", "missing")
+            .put("offset", Int.MAX_VALUE)).getJSONObject("value")
+        assertEquals(0, beyond.getJSONArray("items").length())
+        assertTrue(beyond.isNull("nextOffset"))
+    }
+
+    @Test fun historyKeepsLegacyTitlesAndProgressWithoutExposingPlayableRefs() = runBlocking {
+        val key = "PRIVATE-LEGACY-KEY"
+        withContext(Dispatchers.IO) {
+            db.libraryUser().putWatch(listOf(Watch(key, VodKind.MOVIE, title = "Saved film", position = 20000,
+                duration = 600000, watchedAt = 1234)))
+        }
+        val row = call("history.list").getJSONObject("value").getJSONArray("items").getJSONObject(0)
+        assertFalse(row.getBoolean("available"))
+        assertEquals("Saved film", row.getString("title"))
+        assertEquals(20000L, row.getJSONObject("progress").getLong("positionMs"))
+        assertFalse(row.toString().contains(key))
+        val ref = row.getString("ref")
+        assertEquals("UNKNOWN_REF", call("player.open", JSONObject().put("ref", ref)).getString("error"))
+        assertTrue(call("history.remove", JSONObject().put("ref", ref)).getBoolean("value"))
+        assertNull(repo.watch(key))
+    }
+
+    @Test fun hiddenHistoryChannelCanBeRemovedButCannotBePlayed() = runBlocking {
+        val key = "${ids[0]}|https://stream/SENTINEL-stream"
+        repo.watched(key)
+        val ref = call("history.list").getJSONObject("value").getJSONArray("items").getJSONObject(0).getString("ref")
+        repo.setHidden(listOf(key), true)
+        assertEquals("UNKNOWN_REF", call("player.open", JSONObject().put("ref", ref)).getString("error"))
+        assertTrue(call("history.remove", JSONObject().put("ref", ref)).getBoolean("value"))
+        assertEquals(0, call("history.list").getJSONObject("value").getJSONArray("items").length())
+    }
+
+    @Test fun firstHistoryPageResolvesOnlyItsRowsAndOneLookahead() = runBlocking {
+        val id = ids[0]
+        withContext(Dispatchers.IO) {
+            LibraryStore(db).import(id, id) { sink ->
+                for (n in 1..5) sink.item(VodEntry(VodKind.MOVIE, "$id|movie|$n", "Film $n", "Films", url = "https://synthetic.invalid/$n.mp4"))
+            }
+            db.libraryUser().putWatch((1..5).map { n -> Watch("$id|movie|$n", VodKind.MOVIE,
+                title = "Film $n", watchedAt = n.toLong(), sourceId = id) })
+        }
+        vodQueries.clear()
+        val result = call("history.list", JSONObject().put("limit", 1)).getJSONObject("value")
+        assertEquals(1, result.getJSONArray("items").length())
+        assertEquals(1, result.getInt("nextOffset"))
+        assertEquals(2, vodQueries.size)
+    }
+
     @Test fun boundedPagesKeepSourcesOccurrencesAndPrivateRefsSeparate() = runBlocking {
         val first = call("catalog.list", JSONObject().put("limit", 1)).getJSONObject("value")
         val firstRef = first.getJSONArray("items").getJSONObject(0).getString("ref")
@@ -709,10 +770,10 @@ https://synthetic.invalid/series/S01E01.mp4
         val entered = CompletableDeferred<Unit>()
         var queuedRan = false
         api = WebApi(repo, extensions = { mapOf(
-            "history.list" to { entered.complete(Unit); awaitCancellation() },
+            "settings.set" to { entered.complete(Unit); awaitCancellation() },
             "settings.get" to { queuedRan = true; JSONObject() },
         ) })
-        val active = async { api.reply(request("history.list", id = "100")) }
+        val active = async { api.reply(request("settings.set", id = "100")) }
         entered.await()
         val queued = async(start = CoroutineStart.UNDISPATCHED) { api.reply(request("settings.get", id = "101")) }
         for (target in listOf(100, 101)) {

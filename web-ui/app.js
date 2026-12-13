@@ -28,6 +28,7 @@
   var video = null;
   var playerLayer = null;
   var playerMedia = null;
+  var episodeRequest = 0;
   var transportFocus = 'player-toggle';
   var noticeTimer;
   var now = Date.now();
@@ -551,15 +552,20 @@
     var channel = kind === 'channels';
     var visual = channel ? logo(item) : art(item, item.poster, 'poster', item.title);
     var playback = entry && entry.playback;
+    var unavailable = entry && entry.available === false;
+    var saved = unavailable && item.progress;
     var id = (prefix || 'result') + '-' + kind + '-' + (playback ? playback.ref : item.id);
     var action = channel ? 'live' : 'details';
     if (entry && !channel) action = playback && playback.kind === 'episode' ? 'episode' : 'movie';
     return '<div class="result-row">' + control(id, action,
       visual + '<span class="result-copy"><strong>' + esc(item.title) + '</strong><span>' +
-      esc(playback && playback.kind === 'episode' ? playback.title : channel ? item.category : item.year + ' · ' + item.genre) + '</span></span>' + icon(channel || entry ? 'play' : 'right'),
+      esc(unavailable ? 'Источник недоступен' + (item.episodeTitle ? ' · ' + item.episodeTitle : '') :
+        playback && playback.kind === 'episode' ? playback.title : channel ? item.category : item.year + ' · ' + item.genre) + '</span>' +
+      (saved ? progress(saved.watched ? 100 : saved.durationMs > 0 ? Math.round(saved.positionMs * 100 / saved.durationMs) : 0, 'Просмотрено') : '') +
+      '</span>' + (unavailable ? '' : icon(channel || entry ? 'play' : 'right')),
       'result-open', attr('data-id', item.id) + attr('data-kind', kind) + (playback ? attr('data-ref', playback.ref) +
-        attr('data-season', playback.season) + attr('data-episode', playback.episode) : '')) +
-      favoriteButton(kind, item, prefix ? id + '-favorite' : 'result-favorite-' + kind + '-' + item.id) + (prefix === 'history' ? control(id + '-remove', 'history-remove', icon('close'),
+        attr('data-season', playback.season) + attr('data-episode', playback.episode) : '') + (unavailable ? ' disabled' : '')) +
+      (unavailable ? '' : favoriteButton(kind, item, prefix ? id + '-favorite' : 'result-favorite-' + kind + '-' + item.id)) + (prefix === 'history' ? control(id + '-remove', 'history-remove', icon('close'),
         'button icon-button', attr('data-ref', playback ? playback.ref : item.ref) + attr('aria-label', 'Удалить из истории')) : '') + '</div>';
   }
 
@@ -1638,6 +1644,17 @@
     if (!topLayer() && !focusById(focusId, true)) focusNode(mainFocus(), true);
   }
 
+  function playEpisode(layer, from, replace) {
+    if (!layer) return;
+    var current = frame(), ticket = episodeRequest;
+    var ready = library ? library.prepareEpisode(layer.id, layer.ref) : Promise.resolve(true);
+    ready.then(function (item) {
+      if (!item || current !== frame() || ticket !== episodeRequest) return;
+      if (replace) replacePlaying(layer);
+      else openLayer(layer, from);
+    }).catch(liveError);
+  }
+
   function replacePlaying(layer) {
     var stack = frame().layers;
     stack[stack.length - 1] = layer;
@@ -1757,6 +1774,7 @@
   }
 
   function clickAction(button) {
+    ++episodeRequest;
     var action = button.getAttribute('data-action');
     var id = button.getAttribute('data-id');
     var kind = button.getAttribute('data-kind');
@@ -1884,7 +1902,7 @@
       case 'live':
         openLayer({ type: 'player', kind: 'live', id: id }, from); break;
       case 'movie': openLayer({ type: 'player', kind: 'movie', id: id }, from); break;
-      case 'episode': openLayer({
+      case 'episode': playEpisode({
         type: 'player', kind: 'episode', id: id, season: Number(button.getAttribute('data-season')),
         episode: Number(button.getAttribute('data-episode')), ref: button.getAttribute('data-ref')
       }, from); break;
@@ -1897,7 +1915,7 @@
       case 'choose-subtitles': openLayer({ type: 'subtitles' }, from); break;
       case 'pick-audio': playback.setAudio(Number(value)); back(); break;
       case 'pick-subtitles': playback.setSubtitle(Number(value)); back(); break;
-      case 'next-episode': replacePlaying(playerMedia.next); break;
+      case 'next-episode': playEpisode(playerMedia.next, from, true); break;
       case 'channel-step':
         var channels = data.live ? (page.screen === 'channels' ? data.live.items :
           ((page.screen === 'search' || page.screen === 'favorites') ? data.live.collections[page.screen].items : catalogs.channels)) : catalogs.channels;
