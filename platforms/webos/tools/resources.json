@@ -3,6 +3,8 @@
     "api/client.js",
     "api/contract.js",
     "app.js",
+    "i18n.js",
+    "locales.js",
     "assets/demo-ambient.mp4",
     "assets/demo-ru.vtt",
     "assets/demo.mp4",

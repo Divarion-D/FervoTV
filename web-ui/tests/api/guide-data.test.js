@@ -137,7 +137,7 @@ async function site(t, mode) {
   const browser = await chromium.launch({headless: true,
     ...(process.env.CHROMIUM_EXECUTABLE ? {executablePath: process.env.CHROMIUM_EXECUTABLE} : {})});
   t.after(() => browser.close());
-  const context = await browser.newContext({viewport: mode === 'tv' ? {width: 1280, height: 720} : {width: 360, height: 800},
+  const context = await browser.newContext({locale: 'ru-RU', viewport: mode === 'tv' ? {width: 1280, height: 720} : {width: 360, height: 800},
     timezoneId: 'Europe/Berlin', locale: 'ru-RU', reducedMotion: 'reduce'});
   const root = path.resolve(__dirname, '../..');
   await context.route('http://fervo.test/**', async route => {

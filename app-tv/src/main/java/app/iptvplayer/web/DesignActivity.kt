@@ -5,6 +5,7 @@ import android.content.ActivityNotFoundException
 import android.net.Uri
 import android.os.Bundle
 import android.os.Build
+import android.content.res.Configuration
 import android.os.SystemClock
 import android.view.ViewGroup
 import android.view.TextureView
@@ -41,6 +42,10 @@ import org.json.JSONObject
 
 /** Host for the complete packaged website. Only the local top document receives a port. */
 class DesignActivity : ComponentActivity() {
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        if (::web.isInitialized && !webReleased) web.evaluateJavascript("window.fervoRefreshLanguage && window.fervoRefreshLanguage()", null)
+    }
     private lateinit var web: WebView
     private val repo by lazy { Repository(applicationContext) }
     private val commands = Mutex()
@@ -105,7 +110,7 @@ class DesignActivity : ComponentActivity() {
     }
     private val index by lazy { "$ORIGIN/index.html?host=android&mode=" + if (isTv()) "tv" else "mobile" }
     private val files by lazy {
-        setOf("index.html", "styles.css", "startup.js", "app.js", "playback.js", "demo-data.js", "api/contract.js", "api/client.js", "api/live.js", "api/sources.js", "api/library.js", "api/guide.js", "api/discovery.js", "api/settings.js") +
+        setOf("index.html", "styles.css", "locales.js", "i18n.js", "startup.js", "app.js", "playback.js", "demo-data.js", "api/contract.js", "api/client.js", "api/live.js", "api/sources.js", "api/library.js", "api/guide.js", "api/discovery.js", "api/settings.js") +
             assets.list("assets").orEmpty().map { "assets/$it" }
     }
 

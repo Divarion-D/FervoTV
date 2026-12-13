@@ -1,0 +1,14 @@
+✔ all shared UI keys have RU/EN resources with the same placeholders (7.949071ms)
+✔ RU/EN plural categories include Russian 11–14 and large counts (16.002418ms)
+✔ system locale determines formatting and RTL, untranslated strings fall back to English (6.180221ms)
+✔ browser selection survives a new document and updates annotated text (5.817873ms)
+✔ platform settings keep the old selection, translate choices lazily and preserve language on unrelated writes (7.046906ms)
+✔ LG uses its persisted settings record and rejects unsupported languages atomically (3.387119ms)
+ℹ tests 6
+ℹ suites 0
+ℹ pass 6
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 126.548096

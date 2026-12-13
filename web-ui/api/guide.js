@@ -86,7 +86,7 @@
           var offset = new Date(at).getTimezoneOffset() * minute;
           var end = Math.min(until, at + step - ((at - offset) % step + step) % step);
           cells.push({id: (channel.ref || channel.id) + '_gap_' + at, channelId: channel.id,
-            sourceId: channel.sourceId, start: at, end: end, title: 'Нет данных', description: '', gap: true});
+            sourceId: channel.sourceId, start: at, end: end, title: '', description: '', gap: true});
           at = end;
         }
       }

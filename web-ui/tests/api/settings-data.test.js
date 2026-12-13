@@ -47,7 +47,7 @@ before(async () => { browser = await chromium.launch({headless: true,
 after(async () => { if (browser) await browser.close(); });
 
 async function site(t, mode, host = true, options = {}) {
-  const context = await browser.newContext({viewport: mode === 'tv' ? {width: 1280, height: 720} : {width: 390, height: 844}});
+  const context = await browser.newContext({locale: 'ru-RU', viewport: mode === 'tv' ? {width: 1280, height: 720} : {width: 390, height: 844}});
   t.after(() => context.close());
   let values = options.webos ? {theme: 'graphite', shadows: true, cover: false, muted: false} : {...defaults, ...options.values};
   let fail = false, calls = [], release;

@@ -1,0 +1,10 @@
+Device: TECNO CH6i, Android 13 / API 33, physical phone, touch UI.
+Test: app.iptvplayer.WebLocalizationUiTest#wizardEnglishSettingsRussianAndRestart
+Private full log: .gradle/scoped-check/run-jncx5ht9/output.log
+INSTRUMENTATION_STATUS: stream=LOCALIZATION_PHONE (touch): old-selection PASS
+INSTRUMENTATION_STATUS: stream=LOCALIZATION_PHONE (touch): wizard-English-error PASS
+INSTRUMENTATION_STATUS: stream=LOCALIZATION_PHONE (touch): API-error-keeps-English PASS
+INSTRUMENTATION_STATUS: stream=LOCALIZATION_PHONE (touch): settings-Russian-without-reload PASS
+INSTRUMENTATION_STATUS: stream=LOCALIZATION_PHONE (touch): backup-and-Activity-restart PASS
+OK (1 test)
+Runner exit_code=0, live_descendants=[], cleanup_errors=[]

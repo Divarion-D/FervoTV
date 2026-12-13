@@ -5,13 +5,15 @@
 
 ## Контракт и хранение
 
-- `settings.get {}` → `{values, about}`; `settings.set {values: patch}` → актуальный снимок.
+- `settings.get {}` → `{values, about, systemLanguage}`; `settings.set {values: patch}` → актуальный снимок.
   Изменяется только явный список ключей, весь patch проверяется до записи. Неверные типы,
   диапазоны, неизвестные поля и некратный 15 минутам сдвиг отклоняются с `INVALID`.
 - Общие ключи `preview`, `previewSound`, `rememberLive`, `guideEmpty`, `autoLogos`,
-  `autoNext`, `epgDays`, `epgShift`, `playlistRefresh`, `refreshDays`, `playerVolume`
+  `autoNext`, `epgDays`, `epgShift`, `playlistRefresh`, `refreshDays`, `playerVolume`, `language`
   используют тот же `Repository.settings`, что Compose. Остальные параметры Repository
   сохраняются. Источники и их секреты через settings API не выдаются и не меняются.
+  `language`: `""`, `ru`, `en`; Android 13+ отражает системный per-app выбор.
+  Смена приходит в общий web-i18n без reload; [UI-022 и проверки FERVOTV-78](web-localization.md).
 - `muted` соответствует нулевой громкости; выключение возвращает предыдущую ненулевую
   громкость. Тема, тени, заполнение кадра и предыдущая громкость лежат в приватном
   Android `web-settings`. Заполнение применяется к TextureView с сохранением пропорций

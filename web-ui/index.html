@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ru" class="mode-mobile">
+<html lang="en" dir="ltr" class="mode-mobile">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -11,32 +11,40 @@
 <body>
   <section id="setup" class="screen" hidden aria-labelledby="setup-title">
     <form id="playlist-form" class="settings-sheet">
-      <h1 id="setup-title">Добавить плейлист</h1>
-      <label for="playlist-url">Адрес M3U-плейлиста / сервера Xtream</label>
+      <label for="startup-language" data-i18n="interface_language">Interface language</label>
+      <select id="startup-language">
+        <option value="" data-i18n="system_language">System language</option>
+        <option value="ru" data-i18n="russian">Русский</option>
+        <option value="en" data-i18n="english">English</option>
+      </select>
+      <h1 id="setup-title" data-i18n="add_playlist">Add playlist</h1>
+      <label for="playlist-url" data-i18n="playlist_server_address">M3U playlist / Xtream server address</label>
       <input id="playlist-url" type="url" autocomplete="off" spellcheck="false" placeholder="https://…" required>
-      <label for="startup-type">Тип источника</label>
+      <label for="startup-type" data-i18n="source_type">Source type</label>
       <select id="startup-type"><option value="M3U">M3U / M3U8</option><option value="XTREAM">Xtream</option></select>
       <div id="startup-account" hidden>
-        <label for="startup-user">Логин</label><input id="startup-user" autocomplete="off">
-        <label for="startup-password">Пароль</label><input id="startup-password" type="password" autocomplete="off">
+        <label for="startup-user" data-i18n="username">Username</label><input id="startup-user" autocomplete="off">
+        <label for="startup-password" data-i18n="password">Password</label><input id="startup-password" type="password" autocomplete="off">
       </div>
-      <button class="button button-accent" id="import-playlist">Загрузить плейлист</button>
+      <button class="button button-accent" id="import-playlist" data-i18n="load_playlist">Load playlist</button>
       <p id="setup-status" role="status"></p>
-      <button type="button" class="button" id="demo-mode">Посмотреть демо</button>
-      <button type="button" class="button" id="classic-mode">Открыть обычный интерфейс</button>
+      <button type="button" class="button" id="demo-mode" data-i18n="view_demo">View demo</button>
+      <button type="button" class="button" id="classic-mode" data-i18n="open_classic">Open classic interface</button>
     </form>
   </section>
   <div id="shell" class="shell">
     <aside class="rail">
       <div id="brand" class="brand"></div>
-      <nav id="navigation" aria-label="Разделы Fervo TV"></nav>
+      <nav id="navigation" data-i18n-label="navigation" aria-label="Fervo TV sections"></nav>
     </aside>
     <main id="main" class="main" data-scroll="main"></main>
   </div>
   <section id="player" class="player" role="dialog" aria-modal="true" aria-labelledby="player-title" hidden></section>
   <div id="overlay" class="overlay" hidden></div>
   <div id="notice" class="notice" role="status" hidden></div>
-  <noscript>Для просмотра Fervo TV включите JavaScript.</noscript>
+  <noscript>Enable JavaScript to watch Fervo TV. Включите JavaScript для просмотра Fervo TV.</noscript>
+  <script src="locales.js"></script>
+  <script src="i18n.js"></script>
   <script src="demo-data.js?v=home-2"></script>
   <script src="playback.js?v=home-2"></script>
   <script src="api/contract.js"></script>

@@ -1,5 +1,6 @@
 (function (root) {
   'use strict';
+  var i18n = root.FervoI18n, t = i18n.t;
   root.FervoSources = {
     create: function (call, reloadCatalog, invalidateCatalog) {
       var state = {items: []}, busy = false, loadingCatalog = false, message = '', accounts = {}, ui;
@@ -16,21 +17,21 @@
         loadingCatalog = op !== 'source.check' && op !== 'source.primary';
         if (/^source\.(update|remove|check)$/.test(op)) delete accounts[args.sourceId];
         if (loadingCatalog) invalidateCatalog();
-        message = 'Выполняется…';
+        message = "working";
         ui.updatePage();
         var failed = false;
         return call(op, args).then(function (value) {
           if (op === 'source.check') accounts[args.sourceId] = value;
         }).catch(function () {
           failed = true;
-          message = 'Не удалось выполнить операцию. Проверьте подключение и повторите.';
+          message = "could_not_complete_the_operation_check_the_connection_and_retry";
         }).then(read).then(function () {
           if (loadingCatalog) return reloadCatalog();
         }).then(function () {
-          if (!failed) message = 'Готово';
+          if (!failed) message = "done";
         }).catch(function () {
           failed = true;
-          message = 'Не удалось прочитать состояние. Нажмите «Обновить состояние».';
+          message = "could_not_read_the_state_press_refresh_state";
         }).then(function () {
           busy = loadingCatalog = false;
           if (!failed && done) done();
@@ -40,6 +41,7 @@
       function button(id, action, title, value) {
         return ui.control(id, action, title, 'button', ui.attr('data-value', value || '') + (busy ? ' disabled' : ''));
       }
+      function number(value) { return value == null ? '—' : i18n.number(value); }
       function field(key, label, value, type, disabled) {
         return '<label class="playlist-field" for="source-' + key + '">' + label + '</label>' +
           '<div class="search-field"><input id="source-' + key + '" data-field="' + key + '" type="' + (type || 'text') +
@@ -55,56 +57,56 @@
         read: read,
         bind: function (helpers) { ui = helpers; },
         rows: function () {
-          return '<p role="status">' + ui.esc(message) + '</p>' +
-            button('source-read', 'source-read', 'Обновить состояние') +
-            button('source-all', 'source-select', 'Все источники' + (state.selected === null ? ' (выбраны)' : ''), '') +
-            button('source-refresh-all', 'source-refresh', 'Обновить все источники', '') +
+          return '<p role="status">' + ui.esc(message ? t(message) : '') + '</p>' +
+            button('source-read', 'source-read', t("refresh_state")) +
+            button('source-all', 'source-select', t("all_sources") + (state.selected === null ? t("selected") : ''), '') +
+            button('source-refresh-all', 'source-refresh', t("refresh_all_sources"), '') +
             state.items.map(function (entry) {
               var id = entry.sourceId, account = accounts[id];
-              var details = entry.type + ' · Каналы: ' + (entry.channels == null ? '—' : entry.channels) +
-                ' · Фильмы: ' + (entry.movies == null ? '—' : entry.movies) + ' · Сериалы: ' + (entry.series == null ? '—' : entry.series) +
-                ' · Обновлено: ' + (entry.savedAt == null ? '—' : new Date(entry.savedAt).toLocaleString('ru-RU')) +
-                (entry.pending ? ' · Требуется импорт' : '') + (state.primaryId === id ? ' · Основной' : '');
-              if (account) details += ' · Активен: ' + (account.active == null ? '—' : account.active ? 'да' : 'нет') +
-                ' · Пробный: ' + (account.trial == null ? '—' : account.trial ? 'да' : 'нет') +
-                ' · Подключения: ' + (account.activeConnections == null ? '—' : account.activeConnections) + '/' +
-                (account.maxConnections == null ? '—' : account.maxConnections) + ' · Срок: ' +
-                (account.expiresAtEpochSeconds == null ? '—' : new Date(account.expiresAtEpochSeconds * 1000).toLocaleString('ru-RU'));
+              var details = entry.type + t("channels_319") + number(entry.channels) +
+                t("movies_320") + number(entry.movies) + t("series_321") + number(entry.series) +
+                t("updated") + (entry.savedAt == null ? '—' : i18n.date(entry.savedAt, {dateStyle: 'medium', timeStyle: 'short'})) +
+                (entry.pending ? t("import_required") : '') + (state.primaryId === id ? t("primary") : '');
+              if (account) details += t("active_325") + (account.active == null ? '—' : account.active ? t("yes") : t("no")) +
+                t("trial") + (account.trial == null ? '—' : account.trial ? t("yes") : t("no")) +
+                t("connections") + number(account.activeConnections) + '/' +
+                number(account.maxConnections) + t("expires") +
+                (account.expiresAtEpochSeconds == null ? '—' : i18n.date(account.expiresAtEpochSeconds * 1000, {dateStyle: 'medium', timeStyle: 'short'}));
               return '<div class="setting-row"><div>' + ui.settingText(entry.title + ' · ' + entry.label, details) +
-                button('source-select-' + id, 'source-select', state.selected === id ? 'Выбран' : 'Выбрать', id) +
-                button('source-edit-' + id, 'source-edit', 'Изменить', id) +
-                button('source-refresh-' + id, 'source-refresh', entry.pending ? 'Повторить импорт' : 'Обновить', id) +
-                (state.primaryId !== id ? button('source-primary-' + id, 'source-primary', 'Сделать основным', id) : '') +
-                (entry.type === 'XTREAM' ? button('source-check-' + id, 'source-check', 'Проверить аккаунт', id) : '') +
-                button('source-remove-' + id, 'source-remove', 'Удалить', id) + '</div></div>';
-            }).join('') + button('source-add-m3u', 'source-add', 'Добавить плейлист M3U', 'M3U') +
-            button('source-add-xtream', 'source-add', 'Добавить Xtream', 'XTREAM') +
-            ui.control('open-classic', 'classic', 'Обычный интерфейс / локальный файл', 'button') +
-            ui.control('open-demo', 'demo', 'Посмотреть демо', 'button');
+                button('source-select-' + id, 'source-select', state.selected === id ? t("selected_331") : t("select"), id) +
+                button('source-edit-' + id, 'source-edit', t("edit"), id) +
+                button('source-refresh-' + id, 'source-refresh', entry.pending ? t("retry_import") : t("refresh"), id) +
+                (state.primaryId !== id ? button('source-primary-' + id, 'source-primary', t("make_primary"), id) : '') +
+                (entry.type === 'XTREAM' ? button('source-check-' + id, 'source-check', t("check_account"), id) : '') +
+                button('source-remove-' + id, 'source-remove', t("delete"), id) + '</div></div>';
+            }).join('') + button('source-add-m3u', 'source-add', t("add_m3u_playlist"), 'M3U') +
+            button('source-add-xtream', 'source-add', t("add_xtream"), 'XTREAM') +
+            ui.control('open-classic', 'classic', t("classic_interface_local_file"), 'button') +
+            ui.control('open-demo', 'demo', t("view_demo"), 'button');
         },
         isBusy: function () { return busy; },
         isLoadingCatalog: function () { return loadingCatalog; },
-        message: function () { return message; },
+        message: function () { return message ? t(message) : ''; },
         fields: function (draft) {
-          return field('label', 'Короткая метка', draft.label) +
-            (draft.type === 'XTREAM' ? field('username', 'Логин', draft.username) + field('password', 'Пароль', draft.password, 'password', draft.emptyPassword) +
+          return field('label', t("short_label"), draft.label) +
+            (draft.type === 'XTREAM' ? field('username', t("username"), draft.username) + field('password', t("password"), draft.password, 'password', draft.emptyPassword) +
               '<label class="button" for="source-empty-password"><input id="source-empty-password" type="checkbox" data-field="emptyPassword"' +
-              (draft.emptyPassword ? ' checked' : '') + (busy ? ' disabled' : '') + '>Использовать пустой пароль</label>' : '') +
-            field('userAgent', 'User-Agent (необязательно)', draft.userAgent) + field('referer', 'Referer (необязательно)', draft.referer);
+              (draft.emptyPassword ? ' checked' : '') + (busy ? ' disabled' : '') + '>' + t("use_an_empty_password") + '</label>' : '') +
+            field('userAgent', t("user_agent_optional"), draft.userAgent) + field('referer', t("referer_optional"), draft.referer);
         },
         save: function (draft) {
           if (busy) return;
           var args = {}, title = draft.name.trim(), label = draft.label.trim() || title.slice(0, 32);
           if (!draft.sourceId || draft.name !== draft.originalTitle) args.title = title;
           if (!draft.sourceId || draft.label !== draft.originalLabel) args.label = label;
-          if (!title) { message = 'Введите название'; ui.updatePage(); return; }
+          if (!title) { message = "enter_a_name"; ui.updatePage(); return; }
           if (!draft.sourceId || draft.url.trim()) {
             args.connection = {type: draft.type};
             args.connection[draft.type === 'XTREAM' ? 'server' : 'url'] = draft.url.trim();
             if (draft.username || !draft.sourceId) args.connection.user = draft.username;
             if (draft.emptyPassword || draft.password || !draft.sourceId) args.connection.pass = draft.emptyPassword ? '' : draft.password;
           } else if (draft.username || draft.password || draft.emptyPassword || draft.userAgent || draft.referer) {
-            message = 'Для изменения подключения введите адрес.'; ui.updatePage(); return;
+            message = "enter_an_address_to_change_the_connection"; ui.updatePage(); return;
           }
           if (args.connection && (!draft.sourceId || draft.userAgent)) args.connection.userAgent = draft.userAgent;
           if (args.connection && (!draft.sourceId || draft.referer)) args.connection.referer = draft.referer;
@@ -116,10 +118,10 @@
           });
         },
         modal: function (layer) {
-          return {label: 'Удалить источник?', body: '<p>' + ui.esc(layer.title) +
-            '. Будет удалён только каталог этого источника.</p>' +
-            button('source-confirm-remove', 'source-confirm-remove', 'Удалить', layer.sourceId) +
-            ui.control('source-cancel-remove', 'back', 'Отмена', 'button')};
+          return {label: t("delete_source"), body: '<p>' + ui.esc(layer.title) +
+            t("only_this_source_catalog_will_be_removed") + '</p>' +
+            button('source-confirm-remove', 'source-confirm-remove', t("delete"), layer.sourceId) +
+            ui.control('source-cancel-remove', 'back', t("cancel"), 'button')};
         },
         action: function (action, value, from) {
           if (action.indexOf('source-') !== 0) return false;
