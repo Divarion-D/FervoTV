@@ -11,6 +11,7 @@ import app.iptvplayer.core.model.SourceScope
 import app.iptvplayer.core.player.PlayerSession
 import app.iptvplayer.core.player.playItem
 import app.iptvplayer.webapi.guide.GuideOperations
+import app.iptvplayer.webapi.discovery.DiscoveryOperations
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.*
@@ -40,6 +41,7 @@ class WebApi(
     private val running = ConcurrentHashMap<String, Deferred<Any>>()
     private val registeredExtensions = extensions(::resolve)
     private val guide = GuideOperations(repo)
+    private val discovery = DiscoveryOperations(repo, library, ::channelDto, ::resolve)
     // The only registration point. Later waves supply exact reserved operations, without replacing core handlers.
     private val adapters: Map<String, WebApiOperation> = buildMap {
         put("source.list") { sources() }
@@ -57,7 +59,12 @@ class WebApi(
         put("catalog.episodes") { library.episodes(it) }
         put("position.get") { library.position(it) }
         put("position.set") { library.position(it, write = true) }
-        put("search.list") { require(string(it, "query").isNotBlank()); page(it, searchCategories = true) }
+        put("search.list") {
+            require(string(it, "query").isNotBlank())
+            if (it.optString("kind") == "programme") discovery.programmes(it) else page(it, searchCategories = true)
+        }
+        put("history.list") { discovery.history(it) }
+        put("history.remove") { discovery.remove(it) }
         put("favorite.list") { page(it, favorites = true) }
         put("favorite.set") { args ->
             if (library.owns(string(args, "ref"))) library.favorite(args) else {
@@ -166,16 +173,20 @@ class WebApi(
         val page = repo.channelPage(filter, offset, limit + 1, searchCategories)
         for (row in page.take(limit)) {
             currentCoroutineContext().ensureActive()
-            val channel = row.channel
-            val ref = reference(row)
-            rows.put(live.decorate(row, ref, JSONObject().put("ref", ref).put("kind", "live")
-                .put("sourceId", channel.sourceId).put("title", displayTitle(channel.name, channel.url))
-                .put("category", display(channel.group)).put("number", row.number).put("favorite", row.favorite)))
+            rows.put(channelDto(row))
         }
         val next = offset + rows.length()
         if (page.size > limit && next > 9_007_199_254_740_991L) throw Unsupported()
         return JSONObject().put("items", rows).put("nextOffset",
             if (page.size > limit) next else JSONObject.NULL)
+    }
+
+    private fun channelDto(row: ChannelItem): JSONObject {
+        val channel = row.channel
+        val ref = reference(row)
+        return live.decorate(row, ref, JSONObject().put("ref", ref).put("kind", "live")
+            .put("sourceId", channel.sourceId).put("title", displayTitle(channel.name, channel.url))
+            .put("category", display(channel.group)).put("number", row.number).put("favorite", row.favorite))
     }
 
     private fun reference(row: ChannelItem): String {

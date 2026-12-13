@@ -3,6 +3,7 @@ package app.iptvplayer.webapi.library
 import app.iptvplayer.core.Repository
 import app.iptvplayer.core.db.VodFilter
 import app.iptvplayer.core.db.VodGroup
+import app.iptvplayer.core.db.Watch
 import app.iptvplayer.core.model.*
 import app.iptvplayer.core.player.PlayItem
 import app.iptvplayer.core.player.PlaybackContent
@@ -162,6 +163,25 @@ internal class LibraryOperations(private val repo: Repository) {
         require(enabled is Boolean)
         repo.setVodFavorite(row.key, enabled)
         return enabled
+    }
+
+    suspend fun historyItem(watch: Watch): JSONObject? {
+        val id = watch.sourceId ?: return null
+        if (repo.sourceFor(id) == null || (watch.kind == VodKind.SERIES && watch.seriesKey == null)) return null
+        val row = repo.vodItem(id, watch.kind, watch.seriesKey ?: watch.vkey)?.takeUnless { it.hidden || it.duplicate } ?: return null
+        val episode = if (watch.seriesKey != null) repo.episode(id, watch.vkey)
+            ?.takeIf { it.seriesKey == row.key } ?: return null else null
+        return dto(row).put("watchedAt", watch.watchedAt).put("playback", JSONObject()
+            .put("ref", reference(row, episode)).put("kind", if (episode == null) "movie" else "episode")
+            .put("title", WebApi.display(episode?.title ?: title(row)))
+            .put("season", episode?.season).put("episode", episode?.episode)
+            .put("progress", progress(watch.position, watch.duration, watch.watched)))
+    }
+
+    suspend fun forget(ref: String) {
+        val (row, episode) = resolve(ref)
+        require(row.kind == VodKind.MOVIE || episode != null)
+        repo.forget(listOf(episode?.key ?: row.key))
     }
 
     suspend fun position(args: JSONObject, write: Boolean = false): JSONObject {

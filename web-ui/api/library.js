@@ -134,7 +134,7 @@
       });
     };
     var library = {
-      sections: sections, positions: positions,
+      sections: sections, positions: positions, accept: row,
       onChange: function (fn) { notify = fn; },
       ensure: function (name) {
         var state = sections[name];
