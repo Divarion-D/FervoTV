@@ -50,9 +50,11 @@ test('equal movie titles keep separate categories by ref through category filter
   assert.equal(a.genre, 'Shelf A');
   assert.equal(b.genre, 'Shelf B');
   await f.library.load('movies', 'category:shelf-b');
+  assert.deepEqual(f.data.catalogs.movies.map(row => row.ref), ['same-b']);
   assert.strictEqual(f.data.item('movies', 'same-b'), b);
   assert.equal(f.data.item('movies', 'same-a').category, 'Shelf A');
   await f.library.load('movies', 'category:shelf-a');
+  assert.deepEqual(f.data.catalogs.movies.map(row => row.ref), ['same-a']);
   assert.strictEqual(f.data.item('movies', 'same-a'), a);
   assert.equal(f.data.item('movies', 'same-b').category, 'Shelf B');
   await f.library.load('movies');
