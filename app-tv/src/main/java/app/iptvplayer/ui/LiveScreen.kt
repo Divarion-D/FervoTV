@@ -235,7 +235,8 @@ fun LiveScreen(
     val conf = LocalConfiguration.current
     // Wide layout: TV, and any screen from 600 dp held in landscape (tablet, phone on its side); a phone in landscape
     // (height under 480 dp) gets narrower columns and small margins, while keeping the section rail.
-    val wide = isWideLayout()
+    // Forced-TV keeps remote input on narrow phones, but its fixed columns do not fit.
+    val wide = isWideLayout() && conf.screenWidthDp >= 600
     val guideNow by rememberUpdatedState(guide)
     val compact = !tv && conf.screenHeightDp < 480
     val geometryIntent = ctx.findActivity()?.intent?.takeIf {
@@ -244,7 +245,7 @@ fun LiveScreen(
     SideEffect {
         geometryIntent?.putExtra("composeGeometryBranch", if (wide) (if (compact) "compact" else "wide") else "phone")
     }
-    val useTiles = settings.liveTiles ?: !wide // LIVE-005: rows on a wide screen, tiles on a phone by default
+    val useTiles = settings.liveTiles ?: (!tv && !wide) // LIVE-005: TV defaults to rows, including narrow phones
     val tilesNow by rememberUpdatedState(useTiles)
     val scope = rememberCoroutineScope()
     fun str(id: Int, vararg args: Any): String = ctx.getString(id, *args)
@@ -582,7 +583,7 @@ fun LiveScreen(
     }
 
     fun focusCategory(index: Int) {
-        if (compact) {
+        if (compact || !wide) {
             runCatching { catFocus.requestFocus() }
             return
         }
@@ -1162,7 +1163,7 @@ fun LiveScreen(
                 scope.launch { focusRow(page(a == Action.ChannelDown, long, i, items.itemCount, perRow)) }
                 true
             }
-            Action.Left -> if (!wide || tilesNow) false else { focusSelectedCategory(); true }
+            Action.Left -> if ((!wide && !tv) || tilesNow) false else { focusSelectedCategory(); true }
             Action.Right -> if (!wide || tilesNow) false else { enterSchedule(); true }
             else -> false
         }
@@ -1236,7 +1237,7 @@ fun LiveScreen(
         playingKey = null
     }
     BackHandler(tv && wide && area == Area.Categories && groupQuery.isEmpty()) { runCatching { railLive.requestFocus() } }
-    BackHandler(tv && wide && !guide && (area == Area.List || area == Area.Top) && query.isEmpty()) { focusSelectedCategory() }
+    BackHandler(tv && !guide && (area == Area.List || area == Area.Top) && query.isEmpty()) { focusSelectedCategory() }
     BackHandler(tv && wide && guide && (area == Area.Grid || area == Area.Top)) { runCatching { railGuide.requestFocus() } }
     BackHandler(guide && cursor.inRow && area == Area.Grid && !fullscreen) { cursor.inRow = false }
     // HOME-012: opened on a found channel — Back from the list goes straight back to the search.
@@ -1294,7 +1295,7 @@ fun LiveScreen(
                 )
             } else EmptyState(R.drawable.ic_search, stringResource(R.string.nothing_found), null, modifier.fillMaxWidth())
         } else {
-            val keyed = Modifier
+            val keyed = Modifier.testTag("live-channel-area")
                 .onFocusChanged { if (it.hasFocus) area = Area.List }
                 .remoteKeys(::listKeys)
             val row: @Composable (Int, Modifier) -> Unit = { i, m ->
@@ -1348,7 +1349,7 @@ fun LiveScreen(
     val searchHint = stringResource(R.string.search_channels)
     val orderLabel = stringResource(R.string.channel_order)
     // Back to this screen's default view = no saved choice, so each layout keeps its own default.
-    val toggleView = { onSettings(settings.copy(liveTiles = (!useTiles).takeIf { it == wide })) }
+    val toggleView = { onSettings(settings.copy(liveTiles = (!useTiles).takeIf { it != (!tv && !wide) })) }
     val guideLabel = stringResource(R.string.section_guide)
     val categoriesLabel = stringResource(R.string.categories)
     val listLabel = stringResource(R.string.view_list)
@@ -1546,7 +1547,7 @@ fun LiveScreen(
                     if (!online) OfflineMark()
                     guideTools(48.dp)
                     if (Section.Guide !in phoneSections(library, settings.homeVisible)) ToolButton(R.drawable.ic_view_list, listLabel, size = 48.dp) { onGuide(false) }
-                } else Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                } else Row(Modifier.padding(top = 8.dp).onFocusChanged { if (it.hasFocus) area = Area.Top }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (!online) OfflineMark()
                     SearchField(query, { query = it }, searchHint, searchFocus, Modifier.weight(1f), height = 48.dp, onEdit = { inputGeneration[0]++ })
                     ToolButton(viewIcon, viewLabel, size = 48.dp, onClick = toggleView)
@@ -1567,7 +1568,7 @@ fun LiveScreen(
                         }
                     }
                 }) {
-                if (!fullscreen) preview?.let { p ->
+                if (!fullscreen && (!tv || settings.preview)) preview?.let { p ->
                     VideoWindow(
                         p, playingKey == p.channel.key, player, !online, null, Modifier.padding(top = 8.dp), ::openPreviewFull,
                     )
@@ -1583,7 +1584,16 @@ fun LiveScreen(
                     Spacer(Modifier.height(8.dp))
                     guideGrid(Modifier.weight(1f).fillMaxWidth(), true)
                 } else {
-                    CategoryChips(groups, group, groupSearch, { group = it }, ::groupMenu)
+                    if (tv) ToolChip(
+                        groupIcon(group), groupTitle,
+                        Modifier.padding(vertical = 8.dp).focusRequester(catFocus)
+                            .semantics { contentDescription = categoriesLabel }
+                            .onFocusChanged { if (it.hasFocus) area = Area.Categories }
+                            .remoteKeys({ a, _ ->
+                                if (a == Action.Right) { scope.launch { focusRow(focusedRow[0]) }; true } else false
+                            }, handleOk = false),
+                        height = 48.dp, onClick = ::categorySheet,
+                    ) else CategoryChips(groups, group, groupSearch, { group = it }, ::groupMenu)
                     channelArea(Modifier.weight(1f), true)
                 }
             }

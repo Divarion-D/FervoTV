@@ -1,0 +1,65 @@
+{
+  "outcome": "PARTIAL: layout patch added; verification BLOCKED before tests",
+  "source_base_head": "2eb6a8d9364c680030a488b432cf2b184101d961",
+  "host": {
+    "attempts": 1,
+    "deadline_seconds": 300,
+    "exit_code": 124,
+    "elapsed_seconds": 300.928,
+    "scheduled_methods": [
+      "portraitForcedTvKeepsChannelAreaVisibleAndRemoteFocus",
+      "opensOnFirstChannelAndRemoteMovesToNext",
+      "compactLandscapeUsesCategoryChooserAndLeavesRoomForChannelNames"
+    ],
+    "executed_tests": 0,
+    "junit_result_exists": false,
+    "stop_stage": "cold compilation, after :core:javaPreCompileDebug; changed Kotlin compilation not confirmed",
+    "live_descendants": [],
+    "cleanup_errors": []
+  },
+  "build": {
+    "attempts": 0,
+    "status": "NOT_RUN after host timeout",
+    "apk_sha256": {}
+  },
+  "device": {
+    "attempts": 0,
+    "status": "NOT_RUN after host timeout",
+    "device_mutations": 0,
+    "new_profile_snapshot": false,
+    "new_runtime_bounds": null,
+    "new_focus_evidence": null,
+    "new_profile_restore_verification": null
+  },
+  "historical_f85_r1": {
+    "status": "MATCH at separate read-only check on 2026-12-13",
+    "snapshot_entries": 74,
+    "current_entries": 74,
+    "differences": {
+      "missing": 0,
+      "added": 0,
+      "type": 0,
+      "mode": 0,
+      "link": 0,
+      "hash": 0
+    },
+    "initial_f85_mismatch": "PRESERVED; missing=59/hash=1; cause still unknown"
+  },
+  "requirements": {
+    "MPT-009": "PARTIAL",
+    "MPT-011": "PARTIAL",
+    "MPT-014": "PARTIAL / NOT_VERIFIED",
+    "QA-UI-001": "PARTIAL / NOT_VERIFIED"
+  },
+  "skipped": [
+    "full suite",
+    "other UI suites",
+    "repeat after host timeout",
+    "APK build and device checks pending new bounded assignment",
+    "DPAD/web device pair",
+    "input latency/performance",
+    "physical TV",
+    "store/deploy",
+    "roadmap/phase acceptance"
+  ]
+}

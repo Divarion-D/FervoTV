@@ -310,6 +310,49 @@ class LiveNavigationTest {
         compose.onNode(SemanticsMatcher.keyIsDefined(SemanticsActions.OnLongClick) and hasText("Channel 2")).assertIsFocused()
     }
 
+    @Test
+    @Config(qualifiers = "en-w360dp-h800dp-port")
+    fun portraitForcedTvKeepsChannelAreaVisibleAndRemoteFocus() {
+        shadowOf(compose.activity.windowManager.defaultDisplay).apply {
+            setWidth(360)
+            setRealWidth(360)
+            setHeight(800)
+            setRealHeight(800)
+        }
+        compose.activity.window.setLayout(360, 800)
+        val prefs = compose.activity.getSharedPreferences(TV_MODE_PREFS, android.content.Context.MODE_PRIVATE)
+        val hadOverride = prefs.contains("forcedTv")
+        val previous = prefs.getBoolean("forcedTv", false)
+        try {
+            compose.activity.applyTvModeIntent(android.content.Intent().putExtra(TV_MODE_EXTRA, "tv"))
+            start(tv = false, channels = 3, settings = Settings(preview = false, rememberLive = false))
+            assertEquals(Configuration.UI_MODE_TYPE_NORMAL, compose.activity.getSystemService(UiModeManager::class.java).currentModeType)
+            assertTrue(compose.activity.isTv())
+            assertEquals(360, compose.activity.resources.configuration.screenWidthDp)
+            assertEquals(Configuration.ORIENTATION_PORTRAIT, compose.activity.resources.configuration.orientation)
+            fun visible(node: SemanticsNodeInteraction) {
+                node.assertIsDisplayed()
+                val bounds = node.fetchSemanticsNode().boundsInRoot
+                assertTrue("Visible bounds must have positive width and height: $bounds", bounds.width > 0 && bounds.height > 0)
+            }
+            val row = SemanticsMatcher.keyIsDefined(SemanticsActions.OnLongClick)
+            visible(compose.onNodeWithTag("live-channel-area"))
+            visible(compose.onNode(row and hasText("Channel 1")).assertIsFocused())
+            compose.onRoot().performKeyInput { pressKey(Key.DirectionDown) }
+            visible(compose.onNode(row and hasText("Channel 2")).assertIsFocused())
+            compose.onRoot().performKeyInput { pressKey(Key.DirectionLeft) }
+            visible(compose.onNodeWithContentDescription(compose.activity.getString(R.string.categories)).assertIsFocused())
+            compose.onRoot().performKeyInput { pressKey(Key.DirectionRight) }
+            visible(compose.onNode(row and hasText("Channel 2")).assertIsFocused())
+            compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
+            compose.onNodeWithContentDescription(compose.activity.getString(R.string.categories)).assertIsFocused()
+            compose.onRoot().performKeyInput { pressKey(Key.DirectionUp) }
+            visible(compose.onNodeWithText(compose.activity.getString(R.string.search_channels)).assertIsFocused())
+        } finally {
+            prefs.edit().apply { if (hadOverride) putBoolean("forcedTv", previous) else remove("forcedTv") }.commit()
+        }
+    }
+
     @Test fun manualMenuKeyOpensGroupedChannelActionsAndBackRestoresFocus() {
         start()
         val channel = SemanticsMatcher.keyIsDefined(SemanticsActions.OnLongClick) and hasText("Channel 1")

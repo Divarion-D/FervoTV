@@ -688,6 +688,64 @@ physical TV, performance thresholds, магазины/деплой и roadmap н
 MPT-009/011/014 и QA-UI-001 сохраняют итог **частично/не проверено**: портретный
 список остаётся невидимым, полное восстановление профиля не подтверждено.
 
+## FERVOTV-86: portrait layout — частично, проверки заблокированы
+
+13.12.2026, база после слияния F85 — `2eb6a8d`. В `LiveScreen` узкая ширина
+менее 600 dp выбирает существующую phone-раскладку вместо фиксированных TV-колонок.
+Глобальные `isTv()` / `isWideLayout()` и другие экраны не менялись. Forced-TV
+сохраняет remote input и строки по умолчанию; переключение строк/плиток учитывает
+этот default. Категории используют существующий chooser: Left/Back из списка
+переносят фокус на него, Right возвращает к каналу; поиск отмечает область Top.
+При preview off в narrow TV не резервируется окно предпросмотра над списком.
+Широкая TV-раскладка и touch/compact landscape сохраняют прежний выбор ветки.
+Это описание реализации, **не подтверждение runtime-геометрии после исправления**.
+
+Добавлен `portraitForcedTvKeepsChannelAreaVisibleAndRemoteFocus`: 360 dp portrait,
+Android UI mode NORMAL с настоящим forced-TV override, положительные видимые bounds
+списка/первого канала, DPAD Down к видимому второму каналу, категории/Back/поиск.
+Предыдущее значение override, включая отсутствие ключа, восстанавливается в finally.
+Television qualifier, назначение фокуса целевому каналу из теста и увеличение
+readiness timeout не используются. Collector F85 и его assertions не менялись.
+
+**Проверка не завершена.** [Host supervisor](evidence/web-ui-input/2026-12-13-portrait-layout/host-result.json)
+с тремя назначенными `--tests`, общим host-lock, одним worker и deadline 300 s
+завершился **exit 124 / 300.928 s** при холодной компиляции, до выполнения тестов.
+[Лог](evidence/web-ui-input/2026-12-13-portrait-layout/host-output.txt)
+заканчивается после `:core:javaPreCompileDebug`; компиляция изменённых Kotlin-файлов
+не подтверждена, выполнено **0 тестов**, JUnit результата нет. Heap не увеличен;
+[локальный init-script](evidence/web-ui-input/2026-12-13-portrait-layout/host-init.gradle)
+задаёт writable test home и готовый Robolectric Maven cache. Cleanup supervisor:
+`cleanup_errors=[]`, `live_descendants=[]`. По правилу остановки после timeout
+из `docs/TESTING.md` повтор, сборка APK и device-диагностика **не запускались**.
+Отдельное ограниченное назначение на завершение проверок передано арбитру в
+локальном `.task-conveyor/task/HUMAN.md`; холодную компиляцию необходимо отделить
+от выполнения тестов, сохранив лимиты heap/cache/locks. Новых APK hashes, model/API/
+WebView, runtime bounds/visibility/focus, snapshot/restore и stay-on evidence нет.
+
+**Историческое F85-R1 — отдельное подтверждение восстановления.** Перед F86 арбитр
+выполнил только read-only сверку: [результат](evidence/web-ui-input/2026-12-13-portrait-layout/f85-r1-readonly.json),
+[supervisor exit 0 / 0.77 s](evidence/web-ui-input/2026-12-13-portrait-layout/f85-r1-supervisor.json).
+Свежий snapshot F85 и полный `.uitest`-профиль совпали по 74/74 записям:
+missing/added/type/mode/link/hash=0, `cleanup_errors=[]`, `live_descendants=[]`.
+Snapshot SHA256 `45eb75cd309aad8e26ee287bcfb1eb1061f8d5cbb529a12af8705644d7b05ccc`.
+Это состояние на момент отдельного чтения; первичный F85 mismatch missing=59/hash=1
+и его неизвестная причина сохранены как FAIL. Старые backup не восстанавливались;
+F86 к телефону не обращался.
+
+| Требование | Факт F86 | Итог и открытый остаток |
+|---|---|---|
+| MPT-009 | Адаптация LiveScreen и адресная host-регрессия добавлены; 0 выполненных тестов | **Частично**; новые bounds/видимый фокус/remote navigation ещё не проверены, input/EPG/пороги открыты |
+| MPT-011 | [Хеши исходников и артефактов](evidence/web-ui-input/2026-12-13-portrait-layout/source-manifest.json), команда/лог/deadline/cleanup сохранены; F85-R1 отделён от первого FAIL | **Частично**; Kotlin/types, host PASS, APK и device evidence отсутствуют; пары/разброса нет |
+| MPT-014 G1 | Исправление narrow branch пока только в коде | **Частично**; visible channel readiness после исправления, web/minimum TV runtime не проверены |
+| MPT-014 G2/G3 | Новых network/memory/storage/device действий нет; F85-R1 подтвердил профиль только при отдельном чтении | **Частично/не проверено**; новый snapshot/restore и бюджеты не проверены |
+| MPT-014 G4/G5 | Новых playback/device remote/store проверок нет | **Не проверено**, прежние остатки сохранены |
+| QA-UI-001 | Новая регрессия различает phone override и television qualifier; реальная попытка не запускалась | **Частично**; геометрия после исправления, pixels/паритет/input/hardware TV не приняты |
+
+[Итог проверок](evidence/web-ui-input/2026-12-13-portrait-layout/checks.json).
+Прежние FAIL/NOT_COMPARABLE не заменены PASS. Native input latency, паритет
+производительности, продуктовые пороги, physical TV, Go/No-Go и F79 остаются
+открыты; общая фаза **частично/не проверено**, не закрыта.
+
 ## Готовность API и включения целого сайта
 
 | Маршрут | Основание API/ресурсов в W1–W5 | Фактический остаток | Решение о включении |
