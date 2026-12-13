@@ -1,0 +1,27 @@
+{
+  "before_entries": 74,
+  "immediate_entries": 15,
+  "missing": 59,
+  "added": 0,
+  "type": 0,
+  "mode": 0,
+  "link": 0,
+  "hash": 1,
+  "missing_by_profile_root": {
+    "app_webview": 57,
+    "databases": 2
+  },
+  "changed_files": [
+    {
+      "entry_id_sha256": "a51fa5836d929ed5b4a0bec46b839804680b3d99be30e14017509b1f8b44b69f",
+      "before_bytes": 323584,
+      "immediate_bytes": 61440,
+      "immediate_is_strict_prefix": true
+    }
+  ],
+  "observation": "Immediate archive differs in data, not only tar ordering or directory timestamps.",
+  "cause": "UNRESOLVED; a shorter matching database prefix would be consistent with overlapping restore/read, but neither a later read nor restore retry is authorized.",
+  "final_device_profile": "NOT_VERIFIED after first mismatch; no additional device read or restore performed",
+  "remaining_tar_processes_in_saved_cleanup_ps": 0,
+  "stored_preferences_content_and_permissions_match": true
+}

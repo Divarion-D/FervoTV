@@ -1,0 +1,57 @@
+{
+  "historical_device_commit": "23a7b6d33261335d02aad0626d7acdf112e19d77",
+  "verified_source_sha256": {
+    "tools/web-ui-perf/run_pair.py": "ce121ee3195abeb62aaeedbe2a46e334612a70fcd1167bae7b127b2e9148cb8b",
+    "tools/web-ui-perf/androidTest/NativeInputPerfTest.kt": "02af50d2190b4fd5ef8a6149cce4e5348acb1eae0fa8a8e5e7c6bb4cd2e9d27d",
+    "tools/web-ui-perf/profile.gradle": "1c492f33535338712f33cce4f03d77851a0e09caace8c62b85ae90e44012f60c"
+  },
+  "source_manifest_matches": true,
+  "capture_hashes_match": {
+    "collector": true,
+    "instrumentation": true,
+    "profile": true
+  },
+  "backup_copies": [
+    {
+      "role": "private_handoff",
+      "exists": true,
+      "sha256": "45eb75cd309aad8e26ee287bcfb1eb1061f8d5cbb529a12af8705644d7b05ccc"
+    },
+    {
+      "role": "original_F84",
+      "exists": true,
+      "sha256": "45eb75cd309aad8e26ee287bcfb1eb1061f8d5cbb529a12af8705644d7b05ccc"
+    }
+  ],
+  "primary_cleanup_error": [
+    "PROFILE RESTORE FAILED: Restored profile archive differs from snapshot"
+  ],
+  "immediate_historical_reread_retained": false,
+  "comparison_uses": [
+    "member name",
+    "type",
+    "mode",
+    "link target",
+    "file SHA256"
+  ],
+  "comparison_ignores": [
+    "tar order",
+    "directory mtime"
+  ],
+  "initial_mismatch_cause": "UNKNOWN: exact first reread was not retained; neither data differences nor comparator failure can be established",
+  "later_read": {
+    "status": "VERIFIED_AFTER_INITIAL_COMPARISON_FAILURE",
+    "missing": 0,
+    "added": 0,
+    "content_differences": 0,
+    "permission_differences": 0,
+    "before_content_sha256": "57e8a03068316f4d84b2abffa7c2c64c7f2ccf82dba128cb4db0c6c1c8039eac",
+    "after_content_sha256": "57e8a03068316f4d84b2abffa7c2c64c7f2ccf82dba128cb4db0c6c1c8039eac",
+    "original_capture_preserved": true,
+    "initial_comparison_failure_cause": "UNRESOLVED; immediate reread archive was not retained",
+    "method": "One additional read-only tar under host/serial locks; no install, instrumentation, force-stop, input, or restore retry",
+    "wall_seconds_from_diagnostic_supervisor_start": 118.198
+  },
+  "old_evidence_modified": false,
+  "old_backup_restored_on_device": false
+}

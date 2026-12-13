@@ -66,12 +66,20 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTag
+import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.positionInWindow
+import org.json.JSONArray
+import org.json.JSONObject
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.ui.input.pointer.PointerEventPass
@@ -148,6 +156,38 @@ private class ReorderSpec(
 
 private val GroupSaver = Saver<ChannelGroup, String>({ it.encode() }, ::decodeGroup)
 
+// Enabled only by the isolated native collector; forwards the same constraints, size and placement.
+@OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
+private fun Modifier.liveGeometry(intent: android.content.Intent?, name: String): Modifier {
+    if (intent == null) return this
+    fun record(update: (JSONObject) -> Unit) {
+        val report = JSONObject(intent.getStringExtra("composeGeometry") ?: "{}")
+        val node = report.optJSONObject(name) ?: JSONObject()
+        update(node)
+        report.put(name, node.put("observed", true).put("uptime_ms", SystemClock.uptimeMillis()))
+        intent.putExtra("composeGeometry", report.toString())
+    }
+    record { it.put("composed", true) }
+    return this.semantics { testTag = "geometry-$name"; testTagsAsResourceId = true }.layout { measurable, constraints ->
+        val child = measurable.measure(constraints)
+        record { it.put("measure_callback", true).put("constraints_px", JSONArray(listOf(constraints.minWidth, constraints.maxWidth,
+            constraints.minHeight, constraints.maxHeight)))
+            .put("measured_px", JSONArray(listOf(child.width, child.height))) }
+        layout(child.width, child.height) { child.place(0, 0) }
+    }.onGloballyPositioned { coordinates ->
+        val bounds = coordinates.boundsInWindow()
+        val position = coordinates.positionInWindow()
+        record { it.put("placed", true).put("attached", coordinates.isAttached)
+            .put("size_px", JSONArray(listOf(coordinates.size.width, coordinates.size.height)))
+            .put("position_in_window_px", JSONArray(listOf(position.x, position.y)))
+            .put("clipped_bounds_in_window_px", JSONArray(listOf(bounds.left, bounds.top, bounds.right, bounds.bottom)))
+            .put("visible_area", bounds.width > 0 && bounds.height > 0) }
+    }.onFocusChanged { state ->
+        record { it.put("focus_callback", true).put("is_focused", state.isFocused)
+            .put("has_focus", state.hasFocus).put("is_captured", state.isCaptured) }
+    }
+}
+
 /** TV, and any screen from 600 dp held in landscape (tablet, phone on its side); the rest gets the phone layout. */
 @Composable
 fun isWideLayout(): Boolean {
@@ -198,6 +238,12 @@ fun LiveScreen(
     val wide = isWideLayout()
     val guideNow by rememberUpdatedState(guide)
     val compact = !tv && conf.screenHeightDp < 480
+    val geometryIntent = ctx.findActivity()?.intent?.takeIf {
+        ctx.packageName.endsWith(".uitest") && it.getBooleanExtra("composeGeometryDiagnostic", false)
+    }
+    SideEffect {
+        geometryIntent?.putExtra("composeGeometryBranch", if (wide) (if (compact) "compact" else "wide") else "phone")
+    }
     val useTiles = settings.liveTiles ?: !wide // LIVE-005: rows on a wide screen, tiles on a phone by default
     val tilesNow by rememberUpdatedState(useTiles)
     val scope = rememberCoroutineScope()
@@ -1264,7 +1310,8 @@ fun LiveScreen(
                 LaunchedEffect(item, rowFocused) {
                     if (rowFocused && item != null) onFocus()
                 }
-                val mod = (if (i == listTarget) m.focusRequester(listFocus) else m)
+                val observed = if (item?.channel?.name == "Perf 001") m.liveGeometry(geometryIntent, "Perf 001") else m
+                val mod = (if (i == listTarget) observed.focusRequester(listFocus) else observed)
                     .onFocusChanged { rowFocused = it.isFocused }
                 val chosen = item != null && item.channel.key == playingKey && focusedRow[0] == i
                 if (useTiles) ChannelCard(item, chosen, now, tv, mod, onFocus, { if (item != null) activate(i, item, touch = true) }) { if (item != null) channelMenu(item, i) }
@@ -1272,14 +1319,14 @@ fun LiveScreen(
             }
             if (useTiles) LazyVerticalGrid(
                 GridCells.Adaptive(if (wide && !compact) 150.dp else 104.dp),
-                modifier.then(keyed),
+                modifier.liveGeometry(geometryIntent, "channelArea").then(keyed),
                 gridState,
                 contentPadding = PaddingValues(vertical = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(if (wide && !compact) 16.dp else 12.dp),
                 horizontalArrangement = Arrangement.spacedBy(if (wide && !compact) 16.dp else 12.dp),
             ) {
                 items(items.itemCount, key = items.itemKey { "${it.channel.key}|${it.occurrence}" }) { i -> row(i, Modifier) }
-            } else BoxWithConstraints(modifier.then(keyed)) {
+            } else BoxWithConstraints(modifier.liveGeometry(geometryIntent, "channelArea").then(keyed)) {
                 val centerOffset = with(LocalDensity.current) { ((maxHeight - 60.dp) / 2).roundToPx() }
                 SideEffect { listCenterOffset = centerOffset }
                 LazyColumn(
@@ -1330,8 +1377,8 @@ fun LiveScreen(
     // Each layout is its own composable lambda: one function this size fails ART's verifier in debug builds.
     val wideLayout: @Composable BoxScope.() -> Unit = {
             val c = MaterialTheme.colorScheme
-            Row(Modifier.fillMaxSize().then(if (tv) Modifier else Modifier.safeDrawingPadding())) {
-                Spacer(Modifier.width(if (compact) 64.dp else 80.dp)) // the rail is drawn over the content (it opens over it)
+            Row(Modifier.fillMaxSize().then(if (tv) Modifier else Modifier.safeDrawingPadding()).liveGeometry(geometryIntent, "wideRoot")) {
+                Spacer(Modifier.width(if (compact) 64.dp else 80.dp).liveGeometry(geometryIntent, "railSpace")) // the rail is drawn over the content (it opens over it)
                 Column(
                     Modifier.weight(1f).fillMaxHeight().padding(
                         start = 16.dp, end = if (tv) 48.dp else if (compact) 16.dp else 24.dp,
@@ -1394,11 +1441,11 @@ fun LiveScreen(
                         }
                         Spacer(Modifier.height(8.dp))
                         guideGrid(Modifier.weight(1f).fillMaxWidth(), false)
-                    } else Row(Modifier.weight(1f)) {
+                    } else Row(Modifier.weight(1f).liveGeometry(geometryIntent, "columns")) {
                         // A short phone uses the category chooser in the toolbar.
                         if (!compact) {
                             Column(
-                                Modifier.width(176.dp).fillMaxHeight().background(c.surfaceContainerLow, RoundedCornerShape(24.dp))
+                                Modifier.width(176.dp).fillMaxHeight().liveGeometry(geometryIntent, "categories").background(c.surfaceContainerLow, RoundedCornerShape(24.dp))
                                     .padding(horizontal = 8.dp, vertical = 12.dp)
                                     .onFocusChanged { if (it.hasFocus) area = Area.Categories },
                             ) {
@@ -1421,7 +1468,7 @@ fun LiveScreen(
                         channelArea(Modifier.weight(1f).fillMaxHeight(), false)
                         Spacer(Modifier.width(16.dp))
                         // Preview and programme (272)
-                        BoxWithConstraints(Modifier.width(if (compact) 240.dp else 272.dp).fillMaxHeight()) {
+                        BoxWithConstraints(Modifier.width(if (compact) 240.dp else 272.dp).fillMaxHeight().liveGeometry(geometryIntent, "previewColumn")) {
                             val previewMaxWidth = maxHeight / 2 * (16f / 9f)
                             Column(Modifier.fillMaxSize()) {
                                 if (!fullscreen) VideoWindow(
@@ -1489,7 +1536,7 @@ fun LiveScreen(
     }
     val phoneLayout: @Composable BoxScope.() -> Unit = {
             // Phone (6.7): «Эфир» or «Телегид» over the bottom navigation.
-            Column(Modifier.fillMaxSize()) {
+            Column(Modifier.fillMaxSize().liveGeometry(geometryIntent, "phoneRoot")) {
             Column(Modifier.weight(1f).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)).padding(horizontal = 16.dp)) {
                 LocalSourceControls.current()
                 if (guide) Row(

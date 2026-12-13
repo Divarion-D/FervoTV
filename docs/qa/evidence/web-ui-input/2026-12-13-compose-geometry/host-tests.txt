@@ -1,0 +1,6 @@
++ bash -c python3 -m py_compile tools/web-ui-perf/run_pair.py tools/web-ui-perf/test_run_pair.py && python3 tools/web-ui-perf/test_run_pair.py
+...........
+----------------------------------------------------------------------
+Ran 11 tests in 0.302s
+
+OK

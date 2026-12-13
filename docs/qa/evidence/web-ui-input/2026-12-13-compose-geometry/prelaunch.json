@@ -1,0 +1,15 @@
+{
+  "build_exit_code": 0,
+  "signatures_match": true,
+  "collector_fields_reviewed": true,
+  "immediate_reread_saved_before_diff": true,
+  "host_regression_tests": 11,
+  "authorized_attempts": 1,
+  "input_actions_permitted": 0,
+  "supervisor_deadline_seconds": 300,
+  "host_lock_seconds": 30,
+  "preparation_seconds": 120,
+  "runtime_seconds": 60,
+  "cleanup_reserve_seconds": 80,
+  "exit_margin_seconds": 10
+}

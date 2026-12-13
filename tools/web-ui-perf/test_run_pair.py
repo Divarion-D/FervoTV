@@ -14,7 +14,8 @@ import run_pair
 
 class DriverRegression(unittest.TestCase):
     def run_driver(self, *, fallback=False, start_exit=0, input_only=False, input_success=False, input_partial=False,
-                   compose_diagnostic=False, clock=None, instrument_timeout=False, restore_timeout=False, stay_on="0", wake_failure=False):
+                   compose_diagnostic=False, clock=None, instrument_timeout=False, restore_timeout=False, stay_on="0", wake_failure=False,
+                   restore_mismatch=False):
         profile = io.BytesIO()
         with tarfile.open(fileobj=profile, mode="w") as archive:
             item = tarfile.TarInfo("shared_prefs/original.xml")
@@ -72,6 +73,8 @@ class DriverRegression(unittest.TestCase):
                 output = b"files shared_prefs databases app_webview\n"
             elif "-cf" in command:
                 output = profile.getvalue()
+                if restore_mismatch and instrument_started:
+                    output = output.replace(b"original profile", b"modified profile")
             elif command[-1] == "files/perf-profile.json":
                 output = b'{"channels":400}'
             elif "rm" in command and "files/perf-pair.json" in command:
@@ -88,6 +91,7 @@ class DriverRegression(unittest.TestCase):
             elif "#pair" in text:
                 output, code = b"INSTRUMENTATION_FAILED: failed to start\n", start_exit
             elif "#portraitComposeWeb" in text or "#diagnoseComposeAccessibility" in text:
+                instrument_started = True
                 if input_success:
                     device_result = json.dumps({"status": "COMPLETE", "routes": {
                         "compose": {"activity": "app.iptvplayer.MainActivity"},
@@ -141,7 +145,7 @@ class DriverRegression(unittest.TestCase):
                      patch.object(run_pair.signal, "signal"), patch.object(run_pair.time, "sleep"), \
                      patch.object(run_pair.time, "monotonic", side_effect=lambda: clock["now"]), \
                      patch.object(run_pair.fcntl, "flock"):
-                    if (input_only or compose_diagnostic) and input_success and not fallback and not instrument_timeout and not restore_timeout and not wake_failure:
+                    if (input_only or compose_diagnostic) and input_success and not fallback and not instrument_timeout and not restore_timeout and not wake_failure and not restore_mismatch:
                         run_pair.main()
                     else:
                         with self.assertRaises((RuntimeError, subprocess.CalledProcessError, subprocess.TimeoutExpired)):
@@ -150,11 +154,61 @@ class DriverRegression(unittest.TestCase):
                         popen.assert_not_called()
                 capture = json.loads(Path(argv[-1], "capture.json").read_text())
                 clock["backup_retained"] = Path(argv[-1], "profile-backup.tar").is_file()
+                self.assertEqual(profile.getvalue(), Path(argv[-1], "profile-backup.tar").read_bytes() if clock["backup_retained"] else profile.getvalue())
+                if restore_mismatch:
+                    reread = Path(argv[-1], "profile-immediate-reread.tar")
+                    self.assertEqual(profile.getvalue().replace(b"original profile", b"modified profile"), reread.read_bytes())
+                    self.assertEqual(0o600, reread.stat().st_mode & 0o777)
+                    self.assertEqual(0o700, reread.parent.stat().st_mode & 0o777)
                 clock["cleanup_calls"] = cleanup_calls
                 self.assertEqual(stay_on, screen_setting)
             finally:
                 os.chdir(previous)
         return capture, calls, stale_reads
+
+    def test_mismatch_retains_first_reread_and_error_without_restore_retry(self):
+        capture, calls, _ = self.run_driver(compose_diagnostic=True, input_success=True, restore_mismatch=True)
+        self.assertEqual(1, capture["exit_code"])
+        self.assertFalse(capture["profile_archive_restored"])
+        self.assertFalse(capture["cleanup"]["restored_profile"])
+        self.assertIn("PROFILE RESTORE FAILED", capture["cleanup"]["errors"][0])
+        self.assertEqual("MISMATCH", capture["profile_verification"]["status"])
+        self.assertEqual(1, capture["profile_verification"]["differences"]["hash"])
+        self.assertEqual(1, sum("exec-in" in c for c in calls))
+        self.assertEqual(2, sum("-cf" in c for c in calls))
+        self.assertNotIn("original.xml", json.dumps(capture))
+        self.assertNotIn("original profile", json.dumps(capture))
+
+    def test_profile_comparison_ignores_order_and_directory_mtime_only(self):
+        def archive(*, reverse=False, directory_mtime=1, payload=b"secret", mode=0o600, link="target"):
+            stream = io.BytesIO()
+            directory = tarfile.TarInfo("private-dir"); directory.type = tarfile.DIRTYPE; directory.mtime = directory_mtime
+            file = tarfile.TarInfo("private-dir/private-name"); file.size = len(payload); file.mode = mode
+            symlink = tarfile.TarInfo("private-link"); symlink.type = tarfile.SYMTYPE; symlink.linkname = link
+            with tarfile.open(fileobj=stream, mode="w") as tar:
+                for item in ([symlink, file, directory] if reverse else [directory, file, symlink]):
+                    tar.addfile(item, io.BytesIO(payload) if item.isfile() else None)
+            return stream.getvalue()
+        before = archive()
+        self.assertEqual(run_pair.profile_contents(before), run_pair.profile_contents(archive(reverse=True, directory_mtime=99)))
+        for kwargs, field in ((dict(payload=b"changed"), "hash"), (dict(mode=0o644), "mode"), (dict(link="other-secret"), "link")):
+            with self.subTest(field=field), tempfile.TemporaryDirectory() as folder:
+                out = Path(folder)
+                (out / "profile-backup.tar").write_bytes(before)
+                after = archive(**kwargs)
+                original_diff = run_pair.profile_difference
+                def check_saved(first, second):
+                    self.assertEqual(after, (out / "profile-immediate-reread.tar").read_bytes())
+                    self.assertEqual(before, (out / "profile-backup.tar").read_bytes())
+                    return original_diff(first, second)
+                capture = {}
+                with patch.object(run_pair, "profile_difference", side_effect=check_saved), self.assertRaises(RuntimeError):
+                    run_pair.verify_restored_profile(before, after, out, capture)
+                self.assertEqual(1, capture["profile_verification"]["differences"][field])
+                self.assertNotIn("private", json.dumps(capture))
+        first = {"secret-missing": (b"0", 0o600, "", "hash"), "secret-type": (b"0", 0o600, "", None)}
+        second = {"secret-added": (b"0", 0o600, "", "hash"), "secret-type": (b"5", 0o600, "", None)}
+        self.assertEqual(dict(missing=1, added=1, type=1, mode=0, link=0, hash=0), run_pair.profile_difference(first, second))
 
     def test_compose_diagnostic_is_single_fresh_readiness_only_and_restores(self):
         for success, timeout in ((True, False), (False, False), (False, True)):

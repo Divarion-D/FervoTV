@@ -37,6 +37,34 @@ def profile_contents(payload):
                 for member in archive.getmembers()}
 
 
+def private_bytes(path, payload):
+    with os.fdopen(os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "wb") as stream:
+        stream.write(payload)
+
+
+def profile_difference(before, after):
+    common = before.keys() & after.keys()
+    # Only counts leave the private directory; even filenames/link targets may contain user data.
+    return dict(missing=len(before.keys() - after.keys()), added=len(after.keys() - before.keys()),
+        **{name: sum(before[key][index] != after[key][index] for key in common)
+           for index, name in enumerate(("type", "mode", "link", "hash"))})
+
+
+def verify_restored_profile(backup, restored, out, capture):
+    before, after = profile_contents(backup), profile_contents(restored)
+    matches = before == after
+    capture["profile_archive_restored"] = matches
+    if not matches:
+        # Preserve this exact first read before diffing or raising; never replace it with a later tar.
+        private_bytes(out / "profile-immediate-reread.tar", restored)
+    capture["profile_verification"] = dict(status="MATCH" if matches else "MISMATCH",
+        backup_sha256=hashlib.sha256(backup).hexdigest(),
+        immediate_reread_sha256=hashlib.sha256(restored).hexdigest(),
+        immediate_reread_retained=not matches, differences=profile_difference(before, after))
+    if not matches:
+        raise RuntimeError("Restored profile archive differs from snapshot; immediate reread retained privately")
+
+
 def expected_activity(route, actual):
     expected = "app.iptvplayer." + ("MainActivity" if route == "compose" else "web.DesignActivity")
     if actual != expected:
@@ -61,7 +89,7 @@ def main():
     out = args.out.resolve()
     if not any(out.is_relative_to(Path(root).resolve()) for root in (".gradle", "tools/web-ui-perf/build")):
         parser.error("raw backup/logs must remain under .gradle/ or tools/web-ui-perf/build/")
-    out.mkdir(parents=True, exist_ok=False)
+    out.mkdir(parents=True, exist_ok=False, mode=0o700)
     adb = [args.adb, "-s", args.serial]
     log = (out / "commands.log").open("w")
     owned_reverse = False
@@ -74,7 +102,7 @@ def main():
         capture.update(diagnostic_only=True, routes={"compose": {}})
     started = time.monotonic()
     cleanup_deadline = started + INPUT_DRIVER_SECONDS if bounded_input else None
-    cleanup_seconds = INPUT_CLEANUP_SECONDS + (5 if args.compose_diagnostic else 0)
+    cleanup_seconds = INPUT_CLEANUP_SECONDS + (10 if args.compose_diagnostic else 0)
     deadline = cleanup_deadline - cleanup_seconds if bounded_input else None
     if bounded_input:
         capture["timing_budget"] = dict(supervisor_seconds=300, host_lock_reserve_seconds=30,
@@ -157,7 +185,7 @@ def main():
         backup = run(adb + ["exec-out", "run-as", PACKAGE, "tar", "-cf", "-", *folders])
         if len(backup) < 1024:
             raise RuntimeError("invalid isolated profile backup")
-        (out / "profile-backup.tar").write_bytes(backup)
+        private_bytes(out / "profile-backup.tar", backup)
         device_owned = True
         stage = "profile-isolation"
         shell("run-as", PACKAGE, "rm", "-rf", "app_webview")
@@ -167,6 +195,9 @@ def main():
             shell("run-as", PACKAGE, "rm", "-f", result_file)
             try:
                 instrument(stage)
+            except Exception as error:
+                capture["error"] = str(error)
+                raise
             finally:
                 cleaning = True
                 payload = run(adb + ["exec-out", "run-as", PACKAGE, "sh", "-c",
@@ -174,6 +205,9 @@ def main():
                 if payload:
                     capture["input"] = json.loads(payload)
                     capture["routes"] = capture["input"].get("routes", {})
+                if args.compose_diagnostic and capture.get("input", {}).get("screenshot", {}).get("captured"):
+                    private_bytes(out / "compose-synthetic.png", run(adb + ["exec-out", "run-as", PACKAGE,
+                        "cat", "files/perf-compose-synthetic.png"]))
             if capture.get("input", {}).get("status") != "COMPLETE":
                 raise RuntimeError("Missing complete fresh native input JSON")
             for route in (("compose",) if args.compose_diagnostic else ("compose", "web")):
@@ -229,7 +263,9 @@ def main():
             "EPG uses real Window FrameMetrics during six finger swipes, not browser rAF.",
             "PSS is app process only: isolated WebView renderer/GPU/decoder totals are not measured."]
     except Exception as error:
-        capture["error"] = str(error)
+        if "error" in capture and capture["error"] != str(error):
+            capture["secondary_error"] = str(error)
+        capture.setdefault("error", str(error))
         capture["exit_code"] = 1
         raise
     finally:
@@ -251,9 +287,7 @@ def main():
                     run(adb + ["exec-in", "run-as", PACKAGE, "tar", "-xf", "-"], backup)
                     if args.compose_diagnostic:
                         restored = run(adb + ["exec-out", "run-as", PACKAGE, "tar", "-cf", "-", *folders])
-                        capture["profile_archive_restored"] = profile_contents(restored) == profile_contents(backup)
-                        if not capture["profile_archive_restored"]:
-                            raise RuntimeError("Restored profile archive differs from snapshot")
+                        verify_restored_profile(backup, restored, out, capture)
                 except Exception as error:
                     errors.append("PROFILE RESTORE FAILED: " + str(error))
             try:
