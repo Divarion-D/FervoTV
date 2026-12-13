@@ -134,24 +134,64 @@ tools/run-scoped-check.py --kind device --deadline 300 \
   --filter 'app.iptvplayer.WebSettingsUiTest#webWriteComposeReadRestartAndCancelFileChoice' --mode phone
 ```
 
-**Phone: не проверено итоговым сценарием.** Доступный при подготовке TECNO CH6i,
-Android 13 / API 33, — настоящий телефон в режиме phone, не forced-TV и не аппаратный TV.
-Два начальных прогона завершились ошибкой lifecycle тестового harness: singleTask-хост
-уничтожал Activity, которую держало правило Compose. Harness заменён на последовательные
-WebView → отдельная Compose Activity → новая WebView Activity, оба APK успешно
-пересобраны (`run-r8kak767`, код 0). Перед финальным запуском устройство отключилось:
-`adb get-state` → `device not found`, `adb devices -l` → пусто (`run-r5dg4ytj`).
-Финального device PASS нет; при доработке AI-ревью `adb devices -l` также пуст.
-Повтор одного сценария передан в локальный HUMAN.md. Перед новым device-прогоном
-оба `.uitest` APK нужно пересобрать с исправлениями ревью по приведённому профилю.
-Лог: `.gradle/scoped-check/settings-device.log`. Пользовательский пакет не менялся;
-использовался только `.uitest`, fixture восстанавливала настройки после попыток.
+**Phone: два результата с разными версиями harness.** Старый прогон арбитра на
+`b3b9b78` остаётся **1 тест / 1 FAIL**. Новый изменённый harness на базе `63ec772`
+выполнил весь метод: **1 тест / 1 PASS, runner exit 0 / 19.297 s**, instrumentation
+12.002 s (`run-gvmid_8r`). Физическое устройство — TECNO CH6i, Android 13 / API 33,
+режим **phone**, не forced-TV и не аппаратный TV/LG.
+
+В одном успешном прогоне зафиксированы шесть instrumentation-маркеров:
+
+1. `web-write PASS` — 40% выбраны в HTML, Repository подтверждает запись.
+2. `Compose-read PASS` — настоящий SettingsScreen показывает `40%`.
+3. `Activity-restart PASS` — после закрытия/нового запуска WebView прочитаны те же 40%.
+4. `demo-reload PASS` — новый документ действительно перешёл в demo и построил меню.
+5. `file-picker-open (com.google.android.documentsui) PASS` — активное внешнее окно
+   DocumentsUI, host потерял оконный фокус.
+6. `cancel-file-focus PASS` — после системного Back результат отмены доставлен,
+   `fileChoice == null`, WebView вернул оконный/View-фокус, DOM-фокус на
+   `playlist-browse`; Repository по-прежнему хранит 40%.
+
+Evidence нового прогона оставлено локально в
+`.task-conveyor/task/checks/F73-picker-window-sync/`: `instrumentation.log`,
+`device-result.json`, результаты сборок, snapshot `WebSettingsUiTest.kt` и хэши APK/source.
+SHA-256 проверенного harness: `4ed168da055895afdd3df6bf260512abfa1c46b8fe0d5c8d63b8cb4e09979bfe`.
+Приложение с актуальным сайтом собрано в `run-_7zidkom` (exit 0 / 74.703 s),
+финальный изменённый test APK — `run-9c_rkvwt` (exit 0 / 90.135 s).
+Cleanup: `live_descendants=[]`, `cleanup_errors=[]`, обе `.uitest` остановлены.
+Сервер/reverse не создавались; пользовательский пакет не менялся.
+
+**Предыдущий отказ арбитра не переобозначается как PASS.** На `b3b9b78` он собрал
+оба APK (exit 0 / 179.555 s) и получил 1 FAIL, runner 32.434 s: `js:51 → waitFor:56 →
+test:91`, после `open-demo`, до отмены файла. Порядок assertions до строки 88
+подтверждал только первые три фазы. Точный исходный отчёт и snapshots сохранены в
+`.task-conveyor/task/F73-ARBITER-DEVICE-FAIL.md` и `checks/F73-device-run-dkumns11/`.
+
+Причины и исправления harness:
+
+- Явный reload может уничтожить callback `evaluateJavascript` старого документа.
+  Команда навигации отправляется без ожидания этого callback; только ожидание reload
+  использует приём из WebLiveUiTest, прежний 20-секундный предел и тот же predicate.
+  JS-timeout в стабильном документе остаётся ошибкой.
+- Вложенная страница Настроек восстанавливается из browser storage. Начальный вход
+  теперь проходит через Каналы к корню Настроек, без очистки сохранённых данных.
+- Ненулевой `fileChoice` означает запрос, ещё не показанное системное окно. Тест ждёт
+  внешнее активное окно и потерю фокуса host перед Back, затем доставку отмены и
+  возврат native-фокуса перед прежним DOM-assertion. `resolveActivity` не используется:
+  он возвращал null, хотя logcat подтверждал запуск DocumentsUI.
+- Фазовые подтверждения передаются через instrumentation stream вместо `println`.
+
+Неизменённые сценарии после FAIL/timeout не повторялись: каждый следующий запуск
+следовал за диагностикой и соответствующим изменением harness. Browser 17/17 и
+Android host 3/3 в этом ходе не повторялись: код приложения не менялся.
+Старый запрос физического подключения и технический остаток в HUMAN.md закрыты
+новым отдельным успешным прогоном.
 
 ## Открытый остаток
 
-Приняты только две host-проверки границы JS/Android, а не единый прогон реального WebView
-на устройстве с остановкой процесса. Итоговый phone-сценарий остаётся открытым;
-forced-TV и аппаратный TV не проверялись. Проверка железа остаётся в FERVOTV-76 по плану эпики.
+Функциональный phone-сценарий закрыт новым прогоном 1/1; остановка процесса между
+фазами не выполнялась, проверялся новый запуск Activity. Forced-TV, аппаратный TV/LG
+и реальная webOS не проверялись. Приёмка железа остаётся в FERVOTV-76 по плану эпики.
 Не измерялись кадры/масштаб на аппаратном декодере. Полный suite, визуальная сверка
 с эталоном и публикация пакетов не запускались.
 

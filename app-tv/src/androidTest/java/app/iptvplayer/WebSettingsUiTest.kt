@@ -2,6 +2,7 @@ package app.iptvplayer
 
 import android.accessibilityservice.AccessibilityService
 import android.content.Intent
+import android.os.Bundle
 import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
@@ -51,22 +52,31 @@ class WebSettingsUiTest {
                 check(latch.await(5, TimeUnit.SECONDS)) { "JS timed out" }
                 return result
             }
-            fun waitFor(activity: DesignActivity, code: String) {
+            fun waitFor(activity: DesignActivity, code: String, reloading: Boolean = false) {
                 val deadline = System.currentTimeMillis() + 20000
-                while (js(activity, code) != "true") {
+                while (true) {
+                    // Reload can discard the old document's evaluateJavascript callback (as in WebLiveUiTest).
+                    val result = try { js(activity, code) } catch (e: IllegalStateException) {
+                        if (!reloading || e.message != "JS timed out") throw e
+                        "false"
+                    }
+                    if (result == "true") return
                     check(System.currentTimeMillis() < deadline) { "Condition failed: $code" }
                     Thread.sleep(100)
                 }
             }
+            fun phase(name: String) = instrumentation.sendStatus(0, Bundle().apply {
+                putString("stream", "SETTINGS_PHONE: $name PASS\n")
+            })
             fun openWeb() = ActivityScenario.launch<DesignActivity>(Intent(context, DesignActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             openWeb().use { scenario ->
                 lateinit var activity: DesignActivity
                 scenario.onActivity { activity = it }
-                waitFor(activity, "!!document.getElementById('nav-settings')")
-                js(activity, "document.getElementById('nav-settings').click(); document.getElementById('settings-tab-playback').click(); document.getElementById('setting-playerVolume').click(); document.getElementById('settings-option-4').click()")
+                waitFor(activity, "FervoData.connected && !!document.getElementById('nav-settings')")
+                js(activity, "document.getElementById('nav-channels').click(); document.getElementById('nav-settings').click(); document.getElementById('settings-tab-playback').click(); document.getElementById('setting-playerVolume').click(); document.getElementById('settings-option-4').click()")
                 waitFor(activity, "FervoData.settings.values.playerVolume === 40 && document.getElementById('overlay').hidden")
                 assertEquals(40, Repository(context).settings.playerVolume)
-                println("SETTINGS_PHONE: web-write PASS")
+                phase("web-write")
             }
             // Start Compose after closing the singleTask WebView host, which may clear its task.
             ActivityScenario.launch(ComponentActivity::class.java).use { native ->
@@ -80,15 +90,18 @@ class WebSettingsUiTest {
                 }
                 compose.onNodeWithText(context.getString(R.string.settings_player)).performScrollTo().performClick()
                 compose.onNodeWithText("40%").performScrollTo().assertIsDisplayed()
-                println("SETTINGS_PHONE: Compose-read PASS")
+                phase("Compose-read")
             }
             openWeb().use { scenario ->
                 lateinit var activity: DesignActivity
                 scenario.onActivity { activity = it }
                 waitFor(activity, "!!document.getElementById('nav-settings') && FervoData.settings.values.playerVolume === 40")
-                println("SETTINGS_PHONE: Activity-restart PASS")
-                js(activity, "document.getElementById('nav-channels').click(); document.getElementById('nav-settings').click(); document.getElementById('settings-tab-sources').click(); document.getElementById('open-demo').click()")
-                waitFor(activity, "!FervoData.connected && !!document.getElementById('nav-settings')")
+                phase("Activity-restart")
+                instrumentation.runOnMainSync {
+                    find(activity.window.decorView)!!.evaluateJavascript("document.getElementById('nav-channels').click(); document.getElementById('nav-settings').click(); document.getElementById('settings-tab-sources').click(); document.getElementById('open-demo').click()", null)
+                }
+                waitFor(activity, "!FervoData.connected && !!document.getElementById('nav-settings')", reloading = true)
+                phase("demo-reload")
                 js(activity, "document.getElementById('nav-channels').click(); document.getElementById('nav-settings').click(); document.getElementById('settings-tab-sources').click(); document.getElementById('setting-source-m3u').click(); document.getElementById('playlist-file').click(); document.getElementById('playlist-browse').focus()")
                 instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_ENTER)
                 val choice = DesignActivity::class.java.getDeclaredField("fileChoice").apply { isAccessible = true }
@@ -97,11 +110,36 @@ class WebSettingsUiTest {
                     check(System.currentTimeMillis() < deadline) { "File chooser did not open" }
                     Thread.sleep(100)
                 }
+                while (true) {
+                    val root = instrumentation.uiAutomation.rootInActiveWindow
+                    val activePackage = root?.packageName?.toString()
+                    root?.recycle()
+                    var hostFocused = true
+                    instrumentation.runOnMainSync { hostFocused = find(activity.window.decorView)!!.hasWindowFocus() }
+                    if (activePackage != null && activePackage != context.packageName &&
+                        activePackage != instrumentation.context.packageName && !hostFocused) {
+                        phase("file-picker-open ($activePackage)")
+                        break
+                    }
+                    check(System.currentTimeMillis() < deadline) { "System file picker did not become active: $activePackage" }
+                    Thread.sleep(100)
+                }
                 assertTrue(instrumentation.uiAutomation.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK))
+                val cancelledBy = System.currentTimeMillis() + 10000
+                while (true) {
+                    var cancelled = false
+                    instrumentation.runOnMainSync {
+                        val web = find(activity.window.decorView)!!
+                        cancelled = choice.get(activity) == null && web.hasWindowFocus() && web.hasFocus()
+                    }
+                    if (cancelled) break
+                    check(System.currentTimeMillis() < cancelledBy) { "File chooser cancellation or WebView focus is still pending" }
+                    Thread.sleep(100)
+                }
                 waitFor(activity, "document.activeElement.id === 'playlist-browse'")
                 assertNull(choice.get(activity))
                 assertEquals(40, Repository(context).settings.playerVolume)
-                println("SETTINGS_PHONE: cancel-file-focus PASS")
+                phase("cancel-file-focus")
             }
         } finally {
             appearance.edit().clear().apply {
