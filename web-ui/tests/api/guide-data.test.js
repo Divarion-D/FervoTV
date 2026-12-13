@@ -934,14 +934,14 @@ test('removing the pending preview also cancels its delayed open before it can p
 
 function categoryFixture(channelCount = 1, categoryCount = 2100) {
   const registry = new Map(), identities = new Map(), removed = new Set(), calls = [], titles = new Map(), pending = [];
-  const hold = {offset: null};
+  const hold = {offset: null}, size = {value: categoryCount};
   let serial = 0;
   const fail = {category: false};
   const data = {catalogs: {channels: []}, item(kind, id) { return this.catalogs[kind].find(row => row.id === id); }};
   const live = require('../../api/live.js').create(data, {async call(op, args) {
     calls.push({op, args});
     if (op === 'catalog.categories') {
-      const available = Array.from({length: categoryCount}, (_, i) => i).filter(i => !removed.has(i));
+      const available = Array.from({length: size.value}, (_, i) => i).filter(i => !removed.has(i));
       const offset = args.offset || 0, end = offset + (args.limit || 100);
       const page = {items: available.slice(offset, end).map(i => {
         let ref = identities.get(i);
@@ -965,7 +965,7 @@ function categoryFixture(channelCount = 1, categoryCount = 2100) {
       ref: 'channel-' + index + (channelCount > 1 ? '-' + i : ''), sourceId: 'source', title: 'Channel'
     })).slice(offset, end), nextOffset: end < channelCount ? end : null};
   }});
-  return {data, live, registry, removed, calls, fail, titles, hold, pending};
+  return {data, live, registry, removed, calls, fail, titles, hold, pending, size};
 }
 
 test('2100 visible categories renew an evicted reference from its page before opening', async () => {
@@ -1171,14 +1171,14 @@ test('successful category renewal keeps its confirmed ref when a same-title cate
   f.titles.set(1, 'Sport');
   await f.live.load(f.live.currentFilter);
   assert.equal(f.live.items[0].ref, 'channel-0');
-  assert.equal(f.live.guideSelection().category.ambiguous, true);
+  assert.equal(f.live.guideSelection().category.unique, false);
 });
 
 test('full category publication discards a late More categories page', async () => {
   const f = categoryFixture(150, 202); await f.live.load('all');
-  await f.live.load('category:' + f.data.liveCategories[0].ref);
+  const removed = f.data.liveCategories[0].ref;
   f.removed.add(0);
-  const reading = f.live.more();
+  const reading = f.live.load('category:' + removed);
   f.hold.offset = 100;
   const categories = f.live.moreCategories();
   assert.equal(f.pending.length, 1);
@@ -1217,4 +1217,77 @@ test('historical All guide retains its 150th channel after a first-page reload a
   await page.locator('#guide-channel-channel-147').focus();
   await page.keyboard.press('Enter');
   await page.waitForFunction(() => window.FervoData.live.state().ref === 'channel-147');
+});
+
+test('same-title category on an unseen page cannot replace the deleted selection during More', async () => {
+  const f = categoryFixture(150, 101);
+  f.titles.set(99, 'Sport'); f.titles.set(100, 'Sport');
+  await f.live.load('all');
+  assert.equal(f.data.liveCategories.length, 100);
+  await f.live.load('category:' + f.data.liveCategories[99].ref);
+  assert.equal(f.live.guideSelection().category.unique, false);
+  f.removed.add(99);
+  await f.live.more();
+  assert.deepEqual(f.live.items, []);
+  assert.equal(f.live.hasMore(), false);
+  assert.equal(f.live.currentFilter, 'category:missing');
+});
+
+test('complete catalog with the same surviving ref clears ambiguity before later renewal and More', async () => {
+  const f = categoryFixture(150, 2);
+  f.titles.set(0, 'Sport'); f.titles.set(1, 'Sport');
+  await f.live.load('all');
+  await f.live.load('category:' + f.data.liveCategories[0].ref);
+  const selected = f.live.currentFilter;
+  assert.equal(f.live.guideSelection().category.unique, false);
+  f.removed.add(1);
+  await f.live.load(selected);
+  assert.equal(f.live.currentFilter, selected);
+  assert.equal(f.live.guideSelection().category.unique, true);
+  f.registry.clear();
+  await f.live.more();
+  assert.notEqual(f.live.currentFilter, selected);
+  assert.equal(f.live.items.length, 150);
+  assert.ok(f.live.items.every(row => row.ref.startsWith('channel-0-')));
+});
+
+test('a newly paged catalog rechecks uniqueness beyond its first page before trusting the old proof', async () => {
+  const f = categoryFixture(150, 2); f.titles.set(0, 'Sport');
+  await f.live.load('all');
+  await f.live.load('category:' + f.data.liveCategories[0].ref);
+  assert.equal(f.live.guideSelection().category.unique, true);
+  f.size.value = 101; f.titles.set(100, 'Sport');
+  await f.live.load(f.live.currentFilter);
+  assert.equal(f.live.guideSelection().category.unique, false);
+  f.removed.add(0);
+  await f.live.more();
+  assert.equal(f.live.currentFilter, 'category:missing');
+  assert.deepEqual(f.live.items, []);
+});
+
+test('UI More does not mix Sport categories across the first page boundary', {timeout: 30000}, async t => {
+  const page = await site(t, 'tv');
+  await page.locator('#nav-settings').click();
+  await page.evaluate(async () => {
+    window.pagedCategories = true; window.pagedCatalog = true;
+    window.categoryRows = Array.from({length: 101}, (_, i) => ({ref: 'cat-' + i, sourceId: 'operator', title: i >= 99 ? 'Sport' : 'Category ' + i}));
+    const first = Array.from({length: 150}, (_, i) => 'first-' + i);
+    const second = Array.from({length: 150}, (_, i) => 'second-' + i);
+    window.catalogRefs = [...first, ...second]; window.catalogSource = 'operator';
+    window.categoryRefs = {'cat-99': first, 'cat-100': second};
+    await window.FervoData.live.load('all');
+  });
+  await page.locator('#nav-channels').click();
+  assert.equal(await page.locator('[data-action="filter"][data-value="category:cat-100"]').count(), 0);
+  await page.locator('[data-action="filter"][data-value="category:cat-99"]').click();
+  await page.waitForFunction(() => window.FervoData.live.currentFilter === 'category:cat-99' && window.FervoData.live.items.length === 100);
+  await page.evaluate(() => { window.categoryRows = window.categoryRows.filter(row => row.ref !== 'cat-99'); });
+  await page.locator('#live-more').click();
+  await page.waitForFunction(() => window.FervoData.live.currentFilter === 'category:missing');
+  assert.equal(await page.evaluate(() => window.FervoData.live.items.length), 0);
+  assert.equal(await page.locator('#live-more').count(), 0);
+  assert.equal(await page.locator('#ch-first-0').count(), 0);
+  await page.locator('[data-action="filter"][data-value="category:cat-100"]').click();
+  await page.waitForFunction(() => window.FervoData.live.currentFilter === 'category:cat-100');
+  assert.equal(await page.evaluate(() => window.FervoData.live.items.every(row => row.ref.startsWith('second-'))), true);
 });
