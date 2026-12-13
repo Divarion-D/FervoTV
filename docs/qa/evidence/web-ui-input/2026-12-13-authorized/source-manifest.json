@@ -1,0 +1,18 @@
+{
+  "source_head": "7471cd85f73d094ad000e2ffa12f1ea837907565",
+  "sha256": {
+    "tools/web-ui-perf/run_pair.py": "4d45b4f18c9b39fe5809acaa13d40629e290b8e3b7ce573aaa95b13162f20ced",
+    "tools/web-ui-perf/test_run_pair.py": "3db57eea151d7b9d029ee482d1eb44246502c06eb5ec2f41cc2f452f8d411858",
+    "tools/web-ui-perf/androidTest/NativeInputPerfTest.kt": "5e069c4427152a63f79e4ada159b01a1a317c97d40d67ca88a129b573ee3da24",
+    "tools/web-ui-perf/profile.gradle": "1c492f33535338712f33cce4f03d77851a0e09caace8c62b85ae90e44012f60c",
+    "tools/run-scoped-check.py": "17d32862106156dc04459cc4590745672f5bf2ee2a8cde6cd68d158a2818bf78"
+  },
+  "source_snapshots": [
+    "../2026-12-13/source-manifest.json",
+    "../2026-12-13/harness-source.patch",
+    "../2026-12-13-rework/source-manifest.json",
+    "../2026-12-13-rework/cleanup-source.patch"
+  ],
+  "build_evidence": "../2026-12-13/build-result.json",
+  "checks": "One separately authorized attempt after owner reported release; stopped at occupied-package preflight; no rebuild or unchanged host test rerun"
+}

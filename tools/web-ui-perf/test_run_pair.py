@@ -11,18 +11,35 @@ import run_pair
 
 
 class DriverRegression(unittest.TestCase):
-    def run_driver(self, *, fallback=False, start_exit=0):
+    def run_driver(self, *, fallback=False, start_exit=0, input_only=False, input_success=False, input_partial=False,
+                   clock=None, instrument_timeout=False, restore_timeout=False, stay_on="0", wake_failure=False):
         calls = []
         stale_reads = []
+        timed = clock is not None
+        clock = clock if timed else {"now": 0.0}
+        cleanup_calls = []
+        instrument_started = False
+        screen_setting = stay_on
         old_metrics = {"compose": {"first_frame_ms": [999]}, "web": {"app_pss_kib": [999]}}
         device_result = json.dumps(old_metrics).encode()
 
         def fake_run(command, **kwargs):
-            nonlocal device_result
+            nonlocal device_result, instrument_started, screen_setting
             command = list(map(str, command))
             calls.append(command)
             output, code = b"", 0
             text = " ".join(command)
+            if timed and "#portraitComposeWeb" in text:
+                instrument_started = True
+                clock["now"] += kwargs["timeout"] - (0 if instrument_timeout else .1)
+                if instrument_timeout:
+                    raise subprocess.TimeoutExpired(command, kwargs["timeout"])
+            elif timed and instrument_started:
+                cleanup_calls.append((command, kwargs["timeout"]))
+                clock["now"] += kwargs["timeout"] - .1
+                if restore_timeout and "exec-in" in command:
+                    clock["now"] += .1
+                    raise subprocess.TimeoutExpired(command, kwargs["timeout"])
             if command[:2] == ["git", "rev-parse"]:
                 output = b"base\n"
             elif command[-1] == "get-state":
@@ -33,6 +50,17 @@ class DriverRegression(unittest.TestCase):
                 output = b"33\n"
             elif command[-1] == "webviewupdate":
                 output = b"Current WebView package (name, version): (fake, 158)\n"
+            elif "settings" in command and "stay_on_while_plugged_in" in command:
+                if "get" in command:
+                    output = (screen_setting + "\n").encode()
+                elif "delete" in command:
+                    screen_setting = "null"
+                else:
+                    screen_setting = command[-1]
+            elif "stayon" in command:
+                screen_setting = "7"
+            elif "KEYCODE_WAKEUP" in command and wake_failure:
+                code = 1
             elif command[-1] == "ls":
                 output = b"files shared_prefs databases app_webview\n"
             elif "-cf" in command:
@@ -40,6 +68,8 @@ class DriverRegression(unittest.TestCase):
             elif command[-1] == "files/perf-profile.json":
                 output = b'{"channels":400}'
             elif "rm" in command and "files/perf-pair.json" in command:
+                device_result = None
+            elif "rm" in command and "files/perf-native-input.json" in command:
                 device_result = None
             elif "am start -W" in text:
                 web = command[-1] == "false"
@@ -50,6 +80,21 @@ class DriverRegression(unittest.TestCase):
                 output = b"OK (1 test)\n"
             elif "#pair" in text:
                 output, code = b"INSTRUMENTATION_FAILED: failed to start\n", start_exit
+            elif "#portraitComposeWeb" in text:
+                if input_success:
+                    device_result = json.dumps({"status": "COMPLETE", "routes": {
+                        "compose": {"activity": "app.iptvplayer.MainActivity"},
+                        "web": {"activity": "app.iptvplayer." + ("MainActivity" if fallback else "web.DesignActivity")}
+                    }}).encode()
+                    output = b"OK (1 test)\n"
+                else:
+                    if input_partial:
+                        device_result = b'{"status":"PARTIAL","stop_stage":"compose.dpad.1","routes":{"compose":{"actions":[{"status":"timeout"}]}}}'
+                    output, code = b"INSTRUMENTATION_FAILED: failed to start\n", start_exit
+            elif "perf-native-input.json" in text:
+                if device_result is not None:
+                    stale_reads.append(command)
+                    output = device_result
             elif "perf-pair.json" in text:
                 if device_result is not None:
                     stale_reads.append(command)
@@ -75,13 +120,26 @@ class DriverRegression(unittest.TestCase):
                     path.write_bytes(b"synthetic")
                 argv = ["run_pair.py", "--serial", "fake-f75-review", "--adb", "fake-adb",
                         "--media-dir", "media", "--out", ".gradle/capture"]
+                if input_only:
+                    argv = ["run_pair.py", "--serial", "fake-f81", "--adb", "fake-adb",
+                            "--input-only", "--out", "tools/web-ui-perf/build/capture"]
+                server = FakeServer()
                 with patch("sys.argv", argv), patch.object(run_pair.subprocess, "run", side_effect=fake_run), \
-                     patch.object(run_pair.subprocess, "Popen", return_value=FakeServer()), \
+                     patch.object(run_pair.subprocess, "Popen", return_value=server) as popen, \
                      patch.object(run_pair.signal, "signal"), patch.object(run_pair.time, "sleep"), \
+                     patch.object(run_pair.time, "monotonic", side_effect=lambda: clock["now"]), \
                      patch.object(run_pair.fcntl, "flock"):
-                    with self.assertRaises((RuntimeError, subprocess.CalledProcessError)):
+                    if input_only and input_success and not fallback and not instrument_timeout and not restore_timeout and not wake_failure:
                         run_pair.main()
-                capture = json.loads(Path(".gradle/capture/capture.json").read_text())
+                    else:
+                        with self.assertRaises((RuntimeError, subprocess.CalledProcessError, subprocess.TimeoutExpired)):
+                            run_pair.main()
+                    if input_only:
+                        popen.assert_not_called()
+                capture = json.loads(Path(argv[-1], "capture.json").read_text())
+                clock["backup_retained"] = Path(argv[-1], "profile-backup.tar").is_file()
+                clock["cleanup_calls"] = cleanup_calls
+                self.assertEqual(stay_on, screen_setting)
             finally:
                 os.chdir(previous)
         return capture, calls, stale_reads
@@ -107,6 +165,85 @@ class DriverRegression(unittest.TestCase):
         self.assertFalse(any("#pair" in arg for command in calls for arg in command))
         self.assertEqual([123], capture["routes"]["compose"]["cold_start_ms"])
         self.assertTrue(capture["cleanup"]["restored_profile"])
+
+    def test_input_only_start_failure_is_fresh_and_restores_profile(self):
+        for start_exit in (0, 1):
+            with self.subTest(start_exit=start_exit):
+                capture, calls, reads = self.run_driver(input_only=True, start_exit=start_exit)
+                self.assertEqual([], reads)
+                self.assertNotIn("input", capture)
+                self.assertEqual(1, capture["exit_code"])
+                self.assertEqual("portraitComposeWeb", capture["stop_stage"])
+                self.assertTrue(capture["cleanup"]["restored_profile"])
+                self.assertEqual([], capture["remaining_package_processes"])
+                delete = next(i for i, c in enumerate(calls) if "rm" in c and "files/perf-native-input.json" in c)
+                start = next(i for i, c in enumerate(calls) if any("#portraitComposeWeb" in a for a in c))
+                self.assertLess(delete, start)
+                self.assertFalse(any("reverse" in c or "start" in c or any("#pair" in a or "#prepare" in a for a in c) for c in calls))
+                self.assertTrue(any("exec-in" in c and "-xf" in c for c in calls))
+                for values in capture["routes"].values():
+                    self.assertTrue(set(values).isdisjoint({"first_frame_ms", "epg_frame_ms", "app_pss_kib", "cold_start_ms"}))
+
+    def test_input_only_expected_activity_and_single_method(self):
+        for fallback in (False, True):
+            with self.subTest(fallback=fallback):
+                capture, calls, _ = self.run_driver(input_only=True, input_success=True, fallback=fallback)
+                self.assertEqual(1, sum("instrument" in c for c in calls))
+                self.assertTrue(capture["cleanup"]["restored_profile"])
+                self.assertEqual(int(fallback), capture["exit_code"])
+                if fallback:
+                    self.assertIn("expected app.iptvplayer.web.DesignActivity", capture["error"])
+
+    def test_input_only_retains_new_partial_json_on_failure(self):
+        capture, calls, _ = self.run_driver(input_only=True, input_partial=True, start_exit=1)
+        self.assertEqual("compose.dpad.1", capture["input"]["stop_stage"])
+        self.assertEqual("timeout", capture["routes"]["compose"]["actions"][0]["status"])
+        self.assertEqual(1, sum("instrument" in c for c in calls))
+        self.assertTrue(capture["cleanup"]["restored_profile"])
+
+    def test_late_instrumentation_keeps_full_restore_inside_supervisor_deadline(self):
+        for timed_out in (False, True):
+            with self.subTest(timed_out=timed_out):
+                # The outer supervisor has already spent its maximum 30s on the host lock.
+                clock = {"now": 30.0}
+                capture, calls, _ = self.run_driver(input_only=True, input_success=True,
+                    clock=clock, instrument_timeout=timed_out)
+                self.assertEqual(int(timed_out), capture["exit_code"])
+                self.assertTrue(capture["cleanup"]["restored_profile"])
+                self.assertEqual([], capture["cleanup"]["errors"])
+                self.assertEqual(8, len(clock["cleanup_calls"]))
+                for command, timeout in clock["cleanup_calls"]:
+                    self.assertLessEqual(timeout, 30 if "exec-in" in command else 5)
+                self.assertLess(clock["now"], 290)  # 10s remain before supervisor TERM.
+                self.assertEqual(1, sum("instrument" in c for c in calls))
+
+    def test_restore_timeout_preserves_backup_and_capture_before_supervisor_term(self):
+        clock = {"now": 30.0}
+        capture, calls, _ = self.run_driver(input_only=True, input_success=True, clock=clock, restore_timeout=True)
+        self.assertEqual(1, capture["exit_code"])
+        self.assertFalse(capture["cleanup"]["restored_profile"])
+        self.assertTrue(any("PROFILE RESTORE FAILED" in error for error in capture["cleanup"]["errors"]))
+        self.assertTrue(clock["backup_retained"])
+        self.assertLess(clock["now"], 290)
+        self.assertEqual(1, sum("instrument" in c for c in calls))
+
+    def test_screen_wake_and_original_setting_restore_on_success_and_failure(self):
+        for saved in ("0", "3", "null"):
+            for failed in (False, True):
+                with self.subTest(saved=saved, wake_failure=failed):
+                    capture, calls, _ = self.run_driver(input_only=True, input_success=True,
+                        stay_on=saved, wake_failure=failed)
+                    self.assertTrue(capture["cleanup"]["screen_setting_restored"])
+                    self.assertEqual(saved, capture["screen"]["stay_on_before"])
+                    self.assertEqual("7", capture["screen"]["stay_on_during"])
+                    if failed:
+                        self.assertEqual("screen-preparation", capture["stop_stage"])
+                        self.assertFalse(any("instrument" in c or "install" in c for c in calls))
+                    else:
+                        dismiss = next(i for i,c in enumerate(calls) if "dismiss-keyguard" in c)
+                        start = next(i for i,c in enumerate(calls) if "instrument" in c)
+                        self.assertLess(dismiss, start)
+                    self.assertTrue(any("delete" in c if saved == "null" else "put" in c for c in calls if "settings" in c))
 
 
 if __name__ == "__main__":

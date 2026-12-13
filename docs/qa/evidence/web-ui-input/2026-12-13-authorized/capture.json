@@ -1,0 +1,27 @@
+{
+  "schema": 1,
+  "context": {},
+  "routes": {
+    "compose": {},
+    "web": {}
+  },
+  "thresholds": {},
+  "limitations": [],
+  "timing_budget": {
+    "supervisor_seconds": 300,
+    "host_lock_reserve_seconds": 30,
+    "driver_seconds": 260,
+    "work_seconds": 200,
+    "cleanup_reserve_seconds": 60,
+    "exit_margin_seconds": 10
+  },
+  "error": "isolated package already in use",
+  "exit_code": 1,
+  "cleanup": {
+    "errors": [],
+    "restored_profile": false,
+    "server_stopped": true
+  },
+  "stop_stage": "preflight",
+  "elapsed_seconds": 0.4974374830053421
+}

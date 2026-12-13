@@ -1,0 +1,19 @@
+{
+  "source_head": "7a14bb590511538b625ea3f792768658b79e0ea6",
+  "sha256": {
+    "tools/web-ui-perf/run_pair.py": "ef258f81635657502dfecb740b4205941ad22e7cffc3dc5a8aae9ea0535e7205",
+    "tools/web-ui-perf/test_run_pair.py": "e7769e18784df47bdffcb1e092533aaaf6ebbb3a483f8417eae8ccfe77c61378",
+    "tools/web-ui-perf/androidTest/NativeInputPerfTest.kt": "5e069c4427152a63f79e4ada159b01a1a317c97d40d67ca88a129b573ee3da24",
+    "tools/web-ui-perf/profile.gradle": "1c492f33535338712f33cce4f03d77851a0e09caace8c62b85ae90e44012f60c",
+    "tools/run-scoped-check.py": "17d32862106156dc04459cc4590745672f5bf2ee2a8cde6cd68d158a2818bf78"
+  },
+  "patch_sha256": "09da54bb15409e412638d614285028d0dbfb7d1bd6bbf0115ae4fcd6f3166dae",
+  "source_snapshots": [
+    "../2026-12-13/harness-source.patch",
+    "../2026-12-13-rework/cleanup-source.patch",
+    "screen-source.patch"
+  ],
+  "build_evidence": "../2026-12-13/build-result.json",
+  "build_reused": "Unchanged native harness/profile and same APK pair; host-only screen preparation added",
+  "authorization": "Owner confirmed no password and explicitly authorized waking/unlocking the phone for one separately authorized attempt"
+}

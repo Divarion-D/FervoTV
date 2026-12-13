@@ -1,0 +1,32 @@
+{
+  "authorized_by_owner": true,
+  "device": "TECNO CH6i, explicit serial retained only in private logs",
+  "locks": [
+    "common host lock",
+    "explicit serial lock"
+  ],
+  "commands": [
+    [
+      "adb",
+      "-s",
+      "<explicit-serial>",
+      "shell",
+      "am",
+      "force-stop",
+      "io.github.divarion_d.fervotv.uitest.test"
+    ],
+    [
+      "adb",
+      "-s",
+      "<explicit-serial>",
+      "shell",
+      "am",
+      "force-stop",
+      "io.github.divarion_d.fervotv.uitest"
+    ]
+  ],
+  "exit_code": 0,
+  "remaining_isolated_package_processes": [],
+  "package_data_cleared": false,
+  "apps_uninstalled": false
+}

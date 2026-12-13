@@ -166,3 +166,126 @@ it to 256 ms. Thus the clock-stall hypothesis was not confirmed in this smaller
 landscape profile. The historical portrait/400-channel timeout remains unexplained;
 its FAIL and missing metrics are unchanged. See the route matrix for the separate
 bounded measurement plan; no full benchmark or arithmetic-example rerun was made.
+
+## Portrait native input only (FERVOTV-81)
+
+`NativeInputPerfTest#portraitComposeWeb` is a separate harness with no Compose test
+rule or virtual clock. `profile.gradle` already includes its directory; production
+sources and the historical `PerfPairTest` remain unchanged. Build the isolated APK
+pair with the build command above, filter `NativeInputPerfTest.portraitComposeWeb`,
+the existing signing key/cache, one worker and the unchanged 1 GiB heap. Then run
+exactly once (both locks are required):
+
+```sh
+python3 tools/run-scoped-check.py --kind host --deadline 300 \
+  --filter app.iptvplayer.NativeInputPerfTest#portraitComposeWeb -- \
+  python3 tools/web-ui-perf/run_pair.py --input-only \
+  --serial <explicit-serial> --adb /home/divarion_d/Android/Sdk/platform-tools/adb \
+  --out tools/web-ui-perf/build/portrait-input
+```
+
+This uses one instrumentation method, including one ≤120 s preparation of 400
+channels / 57,600 programmes, followed by Compose → web, ≤60 s each. Only Activity
+orientation is changed to portrait and restored before closing it. No device DPI,
+system TV/network setting, media server/reverse, cold launch, playback, EPG swipe
+or memory measurement is involved. The driver installs with `-r -t`, snapshots
+the isolated files/preferences/DB/WebView profile, deletes the old input JSON
+before instrumentation, and retrieves a newly written partial JSON even on failure.
+It restores the private snapshot in `finally`, stops its packages and records any
+remaining package processes and cleanup errors. The outer supervisor records host
+descendants and exit code. Keep backup/logs/APKs private in ignored `build/`.
+
+The 300 s outer deadline includes up to 30 s waiting for the host lock. The input
+driver therefore has 260 s total: at most 190 s for preflight/install/backup and
+instrumentation, then a shared absolute deadline with 70 s reserved for cleanup;
+10 s remain for exit/reporting before supervisor TERM. Cleanup allows 5 s for
+the JSON pull, each of two package stops, profile removal and process check,
+and 30 s for tar restore. Restoring/verifying the screen setting takes two more
+5 s commands (65 s total plus 5 s overhead). Every command is also
+capped by the remaining shared budget. The native 120/60/60 s phase caps are
+upper limits within this overall budget, not additive time allowances. A timed
+out restore records an error and retains the private backup for recovery.
+
+For an owner-authorized unlocked phone, input-only setup saves the exact global
+`stay_on_while_plugged_in` value, temporarily enables staying awake while powered,
+sends WAKEUP and dismisses the keyguard before any instrumentation. This keeps
+the screen on during fixture preparation without changing screen timeout, DPI,
+system TV or network settings. Cleanup restores the original value (including an
+absent setting) and checks it, even on early failure. The capture records the
+before/during setting and `screen_setting_restored`; this setup is outside the
+measured intervals for both clients.
+
+Readiness records Activity lifecycle, focus, decor bounds, resource metrics, insets,
+touch/TV mode and baseline native callbacks. Each of up to six sequential native
+DPAD_DOWN actions requires changed focus plus a positive, non-first-draw Window
+frame whose intended-vsync timestamp follows dispatch. Raw FrameMetrics and three
+real clocks are retained (up to 512 callbacks per route, with full count/drops).
+The 1500 ms input wait has no redraw or clock-advance control. Stop on the first
+error; do not retry this device workload. Data preparation and route navigation/
+initial focus are outside the measured intervals. Web focus is read from the DOM;
+Compose focus from UiAutomation accessibility, without Compose synchronization.
+
+Both clients first open the shared seeded SQLite profile in the same process, in
+fixed order; ART/SQLite are warm from preparation, WebView starts from a cleared
+profile, and OS/disk/service caches are not reset. This is diagnostic n=1, with six
+correlated actions per route. Differences in real geometry/mode are reported as
+`NOT_COMPARABLE`; even matching geometry only gives `CONDITIONAL_N1`. Next frame
+is a proxy, not final pixels/focus latency or hardware remote acceptance. No
+product thresholds, spread or general performance acceptance follow from it.
+
+The scoped `test_run_pair.py` checks input-only freshness after startup failure,
+retention of a fresh partial result, exact expected Activity, profile restore and
+the absence of cold/media/EPG/PSS operations, using fake ADB only. Run its existing
+30 s host command after `python3 -m py_compile` on changed Python files.
+Two additional fake-clock regressions cover the maximum host-lock wait, late
+instrumentation success/timeout with slow cleanup, and a hung restore. All seven
+host tests passed in the [A2 rework](../../docs/qa/evidence/web-ui-input/2026-12-13-rework/host-tests.txt);
+the Android harness/profile and device evidence were not rerun or changed.
+
+The [F81 attempt](../../docs/qa/web-ui-route-matrix.md#fervotv-81-portrait-input-после-fervotv-59--частично-device-blocked)
+on 2026-12-13 was blocked at preflight by an already running `.uitest` package.
+Build and five host tests passed; instrumentation never started, no fixture was
+seeded and neither route has input measurements. No package was stopped or APK
+installed, no profile/orientation setting changed, and no retry was made. Source,
+APK and environment hashes plus the failed attempt/cleanup are saved under
+`docs/qa/evidence/web-ui-input/2026-12-13/`. The owner of that process must release
+the package before a separately authorized bounded attempt. Historical F75
+results and all unmeasured performance gates remain unchanged.
+
+A separately authorized attempt after the owner reported releasing the phone
+also stopped at the occupied-package preflight (exit 1, 0.785 s). It used the A2
+driver and the unchanged, hash-verified APK pair; no instrumentation or install
+started and no settings/profile changed. See
+`docs/qa/evidence/web-ui-input/2026-12-13-authorized/`. No automatic retry was made.
+The next assignment needs exclusive package access or explicit authorization to
+stop those two isolated packages immediately before the scenario. Portrait input
+and route comparability remain unmeasured.
+
+The owner then explicitly authorized stopping the two isolated packages. Both
+were force-stopped under host/serial locks and verified absent before one new
+attempt using the same APKs. Preparation passed in 24.713 s (400 channels / 57,600
+programmes, preview off); instrumentation failed at `compose.readiness` before
+any DPAD. MainActivity briefly reached RESUMED, then PAUSED/STOPPED; last snapshot
+had no window focus, shown=false and zero native callbacks. Decor was 1080×2460,
+resources 1080×2232, densityDpi 480, insets 0/108/0/120. The cause of the readiness
+failure is unresolved; this is not a DPAD latency result or explanation of F75.
+The [saved partial result](../../docs/qa/evidence/web-ui-input/2026-12-13-released/capture.json)
+and [supervisor](../../docs/qa/evidence/web-ui-input/2026-12-13-released/device-result.json)
+record exit 1 / 60.747 s, profile restored, no remaining packages/host descendants
+or cleanup errors. No retry or web route followed the timeout. The occupied
+package blocker is resolved; readiness diagnosis requires a separate bounded
+assignment. Input/viewport comparability and acceptance remain open.
+
+After explicit permission to wake/unlock the password-free phone, input-only setup
+now keeps the screen awake through preparation and restores the original stay-on
+setting in cleanup. Eight scoped host tests passed, including original values
+0/3/absent and an early wake failure. The
+[new device result](../../docs/qa/evidence/web-ui-input/2026-12-13-awake/capture.json)
+still failed at `compose.readiness`, but the window stayed RESUMED/focused/shown
+and delivered 16 native callbacks. The collector did not confirm Perf 001 or an
+element's key focus (`focused_nodes=[]`); it did not record root package/node count,
+so this result does not establish that the channel was absent. DPAD/web were not
+started. Profile and stay-on 0→7→0 were restored, with no remaining processes or
+cleanup errors; supervisor exit 1 / 58.084 s. No retry followed the timeout.
+The remaining diagnostic work concerns catalogue/accessibility readiness, with
+screen/package access resolved. See the route matrix for the partial acceptance.

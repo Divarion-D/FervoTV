@@ -1,0 +1,255 @@
+{
+  "schema": 1,
+  "context": {
+    "model": "TECNO CH6i",
+    "api": "33",
+    "webview": "(com.google.android.webview, 158.0.8127.92)",
+    "device_type": "physical_phone",
+    "mode": "phone-forced-tv",
+    "apk_sha256": "ca6154fa98cf203cb81288fb7d70d41da2714f1c0b17e7cd454020946c909970",
+    "test_apk_sha256": "807de080e802b3b20b43e1d0d5850b45f9ae7dafd11b6cae889dc87fe494bb5e",
+    "profile": "400 channels / 57600 programmes / preview off / uiTest debuggable",
+    "source": "synthetic cached catalogue; no media server",
+    "collector_sha256": "4d45b4f18c9b39fe5809acaa13d40629e290b8e3b7ce573aaa95b13162f20ced",
+    "instrumentation_sha256": "5e069c4427152a63f79e4ada159b01a1a317c97d40d67ca88a129b573ee3da24",
+    "build_profile_sha256": "1c492f33535338712f33cce4f03d77851a0e09caace8c62b85ae90e44012f60c",
+    "head": "e488aa97139da0fcac4e9cd2353bd634bff243e1"
+  },
+  "routes": {
+    "compose": {
+      "actions": [],
+      "lifecycle": [
+        {
+          "nano_time": 396053381783605,
+          "uptime_ms": 396053381,
+          "elapsed_realtime_ns": 794777896921733,
+          "activity": "app.iptvplayer.MainActivity",
+          "stage": "PRE_ON_CREATE"
+        },
+        {
+          "nano_time": 396053502294298,
+          "uptime_ms": 396053502,
+          "elapsed_realtime_ns": 794778017418272,
+          "activity": "app.iptvplayer.MainActivity",
+          "stage": "CREATED"
+        },
+        {
+          "nano_time": 396053546263605,
+          "uptime_ms": 396053546,
+          "elapsed_realtime_ns": 794778061390656,
+          "activity": "app.iptvplayer.MainActivity",
+          "stage": "STARTED"
+        },
+        {
+          "nano_time": 396053548823298,
+          "uptime_ms": 396053548,
+          "elapsed_realtime_ns": 794778063950887,
+          "activity": "app.iptvplayer.MainActivity",
+          "stage": "RESUMED"
+        },
+        {
+          "nano_time": 396053811590913,
+          "uptime_ms": 396053811,
+          "elapsed_realtime_ns": 794778326724810,
+          "activity": "app.iptvplayer.MainActivity",
+          "stage": "PAUSED"
+        },
+        {
+          "nano_time": 396054459187836,
+          "uptime_ms": 396054459,
+          "elapsed_realtime_ns": 794778974314272,
+          "activity": "app.iptvplayer.MainActivity",
+          "stage": "STOPPED"
+        }
+      ],
+      "activity": "app.iptvplayer.MainActivity",
+      "last_readiness": {
+        "nano_time": 396080260408222,
+        "uptime_ms": 396080260,
+        "elapsed_realtime_ns": 794804775557966,
+        "activity": "app.iptvplayer.MainActivity",
+        "resumed": false,
+        "window_focus": false,
+        "attached": true,
+        "shown": false,
+        "hardware_accelerated": true,
+        "touch_mode": false,
+        "effective_tv": true,
+        "orientation": 1,
+        "requested_orientation": 1,
+        "decor_px": [
+          1080,
+          2460
+        ],
+        "decor_bounds": "[0,0][1080,2460]",
+        "display_metrics": {
+          "width": 1080,
+          "height": 2232,
+          "density_dpi": 480,
+          "density": 3
+        },
+        "insets": [
+          0,
+          108,
+          0,
+          120
+        ],
+        "focused_nodes": [],
+        "first_channel_visible": false
+      },
+      "cleanup": {
+        "listener_removed": true,
+        "orientation_restored": true,
+        "scenario_closed": true,
+        "handler_thread_stopped": true
+      },
+      "route_ms": 27720,
+      "callback_count": 0,
+      "drops": 0,
+      "frames": []
+    }
+  },
+  "thresholds": {},
+  "limitations": [],
+  "timing_budget": {
+    "supervisor_seconds": 300,
+    "host_lock_reserve_seconds": 30,
+    "driver_seconds": 260,
+    "work_seconds": 200,
+    "cleanup_reserve_seconds": 60,
+    "exit_margin_seconds": 10
+  },
+  "input": {
+    "status": "PARTIAL",
+    "routes": {
+      "compose": {
+        "actions": [],
+        "lifecycle": [
+          {
+            "nano_time": 396053381783605,
+            "uptime_ms": 396053381,
+            "elapsed_realtime_ns": 794777896921733,
+            "activity": "app.iptvplayer.MainActivity",
+            "stage": "PRE_ON_CREATE"
+          },
+          {
+            "nano_time": 396053502294298,
+            "uptime_ms": 396053502,
+            "elapsed_realtime_ns": 794778017418272,
+            "activity": "app.iptvplayer.MainActivity",
+            "stage": "CREATED"
+          },
+          {
+            "nano_time": 396053546263605,
+            "uptime_ms": 396053546,
+            "elapsed_realtime_ns": 794778061390656,
+            "activity": "app.iptvplayer.MainActivity",
+            "stage": "STARTED"
+          },
+          {
+            "nano_time": 396053548823298,
+            "uptime_ms": 396053548,
+            "elapsed_realtime_ns": 794778063950887,
+            "activity": "app.iptvplayer.MainActivity",
+            "stage": "RESUMED"
+          },
+          {
+            "nano_time": 396053811590913,
+            "uptime_ms": 396053811,
+            "elapsed_realtime_ns": 794778326724810,
+            "activity": "app.iptvplayer.MainActivity",
+            "stage": "PAUSED"
+          },
+          {
+            "nano_time": 396054459187836,
+            "uptime_ms": 396054459,
+            "elapsed_realtime_ns": 794778974314272,
+            "activity": "app.iptvplayer.MainActivity",
+            "stage": "STOPPED"
+          }
+        ],
+        "activity": "app.iptvplayer.MainActivity",
+        "last_readiness": {
+          "nano_time": 396080260408222,
+          "uptime_ms": 396080260,
+          "elapsed_realtime_ns": 794804775557966,
+          "activity": "app.iptvplayer.MainActivity",
+          "resumed": false,
+          "window_focus": false,
+          "attached": true,
+          "shown": false,
+          "hardware_accelerated": true,
+          "touch_mode": false,
+          "effective_tv": true,
+          "orientation": 1,
+          "requested_orientation": 1,
+          "decor_px": [
+            1080,
+            2460
+          ],
+          "decor_bounds": "[0,0][1080,2460]",
+          "display_metrics": {
+            "width": 1080,
+            "height": 2232,
+            "density_dpi": 480,
+            "density": 3
+          },
+          "insets": [
+            0,
+            108,
+            0,
+            120
+          ],
+          "focused_nodes": [],
+          "first_channel_visible": false
+        },
+        "cleanup": {
+          "listener_removed": true,
+          "orientation_restored": true,
+          "scenario_closed": true,
+          "handler_thread_stopped": true
+        },
+        "route_ms": 27720,
+        "callback_count": 0,
+        "drops": 0,
+        "frames": []
+      }
+    },
+    "model": "TECNO CH6i",
+    "api": 33,
+    "device_type": "physical_phone",
+    "mode": "phone-forced-tv",
+    "compose_rule_applied": false,
+    "pairs": 1,
+    "cache_policy": "One preparation; shared warm SQLite/ART; first Activity per client; WebView profile cleared by host; no OS/disk cache reset",
+    "acceptance": "OPEN_THRESHOLD; native frame proxy, not final pixels/focus latency or hardware remote",
+    "webview": "com.google.android.webview 158.0.8127.92",
+    "profile": {
+      "channels": 400,
+      "programmes": 57600,
+      "epg_start_ms": 1797033600000,
+      "source_id": "932aba6c-b778-48d0-8151-63dac3312e12",
+      "source": "synthetic-loopback-mp4; cached only, never played",
+      "preview": false,
+      "preparation_ms": 24713
+    },
+    "error": "java.lang.IllegalStateException: READINESS_OR_FOCUS_TIMEOUT",
+    "comparison": "NOT_COMPARABLE",
+    "stop_stage": "compose.readiness",
+    "finished": {
+      "nano_time": 396080871484761,
+      "uptime_ms": 396080871,
+      "elapsed_realtime_ns": 794805386606658
+    }
+  },
+  "error": "portraitComposeWeb: instrumentation did not pass; see private log",
+  "exit_code": 1,
+  "remaining_package_processes": [],
+  "cleanup": {
+    "errors": [],
+    "restored_profile": true,
+    "server_stopped": true
+  },
+  "stop_stage": "portraitComposeWeb",
+  "elapsed_seconds": 60.54090213699965
+}

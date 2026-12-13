@@ -1,0 +1,23 @@
+{
+  "baseline_head": "f7ce0bf2f59813a5dabb4c180f8f741a4345f489",
+  "after_FERVOTV_59_merge": "c3b36c8",
+  "card": "FERVOTV-81",
+  "label": "after-FERVOTV-59",
+  "FERVOTV_59_status": "Done",
+  "runtime_trees": {
+    "app-tv": "a039339b7f08774c6c413b2c584b4b40dd6fff4f",
+    "core": "bc80b8a656b25d2c1289b63eff8164a43a0ddbb7",
+    "web-ui": "20b80311a539f9b6c467e033e73f3395aeae10e2"
+  },
+  "sha256": {
+    "tools/web-ui-perf/run_pair.py": "5b2c32aa4e52ca3d18fdaf639c085747e7f63b400705f55fe7a25e62e7bef0c0",
+    "tools/web-ui-perf/test_run_pair.py": "b7af34b8afddbb141bdd162d9b4676367ca69c931eb12219f721daefd7aad152",
+    "tools/web-ui-perf/androidTest/NativeInputPerfTest.kt": "5e069c4427152a63f79e4ada159b01a1a317c97d40d67ca88a129b573ee3da24",
+    "tools/web-ui-perf/profile.gradle": "1c492f33535338712f33cce4f03d77851a0e09caace8c62b85ae90e44012f60c",
+    "app-tv/src/sharedUiTest/java/app/iptvplayer/UiFixtures.kt": "fe51ae4e5940b8458af7a08a7c1ba1a6db7e9cb9b5e8fa4f220f354f5d8ee51a",
+    "gradle.properties": "48d5535e989478630218488d8f8393d7b08e442c1733a15c893a77e982070e33"
+  },
+  "harness_patch_sha256": "b422840f4961e6e52f7ee7f368e5a5554a722dd7ea1f0a02a908b09a5c11fde9",
+  "scope": "Only instrumentation/driver changes over baseline; no production app-tv/core/web-ui changes",
+  "build": "uiTest debuggable, ENABLE_WEB_UI=true, unchanged 1GiB heap, existing debug signing key, offline copied cache, one worker"
+}
