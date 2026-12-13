@@ -155,6 +155,9 @@
       refreshReferences: function () {
         if (loading) return Promise.resolve();
         var current = referenceGuard(), chosen = filter, version = favoriteVersion;
+        var category = chosen.indexOf('category:') === 0;
+        var identity = category && data.liveCategories.filter(function (row) { return row.ref === chosen.slice(9); })[0];
+        var chosenNow = chosen;
         function read(chosen, wanted, offset, items) {
           return request(offset, chosen).then(function (page) {
             if (!current() || loading) return null;
@@ -164,15 +167,50 @@
             return {items: items, nextOffset: page.nextOffset};
           });
         }
-        return Promise.all([read('all', Math.max(100, data.catalogs.channels.length), 0, []),
-          chosen === 'all' ? Promise.resolve(null) : read(chosen, Math.max(100, live.items.length), 0, [])]).then(function (pages) {
+        function readCategories(offset, items, offsets) {
+          return api.call('catalog.categories', {kind: 'live', offset: offset, limit: 100}).then(function (page) {
+            if (!current() || loading) return null;
+            page.items.forEach(function (row) { offsets[row.ref] = offset; });
+            items = items.concat(page.items);
+            if (page.nextOffset !== null) {
+              if (!Number.isSafeInteger(page.nextOffset) || page.nextOffset <= offset || !page.items.length) throw new Error('INVALID_PAGE');
+              return readCategories(page.nextOffset, items, offsets);
+            }
+            return {items: items, offsets: offsets};
+          });
+        }
+        var freshCategories = category ? readCategories(0, [], Object.create(null)) : Promise.resolve(null);
+        var selectedRead = category ? freshCategories.then(function (page) {
+          if (!page || !current() || loading) return null;
+          var matches = page.items.filter(function (row) { return identity && row.sourceId === identity.sourceId && row.title === identity.title; });
+          if (matches.length !== 1) return {items: [], nextOffset: null, categoryMissing: true};
+          // Reissue the selected page last: a long listing can evict its earliest document references.
+          return api.call('catalog.categories', {kind: 'live', offset: page.offsets[matches[0].ref], limit: 100}).then(function (last) {
+            if (!current() || loading) return null;
+            var fresh = last.items.filter(function (row) { return row.sourceId === identity.sourceId && row.title === identity.title; });
+            if (fresh.length !== 1) return {items: [], nextOffset: null, categoryMissing: true};
+            page.items[page.items.indexOf(matches[0])] = fresh[0];
+            chosenNow = 'category:' + fresh[0].ref;
+            return read(chosenNow, Math.max(100, live.items.length), 0, []);
+          });
+        }) : chosen === 'all' ? Promise.resolve(null) : read(chosen, Math.max(100, live.items.length), 0, []);
+        return Promise.all([read('all', Math.max(100, data.catalogs.channels.length), 0, []), selectedRead, freshCategories]).then(function (pages) {
           if (!current() || loading || !pages[0] || (chosen !== 'all' && !pages[1])) return;
           var selected = chosen === 'all' ? pages[0] : pages[1];
+          Object.keys(collections).forEach(function (name) {
+            collections[name] = {items: [], query: collections[name].query, dirty: true, nextOffset: 0};
+          });
           data.catalogs.channels = rows(pages[0], version);
           live.items = chosen === 'all' ? data.catalogs.channels : rows(selected, version);
+          if (category) {
+            data.liveCategories = pages[2].items;
+            ++categoryEpoch; categoryRequest = null; categoriesLoaded = true; live.nextCategory = null;
+          }
+          filter = live.currentFilter = chosenNow;
           next = selected.nextOffset; dirty = false; live.readError = false; data.catalogAvailable = true;
           ++epoch;
           notify({references: true});
+          selected.previousFilter = chosen;
           return selected;
         }, function (error) { if (current() && !loading) throw error; });
       },
@@ -185,7 +223,7 @@
         query = name === 'search' ? (query || '').slice(0, 256).trim() : '';
         if (more && cache.pending) return cache.pending;
         if (more && cache.dirty) { more = false; refresh = true; }
-        if (!more && !refresh && cache.query === query) return cache.pending || Promise.resolve();
+        if (!more && !refresh && !cache.dirty && cache.query === query) return cache.pending || Promise.resolve();
         if (more && (cache.pending || cache.nextOffset === null)) return cache.pending || Promise.resolve();
         var ticket = {}, offset = more ? cache.nextOffset : 0;
         var version = favoriteVersion;

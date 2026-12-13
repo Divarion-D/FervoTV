@@ -162,7 +162,7 @@ async function site(t, mode) {
       window.requests.push({op, args});
       let value;
       if (op === 'source.state') value = {configured: true, cached: true, items: [], selected: null};
-      else if (op === 'catalog.list' || op === 'favorite.list') value = {items: (window.catalogRefs || ['one', 'two'])
+      else if (['catalog.list', 'favorite.list', 'search.list'].includes(op)) value = {items: (window.catalogRefs || ['one', 'two'])
         .map((ref, i) => ({ref, sourceId: window.catalogSource || 's' + i, title: 'Same channel', number: i + 1,
           favoriteGroup: ref, favorite: (window.favoriteRefs || ['one']).includes(ref)}))
         .filter(row => (op !== 'favorite.list' || row.favorite) &&
@@ -180,7 +180,8 @@ async function site(t, mode) {
       else if (op === 'player.present' || op === 'player.state') value = state;
       else throw new Error('Unexpected API ' + op);
       const reply = () => {
-        const error = window.unknownRefs && window.unknownRefs.includes(args.ref) && op === 'epg.window' ? 'UNKNOWN_REF' :
+        const error = (window.unknownRefs && window.unknownRefs.includes(args.ref) && op === 'epg.window') ||
+          (window.expiredCategories && window.expiredCategories.includes(args.categoryRef)) ? 'UNKNOWN_REF' :
           window.catalogErrors && window.catalogErrors[op];
         ports.port1.postMessage(JSON.stringify(error ? {v: 1, id: request.id, error} : {v: 1, id: request.id, value}));
       };
@@ -191,7 +192,23 @@ async function site(t, mode) {
     window.postMessage('fervo-design-v1', '*', [ports.port2]);
   });
   await page.locator('#nav-guide').waitFor();
+  await page.evaluate(() => {
+    const open = window.FervoData.live.open;
+    window.playbackOpens = [];
+    window.FervoData.live.open = function () {
+      const pending = open.apply(this, arguments);
+      window.playbackOpens.push(pending);
+      return pending;
+    };
+  });
   return page;
+}
+
+async function settlePlayback(page) {
+  await page.evaluate(async () => {
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    await Promise.all(window.playbackOpens);
+  });
 }
 
 for (const mode of ['mobile', 'tv']) {
@@ -404,6 +421,7 @@ for (const [mode, full] of [['mobile', true], ['tv', true], ['tv', false]]) {
     if (full) await page.locator('#ch-one').click();
     await page.waitForFunction(full => window.requests.some(r => r.op === 'player.present' &&
       r.args.mode === (full ? 'full' : 'preview')) && window.FervoData.live.state().ref === 'one', full);
+    await settlePlayback(page);
     const before = await page.evaluate(() => {
       window.playingSurface = document.getElementById('preview');
       window.playerSurface = document.getElementById('media');
@@ -488,20 +506,21 @@ async function favoritePreview(t) {
   await page.locator('#channel-filter-1').click();
   await page.waitForFunction(count => window.FervoData.live.currentFilter === 'favorites' && window.FervoData.live.state().ref === 'one' &&
     window.requests.filter(r => r.op === 'player.present').length > count, presentations);
+  await settlePlayback(page);
   return page;
 }
-async function pendingRecovery(page) {
-  await page.evaluate(() => {
+async function pendingRecovery(page, refs = ['one', 'fresh-two']) {
+  await page.evaluate(refs => {
     window.holdCatalog = true;
     window.unknownRefs = ['two'];
-    window.catalogRefs = ['one', 'fresh-two'];
+    window.catalogRefs = refs;
     const data = window.FervoData, date = data.day(0, Date.now());
     const refresh = data.live.refreshReferences;
     data.live.refreshReferences = function () { window.referenceRecovery = refresh(); return window.referenceRecovery; };
     data.guide.load([data.item('channels', 'two')], date.start, date.end, true).catch(error => {
       if (error.code !== 'UNKNOWN_REF') throw error;
     });
-  });
+  }, refs);
   await page.waitForFunction(() => window.catalogReplies.length === 2);
 }
 const playbackSnapshot = page => page.evaluate(() => ({state: window.FervoData.live.state(),
@@ -671,3 +690,150 @@ test('failed guide reference recovery can retry from the same guide without rese
   await page.locator('#guide-option-new-two').waitFor();
   assert.equal(await page.locator('#guide-option-two').count(), 0);
 });
+
+async function finishRecovery(page) {
+  await page.evaluate(async () => {
+    window.holdCatalog = false;
+    window.catalogReplies.splice(0).forEach(reply => reply.reply());
+    await window.referenceRecovery;
+  });
+  await page.waitForFunction(() => document.getElementById('notice').textContent.includes('Список каналов обновлён'));
+}
+
+for (const empty of [false, true]) {
+  test(`removed preview channel ${empty ? 'with empty selection closes the invisible session' : 'leaves only fresh watch controls'}`, {timeout: 30000}, async t => {
+    const page = await favoritePreview(t);
+    await page.evaluate(empty => {
+      window.favoriteRefs = empty ? [] : ['fresh-one'];
+      window.oldPreview = document.getElementById('preview');
+    }, empty);
+    const closes = await page.evaluate(() => window.requests.filter(r => r.op === 'player.close').length);
+    await pendingRecovery(page, ['fresh-one', 'fresh-two']);
+    await finishRecovery(page);
+    await page.waitForFunction(() => window.FervoData.live.state().ref === null);
+    assert.equal(await page.evaluate(() => window.oldPreview.isConnected), false);
+    assert.equal(await page.evaluate(() => window.requests.filter(r => r.op === 'player.close').length), closes + 1);
+    if (empty) assert.equal(await page.locator('#preview').count(), 0);
+    else {
+      assert.equal(await page.locator('#preview-play').getAttribute('data-id'), 'fresh-one');
+      await page.locator('#preview-play').click();
+      await page.waitForFunction(() => window.FervoData.live.state().ref === 'fresh-one');
+    }
+  });
+}
+
+test('deleted full-screen channel lives only until Back; browser Forward cannot reopen its saved player', {timeout: 30000}, async t => {
+  const page = await favoritePreview(t);
+  await page.locator('#preview-guide').click();
+  await page.locator('#guide-channel-one').focus();
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(() => !document.getElementById('player').hidden && window.FervoData.live.state().ref === 'one');
+  const state = await page.evaluate(() => window.FervoData.live.state());
+  await page.evaluate(() => { window.favoriteRefs = ['fresh-one']; });
+  await pendingRecovery(page, ['fresh-one', 'fresh-two']);
+  await finishRecovery(page);
+  assert.deepEqual(await page.evaluate(() => window.FervoData.live.state()), state, 'already open full player continues');
+  assert.equal(await page.locator('#player').isVisible(), true);
+  await page.locator('#player-back').click();
+  await page.waitForFunction(() => document.getElementById('player').hidden && window.FervoData.live.state().ref === null);
+  const opens = await page.evaluate(() => window.requests.filter(r => r.op === 'player.open').length);
+  await page.goForward();
+  assert.equal(await page.locator('#player').isVisible(), false);
+  assert.equal(await page.evaluate(() => window.requests.filter(r => r.op === 'player.open').length), opens);
+});
+
+test('guide opened from Favorites keeps the refreshed Favorites rows instead of the All catalog', {timeout: 30000}, async t => {
+  const page = await favoritePreview(t);
+  await page.locator('#preview-guide').click();
+  assert.equal(await page.locator('.guide-channel-label').count(), 1);
+  await pendingRecovery(page);
+  await finishRecovery(page);
+  assert.equal(await page.evaluate(() => window.FervoData.live.currentFilter), 'favorites');
+  assert.equal(await page.locator('.guide-channel-label').count(), 1);
+  await page.locator('#guide-channel-one').waitFor();
+  assert.equal(await page.locator('#guide-channel-fresh-two').count(), 0);
+});
+
+test('reference refresh invalidates loaded Favorites and Search while retaining the search query', {timeout: 30000}, async t => {
+  const page = await favoritePreview(t);
+  await page.evaluate(async () => {
+    window.favoriteRefs = ['one', 'two'];
+    await window.FervoData.live.collect('favorites', '');
+    await window.FervoData.live.collect('search', 'news');
+    window.favoriteRefs = ['one'];
+  });
+  await pendingRecovery(page);
+  await finishRecovery(page);
+  assert.deepEqual(await page.evaluate(() => Object.values(window.FervoData.live.collections).map(cache => cache.items)), [[], []]);
+  assert.equal(await page.evaluate(() => window.FervoData.live.collections.search.query), 'news');
+  assert.equal(await page.evaluate(() => !!window.FervoData.item('channels', 'two')), false);
+  await page.locator('#nav-favorites').click();
+  await page.locator('#result-channels-one').waitFor();
+  assert.equal(await page.locator('#result-channels-two').count(), 0);
+  await page.locator('#nav-search').click();
+  await page.locator('#search-input').fill('news');
+  await page.locator('#result-channels-fresh-two').waitFor();
+  assert.equal(await page.locator('#result-channels-two').count(), 0);
+});
+
+test('expired category is reissued for its source before refreshing guide rows', {timeout: 30000}, async t => {
+  const page = await favoritePreview(t);
+  await page.evaluate(() => { window.categoryRefs.other = ['two']; });
+  await page.locator('#channel-filter-2').click();
+  await page.waitForFunction(() => window.FervoData.live.currentFilter === 'category:other' && window.FervoData.live.state().ref === 'two');
+  await page.locator('#preview-guide').click();
+  const oldRequests = await page.evaluate(() => window.requests.filter(r => r.args.categoryRef === 'other').length);
+  await page.evaluate(() => {
+    window.expiredCategories = ['other'];
+    window.categoryRows = [
+      {ref: 'wrong-source', sourceId: 's0', title: 'Other source'},
+      {ref: 'renewed', sourceId: 's1', title: 'Other source'}
+    ];
+    window.categoryRefs = {'wrong-source': ['one'], renewed: ['fresh-two']};
+  });
+  await pendingRecovery(page);
+  await finishRecovery(page);
+  assert.equal(await page.evaluate(() => window.FervoData.live.currentFilter), 'category:renewed');
+  assert.equal(await page.evaluate(() => window.requests.filter(r => r.args.categoryRef === 'other').length), oldRequests);
+  assert.equal(await page.locator('.guide-channel-label').count(), 1);
+  await page.locator('#guide-channel-fresh-two').waitFor();
+  assert.equal(await page.locator('#guide-channel-one').count(), 0);
+});
+
+for (const ambiguous of [false, true]) {
+  test(`category reference recovery ${ambiguous ? 'rejects ambiguous identities instead of guessing' : 'reissues its selected page after a paged listing'}`, async () => {
+    const f = await liveFixture();
+    const old = {ref: 'expired', sourceId: 's0', title: 'Same title'};
+    f.data.liveCategories = [old];
+    const chosen = f.live.load('category:expired');
+    f.pending.at(-1).resolve({items: [{ref: 'one', sourceId: 's0', title: 'Channel'}], nextOffset: null});
+    await chosen;
+    const start = f.pending.length, refresh = f.live.refreshReferences();
+    const all = f.pending.slice(start).find(request => request.op === 'catalog.list');
+    const categories = f.pending.slice(start).find(request => request.op === 'catalog.categories');
+    const row = {ref: 'fresh-channel', sourceId: 's0', title: 'Channel'};
+    all.resolve({items: [row], nextOffset: null});
+    if (ambiguous) {
+      categories.resolve({items: [{...old, ref: 'a'}, {...old, ref: 'b'}], nextOffset: null});
+      const page = await refresh;
+      assert.equal(page.categoryMissing, true);
+      assert.deepEqual(f.live.items, []);
+      assert.equal(f.pending.slice(start).filter(request => request.args.categoryRef).length, 0);
+    } else {
+      categories.resolve({items: [{...old, ref: 'wrong-source', sourceId: 's1'}], nextOffset: 100});
+      await new Promise(setImmediate);
+      assert.equal(f.pending.at(-1).args.offset, 100);
+      f.pending.at(-1).resolve({items: [{...old, ref: 'listing-ref'}], nextOffset: null});
+      await new Promise(setImmediate);
+      assert.equal(f.pending.at(-1).op, 'catalog.categories');
+      assert.equal(f.pending.at(-1).args.offset, 100);
+      f.pending.at(-1).resolve({items: [{...old, ref: 'current-ref'}], nextOffset: null});
+      await new Promise(setImmediate);
+      assert.equal(f.pending.at(-1).args.categoryRef, 'current-ref');
+      f.pending.at(-1).resolve({items: [row], nextOffset: null});
+      await refresh;
+      assert.equal(f.live.currentFilter, 'category:current-ref');
+      assert.deepEqual(f.live.items.map(item => [item.ref, item.sourceId]), [['fresh-channel', 's0']]);
+    }
+  });
+}
