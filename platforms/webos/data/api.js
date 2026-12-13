@@ -657,12 +657,13 @@
       if (op === 'hello' || op === 'capabilities') {
         var operations = {};
         root.FervoApiContract.operations.concat(supported).forEach(function (name) {
-          operations[name] = supported.indexOf(name) >= 0 || ['hello', 'capabilities', 'request.cancel'].indexOf(name) >= 0;
+          operations[name] = !!(result.player && result.player.operations.indexOf(name) >= 0) || supported.indexOf(name) >= 0 || ['hello', 'capabilities', 'request.cancel'].indexOf(name) >= 0;
         });
         return Promise.resolve({version: 1, maxPage: 100, catalogKinds: ['live', 'movie', 'series'], operations: operations,
           network: {direct: true, corsRequired: true, requestHeaders: false, streamingRequired: true,
             streamingSupported: data.streamingSupported(), hardwareVerified: false}, searchMode: 'title-prefix'});
       }
+      if (result.player && result.player.operations.indexOf(op) >= 0) return result.player.call(op, args, task);
       if (supported.indexOf(op) < 0) return Promise.reject(data.error('UNSUPPORTED'));
       task = task || {};
       var mutation = /^source\.(add|update|remove|refresh|retry|select|primary)$|^epg\.refresh$|^settings\.set$|^favorite\.set$|^position\.set$|^history\.remove$|^catalog\.episodes$/.test(op);
@@ -675,10 +676,10 @@
       queue = pending.then(function () {}, function () {});
       return pending.then(function (value) { if (importing) busy = false; return value; }, function (e) { if (importing) busy = false; throw e; });
     }
-    return {
+    var result = {
       call: call,
       // Only a trusted playback adapter may resolve a URL. Never return this object through reply().
-      media: function (ref) { return ready.then(function () { return resolve(ref); }).then(function (row) { return {key: ref, source: {src: row.url}}; }); },
+      media: function (ref) { return ready.then(function () { return resolve(ref); }).then(function (row) { return {key: row.kind === 'live' ? null : ref, live: row.kind === 'live', source: {src: row.url}}; }); },
       reply: function (raw) {
         var request;
         try { if (typeof raw !== 'string' || raw.length > 8192) return Promise.resolve(null); request = JSON.parse(raw); } catch (e) { return Promise.resolve(null); }
@@ -707,5 +708,6 @@
         });
       }
     };
+    return result;
   };
 }(window));

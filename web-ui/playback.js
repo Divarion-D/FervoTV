@@ -48,9 +48,10 @@
     }
 
     function seek(position) {
-      if (!ready || !duration() || !isFinite(position)) return;
+      if (!ready || !duration() || !isFinite(position)) return false;
       video.currentTime = Math.min(duration(), Math.max(0, position));
       notify();
+      return true;
     }
 
     function play() {
@@ -128,7 +129,7 @@
 
     function retry() {
       if (!media) return;
-      load(ready ? video.currentTime : pendingPosition, true);
+      load(video.ended ? 0 : ready ? video.currentTime : pendingPosition, true);
     }
 
     function setAudio(index) {
@@ -196,5 +197,63 @@
     };
   }
 
-  root.FervoPlayback = { create: create };
+  function createPlatform(live, api, onChange) {
+    var subscription = null, subscribing = false, sequence = -1, disposed = false;
+    function snapshot() {
+      var state = live.state(), audio = state.audioTracks || [], subtitles = state.subtitleTracks || [];
+      function selected(tracks) {
+        for (var i = 0; i < tracks.length; i++) if (tracks[i].selected) return i;
+        return -1;
+      }
+      return {state: state.error ? 'error' : state.ended ? 'ended' : state.buffering ? 'loading' : state.paused ? 'paused' : 'playing',
+        position: (state.positionMs || 0) / 1000, duration: (state.durationMs || 0) / 1000,
+        paused: state.paused, muted: state.muted, error: state.error, seekable: state.seekable === true,
+        audio: selected(audio), subtitle: selected(subtitles), audioTracks: audio, subtitleTracks: subtitles};
+    }
+    function receive(state) {
+      if (!state || disposed || !live.receive(state)) return;
+      onChange(snapshot());
+      if (!subscription && !subscribing) {
+        subscribing = true;
+        api.call('player.subscribe').then(function (reply) {
+          subscribing = false;
+          if (disposed) { api.call('player.unsubscribe', {subscription: reply.subscription}).catch(function () {}); return; }
+          subscription = reply.subscription; sequence = -1;
+          receive(reply.state);
+        }, function () { subscribing = false; });
+      }
+    }
+    var removeListener = api.onEvent(function (event) {
+      if (event.subscription !== subscription || event.sequence <= sequence || !/^player\.(state|tracks|error)$/.test(event.event)) return;
+      sequence = event.sequence;
+      receive(event.value);
+    });
+    function command(op, args) {
+      var ref = live.state().ref, generation = live.state().generation;
+      return live.control(op, args).then(receive, function (error) {
+        if (disposed || live.state().ref !== ref || live.state().generation !== generation) return;
+        var state = snapshot(); state.state = 'error'; state.error = error.code || 'UNAVAILABLE'; onChange(state);
+      });
+    }
+    return {
+      receive: receive,
+      snapshot: snapshot,
+      toggle: function () { return live.state().error || live.state().ended ? command('player.retry') : command('player.setPaused', {paused: !live.state().paused}); },
+      retry: function () { return command('player.retry'); },
+      seek: function (seconds) {
+        if (live.state().seekable && isFinite(seconds)) return command('player.seek', {positionMs: Math.max(0, Math.round(seconds * 1000))});
+      },
+      mute: function () { return command('player.setMuted', {muted: !live.state().muted}); },
+      setAudio: function (index) { return command('player.selectTrack', {kind: 'audio', index: index}); },
+      setSubtitle: function (index) { return command('player.selectTrack', {kind: 'subtitle', index: index}); },
+      flush: function () { return live.poll().then(receive, function () {}); },
+      dispose: function () {
+        disposed = true; removeListener();
+        if (subscription) api.call('player.unsubscribe', {subscription: subscription}).catch(function () {});
+        subscription = null;
+      }
+    };
+  }
+
+  root.FervoPlayback = { create: create, createPlatform: createPlatform };
 }(window));

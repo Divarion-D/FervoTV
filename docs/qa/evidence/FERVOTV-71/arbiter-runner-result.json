@@ -1,0 +1,11 @@
+{
+  "head": "21aba2b895c161f23969ce4f20147ce4c4d3b327",
+  "command": [],
+  "filter": "app.iptvplayer.WebPlayerControlsUiTest#panelTracksSeekRetryAndTwoEpisodes",
+  "kind": "device",
+  "deadline": 300,
+  "exit_code": 1,
+  "elapsed_seconds": 114.852,
+  "live_descendants": [],
+  "cleanup_errors": []
+}

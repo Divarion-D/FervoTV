@@ -1111,6 +1111,19 @@
 
   function updatePlayer(state) {
     if (!playerMedia) return;
+    if (data.live && state.audioTracks) {
+      var tracks = {audio: state.audioTracks, subtitles: state.subtitleTracks};
+      if (JSON.stringify(playerMedia.source) !== JSON.stringify(tracks)) {
+        playerMedia.source = tracks;
+        var focused = document.activeElement.id;
+        playerControls(playerMedia);
+        if (focused && el(focused)) el(focused).focus();
+        if (topLayer() && /^(audio|subtitles)$/.test(topLayer().type)) renderOverlay(topLayer());
+      }
+      ['player-seek', 'player-rewind', 'player-forward'].forEach(function (id) {
+        if (el(id)) el(id).disabled = !state.seekable;
+      });
+    }
     var status = el('player-status');
     var previous = status.getAttribute('data-state');
     var next = state.blocked ? 'blocked' : state.state;
@@ -1182,20 +1195,19 @@
     if (!playback) {
       player.innerHTML = videoMarkup();
       video = el('media');
-      playback = data.live ? {
-        open: function () { presentLive(playerLayer.id, true); },
-        stop: function () {
+      if (data.live) {
+        playback = window.FervoPlayback.createPlatform(data.live, data.api, function (state) {
+          var ref = playerMedia && (playerMedia.ref || playerMedia.channel && playerMedia.channel.id);
+          if (data.live.state().ref === ref) updatePlayer(state);
+        });
+        playback.open = function () { presentLive(playerLayer.id, true); };
+        playback.stop = function () {
           var ref = data.live.state().ref;
           if (!tv || frame().page.screen !== 'channels') data.live.close().then(function () {
             return library && library.readPosition(ref);
           }).then(function () { if (!playerLayer) updatePage(frame().focus, true); }, liveError);
-        },
-        toggle: function () { data.live.pause(!data.live.state().paused).then(nativeState, liveError); },
-        retry: function () { presentLive(playerLayer.id, true); },
-        snapshot: function () { var state = data.live.state(); return {position: state.positionMs / 1000, duration: state.durationMs / 1000, paused: state.paused}; },
-        seek: function (seconds) { data.live.seek(Math.max(0, Math.floor(seconds * 1000))).then(nativeState, liveError); },
-        flush: function () { data.live.poll().then(nativeState, liveError); }
-      } : window.FervoPlayback.create(video, positionStore, updatePlayer);
+        };
+      } else playback = window.FervoPlayback.create(video, positionStore, updatePlayer);
     }
     if (!playerLayer) video.muted = settings.muted === true;
     playerLayer = layer;
@@ -1205,7 +1217,7 @@
     el('player-full').hidden = !(document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen);
     el('player-label').innerHTML = (playerMedia.channel ? liveTag() : '') + (data.live ? '' : '<span class="demo-tag">Демо</span>');
     playerControls(playerMedia);
-    if (data.live) { el('player-mute').hidden = true; el('player-full').hidden = true; }
+    if (data.live) el('player-full').hidden = true;
     updatePlayerLabels();
     playback.open(playerMedia);
   }
@@ -1213,13 +1225,10 @@
   function liveError() { tell('Не удалось выполнить действие. Обновите список и повторите.'); }
 
   function nativeState(state) {
-    ['player-seek', 'player-rewind', 'player-forward'].forEach(function (id) {
-      var button = el(id);
-      if (button) button.disabled = state.seekable !== true;
-    });
+    var expected = playerMedia && (playerMedia.ref || playerMedia.channel && playerMedia.channel.id);
+    if (playerLayer && state.ref !== expected) return;
     if (library) library.readPosition(state.ref).catch(liveError);
-    if (playerLayer) updatePlayer({state: state.error ? 'error' : state.buffering ? 'loading' : 'playing',
-      position: state.positionMs / 1000, duration: state.durationMs / 1000, paused: state.paused, muted: false, subtitle: -1});
+    if (playerLayer && playback.receive) playback.receive(state);
   }
 
   function presentLive(id, full) {
@@ -2470,7 +2479,7 @@
     }
   });
 
-  window.addEventListener('pagehide', function () { if (playback) playback.flush(); });
+  window.addEventListener('pagehide', function () { if (playback) { playback.flush(); if (playback.dispose) playback.dispose(); } });
   document.addEventListener('visibilitychange', function () {
     if (document.hidden && playback) playback.flush();
     else if (!document.hidden) updateClock();

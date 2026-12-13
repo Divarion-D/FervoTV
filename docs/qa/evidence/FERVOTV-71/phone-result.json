@@ -1,0 +1,91 @@
+{
+  "deviceType": "phone",
+  "mode": "phone-forced-tv",
+  "api": 33,
+  "decodedFrame": true,
+  "first": {
+    "positionMs": 25002,
+    "durationMs": 120193,
+    "watched": false
+  },
+  "second": {
+    "positionMs": 45000,
+    "durationMs": 120193,
+    "watched": false
+  },
+  "audioTracks": 2,
+  "subtitleTracks": 1,
+  "beforeBackground": {
+    "muted": true,
+    "ended": false,
+    "audioTracks": [
+      {
+        "index": 0,
+        "label": "ru · audio\/mp4a-latm · 1 ch",
+        "selected": false
+      },
+      {
+        "index": 1,
+        "label": "en · audio\/mp4a-latm · 1 ch",
+        "selected": true
+      }
+    ],
+    "subtitleTracks": [
+      {
+        "index": 0,
+        "label": "en · application\/x-media3-cues",
+        "selected": true
+      }
+    ],
+    "ref": "6577b5ba-89a6-49bd-87d5-3b5186c6e7bd",
+    "generation": 7,
+    "positionMs": 25144,
+    "durationMs": 120193,
+    "seekable": true,
+    "paused": true,
+    "buffering": false,
+    "error": null
+  },
+  "phase": "complete",
+  "status": "PASS",
+  "backgroundPositionMs": 25144,
+  "afterBackground": {
+    "muted": true,
+    "ended": false,
+    "audioTracks": [
+      {
+        "index": 0,
+        "label": "ru · audio\/mp4a-latm · 1 ch",
+        "selected": false
+      },
+      {
+        "index": 1,
+        "label": "en · audio\/mp4a-latm · 1 ch",
+        "selected": true
+      }
+    ],
+    "subtitleTracks": [
+      {
+        "index": 0,
+        "label": "en · application\/x-media3-cues",
+        "selected": true
+      }
+    ],
+    "ref": "6577b5ba-89a6-49bd-87d5-3b5186c6e7bd",
+    "generation": 7,
+    "positionMs": 25144,
+    "durationMs": 120193,
+    "seekable": true,
+    "paused": true,
+    "buffering": false,
+    "error": null
+  },
+  "pausedAfterForeground": true,
+  "lifecycle": [
+    "PAUSED",
+    "STOPPED",
+    "RESTARTED",
+    "STARTED",
+    "RESUMED"
+  ]
+}

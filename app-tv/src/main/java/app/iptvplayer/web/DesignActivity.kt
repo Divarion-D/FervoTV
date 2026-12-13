@@ -42,11 +42,13 @@ class DesignActivity : ComponentActivity() {
     private var nativePlayer: LivePlayer? = null
     private lateinit var frame: FrameLayout
     private lateinit var surface: TextureView
+    private var subtitles: View? = null
     private var bounds: JSONObject? = null
 
     private fun present(value: JSONObject?) {
         bounds = value
         surface.visibility = if (value == null) View.GONE else View.VISIBLE
+        subtitles?.visibility = surface.visibility
         if (value == null || frame.width == 0 || frame.height == 0) return
         val width = (value.getDouble("width") * frame.width).roundToInt().coerceAtLeast(1)
         val height = (value.getDouble("height") * frame.height).roundToInt().coerceAtLeast(1)
@@ -57,6 +59,7 @@ class DesignActivity : ComponentActivity() {
             leftMargin = (value.getDouble("x") * frame.width).roundToInt() + (width - w) / 2
             topMargin = (value.getDouble("y") * frame.height).roundToInt() + (height - h) / 2
         }
+        subtitles?.layoutParams = FrameLayout.LayoutParams(params)
         val old = surface.layoutParams as? FrameLayout.LayoutParams
         if (old == null || old.width != w || old.height != h || old.leftMargin != params.leftMargin || old.topMargin != params.topMargin) surface.layoutParams = params
         val color = value.optString("background")
@@ -106,9 +109,13 @@ class DesignActivity : ComponentActivity() {
         surface = TextureView(this).also { it.visibility = View.GONE }
         frame.addView(surface)
         session.setVideoView(surface)
+        subtitles = session.createSubtitleView(this)?.also {
+            frame.addView(it, FrameLayout.LayoutParams(-1, -1))
+            session.setSubtitleView(it)
+        }
         web = WebView(this)
         web.setBackgroundColor(Color.TRANSPARENT)
-        lifecycleScope.launch { session.state.collect { present(bounds) } }
+        lifecycleScope.launch { session.state.collect { present(bounds); nativePlayer?.publish() } }
         frame.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> present(bounds) }
         web.settings.apply {
             javaScriptEnabled = true
@@ -179,7 +186,8 @@ class DesignActivity : ComponentActivity() {
                 present(null)
                 val adapter = LivePlayer(session, ::present,
                     libraryItem = { api?.libraryPlayItem(it) },
-                    savePosition = { ref, position, duration -> api?.saveLibraryPlayback(ref, position, duration); Unit })
+                    savePosition = { ref, position, duration -> api?.saveLibraryPlayback(ref, position, duration); Unit },
+                    emit = { event -> port?.postMessage(WebMessage(event)) })
                 nativePlayer = adapter
                 api = WebApi(repo, session, extensions = adapter::operations)
             }

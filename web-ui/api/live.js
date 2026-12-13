@@ -5,6 +5,7 @@
 }(this, function () {
   'use strict';
   function create(data, api) {
+    data.api = api;
     var epoch = 0, filter = 'all', next = null, loading = false, dirty = false, notify = function () {};
     var categoryEpoch = 0, categoryRequest = null, categoriesLoaded = false;
     var playerQueue = Promise.resolve(), intent = 0, polling = false, state = {ref: null, generation: 0};
@@ -211,7 +212,10 @@
       playerQueue = result.catch(function () {});
       return result;
     }
-    function accept(value) { state = value; return value; }
+    function accept(value) {
+      if (value.generation >= state.generation) state = value;
+      return state;
+    }
     function selection(ref, name) {
       if (!collections[name] && !live.items.some(function (item) { return item.ref === ref; })) {
         name = Object.keys(collections).filter(function (key) {
@@ -404,6 +408,23 @@
       },
       close: function () { ++intent; return command(function () { return api.call('player.close').then(accept); }); },
       state: function () { return state; },
+      receive: function (value) {
+        if (value.ref !== state.ref || value.generation < state.generation) return false;
+        accept(value); return true;
+      },
+      control: function (op, args) {
+        var ticket = intent, ref = state.ref, generation = state.generation;
+        args = args || {};
+        args.ref = ref; args.generation = generation;
+        return command(function () {
+          if (ticket !== intent || ref !== state.ref || generation !== state.generation) return;
+          return api.call(op, args).then(function (value) {
+            if (ticket === intent) return accept(value);
+          }, function (error) {
+            if (ticket === intent) throw error;
+          });
+        });
+      },
       poll: function () {
         if (polling) return Promise.resolve(state);
         polling = true;
