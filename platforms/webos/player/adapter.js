@@ -80,13 +80,14 @@
       base.open(media);
     }
     function seek(position) {
-      if (failure || !current || !current.key || !isFinite(position) || !isFinite(video.duration)) return;
+      if (failure || !current || !current.key || !isFinite(position) || !isFinite(video.duration)) return false;
       position = Math.min(video.duration, Math.max(0, position));
       for (var i = 0; i < video.seekable.length; i += 1) {
         if (position >= video.seekable.start(i) && position <= video.seekable.end(i)) {
-          base.seek(position); return;
+          return base.seek(position);
         }
       }
+      return false;
     }
     var background = false, resume = false;
     root.document.addEventListener('visibilitychange', function () {
@@ -119,7 +120,12 @@
 
   function createApi(data, emit) {
     var video, base, ref = null, generation = 0, subscription = null, serial = 0, sequence = 0;
-    var queue = Promise.resolve(), writes = Promise.resolve(), positions = Object.create(null);
+    var queue = Promise.resolve(), writes = Promise.resolve(), positions = Object.create(null), persisted = Object.create(null);
+    function flushWrites() {
+      var pending = writes;
+      writes = pending.catch(function () {});
+      return pending;
+    }
     function error(code) { var e = new Error(code); e.code = code; return e; }
     function tracks(list, audio) {
       var result = [];
@@ -151,8 +157,12 @@
       root.document.body.insertBefore(video, root.document.body.firstChild);
       base = create(video, {get: function (key) { return positions[key]; }, set: function (key, value) {
         positions[key] = value;
-        writes = writes.catch(function () {}).then(function () { return data.call('position.set', {ref: key,
-          positionMs: Math.round(value.position * 1000), durationMs: Math.round(value.duration * 1000)}); });
+        var args = {ref: key, positionMs: Math.round(value.position * 1000), durationMs: Math.round(value.duration * 1000)};
+        var signature = JSON.stringify([args.positionMs, args.durationMs]);
+        writes = writes.catch(function () {}).then(function () {
+          if (persisted[key] === signature) return;
+          return data.call('position.set', args).then(function () { persisted[key] = signature; });
+        });
         writes.catch(function () {});
       }}, publish);
       ['audioTracks', 'textTracks'].forEach(function (name) {
@@ -164,7 +174,7 @@
     function guard(args) {
       if (args.ref !== undefined && args.ref !== ref || args.generation !== undefined && args.generation !== generation) throw error('UNKNOWN_REF');
     }
-    function operate(op, args) {
+    function operate(op, args, task) {
       if (op === 'player.subscribe') {
         subscription = 'player-' + (++serial); sequence = 0;
         return {subscription: subscription, state: state()};
@@ -177,8 +187,13 @@
         if (typeof args.ref !== 'string' || args.muted !== undefined && typeof args.muted !== 'boolean') throw error('INVALID');
         if (args.ref === ref && !state().error) return state();
         if (base) base.flush();
-        return writes.then(function () { return data.media(args.ref); }).then(function (media) {
+        return flushWrites().then(function () {
+          if (task.cancelled) throw error('CANCELLED');
+          return data.media(args.ref);
+        }).then(function (media) {
           return (media.live ? Promise.resolve(null) : data.call('position.get', {ref: args.ref})).then(function (saved) {
+            if (task.cancelled) throw error('CANCELLED');
+            task.committing = true;
             ensure(); ref = args.ref; generation++;
             if (saved) positions[ref] = {position: saved.positionMs / 1000, duration: saved.durationMs / 1000, complete: saved.watched};
             if (typeof args.muted === 'boolean') video.muted = args.muted;
@@ -188,12 +203,12 @@
       }
       if (op === 'player.state' || op === 'player.tracks') {
         if (base) base.flush();
-        return writes.then(state);
+        return flushWrites().then(state);
       }
       if (op === 'player.close') {
         if (base) { base.stop(); video.style.display = 'none'; }
         ref = null; generation++;
-        return writes.then(state);
+        return flushWrites().then(state);
       }
       guard(args);
       if (!ref) throw error('UNAVAILABLE');
@@ -209,7 +224,7 @@
       } else if (op === 'player.seek') {
         if (typeof args.positionMs !== 'number' || !isFinite(args.positionMs) || args.positionMs < 0 || Math.floor(args.positionMs) !== args.positionMs) throw error('INVALID');
         if (!state().seekable) throw error('UNSUPPORTED');
-        base.seek(args.positionMs / 1000);
+        if (!base.seek(args.positionMs / 1000)) throw error('UNSUPPORTED');
       } else if (op === 'player.setPaused') {
         if (typeof args.paused !== 'boolean') throw error('INVALID');
         if (video.paused !== args.paused) base.toggle();
@@ -231,8 +246,13 @@
     return {
       operations: ['player.open', 'player.close', 'player.state', 'player.present', 'player.seek', 'player.setPaused',
         'player.retry', 'player.setMuted', 'player.tracks', 'player.selectTrack', 'player.subscribe', 'player.unsubscribe'],
-      call: function (op, args) {
-        var pending = queue.then(function () { return operate(op, args); });
+      call: function (op, args, task) {
+        task = task || {};
+        var pending = queue.then(function () {
+          if (task.cancelled) throw error('CANCELLED');
+          if (op !== 'player.open') task.committing = true;
+          return operate(op, args, task);
+        });
         queue = pending.catch(function () {}); return pending;
       },
       dispose: function () { subscription = null; return this.call('player.close', {}); }

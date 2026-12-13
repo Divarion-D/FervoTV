@@ -1,0 +1,74 @@
+{
+  "task": "FERVOTV-71",
+  "date": "2026-12-13",
+  "base_head": "622f8668bfeb03cc0e2562204d98f021abbac0b3",
+  "revision": "rework working tree before follow-up commit",
+  "js": {
+    "command": "node --test web-ui/tests/player-controls.test.js",
+    "pass": 12,
+    "fail": 0,
+    "skipped": 0,
+    "browser": "headless Chrome, mobile and TV"
+  },
+  "builds": {
+    "WebPlayerControlsUiTest-app-apk": {
+      "exit_code": 0,
+      "elapsed_seconds": 53.276,
+      "live_descendants": [],
+      "cleanup_errors": [],
+      "local_evidence": ".gradle/scoped-check/run-8xjobbyg/result.json"
+    },
+    "WebPlayerControlsUiTest-test-apk": {
+      "exit_code": 0,
+      "elapsed_seconds": 200.337,
+      "live_descendants": [],
+      "cleanup_errors": [],
+      "local_evidence": ".gradle/scoped-check/run-kmqy2sm4/result.json"
+    },
+    "WebPlayerControlsUiTest-build": {
+      "exit_code": 0,
+      "elapsed_seconds": 487.294,
+      "live_descendants": [],
+      "cleanup_errors": [],
+      "local_evidence": ".gradle/scoped-check/run-nc07jywl/result.json"
+    }
+  },
+  "apk_sha256": {
+    "app-tv/build/outputs/apk/uiTest/app-tv-uiTest.apk": "49efa4e172a0ceb75e39f44eb042e76d0685691db594cb826a80e58a3f99fd54",
+    "app-tv/build/outputs/apk/androidTest/uiTest/app-tv-uiTest-androidTest.apk": "47f89dc235484b2cbe8ea37da01929a8b1b55b744dd7600cb98216176dd7c82c"
+  },
+  "device": {
+    "model": "TECNO CH6i",
+    "type": "phone",
+    "mode": "phone-forced-tv",
+    "api_level": null,
+    "api_level_note": "Not captured before USB disconnected",
+    "first_attempt": {
+      "exit_code": 1,
+      "local_evidence": ".gradle/scoped-check/run-4828o3rr/result.json",
+      "passed_before_failure": [
+        "visible native TextureView frame and composited screenshot",
+        "pause",
+        "seek to 25s (reported 25996 ms)",
+        "second AAC track selection without new generation",
+        "embedded subtitle selection"
+      ],
+      "failed_assertion": "Expected muted=true after toggle, but initial mute was already true; observed false. Test now establishes mute=false first and awaits overlay closure. Corrected device test has not completed."
+    },
+    "second_attempt": {
+      "exit_code": 1,
+      "local_evidence": ".gradle/scoped-check/run-p__uhtr2/result.json",
+      "status": "BLOCKED before instrumentation: device not found, adb devices empty"
+    },
+    "two_episode_positions": "NOT VERIFIED",
+    "manual_mute_represent": "NOT VERIFIED"
+  },
+  "cleanup": {
+    "first_device_live_descendants": [],
+    "first_device_cleanup_errors": [],
+    "last_server_local_evidence": ".gradle/scoped-check/run-j1qdocf2/result.json",
+    "last_server_exit_code": 143,
+    "last_server_live_descendants": [],
+    "last_server_cleanup_errors": []
+  }
+}

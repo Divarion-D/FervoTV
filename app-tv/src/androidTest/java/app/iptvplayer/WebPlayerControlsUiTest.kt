@@ -86,6 +86,7 @@ class WebPlayerControlsUiTest {
             instrumentation.runOnMainSync {
                 val parent = web(activity.window.decorView)!!.parent as ViewGroup
                 val texture = (0 until parent.childCount).map { parent.getChildAt(it) }.filterIsInstance<TextureView>().single()
+                assertTrue("Native surface is shown", texture.isShown)
                 texture.bitmap?.let { bitmap ->
                     val colors = (0..8).map { i -> bitmap.getPixel((bitmap.width - 1) * i / 8, bitmap.height / 2) }.toSet()
                     colored = colors.size > 2
@@ -94,16 +95,26 @@ class WebPlayerControlsUiTest {
                 }
             }
             assertTrue("Native surface has a decoded image", colored)
+            requireNotNull(instrumentation.uiAutomation.takeScreenshot()).let { bitmap ->
+                context.openFileOutput("fervotv71-screen.png", 0).use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+                bitmap.recycle()
+            }
             click("player-toggle"); waitFor("FervoData.live.state().paused===true")
             js("var s=document.getElementById('player-seek');s.value=25;s.dispatchEvent(new Event('input',{bubbles:true}))")
             waitFor("Math.abs(FervoData.live.state().positionMs-25000)<1000")
             click("player-audio"); click("track-option-1")
-            waitFor("FervoData.live.state().audioTracks[1].selected===true")
+            waitFor("FervoData.live.state().audioTracks[1].selected===true && document.getElementById('overlay').hidden")
             assertEquals(generation, state().getInt("generation"))
             assertTrue(kotlin.math.abs(state().getLong("positionMs") - 25000) < 1000)
             click("player-subtitles"); click("track-option-0")
-            waitFor("FervoData.live.state().subtitleTracks[0].selected===true")
+            waitFor("FervoData.live.state().subtitleTracks[0].selected===true && document.getElementById('overlay').hidden")
+            if (state().getBoolean("muted")) {
+                click("player-mute"); waitFor("FervoData.live.state().muted===false")
+            }
             click("player-mute"); waitFor("FervoData.live.state().muted===true")
+            val represented = call("player.open", JSONObject().put("ref", first).put("muted", false))
+            assertTrue("Re-presenting the current session preserves manual mute", represented.getBoolean("muted"))
+            assertEquals(generation, represented.getInt("generation"))
             // Retry is a re-prepare of the current item; the existing panel exposes it via its error status.
             js("FervoData.live.control('player.retry').then(v=>window.__retry=v)")
             waitFor("FervoData.live.state().generation>$generation && !FervoData.live.state().buffering")

@@ -17,7 +17,10 @@
         api.reply(event.data).then(function (reply) { if (reply) channel.port1.postMessage(reply); });
       };
       root.postMessage('fervo-design-v1', '*', [channel.port2]);
-      root.addEventListener('pagehide', function () { Promise.resolve(api.player && api.player.dispose()).then(function () { channel.port1.close(); store.close(); }); });
+      root.addEventListener('pagehide', function () {
+        function close() { try { channel.port1.close(); } finally { store.close(); } }
+        Promise.resolve().then(function () { return api.player && api.player.dispose(); }).then(close, close);
+      });
     }).catch(function () {
       if (status) status.textContent = 'Хранилище недоступно на этом устройстве. Доступен просмотр демо.';
     });

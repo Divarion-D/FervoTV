@@ -663,7 +663,7 @@
           network: {direct: true, corsRequired: true, requestHeaders: false, streamingRequired: true,
             streamingSupported: data.streamingSupported(), hardwareVerified: false}, searchMode: 'title-prefix'});
       }
-      if (result.player && result.player.operations.indexOf(op) >= 0) return result.player.call(op, args);
+      if (result.player && result.player.operations.indexOf(op) >= 0) return result.player.call(op, args, task);
       if (supported.indexOf(op) < 0) return Promise.reject(data.error('UNSUPPORTED'));
       task = task || {};
       var mutation = /^source\.(add|update|remove|refresh|retry|select|primary)$|^epg\.refresh$|^settings\.set$|^favorite\.set$|^position\.set$|^history\.remove$|^catalog\.episodes$/.test(op);

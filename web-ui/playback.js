@@ -48,9 +48,10 @@
     }
 
     function seek(position) {
-      if (!ready || !duration() || !isFinite(position)) return;
+      if (!ready || !duration() || !isFinite(position)) return false;
       video.currentTime = Math.min(duration(), Math.max(0, position));
       notify();
+      return true;
     }
 
     function play() {
@@ -128,7 +129,7 @@
 
     function retry() {
       if (!media) return;
-      load(ready ? video.currentTime : pendingPosition, true);
+      load(video.ended ? 0 : ready ? video.currentTime : pendingPosition, true);
     }
 
     function setAudio(index) {
@@ -210,7 +211,7 @@
         audio: selected(audio), subtitle: selected(subtitles), audioTracks: audio, subtitleTracks: subtitles};
     }
     function receive(state) {
-      if (disposed || !live.receive(state)) return;
+      if (!state || disposed || !live.receive(state)) return;
       onChange(snapshot());
       if (!subscription && !subscribing) {
         subscribing = true;

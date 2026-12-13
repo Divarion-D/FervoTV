@@ -417,8 +417,12 @@
         args = args || {};
         args.ref = ref; args.generation = generation;
         return command(function () {
-          if (ticket !== intent || ref !== state.ref || generation !== state.generation) return state;
-          return api.call(op, args).then(function (value) { return ticket === intent ? accept(value) : state; });
+          if (ticket !== intent || ref !== state.ref || generation !== state.generation) return;
+          return api.call(op, args).then(function (value) {
+            if (ticket === intent) return accept(value);
+          }, function (error) {
+            if (ticket === intent) throw error;
+          });
         });
       },
       poll: function () {

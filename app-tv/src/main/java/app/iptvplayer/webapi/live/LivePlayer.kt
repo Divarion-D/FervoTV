@@ -40,8 +40,8 @@ internal class LivePlayer(
             save()
             val item = libraryItem(ref) ?: resolve(ref).channel.playItem()
             withContext(Dispatchers.Main.immediate) {
-                if (args.has("muted")) controls.setMuted(args.getBoolean("muted"))
                 if (active != ref || player.state.value.error != null) {
+                    if (active != ref && args.has("muted")) controls.setMuted(args.getBoolean("muted"))
                     active = ref
                     generation++
                     player.open(item)

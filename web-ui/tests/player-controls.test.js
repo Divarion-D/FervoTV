@@ -72,19 +72,23 @@ test('playback error, Retry and command failure update the existing status; stal
   f.pending.shift().reject({code: 'UNAVAILABLE'}); await pause;
   assert.equal(f.changes.at(-1).state, 'error');
   const late = f.controls.mute(); await tick(); const failed = f.pending.shift();
-  const opening = f.open('ep-2', 3); failed.reject({code: 'UNAVAILABLE'}); await late;
-  await opening; const count = f.changes.length;
-  assert.equal(f.changes.length, count);
+  const count = f.changes.length;
+  const opening = f.live.open('ep-2', 'full', {}, undefined, 'library');
+  failed.reject({code: 'UNAVAILABLE'}); await late; await tick();
+  assert.equal(f.changes.length, count, 'old failure must not repaint while next open is pending');
+  assert.equal(f.pending[0].op, 'player.open');
+  f.pending.shift().resolve({...state, ref: 'ep-2', generation: 3}); await tick();
+  f.pending.shift().resolve({...state, ref: 'ep-2', generation: 3}); await opening;
 });
 function lg() {
-  const events = {}, saved = {}, messages = [], documentEvents = {};
+  const events = {}, saved = {}, messages = [], documentEvents = {}, writes = [];
   const video = {duration: 120, currentTime: 0, paused: true, ended: false, muted: false, style: {},
     audioTracks: [{language: 'ru', enabled: true}, {language: 'en', enabled: false}],
     textTracks: [{language: 'ru', mode: 'disabled'}],
     seekable: {length: 1, start: () => 0, end: () => 120}, canPlayType: () => 'probably',
     addEventListener(name, fn) { events[name] = fn; },
     play() { this.paused = false; events.playing(); return Promise.resolve(); },
-    pause() { this.paused = true; if (events.pause) events.pause(); }, load() {},
+    pause() { this.paused = true; if (events.pause) events.pause(); }, load() { this.currentTime = 0; this.ended = false; },
     setAttribute() {}, removeAttribute(name) { delete this[name]; }, appendChild() {}, removeChild() {}};
   const document = {hidden: false, addEventListener(name, fn) { documentEvents[name] = fn; },
     createElement: () => video, getElementById: () => null, body: {insertBefore() {}}};
@@ -94,10 +98,10 @@ function lg() {
   const data = {media: async ref => ({key: ref, source: {src: 'https://fixture/' + ref + '.mp4'}}),
     call: async (op, args) => {
       if (op === 'position.get') return saved[args.ref] || {positionMs: 0, durationMs: 120000, watched: false};
-      assert.equal(op, 'position.set'); saved[args.ref] = args; return args;
+      assert.equal(op, 'position.set'); writes.push(args); saved[args.ref] = args; return args;
     }};
   const api = context.FervoWebOSPlayer.createApi(data, raw => messages.push(JSON.parse(raw)));
-  return {api, video, events, saved, messages, document, documentEvents, context};
+  return {api, data, video, events, saved, writes, messages, document, documentEvents, context};
 }
 test('LG adapter shares platform commands, events, seek, native tracks and independent episode saves', async () => {
   const f = lg(); const call = (op, args = {}) => f.api.call('player.' + op, args);
@@ -212,4 +216,91 @@ for (const mode of ['mobile', 'tv']) test('existing panel → platform API → t
   assert.deepEqual(await page.evaluate(() => [host.positions['ep-1'].positionMs, host.positions['ep-2'].positionMs]), [10000, 20000]);
   await page.locator('#episode-ep-1').click(); await page.waitForFunction(() => host.state.ref === 'ep-1' && host.state.positionMs === 10000);
   assert.deepEqual(errors, []);
+});
+
+test('LG close reports a save failure and the next open recovers without reloading the document', async () => {
+  const f = lg(), original = f.data.call; let fail = false;
+  f.data.call = (op, args) => fail && op === 'position.set' ? Promise.reject({code: 'UNAVAILABLE'}) : original(op, args);
+  await f.api.call('player.open', {ref: 'ep-1'}); f.events.loadedmetadata();
+  await f.api.call('player.seek', {positionMs: 20000}); fail = true;
+  await assert.rejects(f.api.call('player.close', {}), {code: 'UNAVAILABLE'});
+  fail = false;
+  assert.equal((await f.api.call('player.open', {ref: 'ep-2'})).ref, 'ep-2'); f.events.loadedmetadata();
+  await f.api.call('player.seek', {positionMs: 40000}); await f.api.call('player.close', {});
+  assert.equal(f.saved['ep-2'].positionMs, 40000);
+});
+test('LG paused polls preserve history time and failed saves can be retried at the same position', async () => {
+  const f = lg();
+  await f.api.call('player.open', {ref: 'ep-1'}); f.events.loadedmetadata();
+  await f.api.call('player.seek', {positionMs: 20000}); await f.api.call('player.setPaused', {paused: true});
+  for (let i = 0; i < 5; i++) await f.api.call('player.state', {});
+  assert.equal(f.writes.length, 1);
+  await f.api.call('player.seek', {positionMs: 21000});
+  const original = f.data.call; let fail = true;
+  f.data.call = (op, args) => fail && op === 'position.set' ? Promise.reject({code: 'UNAVAILABLE'}) : original(op, args);
+  await assert.rejects(f.api.call('player.state', {}), {code: 'UNAVAILABLE'});
+  fail = false; await f.api.call('player.state', {});
+  assert.equal(f.writes.length, 2); assert.equal(f.saved['ep-1'].positionMs, 21000);
+  await f.api.dispose();
+});
+test('LG repeat after ended starts at zero while an ordinary Retry preserves position', async () => {
+  const f = lg();
+  await f.api.call('player.open', {ref: 'ep-1'}); f.events.loadedmetadata();
+  await f.api.call('player.seek', {positionMs: 25000});
+  await f.api.call('player.retry', {}); f.events.loadedmetadata(); assert.equal(f.video.currentTime, 25);
+  f.video.currentTime = f.video.duration; f.video.ended = true; f.events.ended();
+  await f.api.call('player.retry', {}); f.events.loadedmetadata();
+  assert.equal(f.video.currentTime, 0); assert.equal(f.video.paused, false);
+  await f.api.dispose();
+});
+test('LG seek rejects a gap or an unprepared resource and clamps only valid boundaries', async () => {
+  const f = lg();
+  await f.api.call('player.open', {ref: 'ep-1'});
+  await assert.rejects(f.api.call('player.seek', {positionMs: 9000}), {code: 'UNSUPPORTED'});
+  f.events.loadedmetadata(); await f.api.call('player.seek', {positionMs: 9000});
+  f.video.seekable = {length: 2, start: i => [0, 30][i], end: i => [10, 80][i]};
+  await assert.rejects(f.api.call('player.seek', {positionMs: 20000}), {code: 'UNSUPPORTED'});
+  assert.equal(f.video.currentTime, 9);
+  await f.api.call('player.seek', {positionMs: 35000}); assert.equal(f.video.currentTime, 35);
+  f.video.seekable = {length: 1, start: () => 0, end: () => 120};
+  await f.api.call('player.seek', {positionMs: 130000}); assert.equal(f.video.currentTime, 120);
+  await f.api.dispose();
+});
+function dataBridge(f) {
+  f.context.FervoWebOSData = {error(code) { return Object.assign(new Error(code), {code}); }};
+  f.context.FervoApiContract = require('../api/contract.js');
+  vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../../platforms/webos/data/api.js'), 'utf8'), f.context);
+  const api = f.context.FervoWebOSData.create({transaction: () => Promise.resolve()});
+  api.player = f.api;
+  return (id, op, args = {}) => api.reply(JSON.stringify({v: 1, id, op, args})).then(JSON.parse);
+}
+test('LG acknowledged cancellation prevents a queued player command and an open awaiting media', async () => {
+  const f = lg(), reply = dataBridge(f); let resolveMedia;
+  f.data.media = () => new Promise(resolve => { resolveMedia = resolve; });
+  const opening = reply('1', 'player.open', {ref: 'ep-1'}); await tick();
+  const queued = reply('2', 'player.setMuted', {muted: true});
+  assert.equal((await reply('3', 'request.cancel', {id: '2'})).value.cancelled, true);
+  assert.equal((await reply('4', 'request.cancel', {id: '1'})).value.cancelled, true);
+  resolveMedia({key: 'ep-1', source: {src: 'https://fixture/ep-1.mp4'}});
+  assert.equal((await opening).error, 'CANCELLED'); assert.equal((await queued).error, 'CANCELLED');
+  assert.equal(f.video.src, undefined); assert.equal(f.video.muted, false);
+  assert.equal((await f.api.call('player.state', {})).ref, null);
+  await f.api.dispose();
+});
+test('LG pagehide closes the port and store even when disposal rejects or throws', async () => {
+  for (const synchronous of [false, true]) {
+    const events = {}, closed = [];
+    const context = {Promise, location: {search: '?host=android&mode=tv'},
+      document: {getElementById: () => null}, addEventListener(name, fn) { events[name] = fn; }, postMessage() {},
+      MessageChannel: class { constructor() { this.port1 = {close() { closed.push('port'); }}; this.port2 = {}; } },
+      FervoWebOSData: {open: async () => ({close() { closed.push('store'); }}), create: () => ({})},
+      FervoWebOSPlayer: {createApi: () => ({dispose() {
+        if (synchronous) throw new Error('save failed');
+        return Promise.reject(new Error('save failed'));
+      }})}};
+    context.window = context;
+    vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../../platforms/webos/data/bootstrap.js'), 'utf8'), context);
+    events.load(); await tick(); events.pagehide(); await tick();
+    assert.deepEqual(closed, ['port', 'store']);
+  }
 });
