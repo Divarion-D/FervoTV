@@ -160,6 +160,46 @@ class WebApiContractTest {
         assertEquals(0, call("history.list").getJSONObject("value").getJSONArray("items").length())
     }
 
+    @Test fun episodeFallbackIncludesItsNumberInCataloguePlayerAndSavedHistory() = runBlocking {
+        val id = ids[0]
+        val seriesKey = "$id|series|7"
+        repo.updateSource(id, "Synthetic", "X", Source.Xtream("https://synthetic.invalid", "u", "p"))
+        val entries = listOf(
+            EpisodeEntry("$seriesKey|1", seriesKey, 1, 1, "", null, "https://synthetic.invalid/1.mp4"),
+            EpisodeEntry("$seriesKey|2", seriesKey, 1, 2, "STREAM-TOKEN.mp4", "STREAM-TOKEN", "https://synthetic.invalid/STREAM-TOKEN.mp4"),
+            EpisodeEntry("$seriesKey|3", seriesKey, 1, 3, "Show S01E03", " ", "https://synthetic.invalid/3.mp4"),
+            EpisodeEntry("$seriesKey|4", seriesKey, 1, 4, "Named episode", "Named episode", "https://synthetic.invalid/4.mp4"),
+        )
+        withContext(Dispatchers.IO) {
+            val store = LibraryStore(db)
+            store.import(id, id) { it.item(VodEntry(VodKind.SERIES, seriesKey, "Show", "Shows")) }
+            store.storeEpisodes(id, seriesKey, entries)
+        }
+        val ref = call("catalog.list", JSONObject().put("kind", "series").put("sourceId", id))
+            .getJSONObject("value").getJSONArray("items").getJSONObject(0).getString("ref")
+        val page = call("catalog.episodes", JSONObject().put("ref", ref)).getJSONObject("value")
+        assertFalse(page.toString().contains("STREAM-TOKEN"))
+        val rows = page.getJSONArray("items")
+        val expected = listOf("Эпизод 1", "Эпизод 2", "Эпизод 3", "Named episode")
+        for (i in 0 until rows.length()) {
+            val episodeRef = rows.getJSONObject(i).getString("ref")
+            assertEquals(expected[i], rows.getJSONObject(i).getString("title"))
+            call("player.open", JSONObject().put("ref", episodeRef))
+            assertEquals(expected[i], engine.item!!.title)
+            api.saveLibraryPlayback(episodeRef, 20000, 600000)
+            assertEquals(expected[i], repo.watch(entries[i].key)!!.episodeTitle)
+        }
+        val history = call("history.list").getJSONObject("value").getJSONArray("items")
+        assertEquals(expected.toSet(), (0 until history.length()).map {
+            history.getJSONObject(it).getJSONObject("playback").getString("title")
+        }.toSet())
+        repo.deleteSource(id)
+        val unavailable = call("history.list").getJSONObject("value").getJSONArray("items")
+        assertEquals(expected.toSet(), (0 until unavailable.length()).map {
+            unavailable.getJSONObject(it).getString("episodeTitle")
+        }.toSet())
+    }
+
     @Test fun firstHistoryPageResolvesOnlyItsRowsAndOneLookahead() = runBlocking {
         val id = ids[0]
         withContext(Dispatchers.IO) {

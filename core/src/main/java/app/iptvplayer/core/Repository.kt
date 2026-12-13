@@ -71,7 +71,6 @@ import app.iptvplayer.core.model.SeriesView
 import app.iptvplayer.core.model.VodInfo
 import app.iptvplayer.core.model.VodItem
 import app.iptvplayer.core.model.VodKind
-import app.iptvplayer.core.model.safeDisplayTitle
 import app.iptvplayer.core.model.safeHistoryTitle
 import app.iptvplayer.core.source.m3u.parseM3uEntries
 import app.iptvplayer.core.source.m3uSection
@@ -1538,7 +1537,7 @@ private fun VodItem.watchRow() = Watch(key, VodKind.MOVIE, title = safeHistoryTi
 
 private fun Episode.watchRow(series: VodItem) =
     Watch(key, VodKind.SERIES, series.key, season, episode, series.safeHistoryTitle(),
-        safeDisplayTitle(name, url, title ?: "Серия $episode"), image ?: series.poster,
+        safeHistoryTitle(), image ?: series.poster,
         watchedAt = 0, sourceId = sourceId ?: series.sourceId, titleSafe = true)
 
 /** [seen] = the version the user last ran (null: none recorded, e.g. updated from 0.1, which didn't record it). */

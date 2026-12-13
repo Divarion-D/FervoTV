@@ -4,14 +4,19 @@ package app.iptvplayer.core.model
 enum class VodKind { MOVIE, SERIES }
 
 /** A missing M3U caption is the URL filename, which can contain a private stream token. */
-fun safeDisplayTitle(name: String, url: String?, title: String = name): String {
+fun safeDisplayTitle(name: String, url: String?, title: String = name, fallback: String = "Без названия"): String {
     val filename = url?.substringBefore('?')?.substringAfterLast('/')
-    return if (name.isBlank() || (filename != null && name == filename)) "Без названия" else title
+    return if (name.isBlank() || (filename != null && name == filename)) fallback else title
 }
 
 fun VodItem.safeHistoryTitle(): String =
     if (kind == VodKind.SERIES && name == providerName && nameSafe != true) "Без названия"
     else safeDisplayTitle(name, url, title)
+
+fun Episode.safeHistoryTitle(): String {
+    val fallback = "Эпизод $episode"
+    return safeDisplayTitle(name, url, title?.takeIf { it.isNotBlank() } ?: fallback, fallback)
+}
 
 /**
  * Catalogue order (VOD-003). [PROVIDER] = the provider's with the user's manual order on top; [ADDED] = the

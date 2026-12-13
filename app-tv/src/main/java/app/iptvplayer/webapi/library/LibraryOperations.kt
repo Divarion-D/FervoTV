@@ -76,7 +76,7 @@ internal class LibraryOperations(private val repo: Repository) {
             (row.url != null && row.key.endsWith("|${row.url}")))
 
     private fun title(row: VodItem) = WebApi.display(row.safeHistoryTitle())
-    private fun episodeTitle(row: Episode) = WebApi.display(safeDisplayTitle(row.name, row.url, row.title ?: "Серия ${row.episode}"))
+    private fun episodeTitle(row: Episode) = WebApi.display(row.safeHistoryTitle())
 
     private fun identity(ref: String): Identity {
         val identity = refs[ref]?.identity ?: throw WebApi.UnknownRef()

@@ -154,6 +154,39 @@ test('a failed lookahead does not block a found episode but still rejects a miss
   await assert.rejects(f.data.library.prepareEpisode('s', 'e'), {code: 'UNKNOWN_REF'});
 });
 
+test('selecting a cached episode survives failure of an already running More request', async () => {
+  let rejectMore;
+  const f = fixture((op, args) => {
+    if (op === 'catalog.episodes') return args.offset ? new Promise((resolve, reject) => { rejectMore = reject; }) : page([episode], 1);
+    return page(args.kind === 'series' ? [show] : []);
+  });
+  await f.discovery.ensureHome();
+  await f.data.library.episodes('s');
+  const loading = f.data.library.episodes('s', true);
+  const preparing = f.data.library.prepareEpisode('s', 'e');
+  rejectMore(Object.assign(new Error('offline'), {code: 'UNAVAILABLE'}));
+  await assert.rejects(loading, {code: 'UNAVAILABLE'});
+  assert.equal((await preparing).seasons[0].episodes[0].ref, 'e');
+});
+
+test('pending More cannot bypass cancellation, stale sources or a missing episode ref', async () => {
+  for (const [code, stale, wanted] of [['CANCELLED', false, 'e'], ['UNKNOWN_REF', false, 'e'],
+    ['UNAVAILABLE', true, 'e'], ['UNAVAILABLE', false, 'missing']]) {
+    let rejectMore;
+    const f = fixture((op, args) => {
+      if (op === 'catalog.episodes') return args.offset ? new Promise((resolve, reject) => { rejectMore = reject; }) : page([episode], 1);
+      return page(args.kind === 'series' ? [show] : []);
+    });
+    await f.discovery.ensureHome(); await f.data.library.episodes('s');
+    const loading = f.data.library.episodes('s', true);
+    const preparing = f.data.library.prepareEpisode('s', wanted);
+    const rejected = Promise.all([assert.rejects(loading, {code}), assert.rejects(preparing, {code})]);
+    if (stale) f.data.library.invalidate();
+    rejectMore(Object.assign(new Error('failed'), {code}));
+    await rejected;
+  }
+});
+
 test('unavailable history keeps its title and progress outside playable catalogues', async () => {
   const offline = {...movie, ref: 'old', available: false, title: 'Saved offline film'};
   const calls = [];
@@ -222,6 +255,10 @@ for (const mode of ['mobile', 'tv']) test('search → card → Back, reentry, fa
       } else if (op === 'history.list') value = page(host.watches);
       else if (op === 'history.remove') { host.watches = host.watches.filter(r => (r.playback || r).ref !== args.ref); value = true; }
       else if (op === 'catalog.episodes') {
+        if (args.offset && host.blockMore) {
+          host.rejectMore = () => port.port1.postMessage(JSON.stringify({v: 1, id: request.id, error: 'UNAVAILABLE'}));
+          return;
+        }
         if (host.blockEpisodes) {
           host.rejectEpisodes = () => port.port1.postMessage(JSON.stringify({v: 1, id: request.id, error: 'UNAVAILABLE'}));
           return;
@@ -299,6 +336,20 @@ for (const mode of ['mobile', 'tv']) test('search → card → Back, reentry, fa
   await tab.waitForFunction(() => window.testHost.state.ref === 'e');
   assert.equal(await tab.locator('#player-next-episode').count(), 0, 'unavailable lookahead must not invent a next episode');
   await tab.locator('#player-back').click();
+  await tab.evaluate(() => {
+    const show = window.FervoData.item('series', 's'); show.episodesLoaded = false; show.seasons = [];
+    window.testHost.failLookahead = false; window.testHost.blockMore = true;
+  });
+  await tab.locator('#nav-series').click();
+  await tab.locator('#card-series-s').click();
+  await tab.locator('#episodes-more').click();
+  await tab.waitForFunction(() => !!window.testHost.rejectMore);
+  await tab.locator('#episode-e').click();
+  await tab.evaluate(() => { window.testHost.rejectMore(); });
+  await tab.waitForFunction(() => window.testHost.state.ref === 'e');
+  assert.equal(await tab.locator('#player-next-episode').count(), 0);
+  await tab.locator('#player-back').click();
+  await tab.locator('#nav-home').click();
   await tab.locator('#history-movies-old-remove').click();
   await tab.waitForFunction(() => !document.getElementById('history-movies-old'));
   await tab.locator('#history-series-e-remove').click();
