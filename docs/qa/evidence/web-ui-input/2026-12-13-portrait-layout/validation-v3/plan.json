@@ -1,0 +1,59 @@
+{
+  "assignment": "F86-V3",
+  "source_head": "01e1db8f2f72f980e8b04290c898cb9f47224ff8",
+  "history_preserved": {
+    "V1": "exit124 / 300.928s / 0 tests",
+    "V2": "compile PASS; host 3 PASS / 1 FAIL; fixture corrected afterwards"
+  },
+  "stages": [
+    {
+      "kind": "build",
+      "deadline_seconds": 720,
+      "tasks": [
+        ":app-tv:compileDebugUnitTestKotlin",
+        ":app-tv:compileDebugUnitTestJavaWithJavac"
+      ]
+    },
+    {
+      "kind": "host",
+      "deadline_seconds": 300,
+      "methods": [
+        "portraitForcedTvKeepsChannelAreaVisibleAndRemoteFocus",
+        "opensOnFirstChannelAndRemoteMovesToNext",
+        "compactLandscapeUsesCategoryChooserAndLeavesRoomForChannelNames",
+        "portraitForcedTvCategoryMenuRemainsReachable"
+      ]
+    },
+    {
+      "kind": "build",
+      "deadline_seconds": 720,
+      "tasks": [
+        ":app-tv:assembleUiTest",
+        ":app-tv:assembleUiTestAndroidTest"
+      ]
+    },
+    {
+      "kind": "host",
+      "deadline_seconds": 300,
+      "mode": "--compose-diagnostic"
+    }
+  ],
+  "assertion_correction_budget": 1,
+  "stop_rule": "No retry after timeout/OOM/137/busy/device-error; one minimal correction and targeted host run only for ordinary assertion failure",
+  "unchanged_environment": {
+    "init_script": ".gradle/f86-host.init.gradle",
+    "gradle_jvm_heap": "1g",
+    "test_jvm_heap": "512m",
+    "workers": 1,
+    "cache": ".gradle/web-ui-perf (existing F81 cache)",
+    "jdk": "/home/divarion_d/.local/share/jdk-17",
+    "sdk": "/home/divarion_d/Android/Sdk",
+    "flags": [
+      "--offline",
+      "--no-daemon",
+      "--no-watch-fs",
+      "-Dorg.gradle.native=false",
+      "-Pkotlin.compiler.execution.strategy=in-process"
+    ]
+  }
+}

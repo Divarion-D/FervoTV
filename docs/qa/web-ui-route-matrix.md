@@ -691,7 +691,7 @@ MPT-009/011/014 и QA-UI-001 сохраняют итог **частично/не
 ## FERVOTV-86: portrait layout — частично, проверки заблокированы
 
 Ниже сначала сохранён результат первого цикла `18b3ada`; последующие исправления
-и фактические проверки приведены в подразделе F86-V2 в конце этого раздела.
+и фактические проверки приведены в подразделах F86-V2 и F86-V3 в конце раздела.
 
 13.12.2026, база после слияния F85 — `2eb6a8d`. В `LiveScreen` узкая ширина
 менее 600 dp выбирает существующую phone-раскладку вместо фиксированных TV-колонок.
@@ -826,6 +826,120 @@ Gate четырёх PASS не выполнен: APK и Compose-only device-ди�
 раздельно. Прежние FAIL/NOT_COMPARABLE не заменены PASS, общая фаза не закрыта;
 native input latency, паритет производительности, продуктовые пороги, physical TV,
 Go/No-Go и F79 остаются открыты.
+
+### Назначение F86-V3: геометрия подтверждена, итог частично
+
+13.12.2026, исходник `01e1db8`, исправленный fixture с фактическим `channel.key`.
+Production и collector не менялись относительно V2; старый P1 снят ревью.
+Исторический timeout (0 тестов) и V2 (3 PASS / 1 FAIL) сохранены раздельно.
+План V3 и исходные hashes — в
+[validation-v3](evidence/web-ui-input/2026-12-13-portrait-layout/validation-v3/plan.json).
+
+[Incremental compile-only](evidence/web-ui-input/2026-12-13-portrait-layout/validation-v3/compile-result.json)
+завершился **exit 0 / 109.613 s**, deadline 720 s, прежние init-script/heap/cache/
+JDK/SDK и один worker; без clean/исключения production-зависимостей.
+[Первый host](evidence/web-ui-input/2026-12-13-portrait-layout/validation-v3/host-initial-result.json):
+**exit 1 / 79.779 s**, deadline 300 s;
+[JUnit](evidence/web-ui-input/2026-12-13-portrait-layout/validation-v3/host-initial-junit.xml)
+содержит 4 выполненных метода, 3 PASS / 1 FAIL, errors/skipped=0.
+Обычный assertion в collection-методе: пункт меню найден, но не отображается.
+Timeout/OOM/137/busy не было. V3 разрешает одну минимальную коррекцию такого FAIL.
+
+Изменена только проверка меню в `portraitForcedTvCategoryMenuRemainsReachable`:
+прокрутка существующего LazyColumn к каждому действию перед прежним
+`assertIsDisplayed`. Проверки видимости/геометрии/исходного фокуса, Menu/долгого OK,
+Back и возврата к каналу сохранены; таймауты и production не менялись.
+[Единственный корректирующий host](evidence/web-ui-input/2026-12-13-portrait-layout/validation-v3/host-correction-result.json)
+завершился **exit 0 / 124.215 s** (deadline 300 s),
+[JUnit: 1 выполнен, PASS, failures/errors/skipped=0](evidence/web-ui-input/2026-12-13-portrait-layout/validation-v3/host-correction-junit.xml).
+Во всех трёх supervisor `cleanup_errors=[]`, `live_descendants=[]`.
+
+[Сопоставление четырёх актуальных PASS](evidence/web-ui-input/2026-12-13-portrait-layout/validation-v3/host-combined.json):
+три исходных метода берутся из первого V3 JUnit, collection-метод — из адресного
+корректирующего. [Хеши неизменённых методов и production](evidence/web-ui-input/2026-12-13-portrait-layout/validation-v3/host-correction.json)
+и неизменность общей fixture сохранены; старый V2 PASS не переносился на изменённый
+код. Gate всех четырёх методов выполнен по разрешённому плану, одной коррекцией.
+
+[Одна сборка пары APK](evidence/web-ui-input/2026-12-13-portrait-layout/validation-v3/build-result.json)
+завершилась **exit 0 / 330.607 s**, deadline 720 s, прежний
+`tools/web-ui-perf/profile.gradle`, один worker и совместимая подпись.
+[Сертификаты и SHA256](evidence/web-ui-input/2026-12-13-portrait-layout/validation-v3/apk-signatures.json)
+обоих APK сохранены: certificate SHA256 совпал с F85
+`682cad6e71f2639b8beac89833f9170b36568ec1419b34166064c2279171a6bb`.
+Установка только `.uitest` / `.uitest.test` через `-r -t`, без uninstall/data clear.
+
+**Реальный portrait phone forced-TV: геометрический дефект подтверждён исправленным.**
+[Свежий Compose JSON](evidence/web-ui-input/2026-12-13-portrait-layout/validation-v3/compose-diagnostic.json),
+[полный capture](evidence/web-ui-input/2026-12-13-portrait-layout/validation-v3/capture.json),
+[сводка геометрии/фокуса/cleanup](evidence/web-ui-input/2026-12-13-portrait-layout/validation-v3/device-summary.json),
+[синтетический screenshot](evidence/web-ui-input/2026-12-13-portrait-layout/validation-v3/compose-synthetic.png).
+Та же физическая **TECNO CH6i**, API 33, WebView
+`com.google.android.webview 158.0.8127.92`; это телефон с forced-TV, не аппаратный TV.
+Portrait 360 dp, effective_tv=true, touch_mode=false, densityDpi 480 / density 3,
+decor 1080×2460 px, display metrics 1080×2232 px, insets 0/108/0/120 — как у F85.
+Каталог 400 каналов / 57 600 программ, selected first `Perf 001`, preview=false.
+
+| Элемент | Runtime constraints / размер, px | Видимые bounds в окне, px | Фокус |
+|---|---|---|---|
+| phoneRoot | [1080,1080,2460,2460] / 1080×2460 | [0,0,1080,2460], visible=true | hasFocus=true |
+| channelArea | **[0,984,1320,1320] / 984×1320** | **[48,780,1032,2100]**, visible=true | isFocused=false, hasFocus=true |
+| Perf 001 | [0,984,0,2147483647] / **984×216** | **[48,1350,1032,1566]**, visible=true | **Compose isFocused=true**, accessibility node input focused=true |
+
+Ветка `phone`; wideRoot/columns/categories/previewColumn не наблюдались.
+Первый канал имеет положительные clipped bounds и доступен через accessibility:
+68 узлов, tree truncated=false, first_channel_visible=true. Window focus=true;
+AndroidComposeView имеет View input focus=true; Compose Perf 001 имеет element
+input focus=true. `accessibility_focused_nodes=[]` и accessibilityFocused=false
+сохранены отдельно: это не TalkBack/accessibility focus.
+
+Исходный readiness assertion без ослабления выполнен: input status COMPLETE,
+route status COMPLETE, stop stage `compose.readiness.collected`.
+[Instrumentation OK (1 test)](evidence/web-ui-input/2026-12-13-portrait-layout/validation-v3/instrumentation.txt),
+подготовка **24 044 ms** (<120 s), runtime route **4 716 ms** (<60 s).
+DPAD-навигация/web/playback=0, pairs=0, actions=[]; 15 Window callbacks относятся
+к readiness и не являются input latency/performance. Listener удалён, исходная
+ориентация восстановлена, ActivityScenario закрыт, handler thread остановлен.
+Новых попыток после этого прогона не было.
+
+**Полная попытка — PARTIAL: первичная сверка restore завершилась FAIL.**
+[Device supervisor](evidence/web-ui-input/2026-12-13-portrait-layout/validation-v3/device-result.json):
+**exit 1 / 38.075 s**, deadline 300 s, `live_descendants=[]`,
+`cleanup_errors=[]` на уровне supervisor. Внутренний driver cleanup содержит
+`PROFILE RESTORE FAILED`: [первый reread MISMATCH](evidence/web-ui-input/2026-12-13-portrait-layout/validation-v3/profile-verification.json),
+missing=59, hash=1, added/type/mode/link=0. Этот FAIL не переименован в PASS.
+
+Свежий **собственный snapshot V3**, полученный этим запуском, сохранён приватно
+0600, 1 057 792 bytes, SHA256
+`45eb75cd309aad8e26ee287bcfb1eb1061f8d5cbb529a12af8705644d7b05ccc`.
+Первый немедленный reread сохранён до сравнения, 0600, 70 716 bytes, SHA256
+`ccb4c05379970d7e0a72017539de79be880c840b414d36ee2522acf6a54504db`.
+Совпадение hash snapshot с F85 не означает использования старого backup:
+driver заново прочитал текущий профиль в новый private output перед seeding.
+Архивы/serial/сырые команды не публикуются; device-логи routed в приватный Linux
+каталог, cache/locks не переносились. Причина первичного mismatch и окончательное
+состояние полного профиля **не подтверждены**; отдельная read-only сверка передана
+арбитру в локальном `.task-conveyor/task/HUMAN.md`. Дополнительных чтений профиля,
+restore или input после завершения предусмотренного cleanup не выполнялось.
+
+Stay-on **0→7→0** проверен, `screen_setting_restored=true`;
+`remaining_package_processes=[]`. Сохранённый cleanup `ps -A` не содержит tar.
+Это не заменяет проверку полного профиля. Старый F85-R1 MATCH 74/74 относится
+только к прежнему отдельному чтению; ни он, ни новая геометрия не снимают этот FAIL.
+
+| ID | Текущий итог после V3 |
+|---|---|
+| MPT-009 | **Частично**: четыре актуальных host-метода PASS; на реальном phone forced-TV положительные bounds, видимый первый канал и исходный input focus подтверждены. Native input latency/EPG/пороги/physical remote не проверены |
+| MPT-011 | **Частично**: compile/APK PASS, JUnit 3+1 с привязкой hashes, одна Compose-only диагностика и первичный restore FAIL сохранены. Пары/разброса и подтверждённого полного профиля после cleanup нет |
+| MPT-014 G1 | **Частично**: Compose visible channel readiness подтверждена на телефоне; web/minimum TV runtime не проверены |
+| MPT-014 G2/G3 | Network/memory/storage бюджеты не проверены; stay-on/ресурсы сценария убраны, полная изоляция профиля остаётся непроверенной после mismatch |
+| MPT-014 G4/G5 | Новых playback/device remote/store проверок нет; прежние непроверенные остатки сохранены |
+| QA-UI-001 | **Частично**: phone portrait geometry/видимость/исходный focus подтверждены runtime и screenshot; полный визуальный паритет, input pixels/latency и hardware TV не приняты |
+
+[Итог V3](evidence/web-ui-input/2026-12-13-portrait-layout/validation-v3/checks.json),
+[source/APK/artifact hashes](evidence/web-ui-input/2026-12-13-portrait-layout/validation-v3/source-manifest.json).
+Ширина списка исправлена; общая фаза **частично**, не закрыта. Прежние
+FAIL/NOT_COMPARABLE, F79 after-F86, Go/No-Go, продуктовые пороги и физические TV
+не закрываются этим функциональным результатом.
 
 ## Готовность API и включения целого сайта
 

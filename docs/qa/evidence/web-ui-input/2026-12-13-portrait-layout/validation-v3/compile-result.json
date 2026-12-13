@@ -1,0 +1,24 @@
+{
+  "head": "01e1db8f2f72f980e8b04290c898cb9f47224ff8",
+  "command": [
+    "./gradlew",
+    "-I",
+    ".gradle/f86-host.init.gradle",
+    "--offline",
+    "--no-daemon",
+    "--no-watch-fs",
+    "-Dorg.gradle.native=false",
+    "--max-workers=1",
+    "-Pkotlin.compiler.execution.strategy=in-process",
+    "--console=plain",
+    ":app-tv:compileDebugUnitTestKotlin",
+    ":app-tv:compileDebugUnitTestJavaWithJavac"
+  ],
+  "filter": "F86-V3.compileDebugUnitTest",
+  "kind": "build",
+  "deadline": 720,
+  "exit_code": 0,
+  "elapsed_seconds": 109.613,
+  "live_descendants": [],
+  "cleanup_errors": []
+}

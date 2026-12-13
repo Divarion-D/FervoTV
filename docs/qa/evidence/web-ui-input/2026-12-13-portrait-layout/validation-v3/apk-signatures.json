@@ -1,0 +1,16 @@
+{
+  "apks": [
+    {
+      "apk": "app-tv/build/outputs/apk/uiTest/app-tv-uiTest.apk",
+      "sha256": "4321e1e6a390d12c00e1dbb6be10a8683dcf206bdb347b8ae07448608dd351d8",
+      "certificate_sha256": "682cad6e71f2639b8beac89833f9170b36568ec1419b34166064c2279171a6bb"
+    },
+    {
+      "apk": "app-tv/build/outputs/apk/androidTest/uiTest/app-tv-uiTest-androidTest.apk",
+      "sha256": "4681e6e442819a71c12eba28d534510164402bb375532c9a0f19b3356bd36d70",
+      "certificate_sha256": "682cad6e71f2639b8beac89833f9170b36568ec1419b34166064c2279171a6bb"
+    }
+  ],
+  "app_test_historical_certificates_match": true,
+  "install_policy": "-r -t; no uninstall/data clear"
+}

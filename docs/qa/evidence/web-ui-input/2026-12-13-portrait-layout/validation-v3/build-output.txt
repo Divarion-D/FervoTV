@@ -1,0 +1,131 @@
++ ./gradlew -I tools/web-ui-perf/profile.gradle --offline --no-daemon --no-watch-fs -Dorg.gradle.native=false --max-workers=1 -Pkotlin.compiler.execution.strategy=in-process --console=plain :app-tv:assembleUiTest :app-tv:assembleUiTestAndroidTest
+To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/8.11.1/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
+Daemon will be stopped at the end of the build
+
+> Configure project :app-tv
+Unable to initialize metrics, ensure <home>/.android is writable, details: <home>/.android/analytics.settings (Read-only file system)
+
+> Task :app-tv:preBuild UP-TO-DATE
+> Task :app-tv:preUiTestBuild UP-TO-DATE
+> Task :app-tv:mergeUiTestNativeDebugMetadata NO-SOURCE
+> Task :app-tv:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :app-tv:generateUiTestBuildConfig
+> Task :core:preBuild UP-TO-DATE
+> Task :core:preDebugBuild UP-TO-DATE
+> Task :core:writeDebugAarMetadata UP-TO-DATE
+> Task :app-tv:checkUiTestAarMetadata
+> Task :app-tv:generateUiTestResValues
+> Task :core:generateDebugResValues UP-TO-DATE
+> Task :core:generateDebugResources UP-TO-DATE
+> Task :core:packageDebugResources UP-TO-DATE
+> Task :app-tv:mapUiTestSourceSetPaths
+> Task :app-tv:generateUiTestResources
+> Task :app-tv:mergeUiTestResources
+> Task :app-tv:packageUiTestResources
+> Task :app-tv:parseUiTestLocalResources
+> Task :app-tv:createUiTestCompatibleScreenManifests
+> Task :app-tv:extractDeepLinksUiTest
+> Task :core:extractDeepLinksDebug UP-TO-DATE
+> Task :core:processDebugManifest UP-TO-DATE
+> Task :app-tv:processUiTestMainManifest
+> Task :app-tv:processUiTestManifest
+> Task :app-tv:processUiTestManifestForPackage
+> Task :core:compileDebugLibraryResources UP-TO-DATE
+> Task :core:parseDebugLocalResources UP-TO-DATE
+> Task :core:generateDebugRFile UP-TO-DATE
+> Task :app-tv:processUiTestResources
+> Task :core:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :core:kspDebugKotlin UP-TO-DATE
+> Task :core:compileDebugKotlin UP-TO-DATE
+> Task :core:javaPreCompileDebug UP-TO-DATE
+> Task :core:compileDebugJavaWithJavac UP-TO-DATE
+> Task :core:bundleLibCompileToJarDebug UP-TO-DATE
+> Task :app-tv:compileUiTestKotlin
+> Task :app-tv:javaPreCompileUiTest
+> Task :app-tv:compileUiTestJavaWithJavac
+> Task :app-tv:mergeUiTestShaders
+> Task :app-tv:compileUiTestShaders NO-SOURCE
+> Task :app-tv:generateUiTestAssets UP-TO-DATE
+> Task :core:mergeDebugShaders UP-TO-DATE
+> Task :core:compileDebugShaders NO-SOURCE
+> Task :core:generateDebugAssets UP-TO-DATE
+> Task :core:packageDebugAssets UP-TO-DATE
+> Task :app-tv:mergeUiTestAssets
+> Task :app-tv:compressUiTestAssets
+> Task :app-tv:checkUiTestDuplicateClasses
+> Task :app-tv:desugarUiTestFileDependencies
+> Task :app-tv:mergeExtDexUiTest
+> Task :core:bundleLibRuntimeToJarDebug UP-TO-DATE
+> Task :app-tv:mergeLibDexUiTest
+> Task :app-tv:dexBuilderUiTest
+> Task :app-tv:mergeProjectDexUiTest
+> Task :app-tv:mergeUiTestGlobalSynthetics
+> Task :app-tv:processUiTestJavaRes
+> Task :core:processDebugJavaRes UP-TO-DATE
+> Task :app-tv:mergeUiTestJavaResource
+> Task :app-tv:mergeUiTestJniLibFolders
+> Task :core:mergeDebugJniLibFolders
+> Task :core:mergeDebugNativeLibs NO-SOURCE
+> Task :core:copyDebugJniLibsProjectOnly
+> Task :app-tv:mergeUiTestNativeLibs
+
+> Task :app-tv:stripUiTestDebugSymbols
+Unable to strip the following libraries, packaging them as they are: libandroidx.graphics.path.so, libffmpegJNI.so.
+
+> Task :app-tv:validateSigningUiTest
+> Task :app-tv:writeUiTestAppMetadata
+> Task :app-tv:writeUiTestSigningConfigVersions
+> Task :app-tv:packageUiTest
+> Task :app-tv:createUiTestApkListingFileRedirect
+> Task :app-tv:assembleUiTest
+> Task :app-tv:bundleUiTestClassesToCompileJar
+> Task :app-tv:preUiTestAndroidTestBuild SKIPPED
+> Task :app-tv:processUiTestAndroidTestManifest
+> Task :app-tv:generateUiTestAndroidTestBuildConfig
+> Task :app-tv:checkUiTestAndroidTestAarMetadata
+> Task :app-tv:generateUiTestAndroidTestResValues
+> Task :app-tv:mapUiTestAndroidTestSourceSetPaths
+> Task :app-tv:generateUiTestAndroidTestResources
+> Task :app-tv:mergeUiTestAndroidTestResources
+> Task :app-tv:processUiTestAndroidTestResources
+> Task :app-tv:compileUiTestAndroidTestKotlin
+w: file://<workspace>/app-tv/src/androidTest/java/app/iptvplayer/NavigationUiTest.kt:384:19 Java type mismatch: inferred type is 'kotlin.Any?', but 'kotlin.Any' was expected.
+w: file://<workspace>/app-tv/src/androidTest/java/app/iptvplayer/NavigationUiTest.kt:386:24 Java type mismatch: inferred type is 'kotlin.Any?', but 'kotlin.Any' was expected.
+w: file://<workspace>/app-tv/src/androidTest/java/app/iptvplayer/PlayerFilesUiTest.kt:167:43 Only safe (?.) or non-null asserted (!!.) calls are allowed on a nullable receiver of type 'kotlin.Any?'.
+w: file://<workspace>/app-tv/src/androidTest/java/app/iptvplayer/WebSettingsUiTest.kt:116:27 'fun recycle(): Unit' is deprecated. Deprecated in Java.
+w: file://<workspace>/tools/web-ui-perf/androidTest/NativeInputPerfTest.kt:123:34 'fun recycle(): Unit' is deprecated. Deprecated in Java.
+w: file://<workspace>/tools/web-ui-perf/androidTest/NativeInputPerfTest.kt:128:19 'fun recycle(): Unit' is deprecated. Deprecated in Java.
+w: file://<workspace>/tools/web-ui-perf/androidTest/NativeInputPerfTest.kt:129:66 'fun recycle(): Unit' is deprecated. Deprecated in Java.
+w: file://<workspace>/tools/web-ui-perf/androidTest/NativeInputPerfTest.kt:420:21 Only safe (?.) or non-null asserted (!!.) calls are allowed on a nullable receiver of type 'kotlin.Any?'.
+w: file://<workspace>/tools/web-ui-perf/androidTest/NativeInputPerfTest.kt:420:46 Only safe (?.) or non-null asserted (!!.) calls are allowed on a nullable receiver of type 'kotlin.Any?'.
+w: file://<workspace>/tools/web-ui-perf/androidTest/PerfPairTest.kt:219:38 'fun recycle(): Unit' is deprecated. Deprecated in Java.
+w: file://<workspace>/tools/web-ui-perf/androidTest/PerfPairTest.kt:221:72 'fun recycle(): Unit' is deprecated. Deprecated in Java.
+w: file://<workspace>/tools/web-ui-perf/androidTest/PerfPairTest.kt:354:45 Java type mismatch: inferred type is 'kotlin.Any?', but 'kotlin.Any' was expected.
+
+> Task :app-tv:javaPreCompileUiTestAndroidTest
+> Task :app-tv:compileUiTestAndroidTestJavaWithJavac
+> Task :app-tv:mergeUiTestAndroidTestShaders
+> Task :app-tv:compileUiTestAndroidTestShaders NO-SOURCE
+> Task :app-tv:generateUiTestAndroidTestAssets UP-TO-DATE
+> Task :app-tv:mergeUiTestAndroidTestAssets
+> Task :app-tv:compressUiTestAndroidTestAssets
+> Task :app-tv:checkUiTestAndroidTestDuplicateClasses
+> Task :app-tv:desugarUiTestAndroidTestFileDependencies
+> Task :app-tv:mergeExtDexUiTestAndroidTest
+> Task :app-tv:mergeLibDexUiTestAndroidTest
+> Task :app-tv:dexBuilderUiTestAndroidTest
+> Task :app-tv:mergeProjectDexUiTestAndroidTest
+> Task :app-tv:mergeUiTestAndroidTestGlobalSynthetics
+> Task :app-tv:processUiTestAndroidTestJavaRes
+> Task :app-tv:mergeUiTestAndroidTestJavaResource
+> Task :app-tv:mergeUiTestAndroidTestJniLibFolders
+> Task :app-tv:mergeUiTestAndroidTestNativeLibs NO-SOURCE
+> Task :app-tv:stripUiTestAndroidTestDebugSymbols NO-SOURCE
+> Task :app-tv:validateSigningUiTestAndroidTest
+> Task :app-tv:writeUiTestAndroidTestSigningConfigVersions
+> Task :app-tv:packageUiTestAndroidTest
+> Task :app-tv:createUiTestAndroidTestApkListingFileRedirect
+> Task :app-tv:assembleUiTestAndroidTest
+
+BUILD SUCCESSFUL in 5m 29s
+86 actionable tasks: 68 executed, 18 up-to-date

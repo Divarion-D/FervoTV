@@ -1,0 +1,15 @@
+{
+  "reason": "Ordinary assertion: collection menu item exists but is not displayed; scroll within its existing LazyColumn before retaining assertIsDisplayed",
+  "changed_method": "portraitForcedTvCategoryMenuRemainsReachable",
+  "production_sha256": "0e792a02cb4849e07a35694228f4205364d76a0c18e0a27c0c24056c1ce75419",
+  "shared_fixture_unchanged": true,
+  "passed_methods_unchanged_sha256": {
+    "portraitForcedTvKeepsChannelAreaVisibleAndRemoteFocus": "5475452c27497284575ebca7ad554e0ce19a90d4211adb71ec47e6820b90f1de",
+    "opensOnFirstChannelAndRemoteMovesToNext": "6f2e321c69aa65d3cb2aaf0f1e1b01240fda6f28088a0c03f01c7564281960b2",
+    "compactLandscapeUsesCategoryChooserAndLeavesRoomForChannelNames": "6fad206813f0b016cc55a14d7f43a4e54f1829e0179b874caea506223c8ec344"
+  },
+  "test_file_before_sha256": "6b2d2a4047f9d2cddab2ea0c684d3020742b9e9a2733e0eac5517534858fae95",
+  "test_file_after_sha256": "42fb0a2702e8394bfc4bb1dec992a50cf65011af5d14684e96845d8046855d69",
+  "scope": "Only failed method; no timeout/readiness/assertion weakening",
+  "correction_budget_used": 1
+}

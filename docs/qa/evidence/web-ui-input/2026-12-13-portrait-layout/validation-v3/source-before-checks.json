@@ -1,0 +1,13 @@
+{
+  "source_head": "01e1db8f2f72f980e8b04290c898cb9f47224ff8",
+  "sha256": {
+    "app-tv/src/main/java/app/iptvplayer/ui/LiveScreen.kt": "0e792a02cb4849e07a35694228f4205364d76a0c18e0a27c0c24056c1ce75419",
+    "app-tv/src/testDebug/java/app/iptvplayer/LiveNavigationTest.kt": "6b2d2a4047f9d2cddab2ea0c684d3020742b9e9a2733e0eac5517534858fae95",
+    "tools/web-ui-perf/androidTest/NativeInputPerfTest.kt": "0d6e3b598fd9a2e71be072aeeec7a7eb70bb2fed756f2e52e43779d8527ef9f5",
+    "tools/web-ui-perf/run_pair.py": "5ed601b0d528d38325d1239e2a44c9651c21eea20ba318aab6cef7522edb3639",
+    "tools/web-ui-perf/profile.gradle": "1c492f33535338712f33cce4f03d77851a0e09caace8c62b85ae90e44012f60c",
+    "tools/run-scoped-check.py": "17d32862106156dc04459cc4590745672f5bf2ee2a8cde6cd68d158a2818bf78",
+    "gradle.properties": "48d5535e989478630218488d8f8393d7b08e442c1733a15c893a77e982070e33",
+    ".gradle/f86-host.init.gradle": "35ec33e3180f0374eaafb7887302871e29d6a7b54510c71d95bc645485a85a23"
+  }
+}

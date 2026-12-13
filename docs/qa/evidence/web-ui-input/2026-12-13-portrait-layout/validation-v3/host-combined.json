@@ -1,0 +1,29 @@
+{
+  "actual_current_methods": [
+    {
+      "method": "portraitForcedTvCategoryMenuRemainsReachable",
+      "outcome": "PASS",
+      "evidence": "host-correction-junit.xml"
+    },
+    {
+      "method": "compactLandscapeUsesCategoryChooserAndLeavesRoomForChannelNames",
+      "outcome": "PASS",
+      "evidence": "host-initial-junit.xml"
+    },
+    {
+      "method": "portraitForcedTvKeepsChannelAreaVisibleAndRemoteFocus",
+      "outcome": "PASS",
+      "evidence": "host-initial-junit.xml"
+    },
+    {
+      "method": "opensOnFirstChannelAndRemoteMovesToNext",
+      "outcome": "PASS",
+      "evidence": "host-initial-junit.xml"
+    }
+  ],
+  "gate": "4 current methods PASS",
+  "mapping": "3 unchanged method hashes and shared fixture/production; only failed method corrected and rerun",
+  "mapping_evidence": "host-correction.json",
+  "initial_failed_result_preserved": true,
+  "corrections_used": 1
+}

@@ -392,7 +392,7 @@ class LiveNavigationTest {
                     compose.activity.dispatchKeyEvent(AndroidKeyEvent(down, down + 501, AndroidKeyEvent.ACTION_UP, AndroidKeyEvent.KEYCODE_DPAD_CENTER, 0))
                 } else compose.onNode(selected).performKeyInput { pressKey(Key.Menu) }
                 for (id in listOf(R.string.fav_move, R.string.collection_rename, R.string.collection_delete)) {
-                    compose.onNode(action(id)).assertIsDisplayed()
+                    compose.onNode(action(id)).performScrollTo().assertIsDisplayed()
                 }
                 compose.runOnUiThread {
                     val dialog = checkNotNull(org.robolectric.shadows.ShadowDialog.getLatestDialog())
