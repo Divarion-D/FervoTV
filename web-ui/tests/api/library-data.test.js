@@ -232,6 +232,8 @@ for (const mode of ['mobile', 'tv']) test('season → episode → Back restores 
       let value;
       const page = items => ({items, nextOffset: null});
       if (op === 'source.state') value = {configured: true, cached: true, pending: false, items: [], selected: null};
+      else if (op === 'settings.get') value = {values: {theme: 'graphite', shadows: true, muted: false, cover: false},
+        about: {version: 'test', build: 1, debug: true, author: 'test', repository: 'https://github.com/Divarion-D/FervoTV'}};
       else if (op === 'catalog.categories') value = page(args.kind === 'movie' ? [{ref: 'cat', title: 'Drama'}] : []);
       else if (op === 'catalog.list') value = page(args.kind === 'movie' ? (args.categoryRef ? [] : host.movies) : args.kind === 'series' ? host.shows : []);
       else if (op === 'catalog.episodes') value = page(host.episodes);

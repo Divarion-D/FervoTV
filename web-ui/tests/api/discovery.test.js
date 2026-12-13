@@ -244,6 +244,7 @@ for (const mode of ['mobile', 'tv']) test('search → card → Back, reentry, fa
       const page = (items, nextOffset = null) => ({items, nextOffset});
       if (op === 'source.state') value = {configured: true, cached: true};
       else if (op === 'source.list') value = {items: [], selected: null};
+      else if (op === 'settings.get') value = {values: {}, writable: []};
       else if (op === 'catalog.categories') value = page([]);
       else if (op === 'catalog.list') value = page(host.rows[args.kind] || []);
       else if (op === 'search.list') {

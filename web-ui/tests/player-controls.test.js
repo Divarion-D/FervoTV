@@ -159,6 +159,7 @@ for (const mode of ['mobile', 'tv']) test('existing panel → platform API → t
       const {id, op, args} = JSON.parse(data); host.calls.push({op, args});
       let value; const page = items => ({items, nextOffset: null});
       if (op === 'source.state') value = {configured: true, cached: true, pending: false, items: [], selected: null};
+      else if (op === 'settings.get') value = {values: {}, writable: []};
       else if (op === 'catalog.categories') value = page([]);
       else if (op === 'catalog.list') value = page(args.kind === 'series' ? [{ref: 'show', kind: 'series', title: 'Panel Series', sourceId: 's'}] : []);
       else if (op === 'catalog.episodes') value = page([1, 2].map(n => ({ref: 'ep-' + n, kind: 'episode', title: 'Episode ' + n,

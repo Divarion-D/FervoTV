@@ -24,6 +24,7 @@ function registry() {
         loading: this.loading, items: entries.map(e => ({...e,
           title: this.redact ? e.title.replaceAll(this.redact, '[private]') : e.title,
           label: this.redact ? e.label.replaceAll(this.redact, '[private]') : e.label})), selected, primaryId};
+      if (op === 'settings.get') return {values: {}, writable: []};
       if (op === 'player.close') return {ref: null, generation: 0};
       if (op === 'catalog.categories') return {items: [{ref: 'category-' + selected, title: 'News'}], nextOffset: null};
       if (op === this.failLive) { this.failLive = null; throw Error('UNAVAILABLE'); }
