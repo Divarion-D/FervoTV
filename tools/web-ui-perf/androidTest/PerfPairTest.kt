@@ -21,6 +21,9 @@ import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.runner.lifecycle.ActivityLifecycleCallback
+import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
+import androidx.test.runner.lifecycle.Stage
 import app.iptvplayer.core.Repository
 import app.iptvplayer.core.db.AppDb
 import app.iptvplayer.core.db.ChannelFilter
@@ -41,10 +44,17 @@ import org.json.JSONObject
 import org.json.JSONTokener
 import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TestRule
 
 /** Host runner snapshots/restores .uitest data around prepare, process-cold starts and pair. */
 class PerfPairTest {
-    @get:Rule val compose = createEmptyComposeRule()
+    private val compose by lazy { createEmptyComposeRule() }
+    @get:Rule(order = 0) val fixture = TestRule { base, description ->
+        if (description.methodName == "diagnoseFirstInput") BoundedDeviceRule().apply(base, description) else base
+    }
+    @get:Rule(order = 1) val clock = TestRule { base, description ->
+        if (description.methodName in setOf("pair", "diagnoseFirstInput")) compose.apply(base, description) else base
+    }
     private val instrumentation get() = InstrumentationRegistry.getInstrumentation()
     private val context get() = instrumentation.targetContext
     private fun main(block: () -> Unit) = instrumentation.runOnMainSync(block)
@@ -122,6 +132,167 @@ class PerfPairTest {
             }
         }
         return started
+    }
+
+    /** One key only. Clock synchronization is an explicitly separate diagnostic control, never a timing sample. */
+    @Test fun diagnoseFirstInput() {
+        guard()
+        check(context.isTv())
+        val report = JSONObject().put("status", "STARTED").put("route", "compose")
+            .put("device_type", "physical_phone").put("mode", "phone-forced-tv")
+            .put("model", Build.MODEL).put("api", Build.VERSION.SDK_INT)
+            .put("webview", WebView.getCurrentWebViewPackage()?.versionName)
+            .put("profile", "UiFixtures: 24 channels, no EPG import, preview off, no media server")
+            .put("compose_rule_applied", true).put("performance_acceptance", "NOT_MEASURED")
+            .put("lifecycle", JSONArray())
+        val file = File(context.filesDir, "perf-input-diagnostic.json")
+        file.delete()
+        val thread = HandlerThread("perf-input-diagnostic").apply { start() }
+        val frames = mutableListOf<JSONObject>()
+        val count = AtomicLong()
+        val drops = AtomicLong()
+        val dispatch = AtomicLong()
+        val control = AtomicLong()
+        val baselineFrame = CountDownLatch(1)
+        val inputFrame = CountDownLatch(1)
+        val controlFrame = CountDownLatch(1)
+        var host: MainActivity? = null
+        var listenerInstalled = false
+        var scenario: ActivityScenario<MainActivity>? = null
+        val listener = Window.OnFrameMetricsAvailableListener { _, metrics, lost ->
+            val now = System.nanoTime()
+            val intended = metrics.getMetric(FrameMetrics.INTENDED_VSYNC_TIMESTAMP)
+            val frame = JSONObject().put("sequence", count.incrementAndGet()).put("callback_ns", now)
+                .put("intended_vsync_ns", intended).put("total_ns", metrics.getMetric(FrameMetrics.TOTAL_DURATION))
+                .put("input_ns", metrics.getMetric(FrameMetrics.INPUT_HANDLING_DURATION)).put("dropped_before", lost)
+                .put("phase", if (control.get() > 0) "diagnostic_control" else if (dispatch.get() > 0) "input" else "baseline")
+            drops.addAndGet(lost.toLong())
+            synchronized(frames) { frames.add(frame); if (frames.size > 64) frames.removeAt(0) }
+            baselineFrame.countDown()
+            if (dispatch.get() > 0 && intended >= dispatch.get()) inputFrame.countDown()
+            if (control.get() > 0 && intended >= control.get()) controlFrame.countDown()
+        }
+        val monitor = ActivityLifecycleMonitorRegistry.getInstance()
+        val lifecycle = ActivityLifecycleCallback { activity, stage ->
+            if (activity is MainActivity) {
+                report.getJSONArray("lifecycle").put(JSONObject().put("stage", stage.name).put("nano_time", System.nanoTime()))
+                if (stage == Stage.CREATED) {
+                    host = activity
+                    activity.window.addOnFrameMetricsAvailableListener(listener, Handler(thread.looper))
+                    listenerInstalled = true
+                }
+            }
+        }
+        fun snapshot(): JSONObject {
+            val value = JSONObject().put("nano_time", System.nanoTime()).put("uptime_ms", SystemClock.uptimeMillis())
+                .put("elapsed_realtime_ns", SystemClock.elapsedRealtimeNanos())
+                .put("compose_time_ms", compose.mainClock.currentTime).put("compose_auto_advance", compose.mainClock.autoAdvance)
+                .put("callbacks", count.get()).put("drops", drops.get())
+            main {
+                host?.let { activity ->
+                    val decor = activity.window.decorView
+                    value.put("lifecycle", activity.lifecycle.currentState.name).put("window_focus", activity.hasWindowFocus())
+                        .put("attached", decor.isAttachedToWindow).put("shown", decor.isShown)
+                        .put("hardware_accelerated", decor.isHardwareAccelerated).put("touch_mode", decor.isInTouchMode)
+                        .put("viewport_px", JSONArray().put(decor.width).put(decor.height))
+                        .put("focused_view", decor.findFocus()?.javaClass?.name)
+                }
+            }
+            val focused = JSONArray()
+            val queue = java.util.ArrayDeque<android.view.accessibility.AccessibilityNodeInfo>()
+            instrumentation.uiAutomation.rootInActiveWindow?.let(queue::add)
+            var visited = 0
+            var channelVisible = false
+            try {
+                while (queue.isNotEmpty()) {
+                    val node = queue.removeFirst()
+                    try {
+                        check(++visited <= 2000) { "Diagnostic accessibility budget exceeded" }
+                        if (!node.refresh()) continue
+                        if (node.isVisibleToUser && node.text?.contains("Test MP4") == true) channelVisible = true
+                        if (node.isFocused) {
+                            val bounds = android.graphics.Rect().also(node::getBoundsInScreen)
+                            focused.put(JSONObject().put("text", node.text?.toString())
+                                .put("description", node.contentDescription?.toString()).put("bounds", bounds.toShortString()))
+                        }
+                        repeat(node.childCount) { node.getChild(it)?.let(queue::add) }
+                    } finally { node.recycle() }
+                }
+            } finally { while (queue.isNotEmpty()) queue.removeFirst().recycle() }
+            return value.put("focused_nodes", focused).put("first_channel_visible", channelVisible)
+        }
+        fun currentFrames() = synchronized(frames) { JSONArray(frames.toList()) }
+        val cleanup = JSONObject().put("fixture_restore_owner", "BoundedDeviceRule after method teardown")
+        try {
+            main { monitor.addLifecycleCallback(lifecycle) }
+            scenario = ActivityScenario.launch(Intent(context, MainActivity::class.java).putExtra("compose", true))
+            // This establishes readiness outside the input interval, just as the old pair's semantics lookup did.
+            compose.waitForIdle()
+            check(baselineFrame.await(1500, TimeUnit.MILLISECONDS)) { "NO_BASELINE_CALLBACKS" }
+            val before = snapshot()
+            report.put("before_input", before).put("baseline_frames", currentFrames())
+            check(before.optString("lifecycle") == "RESUMED" && before.optBoolean("window_focus") &&
+                before.optBoolean("attached") && before.optBoolean("shown") && before.optBoolean("hardware_accelerated")) {
+                "WINDOW_NOT_READY"
+            }
+            check(before.optBoolean("first_channel_visible") && before.getJSONArray("focused_nodes").length() > 0) {
+                "CHANNEL_OR_KEY_FOCUS_NOT_READY"
+            }
+            report.put("dpad_actions", 1)
+            dispatch.set(System.nanoTime())
+            val at = SystemClock.uptimeMillis()
+            report.put("dispatch_ns", dispatch.get())
+            check(instrumentation.uiAutomation.injectInputEvent(KeyEvent(at, at, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_DOWN, 0), true))
+            check(instrumentation.uiAutomation.injectInputEvent(KeyEvent(at, SystemClock.uptimeMillis(), KeyEvent.ACTION_UP, KeyEvent.KEYCODE_DPAD_DOWN, 0), true))
+            val inputCallback = inputFrame.await(1500, TimeUnit.MILLISECONDS)
+            val after = snapshot()
+            report.put("after_input", after).put("input_callback", inputCallback).put("input_frames", currentFrames())
+            // Explicit control outside the real-clock input interval; it must never become a performance sample.
+            control.set(System.nanoTime())
+            report.put("control", "compose.waitForIdle outside input interval; no second DPAD or forced redraw")
+            compose.waitForIdle()
+            val controlCallback = controlFrame.await(1500, TimeUnit.MILLISECONDS)
+            val afterControl = snapshot()
+            val inputFocusChanged = before.getJSONArray("focused_nodes").toString() != after.getJSONArray("focused_nodes").toString()
+            val focusChanged = before.getJSONArray("focused_nodes").toString() != afterControl.getJSONArray("focused_nodes").toString()
+            val clockAdvanced = afterControl.getLong("compose_time_ms") > after.getLong("compose_time_ms")
+            report.put("after_control", afterControl).put("control_callback", controlCallback).put("focus_changed", focusChanged)
+                .put("input_focus_changed", inputFocusChanged)
+            val stalled = !inputCallback && controlCallback && focusChanged && clockAdvanced &&
+                before.getLong("compose_time_ms") == after.getLong("compose_time_ms") &&
+                after.getBoolean("window_focus") && after.getLong("drops") == before.getLong("drops")
+            report.put("status", when {
+                stalled -> "VIRTUAL_CLOCK_STALL_CONFIRMED"
+                inputCallback && inputFocusChanged -> "REAL_INPUT_FRAME_OBSERVED"
+                else -> "UNRESOLVED"
+            })
+            check(stalled || (inputCallback && inputFocusChanged)) { "INPUT_DIAGNOSIS_UNRESOLVED" }
+        } catch (error: Throwable) {
+            report.put("error", error.toString())
+            if (report.optString("status") == "STARTED") report.put("status", "BLOCKED")
+            throw error
+        } finally {
+            try {
+                report.put("final_state", snapshot()).put("frames", currentFrames())
+            } finally {
+                try {
+                    main {
+                        if (listenerInstalled) host?.window?.removeOnFrameMetricsAvailableListener(listener)
+                        monitor.removeLifecycleCallback(lifecycle)
+                    }
+                    cleanup.put("listener_removed", true)
+                    scenario?.close()
+                    cleanup.put("scenario_closed", true)
+                } finally {
+                    thread.quitSafely(); thread.join(2000)
+                    cleanup.put("handler_thread_stopped", !thread.isAlive)
+                    report.put("cleanup", cleanup)
+                    file.writeText(report.toString(2))
+                    instrumentation.sendStatus(0, Bundle().apply { putString("stream", "INPUT_DIAGNOSTIC: ${report.optString("status")}\n") })
+                    check(!thread.isAlive) { "Diagnostic frame thread did not stop" }
+                }
+            }
+        }
     }
 
     @Test fun pair() {

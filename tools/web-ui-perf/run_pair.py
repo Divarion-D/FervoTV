@@ -119,15 +119,23 @@ def main():
             value = re.search(r"^TotalTime: (\d+)$", result, re.M)
             if not value or "Status: ok" not in result or "LaunchState: COLD" not in result:
                 raise RuntimeError("am start did not report a cold launch")
+            expected = PACKAGE + "/app.iptvplayer." + ("MainActivity" if route == "compose" else "web.DesignActivity")
+            activity = re.search(r"^Activity:\s+(.+)$", result, re.M)
+            if not activity or activity[1].strip() != expected:
+                raise RuntimeError(f"{route} launch expected {expected}")
             capture["routes"][route]["cold_start_ms"] = [int(value[1])]
             capture["routes"][route]["cold_launch"] = result
             shell("am", "force-stop", PACKAGE)
+        shell("run-as", PACKAGE, "rm", "-f", "files/perf-pair.json")
         try:
             instrument("pair")
         finally:
-            measured = json.loads(run(adb + ["exec-out", "run-as", PACKAGE, "cat", "files/perf-pair.json"]))
-            for route in ("compose", "web"):
-                capture["routes"][route].update(measured.get(route, {}))
+            payload = run(adb + ["exec-out", "run-as", PACKAGE, "sh", "-c",
+                                "if [ -f files/perf-pair.json ]; then cat files/perf-pair.json; fi"])
+            if payload:
+                measured = json.loads(payload)
+                for route in ("compose", "web"):
+                    capture["routes"][route].update(measured.get(route, {}))
         capture["limitations"] = ["One pair, fixed Compose then web order; no statistical/product acceptance.",
             "Cold TotalTime measures Android launch draw, not populated DOM/EPG readiness.",
             "Input is key dispatch to next Window frame; not proof of final pixels/focus.",

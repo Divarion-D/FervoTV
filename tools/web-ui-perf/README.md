@@ -21,7 +21,7 @@ These are explicitly synthetic, not device results. The first example exercises
 spread, delta, insufficient repeats and both sides of a maximum; the second
 preserves absent evidence. The two tests also reject invalid samples/missing context.
 
-## Build, then one bounded pair
+## Historical paired capture (do not repeat during the current rework)
 
 Use the repository's [limits](../../docs/TESTING.md). The input timestamps require
 API 26+. Select an explicit serial
@@ -112,3 +112,57 @@ server/reverse cleanup succeeded. No device retry was made after the timeout.
 Clock/window-focus/callback diagnostics and the four unfinished measurements are
 an explicit remainder for the arbiter, not an accepted benchmark. Arithmetic
 examples and Kotlin/Python compilation passed; they do not replace device evidence.
+
+## Review regression checks and the single readiness probe
+
+`run_pair.py` removes the old device `perf-pair.json` **before** starting
+instrumentation. If startup fails before the test body executes, no old metric is
+read; a newly written partial result is still retained. Cold samples also require
+the exact expected Activity: MainActivity for Compose, web.DesignActivity for web.
+Fallback to Compose is an error before recording a web sample. These fixes do not
+invalidate the saved cold values, whose logs already name the correct Activity.
+
+```sh
+python3 tools/run-scoped-check.py --kind host --deadline 30 --filter web-ui-perf.DriverRegression -- \
+  python3 tools/web-ui-perf/test_run_pair.py
+```
+
+The two host regressions fake ADB and the server; they never connect to a phone.
+They cover failed instrumentation startup (including nonzero ADB exit) with stale
+metrics present, and web fallback to MainActivity. The unchanged arithmetic
+examples do not need another run.
+
+After the scoped Kotlin build above, the only device check for this rework is:
+
+```sh
+ANDROID_SERIAL=<explicit-serial> ADB=/home/divarion_d/Android/Sdk/platform-tools/adb \
+python3 tools/run-scoped-check.py --kind device --deadline 60 \
+  --filter app.iptvplayer.PerfPairTest#diagnoseFirstInput --mode phone-forced-tv
+```
+
+The probe uses BoundedDeviceRule's minimal 24-channel fixture, ActivityScenario,
+UiAutomation and real Window FrameMetrics. No EPG import, media server, decoded
+video, six swipes or PSS collection is performed. It saves lifecycle/window/key
+focus, real clocks, virtual clock state and at most 64 raw callbacks in
+`files/perf-input-diagnostic.json`, including failure and listener/thread cleanup.
+Fixture preferences/mode restoration belongs to BoundedDeviceRule; the outer
+device runner stops both test packages and reports descendant cleanup.
+
+The old Compose rule is deliberately retained **for diagnosis**: readiness is
+synchronized before the interval, then one DPAD is injected and native callbacks
+are awaited for at most 1500 ms without advancing Compose time. A separate marked
+`compose.waitForIdle` control runs after that interval, with no second key or
+forced redraw. A frozen virtual clock followed by clock progress/new native
+callbacks and changed focus during that control identifies a harness clock stall.
+A background frame without changed input focus cannot pass as an input response.
+This control never creates a performance sample or changes NOT_MEASURED gates.
+Do not repeat the probe automatically after timeout. A future benchmark must use
+production clocks without a Compose test rule in its measured path.
+
+The [single saved readiness probe](evidence/2026-12-13-rework/diagnostic.json)
+returned `REAL_INPUT_FRAME_OBSERVED`: focus changed and a native input frame
+arrived while Compose time stayed at 192 ms. The out-of-interval control advanced
+it to 256 ms. Thus the clock-stall hypothesis was not confirmed in this smaller
+landscape profile. The historical portrait/400-channel timeout remains unexplained;
+its FAIL and missing metrics are unchanged. See the route matrix for the separate
+bounded measurement plan; no full benchmark or arithmetic-example rerun was made.

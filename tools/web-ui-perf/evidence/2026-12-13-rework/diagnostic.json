@@ -1,0 +1,351 @@
+{
+  "status": "REAL_INPUT_FRAME_OBSERVED",
+  "route": "compose",
+  "device_type": "physical_phone",
+  "mode": "phone-forced-tv",
+  "model": "TECNO CH6i",
+  "api": 33,
+  "webview": "158.0.8127.92",
+  "profile": "UiFixtures: 24 channels, no EPG import, preview off, no media server",
+  "compose_rule_applied": true,
+  "performance_acceptance": "NOT_MEASURED",
+  "lifecycle": [
+    {
+      "stage": "PRE_ON_CREATE",
+      "nano_time": 383825283286184
+    },
+    {
+      "stage": "CREATED",
+      "nano_time": 383825553428030
+    },
+    {
+      "stage": "STARTED",
+      "nano_time": 383825557656338
+    },
+    {
+      "stage": "RESUMED",
+      "nano_time": 383825562480646
+    }
+  ],
+  "before_input": {
+    "nano_time": 383828376890569,
+    "uptime_ms": 383828376,
+    "elapsed_realtime_ns": 782126104318241,
+    "compose_time_ms": 192,
+    "compose_auto_advance": true,
+    "callbacks": 4,
+    "drops": 0,
+    "lifecycle": "RESUMED",
+    "window_focus": true,
+    "attached": true,
+    "shown": true,
+    "hardware_accelerated": true,
+    "touch_mode": false,
+    "viewport_px": [
+      2460,
+      1080
+    ],
+    "focused_view": "androidx.compose.ui.platform.AndroidComposeView",
+    "focused_nodes": [
+      {
+        "bounds": "[864,546][1452,714]"
+      }
+    ],
+    "first_channel_visible": true
+  },
+  "baseline_frames": [
+    {
+      "sequence": 1,
+      "callback_ns": 383826824920646,
+      "intended_vsync_ns": 383825625753365,
+      "total_ns": 1195432896,
+      "input_ns": 4077,
+      "dropped_before": 0,
+      "phase": "baseline"
+    },
+    {
+      "sequence": 2,
+      "callback_ns": 383828139069338,
+      "intended_vsync_ns": 383827348179647,
+      "total_ns": 777658614,
+      "input_ns": 3692,
+      "dropped_before": 0,
+      "phase": "baseline"
+    },
+    {
+      "sequence": 3,
+      "callback_ns": 383828204667800,
+      "intended_vsync_ns": 383828064276449,
+      "total_ns": 126644505,
+      "input_ns": 3154,
+      "dropped_before": 0,
+      "phase": "baseline"
+    },
+    {
+      "sequence": 4,
+      "callback_ns": 383828221106261,
+      "intended_vsync_ns": 383828097583277,
+      "total_ns": 103562600,
+      "input_ns": 5308,
+      "dropped_before": 0,
+      "phase": "baseline"
+    },
+    {
+      "sequence": 5,
+      "callback_ns": 383828453673569,
+      "intended_vsync_ns": 383828264012608,
+      "total_ns": 183452115,
+      "input_ns": 3077,
+      "dropped_before": 0,
+      "phase": "baseline"
+    },
+    {
+      "sequence": 6,
+      "callback_ns": 383828520319492,
+      "intended_vsync_ns": 383828497206969,
+      "total_ns": 15620215,
+      "input_ns": 6461,
+      "dropped_before": 0,
+      "phase": "baseline"
+    }
+  ],
+  "dpad_actions": 1,
+  "dispatch_ns": 383828814727415,
+  "after_input": {
+    "nano_time": 383828889289338,
+    "uptime_ms": 383828889,
+    "elapsed_realtime_ns": 782126616685626,
+    "compose_time_ms": 192,
+    "compose_auto_advance": true,
+    "callbacks": 7,
+    "drops": 0,
+    "lifecycle": "RESUMED",
+    "window_focus": true,
+    "attached": true,
+    "shown": true,
+    "hardware_accelerated": true,
+    "touch_mode": false,
+    "viewport_px": [
+      2460,
+      1080
+    ],
+    "focused_view": "androidx.compose.ui.platform.AndroidComposeView",
+    "focused_nodes": [
+      {
+        "bounds": "[864,726][1452,894]"
+      }
+    ],
+    "first_channel_visible": true
+  },
+  "input_callback": true,
+  "input_frames": [
+    {
+      "sequence": 1,
+      "callback_ns": 383826824920646,
+      "intended_vsync_ns": 383825625753365,
+      "total_ns": 1195432896,
+      "input_ns": 4077,
+      "dropped_before": 0,
+      "phase": "baseline"
+    },
+    {
+      "sequence": 2,
+      "callback_ns": 383828139069338,
+      "intended_vsync_ns": 383827348179647,
+      "total_ns": 777658614,
+      "input_ns": 3692,
+      "dropped_before": 0,
+      "phase": "baseline"
+    },
+    {
+      "sequence": 3,
+      "callback_ns": 383828204667800,
+      "intended_vsync_ns": 383828064276449,
+      "total_ns": 126644505,
+      "input_ns": 3154,
+      "dropped_before": 0,
+      "phase": "baseline"
+    },
+    {
+      "sequence": 4,
+      "callback_ns": 383828221106261,
+      "intended_vsync_ns": 383828097583277,
+      "total_ns": 103562600,
+      "input_ns": 5308,
+      "dropped_before": 0,
+      "phase": "baseline"
+    },
+    {
+      "sequence": 5,
+      "callback_ns": 383828453673569,
+      "intended_vsync_ns": 383828264012608,
+      "total_ns": 183452115,
+      "input_ns": 3077,
+      "dropped_before": 0,
+      "phase": "baseline"
+    },
+    {
+      "sequence": 6,
+      "callback_ns": 383828520319492,
+      "intended_vsync_ns": 383828497206969,
+      "total_ns": 15620215,
+      "input_ns": 6461,
+      "dropped_before": 0,
+      "phase": "baseline"
+    },
+    {
+      "sequence": 7,
+      "callback_ns": 383828888954800,
+      "intended_vsync_ns": 383828863561618,
+      "total_ns": 15445259,
+      "input_ns": 4000,
+      "dropped_before": 0,
+      "phase": "input"
+    }
+  ],
+  "control": "compose.waitForIdle outside input interval; no second DPAD or forced redraw",
+  "after_control": {
+    "nano_time": 383829323413338,
+    "uptime_ms": 383829323,
+    "elapsed_realtime_ns": 782127050807780,
+    "compose_time_ms": 256,
+    "compose_auto_advance": true,
+    "callbacks": 8,
+    "drops": 0,
+    "lifecycle": "RESUMED",
+    "window_focus": true,
+    "attached": true,
+    "shown": true,
+    "hardware_accelerated": true,
+    "touch_mode": false,
+    "viewport_px": [
+      2460,
+      1080
+    ],
+    "focused_view": "androidx.compose.ui.platform.AndroidComposeView",
+    "focused_nodes": [
+      {
+        "bounds": "[864,720][1452,888]"
+      }
+    ],
+    "first_channel_visible": true
+  },
+  "control_callback": true,
+  "focus_changed": true,
+  "input_focus_changed": true,
+  "final_state": {
+    "nano_time": 383829537389569,
+    "uptime_ms": 383829537,
+    "elapsed_realtime_ns": 782127264782165,
+    "compose_time_ms": 256,
+    "compose_auto_advance": true,
+    "callbacks": 9,
+    "drops": 0,
+    "lifecycle": "RESUMED",
+    "window_focus": true,
+    "attached": true,
+    "shown": true,
+    "hardware_accelerated": true,
+    "touch_mode": false,
+    "viewport_px": [
+      2460,
+      1080
+    ],
+    "focused_view": "androidx.compose.ui.platform.AndroidComposeView",
+    "focused_nodes": [
+      {
+        "bounds": "[864,720][1452,888]"
+      }
+    ],
+    "first_channel_visible": true
+  },
+  "frames": [
+    {
+      "sequence": 1,
+      "callback_ns": 383826824920646,
+      "intended_vsync_ns": 383825625753365,
+      "total_ns": 1195432896,
+      "input_ns": 4077,
+      "dropped_before": 0,
+      "phase": "baseline"
+    },
+    {
+      "sequence": 2,
+      "callback_ns": 383828139069338,
+      "intended_vsync_ns": 383827348179647,
+      "total_ns": 777658614,
+      "input_ns": 3692,
+      "dropped_before": 0,
+      "phase": "baseline"
+    },
+    {
+      "sequence": 3,
+      "callback_ns": 383828204667800,
+      "intended_vsync_ns": 383828064276449,
+      "total_ns": 126644505,
+      "input_ns": 3154,
+      "dropped_before": 0,
+      "phase": "baseline"
+    },
+    {
+      "sequence": 4,
+      "callback_ns": 383828221106261,
+      "intended_vsync_ns": 383828097583277,
+      "total_ns": 103562600,
+      "input_ns": 5308,
+      "dropped_before": 0,
+      "phase": "baseline"
+    },
+    {
+      "sequence": 5,
+      "callback_ns": 383828453673569,
+      "intended_vsync_ns": 383828264012608,
+      "total_ns": 183452115,
+      "input_ns": 3077,
+      "dropped_before": 0,
+      "phase": "baseline"
+    },
+    {
+      "sequence": 6,
+      "callback_ns": 383828520319492,
+      "intended_vsync_ns": 383828497206969,
+      "total_ns": 15620215,
+      "input_ns": 6461,
+      "dropped_before": 0,
+      "phase": "baseline"
+    },
+    {
+      "sequence": 7,
+      "callback_ns": 383828888954800,
+      "intended_vsync_ns": 383828863561618,
+      "total_ns": 15445259,
+      "input_ns": 4000,
+      "dropped_before": 0,
+      "phase": "input"
+    },
+    {
+      "sequence": 8,
+      "callback_ns": 383829323040338,
+      "intended_vsync_ns": 383829196649671,
+      "total_ns": 109791360,
+      "input_ns": 3077,
+      "dropped_before": 0,
+      "phase": "diagnostic_control"
+    },
+    {
+      "sequence": 9,
+      "callback_ns": 383829438418800,
+      "intended_vsync_ns": 383829413209839,
+      "total_ns": 13850807,
+      "input_ns": 3308,
+      "dropped_before": 0,
+      "phase": "diagnostic_control"
+    }
+  ],
+  "cleanup": {
+    "fixture_restore_owner": "BoundedDeviceRule after method teardown",
+    "listener_removed": true,
+    "scenario_closed": true,
+    "handler_thread_stopped": true
+  }
+}

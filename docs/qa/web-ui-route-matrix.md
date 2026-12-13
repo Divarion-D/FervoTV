@@ -72,6 +72,100 @@ WebView восстановлены из приватного backup; оба те
 ранний signing FAIL, ожидания общего lock без запуска нагрузки и итоговые сборки.
 Полные тесты, чужие маршруты, магазины и повторная сверка Projects пропущены.
 
+## Доработка после двух ревью: защищённый сбор и короткая диагностика
+
+База доработки — `25afb7d`; исходные capture/comparison/FAIL выше сохранены
+без изменений. Оба P1/A0 замечания исправлены в `run_pair.py`:
+
+- Прежний `files/perf-pair.json` удаляется **host-драйвером до** `am instrument`.
+  Если instrumentation не дошла до тела теста, старые значения не читаются под SHA
+  нового APK; отсутствие свежего файла сохраняет исходную ошибку старта. Свежий
+  частичный файл при FAIL по-прежнему может быть прочитан.
+- До сохранения TotalTime проверяется точная Activity маршрута: MainActivity для
+  Compose, web.DesignActivity для web. Возврат web в Compose отклоняется как ошибка.
+  Старые два cold-лога уже содержат правильные Activity, поэтому эти потенциальные
+  дефекты не объявлены доказанной порчей исходных 1868/2140 ms.
+
+Адресные host-регрессии `test_run_pair.py` воспроизвели обе ошибки до правки
+(два метода, три отказа с учётом двух вариантов старта instrumentation), после
+правки **2/2 PASS**. ADB/server имитированы, устройство ими не использовалось.
+Python-синтаксис проверен; изменённый Kotlin скомпилирован, изолированные APK собраны.
+[Проверки, SHA исходников/APK и границы](../../tools/web-ui-perf/evidence/2026-12-13-rework/checks.json),
+[host до](../../tools/web-ui-perf/evidence/2026-12-13-rework/host-before.txt),
+[host после](../../tools/web-ui-perf/evidence/2026-12-13-rework/host-after.txt).
+Неизменённые арифметические примеры и исходный полный pair не повторялись.
+
+Назначенный `PerfPairTest#diagnoseFirstInput` выполнен **ровно один раз**:
+**1/1 PASS**, runner exit 0 / 14.323 s, deadline 60 s. Тот же физический
+TECNO CH6i/API33/WebView 158.0.8127.92, phone forced-TV; минимальный UiFixtures
+профиль из 24 каналов, без EPG-импорта/медиасервера/видео/PSS. BoundedDeviceRule
+включил landscape в тестовой Activity: viewport **2460×1080**, тогда как старый
+400-канальный прогон был portrait 1080×2232. Это диагностика, не новая парная
+оценка скорости и не приёмка физического TV.
+
+| Наблюдение | До одного DPAD | После DPAD, до контроля | Отдельный контроль вне интервала |
+|---|---|---|---|
+| Lifecycle / оконный фокус | RESUMED / true | RESUMED / true | RESUMED / true |
+| Decor | attached/shown/hardwareAccelerated=true, touch=false | То же | То же |
+| Compose mainClock | 192 ms, autoAdvance=true | **192 ms** | 256 ms после `compose.waitForIdle` |
+| Число native callbacks / drops на снимке | 4 / 0 | 7 / 0 | 8 / 0 |
+| Bounds фокуса | [864,546][1452,714] | **[864,726][1452,894]** | [864,720][1452,888] |
+
+После dispatch `383828814727415 ns` записан input-phase callback №7:
+intended vsync `383828863561618 ns`, callback `383828888954800 ns`.
+И intended vsync, и callback позже dispatch; это одна шкала с System.nanoTime /
+uptime. elapsedRealtime имеет другую базу из-за учёта сна и не использовался
+для вычитания этих timestamps. До контрольной синхронизации уже изменился фокус
+и появился новый native frame; посторонний фоновый кадр без изменения фокуса
+не считался бы достаточным результатом. Контроль не отправлял вторую клавишу и
+не создаёт performance sample. Сохранены сырые callbacks и все clock snapshots:
+[diagnostic.json](../../tools/web-ui-perf/evidence/2026-12-13-rework/diagnostic.json),
+[instrumentation](../../tools/web-ui-perf/evidence/2026-12-13-rework/probe-instrumentation.txt).
+
+**Вывод: REAL_INPUT_FRAME_OBSERVED.** В этой пробе остановка виртуального clock
+сама по себе **не остановила** native input frame, поэтому гипотеза clock stall
+не подтверждена. Ни отсутствие фокуса, ни несовместимость nano/vsync clocks здесь
+не обнаружены. Причина старого timeout остаётся **не установлена**: в старом
+capture нет этих признаков, а размер/ориентация нового профиля отличаются.
+Успешная проба не превращает старый FAIL в PASS и не заполняет четыре
+NOT_MEASURED метрики. MPT-009/011/014 и QA-UI-001 остаются частично/не проверено.
+
+Уборка новой пробы: listener снят, ActivityScenario закрыт, HandlerThread завершён;
+BoundedDeviceRule завершил восстановление preferences/forced-TV и очистку своего
+синтетического fixture. Device runner остановил оба .uitest-пакета, живых потомков
+и ошибок cleanup нет; reverse и сервер эта проба не создавала.
+[Runner result](../../tools/web-ui-perf/evidence/2026-12-13-rework/probe-result.json).
+
+## Следующий ограниченный измерительный этап — план, не выполнен
+
+Сначала в отдельном назначении арбитра убрать Compose test rule из измеряемого
+пути обоих маршрутов: readiness/поиск целей через ActivityScenario/UiAutomation,
+только production Choreographer и Window FrameMetrics. Не лечить отсутствие кадра
+увеличением timeout и не переносить диагностический redraw/clock-control в метрику.
+Для сближения с прежним отказом первым ограниченным input-профилем вернуть
+portrait 1080×2232 и 400 каналов, записывая readiness/focus/callbacks до ввода;
+причину старого отказа не приписывать виртуальному clock без нового доказательства.
+
+Для всех измерительных фаз закрепить одинаковые source/APK/profile/viewport для
+Compose и web, фактическое состояние кэшей и последовательность; подготовку
+400 каналов/57600 передач вынести из измеряемого интервала. Каждая фаза отдельно
+владеет serial/host locks, сохраняет частичные данные в finally и останавливается
+без автоматического повтора при timeout. Ниже предложены пределы **будущего**
+назначения; в этой доработке эти команды/нагрузки не запускались.
+
+| Фаза | Ограниченный сценарий | Предлагаемый предел | Доказательство и остаток |
+|---|---|---|---|
+| Input | Шесть одинаковых действий на каждом маршруте, dispatch → native frame при подтверждённом изменении фокуса/состояния | ≤60 s на маршрут | Raw timestamps/counts/drops; proxy отклика отдельно от конечных pixels и hardware remote |
+| Decoded first-frame | Тот же loopback MP4/SHA, выбор → Media3 onRenderedFirstFrame, подтверждение видимого decoded surface | ≤60 s на маршрут | Не выводить кадр только из position/buffering; warm и process-cold playback разделить |
+| EPG | Общие 400 каналов/57600 программ, шесть native свайпов production guide | ≤120 s на маршрут после отдельной подготовки | Изменившиеся видимые строки/scrollTop, Window frames и drops; без rAF/virtual-clock замены |
+| Memory | App PSS отдельно; UID/PID/starttime и доказанная привязка WebView child/GPU/decoder процессов, затем их доступные counters | ≤60 s на маршрут | Общий budget не равен Debug.MemoryInfo app. Неатрибутируемую shared/GPU/decoder память оставить открытой, пока нет воспроизводимого состава |
+
+Для разброса нужны отдельные независимые парные повторы; шесть действий/кадры/
+три снимка PSS внутри одной пары не являются такими повторами. Их число и
+общий бюджет следующего назначения задаёт арбитр; продуктовые пределы/допустимая
+регрессия остаются за владельцем. Ни новая диагностика, ни этот план не включают
+сайт по умолчанию и не принимают Go/No-Go, manual FERVOTV-76 или общий roadmap.
+
 ## Готовность API и включения целого сайта
 
 | Маршрут | Основание API/ресурсов в W1–W5 | Фактический остаток | Решение о включении |

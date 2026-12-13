@@ -1,0 +1,35 @@
+{
+  "base_head": "25afb7d995cbbf9be98579fe7a2532c9a3bb7317",
+  "sha256": {
+    "tools/web-ui-perf/run_pair.py": "9e1e116e4df46e5ec9537029ebd5ec255a0c3408a293ac53a83cd279d52765a0",
+    "tools/web-ui-perf/test_run_pair.py": "922b5d4cdbf7e39abef8bcde7c91ef7f4f56098edf58b237706fda2f32edbcd4",
+    "tools/web-ui-perf/androidTest/PerfPairTest.kt": "c6c95a92f5b5ee01f4cb5bcf784f2bc9212e6ca9a68f2643a1b104546f45fd30",
+    "tools/web-ui-perf/profile.gradle": "1c492f33535338712f33cce4f03d77851a0e09caace8c62b85ae90e44012f60c",
+    "app-tv/build/outputs/apk/uiTest/app-tv-uiTest.apk": "f5bfdd40d288f1cf76c8e9e1b63c78feecd5682523a9a0a631088e27d85bc909",
+    "app-tv/build/outputs/apk/androidTest/uiTest/app-tv-uiTest-androidTest.apk": "3564bdca04e5e8583a27289433ec702404d3bd30c2345ce5930da980ef7f1312"
+  },
+  "device_command": "ANDROID_SERIAL=<private-serial> ADB=/home/divarion_d/Android/Sdk/platform-tools/adb python3 tools/run-scoped-check.py --kind device --deadline 60 --filter app.iptvplayer.PerfPairTest#diagnoseFirstInput --mode phone-forced-tv",
+  "result": "REAL_INPUT_FRAME_OBSERVED; old timeout cause remains unproved",
+  "repeat_policy": "one changed readiness probe only; original pair/57600 import and unchanged arithmetic examples not rerun",
+  "profile": "BoundedDeviceRule/UiFixtures: 24 channels, phone forced-TV, landscape; no EPG import/media/PSS",
+  "tests": {
+    "host_before": {
+      "tests": 2,
+      "failures": 3
+    },
+    "host_after": {
+      "tests": 2,
+      "failures": 0
+    },
+    "probe": {
+      "tests": 1,
+      "failures": 0
+    }
+  },
+  "limitations": [
+    "Small diagnostic profile differs from original 400-channel portrait capture.",
+    "Frozen Compose time did not prevent a native input frame in this probe; no proof of historical clock stall.",
+    "Diagnostic control is outside the input interval and contributes no performance sample.",
+    "Original cold n=1/FAIL and four NOT_MEASURED metrics remain unchanged."
+  ]
+}
