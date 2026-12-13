@@ -1,0 +1,21 @@
+{
+  "head": "8377271f8a97dc8ce2600d65b9e5c61840cc609e",
+  "command": [
+    "python3",
+    "tools/web-ui-perf/run_pair.py",
+    "--compose-diagnostic",
+    "--serial",
+    "<explicit-serial-redacted>",
+    "--adb",
+    "/home/divarion_d/Android/Sdk/platform-tools/adb",
+    "--out",
+    "tools/web-ui-perf/build/compose-accessibility"
+  ],
+  "filter": "app.iptvplayer.NativeInputPerfTest#diagnoseComposeAccessibility",
+  "kind": "host",
+  "deadline": 300,
+  "exit_code": 1,
+  "elapsed_seconds": 61.574,
+  "live_descendants": [],
+  "cleanup_errors": []
+}

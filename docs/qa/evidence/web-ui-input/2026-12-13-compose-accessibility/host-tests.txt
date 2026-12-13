@@ -1,0 +1,8 @@
++ python3 tools/web-ui-perf/test_run_pair.py
+.........
+----------------------------------------------------------------------
+Ran 9 tests in 0.266s
+
+OK
+{"head": "8377271f8a97dc8ce2600d65b9e5c61840cc609e", "command": ["python3", "tools/web-ui-perf/test_run_pair.py"], "filter": "web-ui-perf.test_run_pair", "kind": "host", "deadline": 30, "exit_code": 0, "elapsed_seconds": 0.693, "live_descendants": [], "cleanup_errors": []}
+evidence=/mnt/FILES/Programming/Video-and-Downloaders/IPTV_PLAYER-TASKS/FERVOTV-84/.gradle/scoped-check/run-5mczvho_

@@ -95,7 +95,7 @@ Evidence/матрицы/ограничения: [аудит](../MULTIPLATFORM_AU
 - **Критерии приёмки:** Tokens/messages/icons без дрейфа, visible/restored focus,DPAD/Back/CH/IME/pointer,virtual lists/EPG/overlay/safe viewport; нет обязательных Menu/color/digits.
 - **Фаза:** P1; техническая дорожка M0–M4.
 - **Статус:** 🟡
-- **Сведения:** [Пакет/навигация](../qa/web-design-parity.md), Live/EPG и восстановление фокуса имеют host evidence; DOM-расхождения с эталоном остаются открыты. [F75](../qa/web-ui-route-matrix.md): 24-channel landscape input-frame наблюдался, старый portrait/400 timeout не объяснён. Скорость ввода/EPG, process death и физический пульт не приняты.
+- **Сведения:** [Пакет/навигация](../qa/web-design-parity.md), Live/EPG и восстановление фокуса имеют host evidence; DOM-расхождения с эталоном остаются открыты. [F75](../qa/web-ui-route-matrix.md): 24-channel landscape input-frame наблюдался, старый portrait/400 timeout не объяснён. Скорость ввода/EPG, process death и физический пульт не приняты. [F84: частично](../qa/web-ui-route-matrix.md#fervotv-84-compose-accessibility-до-input--частично): каталог 400/57 600 и Perf 001 в БД подтверждены; root приложения/45 узлов категорий получены, узла Perf 001 и element focus нет. Ограничение ширины forced-TV portrait согласуется с кодом; runtime ширина/фокус и native input не проверены.
 - **Задачи:** MP-007, MP-037, MP-038, MP-039, MP-040, MP-041, MP-042, MP-043, MP-044, MP-045 в [реестре](../MULTIPLATFORM_TASKS.md).
 
 ### MPT-010 Выпускать платформы независимо по правилам магазинов
@@ -115,7 +115,7 @@ Evidence/матрицы/ограничения: [аудит](../MULTIPLATFORM_AU
 - **Критерии приёмки:** Pinned deps/SDK,independent release manifest,secrets вне Git,SBOM/license,all-assets ES5/size/types; hardware/emulator/host evidence отдельно; old schemas/phases не удалены.
 - **Фаза:** P0; техническая дорожка M0–M4.
 - **Статус:** 🟡
-- **Сведения:** Pinned tooling, ограниченные JS/Android проверки, инвентарь/хеши и [итог интеграции](../qa/web-ui-finalization.md) добавлены. [Upgrade evidence](../qa/web-ui-upgrade.md) и [F75 evidence](../qa/web-ui-route-matrix.md) сохраняются раздельно. Полный suite, release/hardware и статистически принятые perf-gates этим этапом не закрыты.
+- **Сведения:** Pinned tooling, ограниченные JS/Android проверки, инвентарь/хеши и [итог интеграции](../qa/web-ui-finalization.md) добавлены. [Upgrade evidence](../qa/web-ui-upgrade.md) и [F75 evidence](../qa/web-ui-route-matrix.md) сохраняются раздельно. Полный suite, release/hardware и статистически принятые perf-gates этим этапом не закрыты. [F84: частично](../qa/web-ui-route-matrix.md#fervotv-84-compose-accessibility-до-input--частично): одна сборка, 9 адресных host tests, один свежий Compose-only partial JSON с hashes/деревом/clocks; readiness FAIL, пары нет. После исходного restore mismatch отдельное чтение подтвердило совпадение файлов/содержимого/прав; причина первого расхождения открыта. Доработка A1 вернула прежнюю проекцию input-фокуса отдельно от diagnostic metadata; оба APK пересобраны (exit 0), новых device-попыток не было. Статус и runtime/input остатки не повышены.
 - **Задачи:** MP-013, MP-050, MP-051, MP-066, MP-067, MP-059 в [реестре](../MULTIPLATFORM_TASKS.md).
 
 ### MPT-012 Защищать секреты и переносить копии
@@ -145,7 +145,7 @@ Evidence/матрицы/ограничения: [аудит](../MULTIPLATFORM_AU
 - **Критерии приёмки:** G1 runtime,G2 network,G3 memory/storage,G4 playback/remote,G5 store имеют evidence; план не реализация; каждый slice сохраняет Android с конкретными проверками/rollback.
 - **Фаза:** P0; техническая дорожка M0–M4.
 - **Статус:** 🟡
-- **Сведения:** Go/No-Go не принят: [G1–G5 и остатки F75](../qa/web-ui-route-matrix.md) частичные/не проверены. F81 после F59 проверяет только input; input/decoded-first-frame/EPG/total-memory производительность не принята. Пороги и physical TV — manual F76 владельца; F79 сохраняет after-76/78/81. Merge и диагностическая PASS не включают сайт по умолчанию.
+- **Сведения:** Go/No-Go не принят: [G1–G5 и остатки F75](../qa/web-ui-route-matrix.md) частичные/не проверены. F81 после F59 проверяет только input; input/decoded-first-frame/EPG/total-memory производительность не принята. Пороги и physical TV — manual F76 владельца; F79 сохраняет after-76/78/81. Merge и диагностическая PASS не включают сайт по умолчанию. [F84: частично](../qa/web-ui-route-matrix.md#fervotv-84-compose-accessibility-до-input--частично) отличает готовое окно/непустой каталог/root приложения от отсутствующего channel/focus accessibility; DPAD/web 0. Перед F79 остаётся подтвердить ширину/доступность списка и element focus, затем native input; Go/No-Go, G1–G5 и QA-UI-001 этим не закрыты.
 - **Задачи:** MP-010, MP-011, MP-012, MP-047, MP-050, MP-053, MP-059 в [реестре](../MULTIPLATFORM_TASKS.md).
 
 ## Итог интеграции FERVOTV-59

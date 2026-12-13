@@ -6,6 +6,7 @@ Run inside tools/run-scoped-check.py --kind host --deadline 300. Build APKs firs
 import argparse
 import fcntl
 import hashlib
+import io
 import json
 import os
 from pathlib import Path
@@ -13,6 +14,7 @@ import re
 import signal
 import subprocess
 import sys
+import tarfile
 import time
 
 
@@ -27,6 +29,14 @@ def sha(path):
     return hashlib.sha256(Path(path).read_bytes()).hexdigest()
 
 
+def profile_contents(payload):
+    # Tar order and directory mtimes may change during extraction; compare restored content/permissions.
+    with tarfile.open(fileobj=io.BytesIO(payload)) as archive:
+        return {member.name: (member.type, member.mode, member.linkname,
+                hashlib.sha256(archive.extractfile(member).read()).hexdigest() if member.isfile() else None)
+                for member in archive.getmembers()}
+
+
 def expected_activity(route, actual):
     expected = "app.iptvplayer." + ("MainActivity" if route == "compose" else "web.DesignActivity")
     if actual != expected:
@@ -38,11 +48,14 @@ def main():
     parser.add_argument("--serial", required=True)
     parser.add_argument("--adb", required=True)
     parser.add_argument("--media-dir", type=Path)
-    parser.add_argument("--input-only", action="store_true", help="One production-clock portrait input pair; no media/cold/EPG/PSS")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--compose-diagnostic", action="store_true", help="Compose catalogue/accessibility only; no DPAD or web")
+    mode.add_argument("--input-only", action="store_true", help="One production-clock portrait input pair; no media/cold/EPG/PSS")
     parser.add_argument("--out", type=Path, required=True, help="New private directory under .gradle/ or tools/web-ui-perf/build/")
     args = parser.parse_args()
-    if not args.input_only and args.media_dir is None:
-        parser.error("--media-dir is required unless --input-only")
+    bounded_input = args.input_only or args.compose_diagnostic
+    if not bounded_input and args.media_dir is None:
+        parser.error("--media-dir is required unless --input-only or --compose-diagnostic")
     if not re.fullmatch(r"[A-Za-z0-9._:-]+", args.serial):
         parser.error("invalid explicit serial")
     out = args.out.resolve()
@@ -57,19 +70,22 @@ def main():
     device_owned = False
     screen_setting = None
     capture = dict(schema=1, context={}, routes={"compose": {}, "web": {}}, thresholds={}, limitations=[])
+    if args.compose_diagnostic:
+        capture.update(diagnostic_only=True, routes={"compose": {}})
     started = time.monotonic()
-    cleanup_deadline = started + INPUT_DRIVER_SECONDS if args.input_only else None
-    deadline = cleanup_deadline - INPUT_CLEANUP_SECONDS if args.input_only else None
-    if args.input_only:
+    cleanup_deadline = started + INPUT_DRIVER_SECONDS if bounded_input else None
+    cleanup_seconds = INPUT_CLEANUP_SECONDS + (5 if args.compose_diagnostic else 0)
+    deadline = cleanup_deadline - cleanup_seconds if bounded_input else None
+    if bounded_input:
         capture["timing_budget"] = dict(supervisor_seconds=300, host_lock_reserve_seconds=30,
-            driver_seconds=INPUT_DRIVER_SECONDS, work_seconds=INPUT_DRIVER_SECONDS - INPUT_CLEANUP_SECONDS,
-            cleanup_reserve_seconds=INPUT_CLEANUP_SECONDS, exit_margin_seconds=10)
+            driver_seconds=INPUT_DRIVER_SECONDS, work_seconds=INPUT_DRIVER_SECONDS - cleanup_seconds,
+            cleanup_reserve_seconds=cleanup_seconds, exit_margin_seconds=10)
     stage = "preflight"
     cleaning = False
 
     def run(command, data=None):
         timeout = 90
-        if args.input_only:
+        if bounded_input:
             until = cleanup_deadline if cleaning else deadline
             cap = (30 if data is not None else 5) if cleaning else 250
             timeout = min(cap, until - time.monotonic())
@@ -88,7 +104,7 @@ def main():
         return run(adb + ["shell", *command], data)
 
     def instrument(method):
-        test = "NativeInputPerfTest" if args.input_only else "PerfPairTest"
+        test = "NativeInputPerfTest" if bounded_input else "PerfPairTest"
         result = shell("am", "instrument", "-w", "-r", "-e", "class", f"app.iptvplayer.{test}#{method}",
                        "-e", "expectedMode", "phone-forced-tv", PACKAGE + ".test/androidx.test.runner.AndroidJUnitRunner").decode()
         (out / (method + "-instrumentation.txt")).write_text(result)
@@ -103,12 +119,19 @@ def main():
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         for sig in (signal.SIGTERM, signal.SIGINT):
             signal.signal(sig, stopped)
+        apks = [Path("app-tv/build/outputs/apk/uiTest/app-tv-uiTest.apk"),
+                Path("app-tv/build/outputs/apk/androidTest/uiTest/app-tv-uiTest-androidTest.apk")]
+        capture["context"] = dict(apk_sha256=sha(apks[0]), test_apk_sha256=sha(apks[1]),
+            collector_sha256=sha(__file__), instrumentation_sha256=sha(Path(__file__).parent / "androidTest" /
+                ("NativeInputPerfTest.kt" if bounded_input else "PerfPairTest.kt")),
+            build_profile_sha256=sha(Path(__file__).parent / "profile.gradle"),
+            head=run(["git", "rev-parse", "HEAD"]).decode().strip())
         if run(adb + ["get-state"]).strip() != b"device":
             raise RuntimeError("explicit serial is not in device state")
         processes = shell("ps", "-A").decode().splitlines()
         if any(line.split()[-1].startswith(PACKAGE) for line in processes if line.split()):
             raise RuntimeError("isolated package already in use")
-        if args.input_only:
+        if bounded_input:
             stage = "screen-preparation"
             saved = shell("settings", "get", "global", "stay_on_while_plugged_in").decode().strip()
             if not re.fullmatch(r"\d+|null", saved):
@@ -120,18 +143,11 @@ def main():
             shell("input", "keyevent", "KEYCODE_WAKEUP")
             shell("wm", "dismiss-keyguard")
             capture["screen"].update(wake_requested=True, keyguard_dismiss_requested=True)
-        apks = [Path("app-tv/build/outputs/apk/uiTest/app-tv-uiTest.apk"),
-                Path("app-tv/build/outputs/apk/androidTest/uiTest/app-tv-uiTest-androidTest.apk")]
-        capture["context"] = dict(model=shell("getprop", "ro.product.model").decode().strip(),
+        capture["context"].update(model=shell("getprop", "ro.product.model").decode().strip(),
             api=shell("getprop", "ro.build.version.sdk").decode().strip(),
             webview=re.search(r"Current WebView package \(name, version\): (.+)", shell("dumpsys", "webviewupdate").decode())[1],
-            device_type="physical_phone", mode="phone-forced-tv", apk_sha256=sha(apks[0]),
-            test_apk_sha256=sha(apks[1]), profile="400 channels / 57600 programmes / preview off / uiTest debuggable",
-            source="synthetic cached catalogue; no media server" if args.input_only else "loopback multi.mp4 sha256=" + sha(args.media_dir / "multi.mp4"),
-            collector_sha256=sha(__file__), instrumentation_sha256=sha(Path(__file__).parent / "androidTest" /
-                ("NativeInputPerfTest.kt" if args.input_only else "PerfPairTest.kt")),
-            build_profile_sha256=sha(Path(__file__).parent / "profile.gradle"),
-            head=run(["git", "rev-parse", "HEAD"]).decode().strip())
+            device_type="physical_phone", mode="phone-forced-tv", profile="400 channels / 57600 programmes / preview off / uiTest debuggable",
+            source="synthetic cached catalogue; no media server" if bounded_input else "loopback multi.mp4 sha256=" + sha(args.media_dir / "multi.mp4"))
         stage = "install"
         for apk in apks:
             run(adb + ["install", "-r", "-t", str(apk)])
@@ -145,22 +161,28 @@ def main():
         device_owned = True
         stage = "profile-isolation"
         shell("run-as", PACKAGE, "rm", "-rf", "app_webview")
-        if args.input_only:
-            stage = "portraitComposeWeb"
-            shell("run-as", PACKAGE, "rm", "-f", "files/perf-native-input.json")
+        if bounded_input:
+            stage = "diagnoseComposeAccessibility" if args.compose_diagnostic else "portraitComposeWeb"
+            result_file = "files/perf-compose-readiness.json" if args.compose_diagnostic else "files/perf-native-input.json"
+            shell("run-as", PACKAGE, "rm", "-f", result_file)
             try:
-                instrument("portraitComposeWeb")
+                instrument(stage)
             finally:
                 cleaning = True
                 payload = run(adb + ["exec-out", "run-as", PACKAGE, "sh", "-c",
-                                    "if [ -f files/perf-native-input.json ]; then cat files/perf-native-input.json; fi"])
+                                    f"if [ -f {result_file} ]; then cat {result_file}; fi"])
                 if payload:
                     capture["input"] = json.loads(payload)
                     capture["routes"] = capture["input"].get("routes", {})
             if capture.get("input", {}).get("status") != "COMPLETE":
                 raise RuntimeError("Missing complete fresh native input JSON")
-            for route in ("compose", "web"):
+            for route in (("compose",) if args.compose_diagnostic else ("compose", "web")):
                 expected_activity(route, capture["routes"].get(route, {}).get("activity"))
+            if args.compose_diagnostic:
+                value = capture["input"]
+                if (value.get("diagnostic_only") is not True or value.get("pairs") != 0
+                        or set(capture["routes"]) != {"compose"} or capture["routes"]["compose"].get("actions") != []):
+                    raise RuntimeError("Unexpected input/pair result in Compose-only diagnostic")
             stage = "complete"
             return
         server = subprocess.Popen([sys.executable, "tools/media-test-server.py", "--bind", "127.0.0.1",
@@ -227,6 +249,11 @@ def main():
                 try:
                     shell("run-as", PACKAGE, "rm", "-rf", "files", "shared_prefs", "databases", "app_webview")
                     run(adb + ["exec-in", "run-as", PACKAGE, "tar", "-xf", "-"], backup)
+                    if args.compose_diagnostic:
+                        restored = run(adb + ["exec-out", "run-as", PACKAGE, "tar", "-cf", "-", *folders])
+                        capture["profile_archive_restored"] = profile_contents(restored) == profile_contents(backup)
+                        if not capture["profile_archive_restored"]:
+                            raise RuntimeError("Restored profile archive differs from snapshot")
                 except Exception as error:
                     errors.append("PROFILE RESTORE FAILED: " + str(error))
             try:
@@ -262,7 +289,7 @@ def main():
                 errors.append("SCREEN RESTORE FAILED: " + str(error))
         capture["cleanup"] = dict(errors=errors, restored_profile=device_owned and not errors,
                                   server_stopped=server is None or server.poll() is not None)
-        if args.input_only:
+        if bounded_input:
             capture["cleanup"]["screen_setting_restored"] = screen_restored
         capture["stop_stage"] = stage
         capture["elapsed_seconds"] = time.monotonic() - started

@@ -289,3 +289,55 @@ started. Profile and stay-on 0→7→0 were restored, with no remaining processe
 cleanup errors; supervisor exit 1 / 58.084 s. No retry followed the timeout.
 The remaining diagnostic work concerns catalogue/accessibility readiness, with
 screen/package access resolved. See the route matrix for the partial acceptance.
+
+
+## Compose accessibility before input (FERVOTV-84)
+
+`NativeInputPerfTest#diagnoseComposeAccessibility` reuses preparation, lifecycle,
+Window callbacks and cleanup, then stops at Compose readiness. It never dispatches
+DPAD, launches web or forms a measurement pair. The existing 20 s readiness wait
+and 60 s route limit are unchanged; no Compose test clock is installed or advanced.
+The report keeps the initial/latest window, View input focus and accessibility
+focus separately. Before package filtering it records whether the active root
+exists plus its package/window/class; foreign roots are rejected without reading
+their content. The synthetic tree is bounded to 256 nodes and 160 characters per
+text/description, with parent indices, visits, stale nodes, truncation and errors.
+`focused_nodes` keeps the original untruncated text/description/bounds projection
+used to compare input focus. Traversal indices and accessibility-focus flags stay
+in the diagnostic tree and never participate in that comparison (review A1).
+Perf 001 is matched by text or contentDescription, with visibility/focus/bounds.
+Independent DB counts, selected catalogue count/first channel and preview state
+are saved before Activity launch. This is diagnostic evidence, not visual acceptance.
+
+Build both APKs once with the command above and the same key/cache. Only after
+build exit 0 run **once**, with an explicit serial and the standard host supervisor:
+
+```sh
+python3 tools/run-scoped-check.py --kind host --deadline 300 \
+  --filter app.iptvplayer.NativeInputPerfTest#diagnoseComposeAccessibility -- \
+  python3 tools/web-ui-perf/run_pair.py --compose-diagnostic \
+  --serial <explicit-serial> --adb /home/divarion_d/Android/Sdk/platform-tools/adb \
+  --out tools/web-ui-perf/build/compose-accessibility
+```
+
+The serial lock is nonblocking. Budget: 30 s host-lock + 185 s work + 75 s cleanup
+(including re-reading the restored private profile archive) + 10 s exit margin.
+Setup still wakes the phone and keeps it awake, restoring the original stay-on
+setting; instrumentation uses the same non-touch-mode setup as F81 before reading
+initial focus, with no navigation input. Only `.uitest`/`.uitest.test` are installed
+with `-r -t`; signature mismatch fails without uninstall/data clear. The driver
+removes its old diagnostic JSON before launch and reads only the new
+`perf-compose-readiness.json` in finally. First busy/error/timeout ends this assignment;
+never retry or run `portraitComposeWeb`/`diagnoseFirstInput` afterward. Keep raw logs,
+source snapshots and the private profile archive in ignored build output; publish
+sanitized capture/supervisor data and source/APK hashes only. Readiness success
+still leaves DPAD/web input, comparative performance, thresholds and TV acceptance open.
+
+The [single F84 attempt](../../docs/qa/web-ui-route-matrix.md#fervotv-84-compose-accessibility-до-input--частично)
+on 2026-12-13 retained a readiness timeout: correct catalogue and target-package
+root/45 category nodes, no Perf 001 node or element focus, 17 native callbacks,
+0 DPAD/web. The 360 dp forced-TV wide layout is a plausible constraint on the
+channel column; its runtime width remains unmeasured. Profile/stay-on were restored;
+the initial profile comparison failed, but a separate read-only archive check found
+no missing/extra files or content/permission differences. Both results are retained.
+No device retry followed; input/performance/hardware acceptance stays open.

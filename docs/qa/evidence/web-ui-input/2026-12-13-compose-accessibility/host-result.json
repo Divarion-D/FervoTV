@@ -1,0 +1,14 @@
+{
+  "head": "8377271f8a97dc8ce2600d65b9e5c61840cc609e",
+  "command": [
+    "python3",
+    "tools/web-ui-perf/test_run_pair.py"
+  ],
+  "filter": "web-ui-perf.test_run_pair",
+  "kind": "host",
+  "deadline": 30,
+  "exit_code": 0,
+  "elapsed_seconds": 0.693,
+  "live_descendants": [],
+  "cleanup_errors": []
+}

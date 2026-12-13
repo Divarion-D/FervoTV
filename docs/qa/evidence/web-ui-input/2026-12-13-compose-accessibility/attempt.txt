@@ -1,0 +1,7 @@
+Exactly one diagnostic-only instrumentation attempt; no retries.
+MainActivity / Compose only; 0 DPAD actions, 0 web routes, 0 measurement pairs.
+Synthetic 400 channels / 57600 programmes / preview off.
+First readiness timeout ended instrumentation. Original partial/cleanup failure retained.
+One additional read-only profile verification under both locks: exact content/permissions match; no restore retry.
+Original stay-on restored, owned packages absent, supervisor descendants empty.
+Raw serial/logs/profile backup and source snapshots remain private in ignored build output.
