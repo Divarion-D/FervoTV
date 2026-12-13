@@ -195,6 +195,16 @@ It restores the private snapshot in `finally`, stops its packages and records an
 remaining package processes and cleanup errors. The outer supervisor records host
 descendants and exit code. Keep backup/logs/APKs private in ignored `build/`.
 
+The 300 s outer deadline includes up to 30 s waiting for the host lock. The input
+driver therefore has 260 s total: at most 200 s for preflight/install/backup and
+instrumentation, then a shared absolute deadline with 60 s reserved for cleanup;
+10 s remain for exit/reporting before supervisor TERM. Cleanup allows 5 s for
+the JSON pull, each of two package stops, profile removal and process check,
+and 30 s for tar restore (55 s total plus 5 s overhead). Every command is also
+capped by the remaining shared budget. The native 120/60/60 s phase caps are
+upper limits within this overall budget, not additive time allowances. A timed
+out restore records an error and retains the private backup for recovery.
+
 Readiness records Activity lifecycle, focus, decor bounds, resource metrics, insets,
 touch/TV mode and baseline native callbacks. Each of up to six sequential native
 DPAD_DOWN actions requires changed focus plus a positive, non-first-draw Window
@@ -217,6 +227,10 @@ The scoped `test_run_pair.py` checks input-only freshness after startup failure,
 retention of a fresh partial result, exact expected Activity, profile restore and
 the absence of cold/media/EPG/PSS operations, using fake ADB only. Run its existing
 30 s host command after `python3 -m py_compile` on changed Python files.
+Two additional fake-clock regressions cover the maximum host-lock wait, late
+instrumentation success/timeout with slow cleanup, and a hung restore. All seven
+host tests passed in the [A2 rework](../../docs/qa/evidence/web-ui-input/2026-12-13-rework/host-tests.txt);
+the Android harness/profile and device evidence were not rerun or changed.
 
 The [F81 attempt](../../docs/qa/web-ui-route-matrix.md#fervotv-81-portrait-input-после-fervotv-59--частично-device-blocked)
 on 2026-12-13 was blocked at preflight by an already running `.uitest` package.

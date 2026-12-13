@@ -11,18 +11,34 @@ import run_pair
 
 
 class DriverRegression(unittest.TestCase):
-    def run_driver(self, *, fallback=False, start_exit=0, input_only=False, input_success=False, input_partial=False):
+    def run_driver(self, *, fallback=False, start_exit=0, input_only=False, input_success=False, input_partial=False,
+                   clock=None, instrument_timeout=False, restore_timeout=False):
         calls = []
         stale_reads = []
+        timed = clock is not None
+        clock = clock if timed else {"now": 0.0}
+        cleanup_calls = []
+        instrument_started = False
         old_metrics = {"compose": {"first_frame_ms": [999]}, "web": {"app_pss_kib": [999]}}
         device_result = json.dumps(old_metrics).encode()
 
         def fake_run(command, **kwargs):
-            nonlocal device_result
+            nonlocal device_result, instrument_started
             command = list(map(str, command))
             calls.append(command)
             output, code = b"", 0
             text = " ".join(command)
+            if timed and "#portraitComposeWeb" in text:
+                instrument_started = True
+                clock["now"] += kwargs["timeout"] - (0 if instrument_timeout else .1)
+                if instrument_timeout:
+                    raise subprocess.TimeoutExpired(command, kwargs["timeout"])
+            elif timed and instrument_started:
+                cleanup_calls.append((command, kwargs["timeout"]))
+                clock["now"] += kwargs["timeout"] - .1
+                if restore_timeout and "exec-in" in command:
+                    clock["now"] += .1
+                    raise subprocess.TimeoutExpired(command, kwargs["timeout"])
             if command[:2] == ["git", "rev-parse"]:
                 output = b"base\n"
             elif command[-1] == "get-state":
@@ -99,15 +115,18 @@ class DriverRegression(unittest.TestCase):
                 with patch("sys.argv", argv), patch.object(run_pair.subprocess, "run", side_effect=fake_run), \
                      patch.object(run_pair.subprocess, "Popen", return_value=server) as popen, \
                      patch.object(run_pair.signal, "signal"), patch.object(run_pair.time, "sleep"), \
+                     patch.object(run_pair.time, "monotonic", side_effect=lambda: clock["now"]), \
                      patch.object(run_pair.fcntl, "flock"):
-                    if input_only and input_success and not fallback:
+                    if input_only and input_success and not fallback and not instrument_timeout and not restore_timeout:
                         run_pair.main()
                     else:
-                        with self.assertRaises((RuntimeError, subprocess.CalledProcessError)):
+                        with self.assertRaises((RuntimeError, subprocess.CalledProcessError, subprocess.TimeoutExpired)):
                             run_pair.main()
                     if input_only:
                         popen.assert_not_called()
                 capture = json.loads(Path(argv[-1], "capture.json").read_text())
+                clock["backup_retained"] = Path(argv[-1], "profile-backup.tar").is_file()
+                clock["cleanup_calls"] = cleanup_calls
             finally:
                 os.chdir(previous)
         return capture, calls, stale_reads
@@ -168,6 +187,32 @@ class DriverRegression(unittest.TestCase):
         self.assertEqual("timeout", capture["routes"]["compose"]["actions"][0]["status"])
         self.assertEqual(1, sum("instrument" in c for c in calls))
         self.assertTrue(capture["cleanup"]["restored_profile"])
+
+    def test_late_instrumentation_keeps_full_restore_inside_supervisor_deadline(self):
+        for timed_out in (False, True):
+            with self.subTest(timed_out=timed_out):
+                # The outer supervisor has already spent its maximum 30s on the host lock.
+                clock = {"now": 30.0}
+                capture, calls, _ = self.run_driver(input_only=True, input_success=True,
+                    clock=clock, instrument_timeout=timed_out)
+                self.assertEqual(int(timed_out), capture["exit_code"])
+                self.assertTrue(capture["cleanup"]["restored_profile"])
+                self.assertEqual([], capture["cleanup"]["errors"])
+                self.assertEqual(6, len(clock["cleanup_calls"]))
+                for command, timeout in clock["cleanup_calls"]:
+                    self.assertLessEqual(timeout, 30 if "exec-in" in command else 5)
+                self.assertLess(clock["now"], 290)  # 10s remain before supervisor TERM.
+                self.assertEqual(1, sum("instrument" in c for c in calls))
+
+    def test_restore_timeout_preserves_backup_and_capture_before_supervisor_term(self):
+        clock = {"now": 30.0}
+        capture, calls, _ = self.run_driver(input_only=True, input_success=True, clock=clock, restore_timeout=True)
+        self.assertEqual(1, capture["exit_code"])
+        self.assertFalse(capture["cleanup"]["restored_profile"])
+        self.assertTrue(any("PROFILE RESTORE FAILED" in error for error in capture["cleanup"]["errors"]))
+        self.assertTrue(clock["backup_retained"])
+        self.assertLess(clock["now"], 290)
+        self.assertEqual(1, sum("instrument" in c for c in calls))
 
 
 if __name__ == "__main__":

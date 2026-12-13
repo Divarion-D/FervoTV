@@ -17,6 +17,10 @@ import time
 
 
 PACKAGE = "io.github.divarion_d.fervotv.uitest"
+# The 300s supervisor includes up to 30s waiting for its host lock and 10s exit margin.
+INPUT_DRIVER_SECONDS = 260
+# JSON 5s + two stops 10s + remove 5s + restore 30s + process check 5s + overhead 5s.
+INPUT_CLEANUP_SECONDS = 60
 
 
 def sha(path):
@@ -53,16 +57,23 @@ def main():
     device_owned = False
     capture = dict(schema=1, context={}, routes={"compose": {}, "web": {}}, thresholds={}, limitations=[])
     started = time.monotonic()
-    deadline = started + 270 if args.input_only else None  # Leave the outer 300s supervisor time for cleanup.
+    cleanup_deadline = started + INPUT_DRIVER_SECONDS if args.input_only else None
+    deadline = cleanup_deadline - INPUT_CLEANUP_SECONDS if args.input_only else None
+    if args.input_only:
+        capture["timing_budget"] = dict(supervisor_seconds=300, host_lock_reserve_seconds=30,
+            driver_seconds=INPUT_DRIVER_SECONDS, work_seconds=INPUT_DRIVER_SECONDS - INPUT_CLEANUP_SECONDS,
+            cleanup_reserve_seconds=INPUT_CLEANUP_SECONDS, exit_margin_seconds=10)
     stage = "preflight"
     cleaning = False
 
     def run(command, data=None):
-        timeout = 15 if cleaning and args.input_only else 90
-        if deadline is not None and not cleaning:
-            timeout = min(250, deadline - time.monotonic())
+        timeout = 90
+        if args.input_only:
+            until = cleanup_deadline if cleaning else deadline
+            cap = (30 if data is not None else 5) if cleaning else 250
+            timeout = min(cap, until - time.monotonic())
             if timeout <= 0:
-                raise TimeoutError("input-only host deadline")
+                raise TimeoutError("input-only cleanup deadline" if cleaning else "input-only work deadline")
         result = subprocess.run(command, input=data, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=timeout)
         log.write("+ " + " ".join(map(str, command)) + "\n")
         # Binary backups stay private and are never copied to the report.

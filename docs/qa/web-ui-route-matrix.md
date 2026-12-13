@@ -236,7 +236,7 @@ JSON в finally, stop stage и закрытие listener/Activity/thread. Host i
 | Требование / gate | Фактическое поведение и проверки F81 | Статус и открытый остаток |
 |---|---|---|
 | MPT-009, ввод/большой EPG | Native input harness собран; device остановлен до подготовки и DPAD | Не проверено: portrait focus/frame и скорость ввода; EPG отдельно |
-| MPT-011, воспроизводимость | Сохранены baseline, source/profile/APK hashes, реальная среда, stop stage, команды, exit/cleanup; 5 host tests | Частично: raw input frames/парных наблюдений/разброса нет; повтор требует отдельного назначения |
+| MPT-011, воспроизводимость | Сохранены baseline, source/profile/APK hashes, реальная среда, stop stage, команды, exit/cleanup; исходные 5 host tests и 2 регрессии cleanup A2 | Частично: raw input frames/парных наблюдений/разброса нет; повтор требует отдельного назначения |
 | MPT-014 G1 runtime | APK собраны, установленный runtime этой попыткой не запускался | Не проверено этим этапом; прежние F75 COLD остаются отдельно |
 | MPT-014 G2 network | Медиасервер/reverse не нужны и не создавались | Не проверено: прежний network остаток сохранён |
 | MPT-014 G3 memory/storage | Snapshot/restore реализованы и проверены fake ADB; до device snapshot/EPG не дошли | Не проверено на устройстве; total memory/storage и бюджеты открыты |
@@ -251,6 +251,33 @@ JSON в finally, stop stage и закрытие listener/Activity/thread. Host i
 этот blocked этап не добавляет gate и не повышает статус приёмки. Полный suite,
 старые pair/diagnoseFirstInput, cold/decoded video/EPG/PSS, физические TV и деплой
 пропущены согласно заданию.
+
+### Исправление A2 после архитектурного ревью
+
+Host-драйвер согласован с общим 300 s supervisor: максимум 30 s host-lock,
+200 s основной работы (включая установку/backup/instrumentation), 60 s резерва
+на **весь** cleanup и 10 s на выход/отчёт. JSON pull, две остановки пакетов,
+удаление тестового профиля и проверка процессов получают по 5 s, tar restore —
+30 s; сумма 55 s оставляет ещё 5 s на накладные расходы внутри cleanup.
+Все команды ограничены общим абсолютным дедлайном драйвера. При исчерпании
+основного бюджета дальнейшая нагрузка прекращается и начинается cleanup.
+Native caps 120/60/60 s остаются верхними пределами внутри общего бюджета.
+
+`py_compile` двух изменённых Python и **7 адресных host tests — PASS**, scoped
+deadline 30 s, exit 0. Новые fake-clock случаи учитывают уже потраченные 30 s
+ожидания host-lock, поздний успех/таймаут instrumentation, медленные команды
+cleanup и таймаут tar restore. Проверены успешное восстановление либо явная
+ошибка restore с сохранённым backup/capture до supervisor TERM; повторов
+instrumentation нет. [Host log](evidence/web-ui-input/2026-12-13-rework/host-tests.txt),
+[supervisor](evidence/web-ui-input/2026-12-13-rework/host-result.json),
+[снимок исправления](evidence/web-ui-input/2026-12-13-rework/source-manifest.json).
+Это fake ADB, не восстановление настоящего телефонного профиля.
+
+Kotlin и `profile.gradle` не менялись, сборка APK и device-сценарий повторно
+не запускались. Исходные evidence/hash/stop stage сохранены как исторический
+снимок; новый host patch хранится отдельно. MPT-009/011/014 и QA-UI-001 остаются
+частично выполненными / непроверенными по таблице выше; занятый `.uitest` и
+пункт в локальном `HUMAN.md` остаются открытыми. Общий roadmap не менялся.
 
 ## Готовность API и включения целого сайта
 

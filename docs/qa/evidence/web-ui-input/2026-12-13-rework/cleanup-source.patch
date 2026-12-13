@@ -1,0 +1,139 @@
+diff --git a/tools/web-ui-perf/run_pair.py b/tools/web-ui-perf/run_pair.py
+index 6c9bf59..743ce58 100644
+--- a/tools/web-ui-perf/run_pair.py
++++ b/tools/web-ui-perf/run_pair.py
+@@ -17,6 +17,10 @@ import time
+ 
+ 
+ PACKAGE = "io.github.divarion_d.fervotv.uitest"
++# The 300s supervisor includes up to 30s waiting for its host lock and 10s exit margin.
++INPUT_DRIVER_SECONDS = 260
++# JSON 5s + two stops 10s + remove 5s + restore 30s + process check 5s + overhead 5s.
++INPUT_CLEANUP_SECONDS = 60
+ 
+ 
+ def sha(path):
+@@ -53,16 +57,23 @@ def main():
+     device_owned = False
+     capture = dict(schema=1, context={}, routes={"compose": {}, "web": {}}, thresholds={}, limitations=[])
+     started = time.monotonic()
+-    deadline = started + 270 if args.input_only else None  # Leave the outer 300s supervisor time for cleanup.
++    cleanup_deadline = started + INPUT_DRIVER_SECONDS if args.input_only else None
++    deadline = cleanup_deadline - INPUT_CLEANUP_SECONDS if args.input_only else None
++    if args.input_only:
++        capture["timing_budget"] = dict(supervisor_seconds=300, host_lock_reserve_seconds=30,
++            driver_seconds=INPUT_DRIVER_SECONDS, work_seconds=INPUT_DRIVER_SECONDS - INPUT_CLEANUP_SECONDS,
++            cleanup_reserve_seconds=INPUT_CLEANUP_SECONDS, exit_margin_seconds=10)
+     stage = "preflight"
+     cleaning = False
+ 
+     def run(command, data=None):
+-        timeout = 15 if cleaning and args.input_only else 90
+-        if deadline is not None and not cleaning:
+-            timeout = min(250, deadline - time.monotonic())
++        timeout = 90
++        if args.input_only:
++            until = cleanup_deadline if cleaning else deadline
++            cap = (30 if data is not None else 5) if cleaning else 250
++            timeout = min(cap, until - time.monotonic())
+             if timeout <= 0:
+-                raise TimeoutError("input-only host deadline")
++                raise TimeoutError("input-only cleanup deadline" if cleaning else "input-only work deadline")
+         result = subprocess.run(command, input=data, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=timeout)
+         log.write("+ " + " ".join(map(str, command)) + "\n")
+         # Binary backups stay private and are never copied to the report.
+diff --git a/tools/web-ui-perf/test_run_pair.py b/tools/web-ui-perf/test_run_pair.py
+index af2fa8e..d2ec3b6 100644
+--- a/tools/web-ui-perf/test_run_pair.py
++++ b/tools/web-ui-perf/test_run_pair.py
+@@ -11,18 +11,34 @@ import run_pair
+ 
+ 
+ class DriverRegression(unittest.TestCase):
+-    def run_driver(self, *, fallback=False, start_exit=0, input_only=False, input_success=False, input_partial=False):
++    def run_driver(self, *, fallback=False, start_exit=0, input_only=False, input_success=False, input_partial=False,
++                   clock=None, instrument_timeout=False, restore_timeout=False):
+         calls = []
+         stale_reads = []
++        timed = clock is not None
++        clock = clock if timed else {"now": 0.0}
++        cleanup_calls = []
++        instrument_started = False
+         old_metrics = {"compose": {"first_frame_ms": [999]}, "web": {"app_pss_kib": [999]}}
+         device_result = json.dumps(old_metrics).encode()
+ 
+         def fake_run(command, **kwargs):
+-            nonlocal device_result
++            nonlocal device_result, instrument_started
+             command = list(map(str, command))
+             calls.append(command)
+             output, code = b"", 0
+             text = " ".join(command)
++            if timed and "#portraitComposeWeb" in text:
++                instrument_started = True
++                clock["now"] += kwargs["timeout"] - (0 if instrument_timeout else .1)
++                if instrument_timeout:
++                    raise subprocess.TimeoutExpired(command, kwargs["timeout"])
++            elif timed and instrument_started:
++                cleanup_calls.append((command, kwargs["timeout"]))
++                clock["now"] += kwargs["timeout"] - .1
++                if restore_timeout and "exec-in" in command:
++                    clock["now"] += .1
++                    raise subprocess.TimeoutExpired(command, kwargs["timeout"])
+             if command[:2] == ["git", "rev-parse"]:
+                 output = b"base\n"
+             elif command[-1] == "get-state":
+@@ -99,15 +115,18 @@ class DriverRegression(unittest.TestCase):
+                 with patch("sys.argv", argv), patch.object(run_pair.subprocess, "run", side_effect=fake_run), \
+                      patch.object(run_pair.subprocess, "Popen", return_value=server) as popen, \
+                      patch.object(run_pair.signal, "signal"), patch.object(run_pair.time, "sleep"), \
++                     patch.object(run_pair.time, "monotonic", side_effect=lambda: clock["now"]), \
+                      patch.object(run_pair.fcntl, "flock"):
+-                    if input_only and input_success and not fallback:
++                    if input_only and input_success and not fallback and not instrument_timeout and not restore_timeout:
+                         run_pair.main()
+                     else:
+-                        with self.assertRaises((RuntimeError, subprocess.CalledProcessError)):
++                        with self.assertRaises((RuntimeError, subprocess.CalledProcessError, subprocess.TimeoutExpired)):
+                             run_pair.main()
+                     if input_only:
+                         popen.assert_not_called()
+                 capture = json.loads(Path(argv[-1], "capture.json").read_text())
++                clock["backup_retained"] = Path(argv[-1], "profile-backup.tar").is_file()
++                clock["cleanup_calls"] = cleanup_calls
+             finally:
+                 os.chdir(previous)
+         return capture, calls, stale_reads
+@@ -169,6 +188,32 @@ class DriverRegression(unittest.TestCase):
+         self.assertEqual(1, sum("instrument" in c for c in calls))
+         self.assertTrue(capture["cleanup"]["restored_profile"])
+ 
++    def test_late_instrumentation_keeps_full_restore_inside_supervisor_deadline(self):
++        for timed_out in (False, True):
++            with self.subTest(timed_out=timed_out):
++                # The outer supervisor has already spent its maximum 30s on the host lock.
++                clock = {"now": 30.0}
++                capture, calls, _ = self.run_driver(input_only=True, input_success=True,
++                    clock=clock, instrument_timeout=timed_out)
++                self.assertEqual(int(timed_out), capture["exit_code"])
++                self.assertTrue(capture["cleanup"]["restored_profile"])
++                self.assertEqual([], capture["cleanup"]["errors"])
++                self.assertEqual(6, len(clock["cleanup_calls"]))
++                for command, timeout in clock["cleanup_calls"]:
++                    self.assertLessEqual(timeout, 30 if "exec-in" in command else 5)
++                self.assertLess(clock["now"], 290)  # 10s remain before supervisor TERM.
++                self.assertEqual(1, sum("instrument" in c for c in calls))
++
++    def test_restore_timeout_preserves_backup_and_capture_before_supervisor_term(self):
++        clock = {"now": 30.0}
++        capture, calls, _ = self.run_driver(input_only=True, input_success=True, clock=clock, restore_timeout=True)
++        self.assertEqual(1, capture["exit_code"])
++        self.assertFalse(capture["cleanup"]["restored_profile"])
++        self.assertTrue(any("PROFILE RESTORE FAILED" in error for error in capture["cleanup"]["errors"]))
++        self.assertTrue(clock["backup_retained"])
++        self.assertLess(clock["now"], 290)
++        self.assertEqual(1, sum("instrument" in c for c in calls))
++
+ 
+ if __name__ == "__main__":
+     unittest.main()
