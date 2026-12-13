@@ -111,7 +111,9 @@ class NativeInputPerfTest {
                         .put("bounds", Rect().also(node::getBoundsInScreen).toShortString())
                     if (diagnostic) tree.put(item)
                     if (hit) { matches.put(item); if (node.isVisibleToUser) visible = true }
-                    if (node.isFocused) focus.put(item)
+                    // Keep diagnostic metadata out of the input-focus comparison.
+                    if (node.isFocused) focus.put(JSONObject().put("text", text).put("description", description)
+                        .put("bounds", item.getString("bounds")))
                     if (node.isAccessibilityFocused) accessibilityFocus.put(item)
                     for (child in 0 until node.childCount) {
                         if (visited + queue.size >= limit) { truncated = true; break }

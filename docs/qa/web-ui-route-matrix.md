@@ -539,6 +539,23 @@ channelArea и element focus в этом профиле, затем опреде
 HUMAN оставляет этот шаг и первый restore mismatch арбитру; общий roadmap и manual
 FERVOTV-76/77 не менялись. Merge/закрытие карточки не означают приёмку фазы.
 
+### Доработка A1: контракт input-фокуса
+
+`focused_nodes` снова содержит только прежние `text`/`description`/`bounds`, с полным
+текстом и прежней обработкой null. Индекс/родитель обхода и accessibility-фокус
+остаются в подробном дереве/диагностических массивах, поэтому их изменение само по
+себе больше не считается переходом input-фокуса в `focus()`/DPAD collector.
+Production и драйвер Python не менялись. Проверка изменённого Kotlin — **одна**
+сборка обоих uiTest APK с теми же cache/key/heap и одним worker:
+[exit 0 / 165.472 s](evidence/web-ui-input/2026-12-13-compose-accessibility/rework-a1/build-result.json),
+deadline 720 s, live_descendants=[], cleanup_errors=[].
+[Новые source/APK hashes](evidence/web-ui-input/2026-12-13-compose-accessibility/rework-a1/source-manifest.json)
+отделены от единственной device-попытки версии `23a7b6d`; старые JSON/APK hashes не
+переписаны. Python не менялся, host-тесты повторно не запускались. Новых device
+обращений/установок/диагностик не было: разрешённая попытка F84 уже выполнена.
+MPT-009/011/014 и QA-UI-001 остаются **частично/не проверено**; эта проверка сборки
+не подтверждает runtime переход фокуса, native input, perf-пороги или hardware TV.
+
 ## Готовность API и включения целого сайта
 
 | Маршрут | Основание API/ресурсов в W1–W5 | Фактический остаток | Решение о включении |

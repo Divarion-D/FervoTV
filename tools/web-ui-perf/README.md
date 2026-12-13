@@ -302,6 +302,9 @@ focus separately. Before package filtering it records whether the active root
 exists plus its package/window/class; foreign roots are rejected without reading
 their content. The synthetic tree is bounded to 256 nodes and 160 characters per
 text/description, with parent indices, visits, stale nodes, truncation and errors.
+`focused_nodes` keeps the original untruncated text/description/bounds projection
+used to compare input focus. Traversal indices and accessibility-focus flags stay
+in the diagnostic tree and never participate in that comparison (review A1).
 Perf 001 is matched by text or contentDescription, with visibility/focus/bounds.
 Independent DB counts, selected catalogue count/first channel and preview state
 are saved before Activity launch. This is diagnostic evidence, not visual acceptance.

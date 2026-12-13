@@ -1,0 +1,21 @@
+{
+  "source_head": "23a7b6d33261335d02aad0626d7acdf112e19d77",
+  "sha256": {
+    "tools/web-ui-perf/androidTest/NativeInputPerfTest.kt": "702a4e47d517345f017b891128a2efdd4a9352ded322905f8698f0d5cc9d2712",
+    "tools/web-ui-perf/profile.gradle": "1c492f33535338712f33cce4f03d77851a0e09caace8c62b85ae90e44012f60c",
+    "tools/run-scoped-check.py": "17d32862106156dc04459cc4590745672f5bf2ee2a8cde6cd68d158a2818bf78",
+    "gradle.properties": "48d5535e989478630218488d8f8393d7b08e442c1733a15c893a77e982070e33"
+  },
+  "patch_sha256": "d7ebb3ebd8966bb3925decbe73709c4e68c81ce8ec54fdeb5e465b1eb45b5d15",
+  "private_snapshots": "tools/web-ui-perf/build/rework-a1-sources",
+  "change": "A1: restore focused_nodes to text/description/bounds; detailed diagnostic metadata retained separately",
+  "device_run": "NOT_RUN: the only authorized F84 diagnostic attempt is already recorded; no additional device attempts",
+  "historical_device_evidence": "../capture.json",
+  "historical_device_source_commit": "23a7b6d33261335d02aad0626d7acdf112e19d77",
+  "apk_sha256": {
+    "app-tv/build/outputs/apk/uiTest/app-tv-uiTest.apk": "ca6154fa98cf203cb81288fb7d70d41da2714f1c0b17e7cd454020946c909970",
+    "app-tv/build/outputs/apk/androidTest/uiTest/app-tv-uiTest-androidTest.apk": "065808970ba67ae33e2ce65bf10802f41e168bed0449128e9730586bf5ec4925"
+  },
+  "build_evidence": "build-result.json",
+  "historical_device_instrumentation_sha256": "02af50d2190b4fd5ef8a6149cce4e5348acb1eae0fa8a8e5e7c6bb4cd2e9d27d"
+}

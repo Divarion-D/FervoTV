@@ -1,0 +1,24 @@
+{
+  "head": "23a7b6d33261335d02aad0626d7acdf112e19d77",
+  "command": [
+    "./gradlew",
+    "-I",
+    "tools/web-ui-perf/profile.gradle",
+    "--offline",
+    "--no-daemon",
+    "--no-watch-fs",
+    "-Dorg.gradle.native=false",
+    "--max-workers=1",
+    "-Pkotlin.compiler.execution.strategy=in-process",
+    "--console=plain",
+    ":app-tv:assembleUiTest",
+    ":app-tv:assembleUiTestAndroidTest"
+  ],
+  "filter": "NativeInputPerfTest.focusProjectionA1",
+  "kind": "build",
+  "deadline": 720,
+  "exit_code": 0,
+  "elapsed_seconds": 165.472,
+  "live_descendants": [],
+  "cleanup_errors": []
+}
