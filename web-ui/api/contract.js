@@ -17,7 +17,7 @@
       'favorite.list', 'favorite.set', 'history.list', 'history.remove',
       'position.get', 'position.set', 'settings.get', 'settings.set',
       'player.open', 'player.close', 'player.state', 'player.present', 'player.seek', 'player.setPaused',
-      'player.tracks', 'player.selectTrack', 'player.subscribe', 'player.unsubscribe'
+      'player.retry', 'player.setMuted', 'player.tracks', 'player.selectTrack', 'player.subscribe', 'player.unsubscribe'
     ],
     events: ['player.state', 'player.tracks', 'player.error']
   };
