@@ -584,7 +584,9 @@ test('registered catalog change handler clears shared guide history once and Bac
   vm.runInContext(fs.readFileSync(require.resolve('../../demo-data.js'), 'utf8'), context);
   const data = window.FervoData;
   let changed;
-  data.live = {items: data.catalogs.channels, onChange(fn) { changed = fn; }, close() { return Promise.resolve(); }};
+  data.live = {items: data.catalogs.channels,
+    guideSelection() { return {rows: this.items.slice(), filter: 'all', category: null}; },
+    onChange(fn) { changed = fn; }, close() { return Promise.resolve(); }};
   vm.runInContext(fs.readFileSync(require.resolve('../../app.js'), 'utf8'), context);
   const click = (action, value, id) => clicks.click({target: {id: 'action',
     hasAttribute(name) { return name === 'data-action'; },

@@ -2201,11 +2201,13 @@
   }
 
   function guideScopes() {
-    var depth = 0, categories = new Map(), trails = new Set([trail]);
+    var depth = 0, allDepth = 0, categories = new Map(), trails = new Set([trail]);
     Object.keys(historyFrames).forEach(function (key) { trails.add(historyFrames[key].trail); });
     trails.forEach(function (savedTrail) {
       savedTrail.forEach(function (entry) {
-        if (entry.page.screen === 'guide' && entry.page.guideFilter === 'favorites' && entry.page.guideRows) {
+        if (entry.page.screen === 'guide' && entry.page.guideFilter === 'all' && entry.page.guideRows) {
+          allDepth = Math.max(allDepth, entry.page.guideRows.length);
+        } else if (entry.page.screen === 'guide' && entry.page.guideFilter === 'favorites' && entry.page.guideRows) {
           depth = Math.max(depth, entry.page.guideRows.length);
         } else if (entry.page.screen === 'guide' && entry.page.guideCategory && entry.page.guideRows) {
           var old = categories.get(entry.page.guideFilter);
@@ -2214,7 +2216,7 @@
         }
       });
     });
-    return {favorites: depth, categories: Array.from(categories.values())};
+    return {favorites: depth, all: allDepth, categories: Array.from(categories.values())};
   }
 
   function clearGuideFrames(keepPlayer, refreshed) {
@@ -2286,7 +2288,7 @@
         main.querySelector('.guide-tools').insertAdjacentHTML('afterend', guideRetry(selected, date));
       }
       var scopes = guideScopes();
-      data.live.refreshReferences(scopes.favorites, scopes.categories).then(function (page) {
+      data.live.refreshReferences(scopes.favorites, scopes.categories, scopes.all).then(function (page) {
         if (guideRecovery !== recovery || !page) return;
         data.guide.invalidate();
         clearGuideFrames(true, page);

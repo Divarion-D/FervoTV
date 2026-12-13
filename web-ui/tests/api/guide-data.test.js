@@ -932,24 +932,27 @@ test('removing the pending preview also cancels its delayed open before it can p
   assert.equal(await page.evaluate(() => window.requests.filter(r => r.op === 'player.present').length), 0);
 });
 
-function categoryFixture(channelCount = 1) {
-  const registry = new Map(), identities = new Map(), removed = new Set(), calls = [];
+function categoryFixture(channelCount = 1, categoryCount = 2100) {
+  const registry = new Map(), identities = new Map(), removed = new Set(), calls = [], titles = new Map(), pending = [];
+  const hold = {offset: null};
   let serial = 0;
   const fail = {category: false};
   const data = {catalogs: {channels: []}, item(kind, id) { return this.catalogs[kind].find(row => row.id === id); }};
   const live = require('../../api/live.js').create(data, {async call(op, args) {
     calls.push({op, args});
     if (op === 'catalog.categories') {
-      const available = Array.from({length: 2100}, (_, i) => i).filter(i => !removed.has(i));
+      const available = Array.from({length: categoryCount}, (_, i) => i).filter(i => !removed.has(i));
       const offset = args.offset || 0, end = offset + (args.limit || 100);
-      return {items: available.slice(offset, end).map(i => {
+      const page = {items: available.slice(offset, end).map(i => {
         let ref = identities.get(i);
         if (!registry.has(ref)) {
           ref = 'category-' + (++serial); identities.set(i, ref); registry.set(ref, i);
           if (registry.size > 2048) registry.delete(registry.keys().next().value);
         }
-        return {ref, sourceId: 'source', title: 'Category ' + i};
+        return {ref, sourceId: 'source', title: titles.get(i) || 'Category ' + i};
       }), nextOffset: end < available.length ? end : null};
+      if (offset === hold.offset) { hold.offset = null; return new Promise(resolve => pending.push(() => resolve(page))); }
+      return page;
     }
     let index = 0;
     if (args.categoryRef && fail.category) throw new Error('offline');
@@ -962,7 +965,7 @@ function categoryFixture(channelCount = 1) {
       ref: 'channel-' + index + (channelCount > 1 ? '-' + i : ''), sourceId: 'source', title: 'Channel'
     })).slice(offset, end), nextOffset: end < channelCount ? end : null};
   }});
-  return {data, live, registry, removed, calls, fail};
+  return {data, live, registry, removed, calls, fail, titles, hold, pending};
 }
 
 test('2100 visible categories renew an evicted reference from its page before opening', async () => {
@@ -1139,4 +1142,79 @@ test('historical category guide reloads its own rows outside All after the categ
   await page.locator('#guide-channel-target-19').focus();
   await page.keyboard.press('Enter');
   await page.waitForFunction(() => window.FervoData.live.state().ref === 'target-19');
+});
+
+test('removing one of two same-title categories cannot append the surviving category channels', async () => {
+  const f = categoryFixture(150, 2);
+  f.titles.set(0, 'Sport'); f.titles.set(1, 'Sport');
+  await f.live.load('all');
+  await f.live.load('category:' + f.data.liveCategories[0].ref);
+  assert.equal(f.live.items.length, 100);
+  f.removed.add(0);
+  await f.live.more();
+  assert.deepEqual(f.live.items, []);
+  assert.equal(f.live.currentFilter, 'category:missing');
+  assert.equal(f.live.hasMore(), false);
+  await f.live.load('category:' + f.data.liveCategories[0].ref);
+  assert.ok(f.live.items.every(row => row.ref.startsWith('channel-1-')));
+});
+
+test('successful category renewal keeps its confirmed ref when a same-title category appears', async () => {
+  const f = categoryFixture(1, 2); f.titles.set(0, 'Sport');
+  await f.live.load('all');
+  await f.live.load('category:' + f.data.liveCategories[0].ref);
+  const old = f.live.currentFilter;
+  f.registry.clear();
+  await f.live.load(f.live.currentFilter);
+  assert.notEqual(f.live.currentFilter, old);
+  assert.equal(f.live.guideSelection().category.ref, f.live.currentFilter.slice(9));
+  f.titles.set(1, 'Sport');
+  await f.live.load(f.live.currentFilter);
+  assert.equal(f.live.items[0].ref, 'channel-0');
+  assert.equal(f.live.guideSelection().category.ambiguous, true);
+});
+
+test('full category publication discards a late More categories page', async () => {
+  const f = categoryFixture(150, 202); await f.live.load('all');
+  await f.live.load('category:' + f.data.liveCategories[0].ref);
+  f.removed.add(0);
+  const reading = f.live.more();
+  f.hold.offset = 100;
+  const categories = f.live.moreCategories();
+  assert.equal(f.pending.length, 1);
+  await reading;
+  assert.equal(f.data.liveCategories.length, 201);
+  f.pending.shift()(); await categories;
+  assert.equal(f.data.liveCategories.length, 201);
+  assert.equal(new Set(f.data.liveCategories.map(row => row.ref)).size, 201);
+  assert.equal(f.live.nextCategory, null);
+});
+
+test('historical All guide retains its 150th channel after a first-page reload and reference recovery', {timeout: 30000}, async t => {
+  const page = await site(t, 'tv');
+  await page.locator('#nav-settings').click();
+  const refs = await page.evaluate(async () => {
+    window.pagedCatalog = true;
+    window.catalogRefs = ['one', 'two', ...Array.from({length: 148}, (_, i) => 'channel-' + i)];
+    await window.FervoData.live.load('all'); await window.FervoData.live.more();
+    return window.catalogRefs.map(ref => ref === 'two' ? 'fresh-two' : ref);
+  });
+  await page.locator('#nav-channels').click();
+  await page.locator('#ch-channel-147').focus();
+  await page.waitForFunction(() => window.FervoData.live.state().ref === 'channel-147');
+  await settlePlayback(page);
+  await page.locator('#preview-guide').click();
+  assert.equal(await page.locator('.guide-channel-label').count(), 150);
+  await page.locator('#nav-channels').click();
+  await page.evaluate(() => window.FervoData.live.load('all'));
+  assert.equal(await page.evaluate(() => window.FervoData.catalogs.channels.length), 100);
+  await page.locator('#channel-filter-1').click();
+  await page.waitForFunction(() => window.FervoData.live.currentFilter === 'favorites');
+  await settlePlayback(page);
+  await pendingRecovery(page, refs); await finishRecovery(page);
+  await page.goBack();
+  assert.equal(await page.locator('.guide-channel-label').count(), 150);
+  await page.locator('#guide-channel-channel-147').focus();
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(() => window.FervoData.live.state().ref === 'channel-147');
 });
