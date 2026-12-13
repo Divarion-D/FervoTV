@@ -1,0 +1,15 @@
+{
+  "androidx_test_core_version": "1.5.0",
+  "aar_sha256": "2c06715c0d0843cee2143ab8bb322bb3f34d5247630402fc8c1b6a0eafa15b9f",
+  "observed_failure": "STOPPED -> RESUMED timeout after all core playback assertions",
+  "arbiter_test_apk_sha256": "47f89dc235484b2cbe8ea37da01929a8b1b55b744dd7600cb98216176dd7c82c",
+  "pre_existing_wake_test_apk_sha256": "a0e0a10f2c75bbe3d2eb70f0dd1658dd7403ba93dfa945582b04a5f34733d380",
+  "confirmed": {
+    "arbiter_tested_pre_wake_fixture": true,
+    "resumeActivity": "Only sends FINISH_EMPTY_ACTIVITIES broadcast; does not explicitly start the target task",
+    "stopActivity": "Starts EmptyActivity with FLAG_ACTIVITY_NEW_TASK",
+    "target_launch_mode": "singleTask"
+  },
+  "not_proven": "The old run did not capture power/keyguard/top-task/lifecycle trace; timeout alone does not establish app, OEM, sleep or task-stack root cause. Asleep was observed only in a separate agent run.",
+  "new_probe": "Existing repository moveTaskToBack + explicit Intent NEW_TASK|REORDER_TO_FRONT|SINGLE_TOP; require same instance STOPPED then RESUMED, same ref/generation, pause and position unchanged; always export FAIL/PASS diagnostics for lifecycle stage."
+}

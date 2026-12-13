@@ -1,0 +1,8 @@
+{
+  "server_runner": ".gradle/scoped-check/run-ii_h6jhz",
+  "supervisor_interrupt_exit": 130,
+  "runner_result_missing": true,
+  "manual_child_cleanup": "SIGTERM to verified own media server PID 1489358, exact argv and cwd matched",
+  "remaining_own_media_processes": [],
+  "port_8765_closed": true
+}

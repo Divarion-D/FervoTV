@@ -1,0 +1,20 @@
+{
+  "head": "eb44183aa10871a67819ccbcd579edd8b41cf4d2",
+  "command": [
+    "python3",
+    "tools/media-test-server.py",
+    "--bind",
+    "127.0.0.1",
+    "--port",
+    "8765",
+    "--directory",
+    ".gradle/fervotv71/media"
+  ],
+  "filter": "FERVOTV-71-task-return-media",
+  "kind": "server",
+  "deadline": 300,
+  "exit_code": 143,
+  "elapsed_seconds": 117.98,
+  "live_descendants": [],
+  "cleanup_errors": []
+}

@@ -1,5 +1,6 @@
 package app.iptvplayer
 
+import android.content.Intent
 import android.content.pm.ActivityInfo
 import android.graphics.Bitmap
 import android.view.TextureView
@@ -8,6 +9,9 @@ import android.view.ViewGroup
 import android.webkit.WebView
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.runner.lifecycle.ActivityLifecycleCallback
+import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
+import androidx.test.runner.lifecycle.Stage
 import app.iptvplayer.core.Repository
 import app.iptvplayer.core.db.AppDb
 import app.iptvplayer.core.db.ChannelFilter
@@ -16,8 +20,10 @@ import app.iptvplayer.core.model.Channel
 import app.iptvplayer.core.model.VodKind
 import app.iptvplayer.web.DesignActivity
 import java.util.concurrent.CountDownLatch
+import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.runBlocking
+import org.json.JSONArray
 import org.json.JSONObject
 import org.json.JSONTokener
 import org.junit.Assert.*
@@ -137,17 +143,59 @@ class WebPlayerControlsUiTest {
             js("document.getElementById(__episodes[0]).click()")
             waitFor("FervoData.live.state().ref===${JSONObject.quote(first)} && FervoData.live.state().positionMs>=24000 && !FervoData.live.state().buffering")
             click("player-toggle"); waitFor("FervoData.live.state().paused===true")
-            scenario.moveToState(androidx.lifecycle.Lifecycle.State.CREATED)
-            // Paused VOD can let the phone sleep before the foreground transition.
-            android.os.ParcelFileDescriptor.AutoCloseInputStream(
-                instrumentation.uiAutomation.executeShellCommand("input keyevent KEYCODE_WAKEUP"),
-            ).use { it.readBytes() }
-            scenario.moveToState(androidx.lifecycle.Lifecycle.State.RESUMED)
-            assertTrue(state().getBoolean("paused"))
-            context.openFileOutput("fervotv71-result.json", 0).bufferedWriter().use {
-                it.write(JSONObject().put("deviceType", "phone").put("mode", InstrumentationRegistry.getArguments().getString("expectedMode"))
-                    .put("api", android.os.Build.VERSION.SDK_INT).put("decodedFrame", colored).put("first", p1).put("second", p2)
-                    .put("audioTracks", 2).put("subtitleTracks", 1).put("pausedAfterForeground", true).toString(2))
+            val beforeBackground = state()
+            val events = CopyOnWriteArrayList<String>()
+            val stopped = CountDownLatch(1)
+            val resumed = CountDownLatch(1)
+            val monitor = ActivityLifecycleMonitorRegistry.getInstance()
+            val callback = ActivityLifecycleCallback { subject, stage ->
+                if (subject === activity) {
+                    events.add(stage.name)
+                    if (stage == Stage.STOPPED) stopped.countDown()
+                    if (stage == Stage.RESUMED) resumed.countDown()
+                }
+            }
+            val report = JSONObject().put("deviceType", "phone")
+                .put("mode", InstrumentationRegistry.getArguments().getString("expectedMode"))
+                .put("api", android.os.Build.VERSION.SDK_INT).put("decodedFrame", colored).put("first", p1).put("second", p2)
+                .put("audioTracks", 2).put("subtitleTracks", 1).put("beforeBackground", beforeBackground)
+                .put("phase", "background").put("status", "FAIL")
+            instrumentation.runOnMainSync { monitor.addLifecycleCallback(callback) }
+            try {
+                instrumentation.runOnMainSync { assertTrue("Task must move to background", activity.moveTaskToBack(true)) }
+                assertTrue("No STOPPED callback: $events", stopped.await(10, TimeUnit.SECONDS))
+                instrumentation.runOnMainSync {
+                    val session = activity.javaClass.getDeclaredMethod("getSession").apply { isAccessible = true }
+                        .invoke(activity) as app.iptvplayer.core.player.PlayerSession
+                    assertTrue("Paused VOD must stay paused in the background", session.state.value.paused)
+                    report.put("backgroundPositionMs", session.position)
+                }
+                report.put("phase", "foreground")
+                // Match a user waking the phone and returning to the existing singleTask Activity.
+                android.os.ParcelFileDescriptor.AutoCloseInputStream(
+                    instrumentation.uiAutomation.executeShellCommand("input keyevent KEYCODE_WAKEUP"),
+                ).use { it.readBytes() }
+                context.startActivity(Intent(activity.intent).setFlags(
+                    Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT or Intent.FLAG_ACTIVITY_SINGLE_TOP,
+                ))
+                assertTrue("No RESUMED callback after explicit task return: $events", resumed.await(10, TimeUnit.SECONDS))
+                instrumentation.waitForIdleSync()
+                instrumentation.runOnMainSync {
+                    assertTrue("The same Activity must resume", monitor.getActivitiesInStage(Stage.RESUMED).contains(activity))
+                    assertFalse(activity.isFinishing)
+                }
+                val afterBackground = state()
+                report.put("afterBackground", afterBackground)
+                assertEquals(beforeBackground.getString("ref"), afterBackground.getString("ref"))
+                assertEquals(beforeBackground.getInt("generation"), afterBackground.getInt("generation"))
+                assertTrue("Explicit pause must survive foreground", afterBackground.getBoolean("paused"))
+                assertTrue("Paused position must survive foreground",
+                    kotlin.math.abs(afterBackground.getLong("positionMs") - beforeBackground.getLong("positionMs")) < 1000)
+                report.put("pausedAfterForeground", true).put("phase", "complete").put("status", "PASS")
+            } finally {
+                instrumentation.runOnMainSync { monitor.removeLifecycleCallback(callback) }
+                report.put("lifecycle", JSONArray(events))
+                context.openFileOutput("fervotv71-result.json", 0).bufferedWriter().use { it.write(report.toString(2)) }
             }
         }
     }

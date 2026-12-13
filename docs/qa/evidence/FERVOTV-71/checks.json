@@ -1,8 +1,8 @@
 {
   "task": "FERVOTV-71",
   "date": "2026-12-13",
-  "base_head": "21aba2b895c161f23969ce4f20147ce4c4d3b327",
-  "revision": "device completion work before follow-up commit",
+  "base_head": "eb44183aa10871a67819ccbcd579edd8b41cf4d2",
+  "revision": "explicit task foreground verification before follow-up commit",
   "js": {
     "command": "node --test web-ui/tests/player-controls.test.js",
     "pass": 14,
@@ -39,18 +39,25 @@
       "live_descendants": [],
       "cleanup_errors": [],
       "local_evidence": ".gradle/scoped-check/run-ofp9dt40/result.json"
+    },
+    "WebPlayerControlsUiTest-task-return-apk": {
+      "exit_code": 0,
+      "elapsed_seconds": 71.994,
+      "live_descendants": [],
+      "cleanup_errors": [],
+      "local_evidence": ".gradle/scoped-check/run-6fltdxof/result.json"
     }
   },
   "apk_sha256": {
     "app-tv/build/outputs/apk/uiTest/app-tv-uiTest.apk": "49efa4e172a0ceb75e39f44eb042e76d0685691db594cb826a80e58a3f99fd54",
-    "app-tv/build/outputs/apk/androidTest/uiTest/app-tv-uiTest-androidTest.apk": "a0e0a10f2c75bbe3d2eb70f0dd1658dd7403ba93dfa945582b04a5f34733d380"
+    "app-tv/build/outputs/apk/androidTest/uiTest/app-tv-uiTest-androidTest.apk": "4b9c09bdf03fc1f9a8e87f4432bc96e72a54d4f9fb66f77b7db60a50bc119bfc"
   },
   "device": {
     "model": "TECNO CH6i",
     "type": "phone",
     "mode": "phone-forced-tv",
     "api_level": 33,
-    "api_level_note": "Verified via getprop ro.build.version.sdk after reconnect",
+    "api_level_note": "Verified by instrumentation result",
     "first_attempt": {
       "exit_code": 1,
       "local_evidence": ".gradle/scoped-check/run-4828o3rr/result.json",
@@ -68,8 +75,8 @@
       "local_evidence": ".gradle/scoped-check/run-p__uhtr2/result.json",
       "status": "BLOCKED before instrumentation: device not found, adb devices empty"
     },
-    "two_episode_positions": "PASS assertions in reconnected_attempt; exact values not exported before later lifecycle failure",
-    "manual_mute_represent": "PASS in reconnected_attempt",
+    "two_episode_positions": "PASS; 25002 ms and 45000 ms in phone-result.json",
+    "manual_mute_represent": "PASS in full_scenario",
     "reconnected_attempt": {
       "exit_code": 1,
       "elapsed_seconds": 113.575,
@@ -93,7 +100,7 @@
           46000
         ]
       },
-      "failure": "ActivityScenario requested RESUMED but Activity remained STOPPED; dumpsys power showed Asleep. The fixture now keeps its own window awake and sends KEYCODE_WAKEUP before foreground. Corrected fixture compiled.",
+      "failure": "ActivityScenario requested RESUMED but Activity remained STOPPED. Asleep was observed after this separate run; causal relation was not established.",
       "public_log": "connected-instrumentation-21aba2b.txt"
     },
     "wake_fixture_attempt": {
@@ -101,18 +108,62 @@
       "status": "BLOCKED before instrumentation: phone missing again after rebuilding test APK",
       "local_evidence": ".gradle/scoped-check/run-ehvcp1ym/result.json"
     },
-    "paused_after_foreground": "NOT VERIFIED"
+    "paused_after_foreground": "PASS in full_scenario",
+    "arbiter_attempt": {
+      "head": "21aba2b",
+      "test_apk_sha256": "47f89dc235484b2cbe8ea37da01929a8b1b55b744dd7600cb98216176dd7c82c",
+      "pass": 0,
+      "fail": 1,
+      "elapsed_seconds": 114.852,
+      "runner": "arbiter-runner-result.json",
+      "instrumentation": "arbiter-instrumentation-21aba2b.txt",
+      "server_cleanup": "arbiter-server-cleanup.json",
+      "cause": "Unknown; previous run did not capture power/keyguard/top-task or complete lifecycle. No unchanged retry."
+    },
+    "full_scenario": {
+      "pass": 1,
+      "fail": 0,
+      "exit_code": 0,
+      "elapsed_seconds": 23.634,
+      "instrumentation_seconds": 15.973,
+      "result": "phone-result.json",
+      "instrumentation": "phone-instrumentation.txt",
+      "runner": "phone-runner-result.json",
+      "local_evidence": ".gradle/scoped-check/run-b2qt97wq/result.json",
+      "test_apk_sha256": "4b9c09bdf03fc1f9a8e87f4432bc96e72a54d4f9fb66f77b7db60a50bc119bfc",
+      "lifecycle": [
+        "PAUSED",
+        "STOPPED",
+        "RESTARTED",
+        "STARTED",
+        "RESUMED"
+      ],
+      "first_position_ms": 25002,
+      "second_position_ms": 45000,
+      "paused_position_before_ms": 25144,
+      "paused_position_background_ms": 25144,
+      "paused_position_after_ms": 25144,
+      "same_ref": true,
+      "same_generation": true
+    },
+    "physical_access": "Restored by owner; obsolete connection request closed",
+    "status": "PASS for the complete changed task scenario on phone; physical LG/TV unverified"
   },
   "cleanup": {
     "first_device_live_descendants": [],
     "first_device_cleanup_errors": [],
-    "last_server_local_evidence": ".gradle/scoped-check/run-j1qdocf2/result.json",
+    "last_server_local_evidence": ".gradle/scoped-check/run-21fltven/result.json",
     "last_server_exit_code": 143,
     "last_server_live_descendants": [],
     "last_server_cleanup_errors": [],
-    "latest_server_local_evidence": ".gradle/scoped-check/run-5njehesq/result.json",
+    "latest_server_local_evidence": ".gradle/scoped-check/run-21fltven/result.json",
     "latest_server_live_descendants": [],
-    "latest_server_cleanup_errors": []
+    "latest_server_cleanup_errors": [],
+    "latest_device_live_descendants": [],
+    "latest_device_cleanup_errors": [],
+    "own_device_files_removed": true,
+    "own_reverse_removed_by_runner": true,
+    "port_8765_closed": true
   },
-  "android_record_revision": "e66193c; Android runtime unchanged in this review round"
+  "android_record_revision": "Android runtime unchanged; Android test fixture updated with explicit task return and lifecycle assertions"
 }
