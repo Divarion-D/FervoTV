@@ -11,7 +11,7 @@ object WebApiContract {
         "catalog.list", "catalog.categories", "catalog.episodes",
         "epg.window", "epg.refresh", "search.list",
         "favorite.list", "favorite.set", "history.list", "history.remove",
-        "position.get", "position.set", "settings.get", "settings.set",
+        "position.get", "position.set", "settings.get", "settings.set", "settings.action",
         "player.open", "player.close", "player.state", "player.present", "player.seek", "player.setPaused",
         "player.tracks", "player.selectTrack", "player.subscribe", "player.unsubscribe",
     )

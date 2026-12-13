@@ -1,0 +1,153 @@
+package app.iptvplayer.webapi.settings
+
+import android.app.Activity
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.graphics.Matrix
+import android.view.TextureView
+import android.widget.FrameLayout
+import android.webkit.ValueCallback
+import android.webkit.WebChromeClient
+import android.webkit.WebMessage
+import android.webkit.WebMessagePort
+import android.webkit.WebView
+import androidx.activity.ComponentActivity
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import app.iptvplayer.R
+import app.iptvplayer.core.Repository
+import app.iptvplayer.core.player.PlayerMemory
+import app.iptvplayer.ui.AppTheme
+import app.iptvplayer.ui.SettingsScreen
+import app.iptvplayer.web.DesignActivity
+import app.iptvplayer.webapi.WebApi
+import kotlinx.coroutines.runBlocking
+import org.json.JSONObject
+import org.junit.After
+import org.junit.Assert.*
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.Robolectric
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34], qualifiers = "en-land-television")
+class SettingsDataTest {
+    @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
+    private val context: Context = RuntimeEnvironment.getApplication()
+    @Before fun before() = clear()
+    @After fun after() = clear()
+    private fun clear() {
+        for (name in listOf("settings", "web-settings")) context.getSharedPreferences(name, 0).edit().clear().commit()
+    }
+    private fun web(activity: DesignActivity) = DesignActivity::class.java.getDeclaredField("web")
+        .apply { isAccessible = true }.get(activity) as WebView
+    private fun api() = WebApi(Repository(context), extensions = { SettingsOperations(context, Repository(context)).operations })
+    private suspend fun call(api: WebApi, op: String, args: JSONObject = JSONObject()) = JSONObject(api.reply(
+        JSONObject().put("v", 1).put("id", "1").put("op", op).put("args", args).toString())!!)
+
+    @Test fun webMessageWriteIsReadByComposeAndSurvivesNewRepositoryAndActivity() {
+        Robolectric.buildActivity(DesignActivity::class.java).setup().use { host ->
+            val web = web(host.get())
+            val client = shadowOf(web).webViewClient!!
+            client.onPageStarted(web, web.url!!, null)
+            client.onPageFinished(web, web.url!!)
+            val port = shadowOf(web).createdPorts.last()[1]
+            var response: String? = null
+            port.setWebMessageCallback(object : WebMessagePort.WebMessageCallback() {
+                override fun onMessage(sender: WebMessagePort, message: WebMessage) { response = message.data }
+            })
+            port.postMessage(WebMessage("""{"v":1,"id":"1","op":"settings.set","args":{"values":{"playerVolume":40,"theme":"fjord","cover":true}}}"""))
+            shadowOf(android.os.Looper.getMainLooper()).idle()
+            assertNotNull(response)
+            assertFalse(JSONObject(response!!).has("error"))
+            val frame = DesignActivity::class.java.getDeclaredField("frame").apply { isAccessible = true }.get(host.get()) as FrameLayout
+            frame.layout(0, 0, 400, 400)
+            DesignActivity::class.java.getDeclaredMethod("present", JSONObject::class.java).apply { isAccessible = true }
+                .invoke(host.get(), JSONObject("""{"x":0,"y":0,"width":1,"height":1}"""))
+            val surface = frame.getChildAt(0) as TextureView
+            assertEquals(400, surface.layoutParams.width)
+            val transform = FloatArray(9)
+            surface.getTransform(Matrix()).getValues(transform)
+            assertTrue(transform[Matrix.MSCALE_X] > 1f)
+            host.recreate()
+        }
+        val repo = Repository(compose.activity)
+        assertEquals(40, repo.settings.playerVolume)
+        compose.setContent {
+            AppTheme {
+                SettingsScreen(repo.settings, "", "", "", false, { repo.settings = it }, {}, {},
+                    "", false, false, null, {}, {}, {}, {}, {}, PlayerMemory(compose.activity), {})
+            }
+        }
+        compose.onNodeWithText(compose.activity.getString(R.string.settings_player)).performScrollTo().performClick()
+        compose.onNodeWithText("40%").performScrollTo().assertIsDisplayed()
+        runBlocking {
+            val state = call(api(), "settings.get").getJSONObject("value").getJSONObject("values")
+            assertEquals(40, state.getInt("playerVolume"))
+            assertEquals("fjord", state.getString("theme"))
+            assertTrue(state.getBoolean("cover"))
+            // A later Compose write keeps unrelated preferences and is visible in the next web document.
+            repo.settings = repo.settings.copy(previewSound = true)
+            assertTrue(call(api(), "settings.get").getJSONObject("value").getJSONObject("values").getBoolean("previewSound"))
+        }
+    }
+
+    @Test fun invalidPatchIsAtomicAndMuteRestoresAudibleVolumeWithoutExposingPrivatePreferences() = runBlocking {
+        val repo = Repository(context)
+        repo.settings = repo.settings.copy(playerVolume = 70, playerAudioDelayMs = 125)
+        val api = api()
+        for (patch in listOf(
+            JSONObject().put("previewSound", true).put("epgDays", 99),
+            JSONObject().put("theme", "pine").put("unknown", true),
+            JSONObject().put("preview", "true"), JSONObject().put("epgDays", 1.5),
+            JSONObject().put("epgShift", 1), JSONObject().put("playlistRefresh", "BAD"),
+            JSONObject().put("muted", true).put("playerVolume", 20), JSONObject().put("theme", "../secret"),
+        )) assertEquals("INVALID", call(api, "settings.set", JSONObject().put("values", patch)).getString("error"))
+        assertFalse(repo.settings.previewSound)
+        assertEquals(7, repo.settings.epgDays)
+        assertEquals("graphite", call(api, "settings.get").getJSONObject("value").getJSONObject("values").getString("theme"))
+        for (muted in listOf(true, false)) {
+            val result = call(api, "settings.set", JSONObject().put("values", JSONObject().put("muted", muted))).getJSONObject("value")
+            assertEquals(muted, result.getJSONObject("values").getBoolean("muted"))
+            assertEquals(if (muted) 0 else 70, repo.settings.playerVolume)
+        }
+        assertEquals(125, repo.settings.playerAudioDelayMs)
+        assertFalse(call(api, "settings.get").toString().contains("playerAudioDelayMs"))
+        assertEquals("INVALID", call(api, "settings.get", JSONObject().put("document", "../sources.json")).getString("error"))
+        assertTrue(call(api, "settings.get", JSONObject().put("document", "licenses")).getJSONObject("value").getString("text").isNotBlank())
+        assertEquals("INVALID", call(api, "settings.action", JSONObject().put("action", "https://foreign.invalid")).getString("error"))
+    }
+
+    @Test fun cancellingSystemFileChoiceCompletesCallbackAndRestoresWebFocus() {
+        Robolectric.buildActivity(DesignActivity::class.java).setup().use { host ->
+            val activity = host.get()
+            val web = web(activity)
+            var called = false
+            val callback = ValueCallback<Array<Uri>> { result -> called = true; assertNull(result) }
+            val params = object : WebChromeClient.FileChooserParams() {
+                override fun getMode() = WebChromeClient.FileChooserParams.MODE_OPEN
+                override fun getAcceptTypes() = arrayOf(".m3u")
+                override fun isCaptureEnabled() = false
+                override fun getTitle(): CharSequence? = null
+                override fun getFilenameHint(): String? = null
+                override fun createIntent() = Intent(Intent.ACTION_OPEN_DOCUMENT)
+            }
+            assertTrue(shadowOf(web).webChromeClient!!.onShowFileChooser(web, callback, params))
+            val launch = shadowOf(activity).nextStartedActivityForResult
+            assertEquals(Intent.ACTION_OPEN_DOCUMENT, launch.intent.action)
+            activity.activityResultRegistry.dispatchResult(launch.requestCode, Activity.RESULT_CANCELED, null)
+            assertTrue(called)
+            assertEquals("window.fervoFileChoiceDone && window.fervoFileChoiceDone()", shadowOf(web).lastEvaluatedJavascript)
+        }
+    }
+}

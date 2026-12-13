@@ -86,6 +86,7 @@
       realData = {};
       Object.keys(window.FervoData).forEach(function (key) { realData[key] = window.FervoData[key]; });
       realData.connected = true;
+      realData.settings = window.FervoSettings.create(apiClient);
       window.FervoGuide.create(realData, apiClient);
       realData.catalogs = {channels: [], movies: [], series: []};
       realData.home = {feature: null, picks: []};
@@ -93,7 +94,7 @@
       window.FervoLive.create(realData, apiClient);
     }
     if (window.FervoLibrary && !realData.library) window.FervoLibrary.create(realData, apiClient);
-    return realData.live.load('all').then(function () { launch(realData); });
+    return Promise.all([realData.live.load('all'), realData.settings.read()]).then(function () { launch(realData); });
   }
   function showForm(state) {
     if (started) return;

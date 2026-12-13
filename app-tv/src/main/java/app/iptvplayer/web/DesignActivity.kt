@@ -10,6 +10,7 @@ import android.view.TextureView
 import android.view.View
 import android.widget.FrameLayout
 import android.graphics.Color
+import android.graphics.Matrix
 import app.iptvplayer.core.player.ExoEngine
 import app.iptvplayer.core.player.PlayerSession
 import app.iptvplayer.webapi.WebApi
@@ -24,6 +25,8 @@ import app.iptvplayer.MainActivity
 import app.iptvplayer.BuildConfig
 import app.iptvplayer.core.Repository
 import app.iptvplayer.webapi.sources.SourceOperations
+import app.iptvplayer.webapi.settings.SettingsOperations
+import app.iptvplayer.core.player.PlaybackConfig
 import app.iptvplayer.isTv
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -37,7 +40,12 @@ class DesignActivity : ComponentActivity() {
     private val repo by lazy { Repository(applicationContext) }
     private val commands = Mutex()
     private val sourceApi by lazy { SourceOperations(repo) }
-    private val session by lazy { PlayerSession(repo.playerMemory) { ExoEngine(this, window = window) } }
+    private val settingsApi by lazy { SettingsOperations(this, repo, changed = { volumeChanged ->
+        if (volumeChanged) session.reconfigure(::newEngine)
+        present(bounds)
+    }, classic = ::returnToCompose) }
+    private fun newEngine() = ExoEngine(this, PlaybackConfig(defaultVolume = repo.settings.playerVolume), window = window)
+    private val session by lazy { PlayerSession(repo.playerMemory, ::newEngine) }
     private var api: WebApi? = null
     private var nativePlayer: LivePlayer? = null
     private lateinit var frame: FrameLayout
@@ -51,8 +59,12 @@ class DesignActivity : ComponentActivity() {
         val width = (value.getDouble("width") * frame.width).roundToInt().coerceAtLeast(1)
         val height = (value.getDouble("height") * frame.height).roundToInt().coerceAtLeast(1)
         val aspect = session.state.value.aspect.takeIf { it.isFinite() && it > 0 } ?: (16f / 9)
-        val w = minOf(width, (height * aspect).roundToInt()).coerceAtLeast(1)
-        val h = minOf(height, (w / aspect).roundToInt()).coerceAtLeast(1)
+        val fill = settingsApi.cover
+        val w = if (fill) width else minOf(width, (height * aspect).roundToInt()).coerceAtLeast(1)
+        val h = if (fill) height else minOf(height, (w / aspect).roundToInt()).coerceAtLeast(1)
+        surface.setTransform(Matrix().apply {
+            if (fill) setScale(maxOf(1f, aspect * h / w), maxOf(1f, w / (aspect * h)), w / 2f, h / 2f)
+        })
         val params = FrameLayout.LayoutParams(w, h).apply {
             leftMargin = (value.getDouble("x") * frame.width).roundToInt() + (width - w) / 2
             topMargin = (value.getDouble("y") * frame.height).roundToInt() + (height - h) / 2
@@ -73,10 +85,17 @@ class DesignActivity : ComponentActivity() {
         val callback = fileChoice
         fileChoice = null
         callback?.onReceiveValue(uri?.takeIf { it.scheme == "content" }?.let { arrayOf(it) })
+        restoreFileFocus()
+    }
+    private fun restoreFileFocus() {
+        if (::web.isInitialized && !leaving && !webReleased) withWeb {
+            web.requestFocus()
+            web.evaluateJavascript("window.fervoFileChoiceDone && window.fervoFileChoiceDone()", null)
+        }
     }
     private val index by lazy { "$ORIGIN/index.html?host=android&mode=" + if (isTv()) "tv" else "mobile" }
     private val files by lazy {
-        setOf("index.html", "styles.css", "startup.js", "app.js", "playback.js", "demo-data.js", "api/contract.js", "api/client.js", "api/live.js", "api/sources.js", "api/library.js", "api/guide.js") +
+        setOf("index.html", "styles.css", "startup.js", "app.js", "playback.js", "demo-data.js", "api/contract.js", "api/client.js", "api/live.js", "api/sources.js", "api/library.js", "api/guide.js", "api/settings.js") +
             assets.list("assets").orEmpty().map { "assets/$it" }
     }
 
@@ -122,6 +141,7 @@ class DesignActivity : ComponentActivity() {
                 fileChoice = null
                 if (view.url != index || params.mode != FileChooserParams.MODE_OPEN) {
                     callback.onReceiveValue(null)
+                    restoreFileFocus()
                     return true
                 }
                 fileChoice = callback
@@ -130,6 +150,7 @@ class DesignActivity : ComponentActivity() {
                 } catch (_: ActivityNotFoundException) {
                     fileChoice = null
                     callback.onReceiveValue(null)
+                    restoreFileFocus()
                 }
                 return true
             }
@@ -181,7 +202,7 @@ class DesignActivity : ComponentActivity() {
                     libraryItem = { api?.libraryPlayItem(it) },
                     savePosition = { ref, position, duration -> api?.saveLibraryPlayback(ref, position, duration); Unit })
                 nativePlayer = adapter
-                api = WebApi(repo, session, extensions = adapter::operations)
+                api = WebApi(repo, session, extensions = { resolve -> adapter.operations(resolve) + settingsApi.operations })
             }
 
             override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
