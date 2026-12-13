@@ -604,6 +604,29 @@ http://h/s/x2.ts
     }
 
     @Test @Config(sdk = [34])
+    fun matchingItemFindsOneProviderFingerprintWithinItsSourceAndKindAfterAnOccurrenceShift() = runBlocking {
+        val store = LibraryStore(db)
+        val second = VodEntry(MOVIE, "shared", "Second", "Films", url = "https://synthetic.invalid/second.mp4")
+        store.import("a", "a") {
+            it.item(second.copy(name = "First", url = "https://synthetic.invalid/first.mp4"))
+            it.item(second)
+            it.item(VodEntry(SERIES, "show", "Show", "Shows"))
+        }
+        store.import("b", "b") { it.item(second) }
+        assertEquals(1, store.matchingItem("a", MOVIE, "shared", "Second", second.url)!!.occurrence)
+        assertNull(store.matchingItem("missing", MOVIE, "shared", "Second", second.url))
+        assertNull(store.matchingItem("a", SERIES, "shared", "Second", second.url))
+        assertEquals("Show", store.matchingItem("a", SERIES, "show", "Show", null)!!.name)
+        LibraryUser(db).rename("shared", "My title")
+        assertEquals("My title", store.matchingItem("a", MOVIE, "shared", "Second", second.url)!!.name)
+        assertNull(store.matchingItem("a", MOVIE, "shared", "My title", second.url))
+        store.import("a", "a") { it.item(second) }
+        assertEquals(0, store.matchingItem("a", MOVIE, "shared", "Second", second.url)!!.occurrence)
+        store.import("a", "a") { it.item(second); it.item(second) }
+        assertNull(store.matchingItem("a", MOVIE, "shared", "Second", second.url))
+    }
+
+    @Test @Config(sdk = [34])
     fun oldBackupPositionsJoinAlreadyNormalizedEpisodesWithoutGuessingVersions() = runBlocking {
         val source = repo.addSource("Synthetic", "S", Source.M3u("https://synthetic.invalid/list"))
         val series = "${source.id}|https://synthetic.invalid|u|series|9"

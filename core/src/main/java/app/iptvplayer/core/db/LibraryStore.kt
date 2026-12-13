@@ -576,6 +576,14 @@ class LibraryStore(private val db: AppDb, private val clock: () -> Long = System
             .firstOrNull()?.item()
     }
 
+    /** A shifted occurrence is recoverable only when its original provider name/URL identify one row. */
+    suspend fun matchingItem(sourceKey: String, kind: VodKind, key: String, name: String, url: String?): VodItem? = withContext(Dispatchers.IO) {
+        val f = VodFilter(sourceKey, kind, visibility = Visibility.ALL)
+        val where = " AND v.ckey = ? AND v.name = ? AND v.url " + if (url == null) "IS NULL" else "= ?"
+        dao.items(f.query(ITEM_COLUMNS, order = true, where = where, whereArgs = listOf(key, name) + listOfNotNull(url),
+            limit = " LIMIT 2", progress = true)).singleOrNull()?.item()
+    }
+
     /** Position of [key] in the list (focus where the user left, HOME-012), null if it isn't there. */
     suspend fun indexOf(f: VodFilter, key: String): Int? = withContext(Dispatchers.IO) {
         db.query(f.query("v.ckey", order = true)).use { c ->

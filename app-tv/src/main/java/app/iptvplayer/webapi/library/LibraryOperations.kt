@@ -15,19 +15,25 @@ import org.json.JSONObject
 
 /** Private, document-local identities; provider keys, credentials and media URLs never enter DTOs. */
 internal class LibraryOperations(private val repo: Repository) {
-    private data class Identity(val sourceId: String, val kind: VodKind, val key: String, val source: Source, val name: String?, val url: String?, val series: String? = null, val occurrence: Int = 0) {
-        // A unique ID can gain duplicates later; retain the last proven fingerprint outside map-key equality.
-        var observedName: String? = name
-        var observedUrl: String? = url
-        var guarded = true
+    private data class Identity(val sourceId: String, val kind: VodKind, val key: String, val source: Source, val series: String? = null)
+    private class Reference(val identity: Identity, row: VodItem) {
+        var occurrence = row.occurrence
+        var observedName = row.providerName
+        var observedUrl = row.url
+        var guarded = row.duplicate
         fun matches(row: VodItem) = row.providerName == observedName && row.url == observedUrl
         fun accepts(row: VodItem, stable: Boolean) = (!guarded && stable) || matches(row)
-        fun observe(row: VodItem) { observedName = row.providerName; observedUrl = row.url; guarded = row.duplicate }
+        fun observe(row: VodItem) {
+            occurrence = row.occurrence
+            observedName = row.providerName
+            observedUrl = row.url
+            guarded = row.duplicate
+        }
     }
     private data class Category(val sourceId: String, val kind: VodKind, val name: String, val source: Source)
     // The document can still display earlier pages; their refs live until this WebApi is discarded.
-    private val refs = hashMapOf<String, Identity>()
-    private val references = hashMapOf<Identity, String>()
+    private val refs = hashMapOf<String, Reference>()
+    private val references = hashMapOf<Identity, MutableList<String>>()
     private val categories = linkedMapOf<String, Category>()
 
     fun owns(ref: String) = ref in refs
@@ -41,18 +47,21 @@ internal class LibraryOperations(private val repo: Repository) {
     private fun page(rows: List<JSONObject>, offset: Long, limit: Int) = JSONObject()
         .put("items", JSONArray(rows.take(limit))).put("nextOffset", if (rows.size > limit) offset + limit else JSONObject.NULL)
 
+    private fun restrict(identity: Identity) {
+        references[identity]?.forEach { refs.getValue(it).guarded = true }
+    }
+
     private fun reference(row: VodItem, episode: Episode? = null): String {
         val id = requireNotNull(row.sourceId)
-        val stable = stableKey(row)
-        val identity = Identity(id, row.kind, episode?.key ?: row.key, requireNotNull(repo.sourceFor(id)), null, null, if (episode != null) row.key else null, row.occurrence)
-        val fingerprint = identity.copy(name = row.providerName, url = row.url)
-        // A collision also restricts an older ref whose caption no longer matches any displayed version.
-        if (row.duplicate) references[identity]?.let { refs.getValue(it).guarded = true }
-        val ref = sequenceOf(references[fingerprint], references[identity]).filterNotNull()
-            .firstOrNull { refs.getValue(it).accepts(row, stable) }
-            ?: UUID.randomUUID().toString().also { refs[it] = identity }
-        references[identity] = ref
-        references[fingerprint] = ref
+        val identity = Identity(id, row.kind, episode?.key ?: row.key, requireNotNull(repo.sourceFor(id)), if (episode != null) row.key else null)
+        val known = references.getOrPut(identity) { arrayListOf() }
+        // A filtered page still proves a collision for every earlier ref of this source/kind/ID.
+        if (row.duplicate) restrict(identity)
+        val ref = known.firstOrNull {
+            val previous = refs.getValue(it)
+            previous.occurrence == row.occurrence && previous.accepts(row, stableKey(row))
+        } ?: known.filter { refs.getValue(it).matches(row) }.singleOrNull()
+            ?: UUID.randomUUID().toString().also { refs[it] = Reference(identity, row); known += it }
         refs.getValue(ref).observe(row)
         return ref
     }
@@ -65,16 +74,21 @@ internal class LibraryOperations(private val repo: Repository) {
         "Без названия" else WebApi.displayTitle(row.name, row.url, row.title)
 
     private fun identity(ref: String): Identity {
-        val identity = refs[ref] ?: throw WebApi.UnknownRef()
+        val identity = refs[ref]?.identity ?: throw WebApi.UnknownRef()
         if (repo.sourceFor(identity.sourceId) != identity.source) throw WebApi.UnknownRef()
         return identity
     }
     private suspend fun resolve(ref: String): Pair<VodItem, Episode?> {
         val id = identity(ref)
-        val row = repo.vodItem(id.sourceId, id.kind, id.series ?: id.key, id.occurrence)?.takeIf {
-            !it.hidden && id.accepts(it, stableKey(it))
-        } ?: throw WebApi.UnknownRef()
-        id.observe(row)
+        val previous = refs.getValue(ref)
+        val at = repo.vodItem(id.sourceId, id.kind, id.series ?: id.key, previous.occurrence)
+        if (at?.duplicate == true) restrict(id)
+        val row = at?.takeIf { previous.accepts(it, stableKey(it)) }
+            ?: repo.matchingVodItem(id.sourceId, id.kind, id.series ?: id.key, previous.observedName, previous.observedUrl)
+            ?: throw WebApi.UnknownRef()
+        if (row.hidden) throw WebApi.UnknownRef()
+        if (row.duplicate) restrict(id)
+        previous.observe(row)
         val episode = if (id.series == null) null else repo.episode(id.sourceId, id.key)
             ?.takeIf { it.seriesKey == row.key } ?: throw WebApi.UnknownRef()
         return row to episode

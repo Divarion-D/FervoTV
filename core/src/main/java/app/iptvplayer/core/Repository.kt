@@ -841,6 +841,9 @@ class Repository(private val ctx: Context, private val db: AppDb = AppDb.get(ctx
         require(occurrence >= 0)
         prepareSources(); entry(sourceId); library.item(sourceId, kind, key, occurrence)
     }
+    suspend fun matchingVodItem(sourceId: String, kind: VodKind, key: String, name: String, url: String?): VodItem? = withContext(Dispatchers.IO) {
+        prepareSources(); entry(sourceId); library.matchingItem(sourceId, kind, key, name, url)
+    }
     suspend fun episode(sourceId: String, key: String): Episode? = withContext(Dispatchers.IO) {
         prepareSources(); entry(sourceId); library.episode(sourceId, key)
     }

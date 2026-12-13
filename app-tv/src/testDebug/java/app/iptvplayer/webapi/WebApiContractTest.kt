@@ -450,6 +450,71 @@ class WebApiContractTest {
         assertEquals(40000L, call("position.get", JSONObject().put("ref", ref)).getJSONObject("value").getLong("positionMs"))
     }
 
+    @Test fun aFilteredOrPagedSecondDuplicateRestrictsEveryEarlierRefOfThatId() = runBlocking {
+        val id = ids[0]
+        val key = "$id|https://synthetic.invalid|u|movie|77"
+        suspend fun seed(first: Boolean, second: Boolean) = withContext(Dispatchers.IO) {
+            LibraryStore(db).import(id, id) { sink ->
+                if (first) sink.item(VodEntry(VodKind.MOVIE, key, "First", "Films", url = "https://synthetic.invalid/first.mp4"))
+                if (second) sink.item(VodEntry(VodKind.MOVIE, key, "Second", "Films", url = "https://synthetic.invalid/second.mp4"))
+            }
+        }
+        withContext(Dispatchers.IO) {
+            LibraryStore(db).import(ids[1], ids[1]) { it.item(VodEntry(VodKind.MOVIE, key, "First", "Films", url = "https://synthetic.invalid/first.mp4")) }
+        }
+        suspend fun rows(args: JSONObject = JSONObject()) = call("catalog.list", args.put("kind", "movie").put("sourceId", id))
+            .getJSONObject("value").getJSONArray("items")
+        for (page in listOf(JSONObject().put("query", "Second"), JSONObject().put("offset", 1).put("limit", 1))) {
+            api = WebApi(repo, player)
+            seed(true, false)
+            val first = rows().getJSONObject(0).getString("ref")
+            call("player.open", JSONObject().put("ref", first))
+            seed(true, true)
+            val onlySecond = rows(page)
+            assertEquals(1, onlySecond.length())
+            assertEquals("Second", onlySecond.getJSONObject(0).getString("title"))
+            seed(false, true)
+            val playing = engine.item
+            assertEquals("UNKNOWN_REF", call("player.open", JSONObject().put("ref", first)).getString("error"))
+            assertSame(playing, engine.item)
+            assertEquals("UNKNOWN_REF", call("position.get", JSONObject().put("ref", first)).getString("error"))
+            assertNotEquals(first, rows().getJSONObject(0).getString("ref"))
+        }
+    }
+
+    @Test fun aShiftedSecondDuplicateKeepsItsRefAndPlaybackProgressWithOrWithoutCatalogueRefresh() = runBlocking {
+        val id = ids[0]
+        val key = "$id|https://synthetic.invalid|u|movie|77"
+        suspend fun seed(first: Boolean, name: String = "Second") = withContext(Dispatchers.IO) {
+            LibraryStore(db).import(id, id) { sink ->
+                if (first) sink.item(VodEntry(VodKind.MOVIE, key, "First", "Films", url = "https://synthetic.invalid/first.mp4"))
+                sink.item(VodEntry(VodKind.MOVIE, key, name, "Films", url = "https://synthetic.invalid/second.mp4"))
+            }
+        }
+        suspend fun rows() = call("catalog.list", JSONObject().put("kind", "movie").put("sourceId", id))
+            .getJSONObject("value").getJSONArray("items")
+        for (refresh in listOf(false, true)) {
+            api = WebApi(repo, player)
+            seed(true)
+            val second = rows().getJSONObject(1).getString("ref")
+            call("player.open", JSONObject().put("ref", second))
+            assertEquals("https://synthetic.invalid/second.mp4", engine.item!!.url)
+            api.saveLibraryPlayback(second, 20000, 600000)
+            seed(false)
+            if (refresh) assertEquals(second, rows().getJSONObject(0).getString("ref"))
+            api.saveLibraryPlayback(second, 40000, 600000)
+            assertEquals(40000L, repo.watch(key)!!.position)
+            assertEquals(second, rows().getJSONObject(0).getString("ref"))
+            seed(false, "Renamed second")
+            api.saveLibraryPlayback(second, 60000, 600000)
+            assertEquals(60000L, repo.watch(key)!!.position)
+            assertEquals(60000L, call("position.get", JSONObject().put("ref", second)).getJSONObject("value").getLong("positionMs"))
+            assertTrue(call("player.open", JSONObject().put("ref", second)).has("value"))
+            assertEquals("https://synthetic.invalid/second.mp4", engine.item!!.url)
+            assertEquals(60000L, engine.item!!.start)
+        }
+    }
+
     @Test fun seriesCardProvenanceSurvivesNeighbourOrderAndEvictedEpisodesAndKeepsGroupNames() = runBlocking {
         val id = ids[0]
         val playlist = """#EXTM3U
