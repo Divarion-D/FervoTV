@@ -1,0 +1,189 @@
+{
+  "identity": {
+    "applicationId": "io.github.divarion_d.fervotv.uitest.upgrade74",
+    "uid": 10430,
+    "dataDir": "\/data\/user\/0\/io.github.divarion_d.fervotv.uitest.upgrade74",
+    "database": "\/data\/user\/0\/io.github.divarion_d.fervotv.uitest.upgrade74\/databases\/fervo.db",
+    "schemaVersion": 13,
+    "certificateSha256": [
+      "682cad6e71f2639b8beac89833f9170b36568ec1419b34166064c2279171a6bb"
+    ]
+  },
+  "versionCode": 7,
+  "device": {
+    "model": "TECNO CH6i",
+    "sdk": 33,
+    "realMode": 1,
+    "leanback": false
+  },
+  "webEnabled": true,
+  "profile": {
+    "sources": {
+      "version": 1,
+      "entries": [
+        {
+          "id": "86de47aa-66f1-45b4-a89f-ca9fec8d0b80",
+          "name": "Before source",
+          "label": "OLD",
+          "type": "m3u",
+          "url": "https:\/\/example.invalid\/upgrade74\/one.m3u"
+        },
+        {
+          "id": "dc03789b-9cef-4c8f-8450-656bf1a2b6ec",
+          "name": "Untouched source",
+          "label": "KEEP",
+          "type": "m3u",
+          "url": "https:\/\/example.invalid\/upgrade74\/two.m3u"
+        }
+      ],
+      "primaryId": "86de47aa-66f1-45b4-a89f-ca9fec8d0b80",
+      "scope": "86de47aa-66f1-45b4-a89f-ca9fec8d0b80"
+    },
+    "settings": {
+      "playerExternalSeries": false,
+      "playerAudioOnly": false,
+      "playerSubtitleSize": 100,
+      "playerAudioLanguages": "",
+      "language": "",
+      "playerNightMode": false,
+      "playerSubtitleEmbeddedStyles": true,
+      "homePreview": false,
+      "playerVolume": 65,
+      "channelSort": "PROVIDER",
+      "homeChannels": true,
+      "refreshDays": 3,
+      "playerExternalMovies": false,
+      "playerSubtitleLanguages": "",
+      "playerDisplayPauseMs": 0,
+      "liveGuide": false,
+      "playerAudioDelayMs": 0,
+      "playerExternalLive": false,
+      "lastGroup": "all",
+      "movieSort": "PROVIDER",
+      "playerMaxVideoHeight": 0,
+      "movieList": false,
+      "epgDays": 7,
+      "logoSource": "https:\/\/iptv-org.github.io\/api",
+      "playerSubtitleFont": "SANS",
+      "seriesList": false,
+      "seriesSort": "PROVIDER",
+      "homeGuide": false,
+      "playerSubtitlePosition": "BOTTOM",
+      "previewSound": false,
+      "startScreen": "LIVE",
+      "preview": false,
+      "playerGiveUpSeconds": 30,
+      "playerSeekSeconds": 10,
+      "guideEmpty": true,
+      "playerStereo": false,
+      "playerMaxBufferSeconds": 30,
+      "playerSubtitleBackground": "TRANSLUCENT",
+      "autoLogos": false,
+      "epgShift": 0,
+      "playerDisplayMode": "",
+      "playlistRefresh": "MANUAL",
+      "playerPrebufferSeconds": 1,
+      "homeVisible": false,
+      "playerVerboseLogging": false,
+      "homeRows": "",
+      "resume": "ASK",
+      "playerSoftwareAudio": false,
+      "playerMinBufferSeconds": 5,
+      "playerReconnectAttempts": 5,
+      "rememberLive": true,
+      "playerMatchFrameRate": false,
+      "seenVersion": "1.0.3",
+      "playerSubtitleColor": "WHITE",
+      "autoNext": true,
+      "playerMeasuredMetrics": false,
+      "playerNormalizeVolume": false
+    },
+    "favorites": {
+      "live": [
+        {
+          "ckey": "https:\/\/example.invalid\/upgrade74\/a.ts",
+          "favorite": 0
+        }
+      ],
+      "vod": [
+        {
+          "vkey": "https:\/\/example.invalid\/upgrade74\/movie.mp4",
+          "favorite": 0
+        }
+      ]
+    },
+    "positions": [
+      {
+        "vkey": "https:\/\/example.invalid\/upgrade74\/episode.mp4",
+        "kind": "SERIES",
+        "seriesKey": "https:\/\/example.invalid\/upgrade74\/series",
+        "sourceId": "86de47aa-66f1-45b4-a89f-ca9fec8d0b80",
+        "position": 15000,
+        "duration": 120000,
+        "watched": 0
+      },
+      {
+        "vkey": "https:\/\/example.invalid\/upgrade74\/movie.mp4",
+        "kind": "MOVIE",
+        "seriesKey": null,
+        "sourceId": "86de47aa-66f1-45b4-a89f-ca9fec8d0b80",
+        "position": 30000,
+        "duration": 120000,
+        "watched": 0
+      }
+    ],
+    "order": [
+      {
+        "list": "86de47aa-66f1-45b4-a89f-ca9fec8d0b80|Upgrade",
+        "ckey": "https:\/\/example.invalid\/upgrade74\/b.ts",
+        "position": 0
+      },
+      {
+        "list": "86de47aa-66f1-45b4-a89f-ca9fec8d0b80|Upgrade",
+        "ckey": "https:\/\/example.invalid\/upgrade74\/a.ts",
+        "position": 1
+      }
+    ],
+    "catalog": [
+      {
+        "sourceKey": "86de47aa-66f1-45b4-a89f-ca9fec8d0b80",
+        "ckey": "https:\/\/example.invalid\/upgrade74\/a.ts"
+      },
+      {
+        "sourceKey": "86de47aa-66f1-45b4-a89f-ca9fec8d0b80",
+        "ckey": "https:\/\/example.invalid\/upgrade74\/b.ts"
+      },
+      {
+        "sourceKey": "dc03789b-9cef-4c8f-8450-656bf1a2b6ec",
+        "ckey": "https:\/\/example.invalid\/upgrade74\/keep.ts"
+      }
+    ],
+    "library": [
+      {
+        "sourceKey": "86de47aa-66f1-45b4-a89f-ca9fec8d0b80",
+        "ckey": "https:\/\/example.invalid\/upgrade74\/movie.mp4",
+        "kind": "MOVIE"
+      },
+      {
+        "sourceKey": "86de47aa-66f1-45b4-a89f-ca9fec8d0b80",
+        "ckey": "https:\/\/example.invalid\/upgrade74\/series",
+        "kind": "SERIES"
+      }
+    ],
+    "episodes": [
+      {
+        "ckey": "https:\/\/example.invalid\/upgrade74\/episode.mp4",
+        "seriesKey": "https:\/\/example.invalid\/upgrade74\/series",
+        "season": 1,
+        "episode": 1,
+        "url": "https:\/\/example.invalid\/upgrade74\/episode.mp4"
+      }
+    ],
+    "otherPreferences": {
+      "iptv": {},
+      "series": {},
+      "player_memory": {}
+    },
+    "sentinel": "FERVOTV-74"
+  }
+}

@@ -1,0 +1,39 @@
+{
+  "status": "PASS",
+  "device": {
+    "model": "TECNO CH6i",
+    "android": "13",
+    "sdk": "33"
+  },
+  "apks": {
+    "compose": "4af9677235aeebe7b7bfa822d4ebf0a45d201e3a2dcba4bf6eef1c912c15aed0",
+    "web": "5af1f27d813df2a23bcbde6d654a18f5fe3c0aec2eefac1bcc1dc00543867ddd",
+    "test": "6c917dc7c6d6cfa774b1aa06191d45581ce822fc61f1d8b812db0444d76ca27e"
+  },
+  "baseRevision": "67fd254cccd0cd6cdc9545d938bc7cea814d5900",
+  "harness": {
+    "check_profile.py": "d97b2c467842e3512fe6f5484a8fc54d96d0111855b5e713a9c38e799188a9c4",
+    "profile.gradle": "9651ed34f55d54969e14a4993df328e7a51a310bc018f745697a0f47373b42c9",
+    "ProfileUpgradeUiTest.kt": "577d5773f3ef696516271e9bc18c5a957413e7ea8bffdd8360138f893485b6a1",
+    "run_profile.py": "1a67dad70ac2a3fa35f0e9f9a7c90bcab36477931278c31c2d118176fde7a315"
+  },
+  "phases": [
+    "before",
+    "upgraded",
+    "web-edited",
+    "compose",
+    "restarted"
+  ],
+  "errors": [],
+  "cleanup": [
+    {
+      "package": "io.github.divarion_d.fervotv.uitest.upgrade74.test",
+      "result": "Success"
+    },
+    {
+      "package": "io.github.divarion_d.fervotv.uitest.upgrade74",
+      "result": "Success"
+    }
+  ],
+  "seconds": 30.021
+}
