@@ -12,6 +12,64 @@
 performance-evidence F75 сохранены; probe/pair не повторяются. F81 после F59 — отдельный
 input-only этап, F79 сохраняет after-76/78/81. Пороги и physical TV — manual F76 владельца.
 
+## FERVOTV-79: условия удаления Compose — не подтверждены
+
+Сверка 13.12.2026 на `dbb1603` выполнена **до удаления**. Итог задачи —
+**частично**: проверены исходные условия и состав переноса тестов; Android-код,
+зависимости и прежние тесты сохранены. Удаление Compose и переход обоих launcher
+входов на единственный WebView **не выполнены**.
+
+| Условие | Фактическое основание | Остаток перед удалением |
+|---|---|---|
+| Приёмка Android F76 | [Карточка #76](https://github.com/Divarion-D/FervoTV/issues/76) прочитана вместе с комментариями: closed/completed, closed_at `2026-12-13T18:02:55Z`, комментариев 0. Описание требует результат и решение по каждой платформе | Закрытие карточки не содержит модель/прошивку/WebView, touch/TV-input результаты, решение о первом включении и срок наблюдения. В проверенных материалах фактическая приёмка Android не подтверждена |
+| Выпуск с WebView и наблюдение | В `app-tv/build.gradle.kts` release `ENABLE_WEB_UI=false` по умолчанию; `fervoWebUi` позволяет явный override. [Итог F59](web-ui-finalization.md) не разрешает включение по одному merge | Код не доказывает, какой APK выпущен. Нужны идентичность включённого выпуска, период и результат наблюдения/решение владельца; таких сведений в проверенных материалах нет |
+| Обновление #74 / MPT-001 | [Пять сохранённых снимков](web-ui-upgrade.md) повторно проверены checker: PASS; self-test 68 PASS | Это прежний синтетический phone API33 сценарий с возвратом в Compose, не обновление до клиента без Compose и не приёмка всех старых API/OEM |
+| Паритет и производительность #75 / MPT-009/011/014 | Исходное evidence этой матрицы остаётся частичным. F86-V3 подтверждает narrow portrait readiness; последующий F86-R1 отдельно подтверждает профиль на момент чтения | Native DPAD/web input-пара, latency/EPG/total-memory, пороги и Go/No-Go не подтверждены. Readiness и read-only MATCH не заменяют эти результаты |
+| Минимальный Android и WebView / MPT-001/002/014 | `minSdk=21`; `DesignActivity.shouldLaunch` требует API ≥23, транспорт использует `createWebMessageChannel`/`postWebMessage`. API21–22 сейчас получают Compose | Сохранение min21 требует безопасного работающего транспорта и проверки на минимуме; повышение minSdk может решить только владелец. Матрица вышеописанной поддержки не повышается |
+
+LG/Samsung и аппаратный TV не являются самостоятельным блокером согласованной
+Android-приёмки на телефоне. Неподтверждёнными остаются именно условия Android
+из F79. Первичный restore FAIL F86 и неизвестная причина сохранены; закрытая
+read-only диагностика F86-R1 не повторялась. Решения переданы в локальный HUMAN.md.
+
+### Перенос NavigationUiTest и HomeResumeUiTest
+
+Это статическая сверка исходников, **не исполнение тестов и не готовые замены**.
+Все методы ниже остаются в прежних файлах до переноса и проверки контрактов.
+Пути относятся к `app-tv/src/androidTest/java/app/iptvplayer/`.
+
+| Прежние методы | Существующее пересечение DOM/WebView | Что ещё нужно перенести перед удалением |
+|---|---|---|
+| `NavigationUiTest.navigatesWithTheDeviceInputMode` | `WebLiveUiTest.previewFullNeighbourBackKeepsRefAndScroll`: live preview/full, DPAD_CENTER, сосед и Back, ref/scroll/focus | Полный маршрут touch Live → More → Back и все remote-переходы исходного метода |
+| `channelKeysWrapDuringLoadingAndControlsReturnFocus` | Тот же WebLive тест проверяет соседа и возврат из full | Все CHANNEL/PAGE/DPAD/MEDIA keycodes при loading, wrap, закрытие controls и возврат focus |
+| `previousControlWalksAdjacentChannelsInsteadOfRecalling` | WebLive проверяет следующий канал | Последовательные Previous 3 → 2 → 1 без recall |
+| `sideRailReturnsToTheSameChannel` | WebLive сохраняет ref/scroll/focus после full-player | Выход в rail и возврат через категорию на тот же канал |
+| `phonePortraitGesturesAndTouchTargets`, `phoneLandscapeGesturesAndTouchTargets` | Полной замены в рассмотренных WebLive/WebPlayerControls методах нет | Long press, свайпы каналов/панелей и цели ≥48 dp в обеих ориентациях |
+| `searchBackRestoresTheLiveList` | WebLive открывает DOM-поиск и проверяет результаты | Ввод через IME/пульт, Back из поиска и восстановление live-списка исходного сценария |
+| `HomeResumeUiTest.homeContinueStartsAtSavedPosition`, `filmCardContinuesAtSavedPosition`, `historyContinuesAtSavedPosition` | `WebPlayerControlsUiTest.panelTracksSeekRetryAndTwoEpisodes`: seek/save/reopen эпизода | Три самостоятельных входа Home/карточка фильма/история, сохранённый start и продвижение реального плеера |
+| `resumedVodSurvivesBackgroundAndRotation` | WebPlayerControls проверяет сохранение **явной паузы** при background/foreground | Активное VOD с auto-pause/resume и rotation с сохранением Activity/session/позиции |
+| `playbackErrorCanReturnToFilmCard` | WebPlayerControls вызывает `player.retry` | Реальная ошибка недоступного media URL, видимый Retry и Back к карточке фильма |
+| `cancellingNextEpisodeKeepsCurrentEpisode` | Полной замены в рассмотренном WebPlayerControls методе нет | Отмена auto-next через Back/Cancel, завершение текущего без записи следующего |
+| `nextEpisodeCrossesSeasonBoundary` | WebPlayerControls нажимает DOM Next между двумя эпизодами | Граница сезонов и `KEYCODE_MEDIA_NEXT` с правильным start=0 |
+
+Исходные файлы и upgrade-harness не удалялись. Весь набор прежних UI-тестов
+по-прежнему требует переноса; таблица фиксирует только два явно названных в F79
+файла. Наличие DOM-кнопки или API-проверки не считается заменой device-сценария.
+
+### Выполненные проверки F79 и граница результата
+
+[checks.json](evidence/FERVOTV-79/checks.json) содержит команды и результаты:
+checker self-test — 68 PASS; checker прежних пяти снимков — PASS/errors=[];
+статически сверены launcher/флаги/minSdk/transport и названные тесты.
+Новых JS/Python/Kotlin изменений нет. Сборки debug/release, dependencyInsight
+после удаления и живой upgrade/оба launcher/ошибка пакета/настройки/избранное/VOD
+**не выполнены**: удаление остановлено на предварительных условиях задачи.
+Полный набор тестов не запускался. Прежние PASS не переименованы в проверки F79.
+
+ID, структура и статусы MPT-001/002/009/011/014 и QA-UI-001 сохраняются: реализация
+Android не менялась, новых оснований повысить статус нет. Этот раздел и дополнение
+к upgrade синхронизируют фактический остаток перед ревью; общая фаза не закрыта.
+
 ## База и воспроизведение
 
 - Один универсальный Android `.uitest` APK: полный `web-ui/` и действующий Compose,

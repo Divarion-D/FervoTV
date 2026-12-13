@@ -1,0 +1,38 @@
+{
+  "task": "FERVOTV-79",
+  "date": "2026-12-13",
+  "baseRevision": "dbb1603",
+  "status": "PARTIAL_PRECONDITIONS_NOT_CONFIRMED",
+  "composeRemovalImplemented": false,
+  "checks": [
+    {
+      "command": "timeout 30s python3 tools/web-ui-upgrade/check_profile.py --self-test",
+      "exitCode": 0,
+      "result": {"status": "PASS", "self_checks": 68}
+    },
+    {
+      "command": "timeout 30s python3 tools/web-ui-upgrade/check_profile.py tools/web-ui-upgrade/evidence/2026-12-13",
+      "exitCode": 0,
+      "result": {
+        "status": "PASS",
+        "phases": ["before", "upgraded", "web-edited", "compose", "restarted"],
+        "errors": []
+      },
+      "scope": "Existing F74 snapshots only; no new APK or device run"
+    }
+  ],
+  "ownerEvidenceRead": {
+    "issue": "https://github.com/Divarion-D/FervoTV/issues/76",
+    "state": "closed",
+    "stateReason": "completed",
+    "closedAt": "2026-12-13T18:02:55Z",
+    "commentsRead": 0,
+    "androidAcceptanceAndObservationResultsInIssue": false
+  },
+  "notRun": [
+    "assembleDebug and assembleRelease",
+    "releaseRuntimeClasspath dependencyInsight after removal",
+    "new APK upgrade and launcher/error/settings/favorites/VOD device scenario",
+    "full test suite"
+  ]
+}
