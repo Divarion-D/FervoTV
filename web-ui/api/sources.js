@@ -58,9 +58,11 @@
         bind: function (helpers) { ui = helpers; },
         rows: function () {
           return '<p role="status">' + ui.esc(message ? t(message) : '') + '</p>' +
-            button('source-read', 'source-read', t("refresh_state")) +
+            '<div class="setting-row"><div class="source-actions">' +
             button('source-all', 'source-select', t("all_sources") + (state.selected === null ? t("selected") : ''), '') +
+            button('source-read', 'source-read', t("refresh_state")) +
             button('source-refresh-all', 'source-refresh', t("refresh_all_sources"), '') +
+            '</div></div>' +
             state.items.map(function (entry) {
               var id = entry.sourceId, account = accounts[id];
               var details = entry.type + t("channels_319") + number(entry.channels) +
@@ -72,17 +74,20 @@
                 t("connections") + number(account.activeConnections) + '/' +
                 number(account.maxConnections) + t("expires") +
                 (account.expiresAtEpochSeconds == null ? '—' : i18n.date(account.expiresAtEpochSeconds * 1000, {year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit'}));
-              return '<div class="setting-row"><div>' + ui.settingText(entry.title + ' · ' + entry.label, details) +
+              return '<div class="setting-row source-card">' + ui.settingText(entry.title + ' · ' + entry.label, details) +
+                '<div class="source-actions">' +
                 button('source-select-' + id, 'source-select', state.selected === id ? t("selected_331") : t("select"), id) +
                 button('source-edit-' + id, 'source-edit', t("edit"), id) +
                 button('source-refresh-' + id, 'source-refresh', entry.pending ? t("retry_import") : t("refresh"), id) +
                 (state.primaryId !== id ? button('source-primary-' + id, 'source-primary', t("make_primary"), id) : '') +
                 (entry.type === 'XTREAM' ? button('source-check-' + id, 'source-check', t("check_account"), id) : '') +
                 button('source-remove-' + id, 'source-remove', t("delete"), id) + '</div></div>';
-            }).join('') + button('source-add-m3u', 'source-add', t("add_m3u_playlist"), 'M3U') +
+            }).join('') + '<div class="setting-row"><div class="source-actions">' +
+            button('source-add-m3u', 'source-add', t("add_m3u_playlist"), 'M3U') +
             button('source-add-xtream', 'source-add', t("add_xtream"), 'XTREAM') +
+            '</div></div><div class="setting-row"><div class="source-actions">' +
             ui.control('open-classic', 'classic', t("classic_interface_local_file"), 'button') +
-            ui.control('open-demo', 'demo', t("view_demo"), 'button');
+            ui.control('open-demo', 'demo', t("view_demo"), 'button') + '</div></div>';
         },
         isBusy: function () { return busy; },
         isLoadingCatalog: function () { return loadingCatalog; },
