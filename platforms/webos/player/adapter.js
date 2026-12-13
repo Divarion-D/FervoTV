@@ -195,10 +195,14 @@
             if (task.cancelled) throw error('CANCELLED');
             task.committing = true;
             ensure(); ref = args.ref; generation++;
+            delete persisted[ref];
             if (saved) positions[ref] = {position: saved.positionMs / 1000, duration: saved.durationMs / 1000, complete: saved.watched};
             if (typeof args.muted === 'boolean') video.muted = args.muted;
             base.open(media); return state();
           });
+        }).catch(function (cause) {
+          if (task.cancelled) throw error('CANCELLED');
+          throw cause;
         });
       }
       if (op === 'player.state' || op === 'player.tracks') {

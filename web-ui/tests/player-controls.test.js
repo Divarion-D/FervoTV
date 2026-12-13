@@ -304,3 +304,41 @@ test('LG pagehide closes the port and store even when disposal rejects or throws
     assert.deepEqual(closed, ['port', 'store']);
   }
 });
+
+test('LG new viewing saves the same position again after external history removal', async () => {
+  const f = lg();
+  const opened = await f.api.call('player.open', {ref: 'ep-1'}); f.events.loadedmetadata();
+  await f.api.call('player.seek', {positionMs: 20000}); await f.api.call('player.state', {});
+  assert.equal(f.writes.length, 1);
+  await f.api.call('player.present', {mode: 'full'});
+  assert.equal((await f.api.call('player.open', {ref: 'ep-1'})).generation, opened.generation);
+  await f.api.call('player.state', {}); await f.api.call('player.close', {});
+  assert.equal(f.writes.length, 1, 'same session still deduplicates writes');
+  delete f.saved['ep-1'];
+  await f.api.call('player.open', {ref: 'ep-1'}); f.events.loadedmetadata();
+  assert.equal(f.video.currentTime, 0);
+  await f.api.call('player.seek', {positionMs: 20000}); await f.api.call('player.close', {});
+  assert.equal(f.saved['ep-1']?.positionMs, 20000);
+  assert.equal(f.writes.length, 2);
+  await f.api.call('player.open', {ref: 'ep-1'}); f.events.loadedmetadata();
+  assert.equal(f.video.currentTime, 20);
+  await f.api.dispose();
+});
+test('LG acknowledged open cancellation wins over media and position read errors', async () => {
+  for (const stage of ['media', 'position.get']) for (const cancel of [true, false]) {
+    const f = lg(), reply = dataBridge(f);
+    const current = await f.api.call('player.open', {ref: 'current'}); f.events.loadedmetadata();
+    const src = f.video.src, original = f.data.call; let rejectRead;
+    if (stage === 'media') f.data.media = () => new Promise((resolve, reject) => { rejectRead = reject; });
+    else f.data.call = (op, args) => op === stage && args.ref === 'next' ?
+      new Promise((resolve, reject) => { rejectRead = reject; }) : original(op, args);
+    const opening = reply('1', 'player.open', {ref: 'next'}); await tick();
+    assert.equal(typeof rejectRead, 'function', stage);
+    if (cancel) assert.equal((await reply('2', 'request.cancel', {id: '1'})).value.cancelled, true);
+    rejectRead({code: 'UNKNOWN_REF'});
+    assert.equal((await opening).error, cancel ? 'CANCELLED' : 'UNKNOWN_REF', stage);
+    const state = await f.api.call('player.state', {});
+    assert.equal(state.ref, 'current'); assert.equal(state.generation, current.generation); assert.equal(f.video.src, src);
+    await f.api.dispose();
+  }
+});

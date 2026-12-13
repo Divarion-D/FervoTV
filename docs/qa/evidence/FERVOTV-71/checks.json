@@ -1,14 +1,15 @@
 {
   "task": "FERVOTV-71",
   "date": "2026-12-13",
-  "base_head": "622f8668bfeb03cc0e2562204d98f021abbac0b3",
-  "revision": "rework working tree before follow-up commit",
+  "base_head": "e66193cad87e5bebb0b622619efc6e0845eba5e8",
+  "revision": "webOS second review rework before follow-up commit",
   "js": {
     "command": "node --test web-ui/tests/player-controls.test.js",
-    "pass": 12,
+    "pass": 14,
     "fail": 0,
     "skipped": 0,
-    "browser": "headless Chrome, mobile and TV"
+    "browser": "headless Chrome, mobile and TV",
+    "local_evidence": ".gradle/fervotv71/round3-player-controls.log"
   },
   "builds": {
     "WebPlayerControlsUiTest-app-apk": {
@@ -70,5 +71,6 @@
     "last_server_exit_code": 143,
     "last_server_live_descendants": [],
     "last_server_cleanup_errors": []
-  }
+  },
+  "android_record_revision": "e66193c; Android runtime unchanged in this review round"
 }
