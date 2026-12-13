@@ -1,0 +1,12 @@
++ python3 tools/web-ui-perf/run_pair.py --input-only --serial <explicit-serial> --adb /home/divarion_d/Android/Sdk/platform-tools/adb --out tools/web-ui-perf/build/portrait-input-released
+Traceback (most recent call last):
+  File "/mnt/FILES/Programming/Video-and-Downloaders/IPTV_PLAYER-TASKS/FERVOTV-81/tools/web-ui-perf/run_pair.py", line 251, in <module>
+    main()
+    ~~~~^^
+  File "/mnt/FILES/Programming/Video-and-Downloaders/IPTV_PLAYER-TASKS/FERVOTV-81/tools/web-ui-perf/run_pair.py", line 139, in main
+    instrument("portraitComposeWeb")
+    ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^
+  File "/mnt/FILES/Programming/Video-and-Downloaders/IPTV_PLAYER-TASKS/FERVOTV-81/tools/web-ui-perf/run_pair.py", line 95, in instrument
+    raise RuntimeError(f"{method}: instrumentation did not pass; see private log")
+RuntimeError: portraitComposeWeb: instrumentation did not pass; see private log
+{"head": "e488aa97139da0fcac4e9cd2353bd634bff243e1", "command": ["python3", "tools/web-ui-perf/run_pair.py", "--input-only", "--serial", "<explicit-serial>", "--adb", "/home/divarion_d/Android/Sdk/platform-tools/adb", "--out", "tools/web-ui-perf/build/portrait-input-released"], "filter": "app.iptvplayer.NativeInputPerfTest#portraitComposeWeb", "kind": "host", "deadline": 300, "exit_code": 1, "elapsed_seconds": 60.747, "live_descendants": [], "cleanup_errors": []}

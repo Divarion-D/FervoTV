@@ -1,0 +1,38 @@
+INSTRUMENTATION_STATUS: class=app.iptvplayer.NativeInputPerfTest
+INSTRUMENTATION_STATUS: current=1
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=1
+INSTRUMENTATION_STATUS: stream=
+app.iptvplayer.NativeInputPerfTest:
+INSTRUMENTATION_STATUS: test=portraitComposeWeb
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=app.iptvplayer.NativeInputPerfTest
+INSTRUMENTATION_STATUS: current=1
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=1
+INSTRUMENTATION_STATUS: stack=java.lang.IllegalStateException: READINESS_OR_FOCUS_TIMEOUT
+	at app.iptvplayer.NativeInputPerfTest.await(NativeInputPerfTest.kt:64)
+	at app.iptvplayer.NativeInputPerfTest.portraitComposeWeb(NativeInputPerfTest.kt:238)
+
+INSTRUMENTATION_STATUS: stream=
+Error in portraitComposeWeb(app.iptvplayer.NativeInputPerfTest):
+java.lang.IllegalStateException: READINESS_OR_FOCUS_TIMEOUT
+	at app.iptvplayer.NativeInputPerfTest.await(NativeInputPerfTest.kt:64)
+	at app.iptvplayer.NativeInputPerfTest.portraitComposeWeb(NativeInputPerfTest.kt:238)
+
+INSTRUMENTATION_STATUS: test=portraitComposeWeb
+INSTRUMENTATION_STATUS_CODE: -2
+INSTRUMENTATION_RESULT: stream=
+
+Time: 52,569
+There was 1 failure:
+1) portraitComposeWeb(app.iptvplayer.NativeInputPerfTest)
+java.lang.IllegalStateException: READINESS_OR_FOCUS_TIMEOUT
+	at app.iptvplayer.NativeInputPerfTest.await(NativeInputPerfTest.kt:64)
+	at app.iptvplayer.NativeInputPerfTest.portraitComposeWeb(NativeInputPerfTest.kt:238)
+
+FAILURES!!!
+Tests run: 1,  Failures: 1
+
+
+INSTRUMENTATION_CODE: -1

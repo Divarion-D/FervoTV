@@ -250,3 +250,18 @@ started and no settings/profile changed. See
 The next assignment needs exclusive package access or explicit authorization to
 stop those two isolated packages immediately before the scenario. Portrait input
 and route comparability remain unmeasured.
+
+The owner then explicitly authorized stopping the two isolated packages. Both
+were force-stopped under host/serial locks and verified absent before one new
+attempt using the same APKs. Preparation passed in 24.713 s (400 channels / 57,600
+programmes, preview off); instrumentation failed at `compose.readiness` before
+any DPAD. MainActivity briefly reached RESUMED, then PAUSED/STOPPED; last snapshot
+had no window focus, shown=false and zero native callbacks. Decor was 1080×2460,
+resources 1080×2232, densityDpi 480, insets 0/108/0/120. The cause of the readiness
+failure is unresolved; this is not a DPAD latency result or explanation of F75.
+The [saved partial result](../../docs/qa/evidence/web-ui-input/2026-12-13-released/capture.json)
+and [supervisor](../../docs/qa/evidence/web-ui-input/2026-12-13-released/device-result.json)
+record exit 1 / 60.747 s, profile restored, no remaining packages/host descendants
+or cleanup errors. No retry or web route followed the timeout. The occupied
+package blocker is resolved; readiness diagnosis requires a separate bounded
+assignment. Input/viewport comparability and acceptance remain open.

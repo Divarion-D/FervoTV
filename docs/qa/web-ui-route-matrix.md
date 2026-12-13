@@ -176,8 +176,13 @@ Compose и web, фактическое состояние кэшей и посл
 остановились на `preflight`: `isolated package already in use`. В обеих проверках
 обнаружен `io.github.divarion_d.fervotv.uitest`. По границе задачи чужой процесс
 оставлен работающим; автоматических повторов и следующих нагрузок не было.
-Instrumentation запущено **0**, подготовок данных **0**, DPAD **0**, завершённых
-пар **0**. Запланированная одна серия n=1 не является полученным результатом.
+Затем владелец прямо разрешил остановку этих двух тестовых пакетов: блок снят,
+один новый сценарий выполнил подготовку и завершился **FAIL на Compose readiness**.
+Текущий итог: instrumentation **1**, подготовок данных **1**, DPAD **0**,
+завершённых пар **0**; web не запускался. Запланированная серия n=1 не завершена.
+Актуальные [capture](evidence/web-ui-input/2026-12-13-released/capture.json) и
+[supervisor](evidence/web-ui-input/2026-12-13-released/device-result.json), подробности ниже.
+Исторический preflight:
 [Capture](evidence/web-ui-input/2026-12-13/capture.json),
 [ошибка и команда](evidence/web-ui-input/2026-12-13/attempt.txt),
 [результат supervisor](evidence/web-ui-input/2026-12-13/device-result.json).
@@ -190,7 +195,7 @@ Baseline — `f7ce0bf2f59813a5dabb4c180f8f741a4345f489`, ветка `feature/FER
 восстанавливает измерительный код поверх этой базы. Общий roadmap и остальные
 спецификации не менялись: это назначенный input-отчёт, evidence приёмки фазы нет.
 
-Read-only metadata после блокера: физический телефон **TECNO CH6i / API 33**,
+Данные первой preflight-попытки: физический телефон **TECNO CH6i / API 33**,
 WebView **com.google.android.webview 158.0.8127.92**, как в прежнем capture.
 [Environment](evidence/web-ui-input/2026-12-13/environment.json) содержит хеши обоих
 **собранных** APK и заданный профиль 400 каналов / 57 600 программ / preview off.
@@ -236,18 +241,18 @@ JSON в finally, stop stage и закрытие listener/Activity/thread. Host i
 
 | Требование / gate | Фактическое поведение и проверки F81 | Статус и открытый остаток |
 |---|---|---|
-| MPT-009, ввод/большой EPG | Native input harness собран; device остановлен до подготовки и DPAD | Не проверено: portrait focus/frame и скорость ввода; EPG отдельно |
-| MPT-011, воспроизводимость | Сохранены baseline, source/profile/APK hashes, реальная среда, stop stage, команды, exit/cleanup; исходные 5 host tests и 2 регрессии cleanup A2 | Частично: raw input frames/парных наблюдений/разброса нет; повтор требует отдельного назначения |
-| MPT-014 G1 runtime | APK собраны, установленный runtime этой попыткой не запускался | Не проверено этим этапом; прежние F75 COLD остаются отдельно |
+| MPT-009, ввод/большой EPG | 400 каналов / 57 600 программ подготовлены; FAIL на Compose readiness, до DPAD не дошли | Не проверено: portrait focus/frame и скорость ввода; EPG отдельно |
+| MPT-011, воспроизводимость | Сохранены baseline/source/profile/APK hashes, среда, readiness/lifecycle/clocks, stop stage и cleanup; 7 host tests A2 | Частично: native callbacks 0, завершённых пар/разброса нет; новый сценарий требует отдельного назначения |
+| MPT-014 G1 runtime | MainActivity кратко RESUMED, затем PAUSED/STOPPED; финальное окно не shown/focused | Частично: запуск наблюдался, readiness FAIL; web не запускался, прежние F75 COLD отдельно |
 | MPT-014 G2 network | Медиасервер/reverse не нужны и не создавались | Не проверено: прежний network остаток сохранён |
-| MPT-014 G3 memory/storage | Snapshot/restore реализованы и проверены fake ADB; до device snapshot/EPG не дошли | Не проверено на устройстве; total memory/storage и бюджеты открыты |
+| MPT-014 G3 memory/storage | Device snapshot, подготовка и restore выполнены без ошибок runner; 7 host tests A2 сохранены | Частично по изоляции теста; total memory/storage и бюджеты не проверены |
 | MPT-014 G4 playback/remote | Native DPAD/frame collector собран; 0 device actions | Не проверено: input, decoded first-frame и physical TV/remote остаются открыты |
 | MPT-014 G5 store | Публикация/установка на TV не выполнялись | Не проверено; прежние store блокеры сохранены |
-| QA-UI-001 | Реальный тип устройства указан; до Activity geometry/readiness не дошли | Частично по отчётности; portrait viewport/focus, вёрстка и аппаратная TV-приёмка не проверены |
+| QA-UI-001 | Phone forced-TV и portrait, decor/resources/insets записаны; window readiness FAIL, callbacks 0 | Частично: геометрия наблюдалась; визуальная приёмка/focus/кадры и аппаратная TV-приёмка не проверены |
 
-Арбитру передан в локальном `HUMAN.md` пункт: освободить `.uitest` владельцем
-текущего процесса и отдельно назначить разрешённую ограниченную попытку. Текущая
-задача не останавливает чужой процесс автоматически. Продуктовые максимумы,
+Первоначальный пункт арбитру об освобождении `.uitest` закрыт прямым разрешением
+владельца и выполненной остановкой пакетов. Текущий остаток — readiness MainActivity,
+описан в последнем разделе ниже и локальном `HUMAN.md`. Продуктовые максимумы,
 допустимая регрессия, аппаратные модели FERVOTV-76 и Go/No-Go остаются за владельцем;
 этот blocked этап не добавляет gate и не повышает статус приёмки. Полный suite,
 старые pair/diagnoseFirstInput, cold/decoded video/EPG/PSS, физические TV и деплой
@@ -315,6 +320,63 @@ MPT-009/011/014 и QA-UI-001 сохраняют статусы и остатки
 запуска либо явно разрешить агенту остановить именно `.uitest` / `.uitest.test`
 непосредственно перед отдельно назначенным сценарием. Текущий TASK запрещает
 самостоятельно останавливать чужой процесс. Общий roadmap не менялся.
+
+### Попытка после прямого разрешения остановить тестовые пакеты
+
+По прямой команде владельца под общими host/serial locks выполнены `am force-stop`
+только `.uitest.test` и `.uitest`; `ps` подтвердил отсутствие их процессов.
+Данные не очищались, приложения не удалялись. [Остановка](evidence/web-ui-input/2026-12-13-released/package-release.json).
+Затем на HEAD `e488aa97139da0fcac4e9cd2353bd634bff243e1` выполнен один input-only
+сценарий с неизменёнными APK/source/profile hashes, без пересборки.
+[Source manifest](evidence/web-ui-input/2026-12-13-released/source-manifest.json),
+[capture](evidence/web-ui-input/2026-12-13-released/capture.json),
+[instrumentation](evidence/web-ui-input/2026-12-13-released/instrumentation.txt),
+[команда/ошибка](evidence/web-ui-input/2026-12-13-released/attempt.txt).
+
+Реальный **TECNO CH6i / API 33 / WebView com.google.android.webview 158.0.8127.92**,
+physical phone, effective TV=true, touch mode=false. Подготовка вне ввода заняла
+**24.713 s**, БД подтвердила **400 каналов / 57 600 программ**, preview=false.
+MainActivity запущена с `compose=true`; lifecycle содержит
+`CREATED → STARTED → RESUMED → PAUSED → STOPPED`. Сценарий остановился на
+**`compose.readiness` / `READINESS_OR_FOCUS_TIMEOUT`**, результат instrumentation
+**1 test / 1 failure**, время instrumentation 52.569 s, Compose route 27.720 s.
+Причина потери видимости/RESUMED не установлена; экран блокировки или дефект
+приложения по одному этому lifecycle не объявляются причиной.
+
+| Поле последнего readiness snapshot Compose | Фактическое значение |
+|---|---|
+| Orientation / requestedOrientation | portrait / portrait (1 / 1) |
+| Decor bounds / size | `[0,0][1080,2460]` / 1080×2460 px |
+| resources.displayMetrics | 1080×2232 px, densityDpi=480, density=3 |
+| System bars + display cutout insets | left=0, top=108, right=0, bottom=120 px |
+| RESUMED / window focus / attached / shown / hardware accelerated | false / false / true / false / true |
+| Focused nodes / first channel visible | `[]` / false |
+| Native callbacks / dropped callbacks / raw frames | 0 / 0 / `[]` |
+
+System.nanoTime, uptime, elapsedRealtime и lifecycle/readiness timestamps сохранены
+в частичном JSON. Нулевые callbacks не являются замером DPAD latency: до готового
+baseline и dispatch не дошли. **DPAD 0, web 0, завершённых пар 0, NOT_COMPARABLE**.
+Поле `pairs=1` в native JSON задаёт план серии, а не число завершённых пар.
+Прежний input-timeout F75 не воспроизведён на dispatch: новый отказ произошёл
+раньше него. Старая portrait FAIL и малая landscape PASS сохранены отдельно;
+причина исторического отказа по-прежнему неизвестна.
+
+Вся попытка через supervisor: **exit 1, 60.747 s, deadline 300 s**.
+[Runner result](evidence/web-ui-input/2026-12-13-released/device-result.json).
+После первого timeout новых нагрузок/повторов не было. Частичный JSON извлечён,
+listener снят, ActivityScenario закрыт, Activity orientation восстановлена,
+HandlerThread остановлен. Host snapshot восстановлен (`restored_profile=true`),
+`remaining_package_processes=[]`, `live_descendants=[]`, `cleanup_errors=[]`.
+Сервера/reverse не было; backup и raw serial-bearing logs остаются приватно в
+`tools/web-ui-perf/build/portrait-input-released/`.
+
+**Итог: частично.** Блок занятого процесса снят, настоящий сценарий выполнен с
+FAIL readiness; критерии ввода и парного сравнения **не проверены**. В `HUMAN.md`
+остался пункт об отдельной ограниченной readiness-диагностике и условиях видимого
+телефона; автоматический повтор после timeout текущим TASK запрещён. MPT-009/011/014
+и QA-UI-001 обновлены по фактическому результату выше; пороги/аппаратные модели,
+decoded first-frame/EPG/memory и общий roadmap не закрываются этим прогоном.
+Код/Kotlin/profile не менялись; неизменённые host-тесты и сборка не повторялись.
 
 ## Готовность API и включения целого сайта
 
