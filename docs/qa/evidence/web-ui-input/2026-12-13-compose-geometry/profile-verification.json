@@ -1,0 +1,14 @@
+{
+  "status": "MISMATCH",
+  "backup_sha256": "45eb75cd309aad8e26ee287bcfb1eb1061f8d5cbb529a12af8705644d7b05ccc",
+  "immediate_reread_sha256": "1daeccd069637b26839a45ab9653d2af46fbaa6d468fd2286ff6d40b772126b6",
+  "immediate_reread_retained": true,
+  "differences": {
+    "missing": 59,
+    "added": 0,
+    "type": 0,
+    "mode": 0,
+    "link": 0,
+    "hash": 1
+  }
+}

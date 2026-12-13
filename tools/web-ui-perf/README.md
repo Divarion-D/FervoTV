@@ -320,8 +320,8 @@ python3 tools/run-scoped-check.py --kind host --deadline 300 \
   --out tools/web-ui-perf/build/compose-accessibility
 ```
 
-The serial lock is nonblocking. Budget: 30 s host-lock + 185 s work + 75 s cleanup
-(including re-reading the restored private profile archive) + 10 s exit margin.
+The serial lock is nonblocking. Budget: 30 s host-lock + 180 s work + 80 s cleanup
+(including screenshot pull and re-reading the restored private profile archive) + 10 s exit margin.
 Setup still wakes the phone and keeps it awake, restoring the original stay-on
 setting; instrumentation uses the same non-touch-mode setup as F81 before reading
 initial focus, with no navigation input. Only `.uitest`/`.uitest.test` are installed
@@ -341,3 +341,55 @@ channel column; its runtime width remains unmeasured. Profile/stay-on were resto
 the initial profile comparison failed, but a separate read-only archive check found
 no missing/extra files or content/permission differences. Both results are retained.
 No device retry followed; input/performance/hardware acceptance stays open.
+
+## Compose runtime geometry and immediate restore reread (FERVOTV-85)
+
+The same Compose-only method opts into passive `LiveScreen` probes through an
+Activity intent flag, restricted to `.uitest`. Other packages return the original
+modifier. Probes forward the parent's constraints, child size and placement without
+requesting focus or changing dimensions. The wide/compact/phone branch, root, rail,
+columns, categories, channelArea, preview column and Perf 001 record composition,
+measure/placement/focus callbacks separately. Measurements include raw px constraints,
+size, position and clipped window bounds. Missing callbacks/nodes stay explicit;
+a zero-width list must not be inferred from Activity bounds alone. Diagnostic-only
+semantics tags are mapped to accessibility resource IDs; absent matches do not prove
+that a Compose element has input focus. Window/View input, Compose element input and
+accessibility focus remain separate. Existing input-focus comparison stays unchanged.
+
+Fresh partial JSON is written during readiness as well as in finally. One screenshot
+is retained only from the prepared synthetic Compose screen with a ready window;
+a screenshot error is recorded separately and does not skip lifecycle cleanup.
+The original channel-visible/focused readiness assertion remains in force: a geometry
+capture can therefore finish as PARTIAL/BLOCKED. No follow-up input attempt is implied.
+
+Budget for this diagnostic: 30 s host-lock + 180 s work + 80 s cleanup (including
+fresh JSON, screenshot pull, profile restore and its immediate reread) + 10 s exit
+margin = 300 s. Preparation is still bounded to 120 s and runtime to 60 s. Build the
+isolated APK pair first with the same profile/key/cache, then use the existing
+`--compose-diagnostic` command exactly once with a new private output directory.
+On filesystems that ignore Unix permission bits, put the ignored `build/` root on
+a private Linux filesystem (a local symlink to a 0700 temporary directory suffices).
+Do not publish that symlink, raw logs, serial, profile paths or tar archives.
+
+`verify_restored_profile` writes the **first** reread byte-for-byte as
+`profile-immediate-reread.tar` (0600) before parsing either archive. A truncated or
+unreadable tar leaves the original bytes intact, `profile_archive_restored=false`
+and safe SHA256/status `UNVERIFIED`; the parse error still reaches cleanup. A valid
+mismatch also retains the archive. Only a fully parsed MATCH removes the redundant
+reread. The original `profile-backup.tar` is never overwritten.
+Only MATCH/MISMATCH, tar SHA256 and counts of missing/added/type/mode/link/hash
+changes enter public capture; neither filenames nor link targets/content are copied.
+Tar order and directory mtimes remain ignored, content and permissions remain strict.
+There is no automatic reread/restore retry and a mismatch never becomes PASS.
+The historical F84 error remains unresolved because its immediate reread was not
+retained; the later matching read is separate evidence.
+
+The [F85 runtime evidence](../../docs/qa/web-ui-route-matrix.md#fervotv-85-runtime-геометрия-compose-portrait--частично)
+confirms channelArea constraints width 0 px and Perf 001 size 0×168 px on the same
+phone in portrait. Perf 001 has Compose input focus while remaining invisible and
+absent from accessibility. The single attempt is PARTIAL/NOT_COMPARABLE. Its first
+restore reread reports missing=59/hash=1 and is retained privately; a shorter matching
+DB prefix is consistent with restore/read overlap, but the mechanism and final
+profile state remain unverified. Stay-on/stored preferences match; no second device
+read or restore was performed. The next read-only profile check and layout assignment
+are handed to the conveyor arbiter; input/visual/hardware acceptance remains open.

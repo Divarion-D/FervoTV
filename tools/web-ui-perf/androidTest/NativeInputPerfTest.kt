@@ -105,6 +105,7 @@ class NativeInputPerfTest {
                     val hit = text?.contains("Perf 001") == true || description?.contains("Perf 001") == true
                     val item = JSONObject().put("index", index).put("parent", parent ?: JSONObject.NULL)
                         .put("class", node.className?.toString()).put("text", text?.take(160) ?: JSONObject.NULL)
+                        .put("resource_id", node.viewIdResourceName ?: JSONObject.NULL)
                         .put("description", description?.take(160) ?: JSONObject.NULL)
                         .put("visible_to_user", node.isVisibleToUser).put("focusable", node.isFocusable)
                         .put("focused", node.isFocused).put("accessibility_focused", node.isAccessibilityFocused)
@@ -165,10 +166,32 @@ class NativeInputPerfTest {
                 .put("focused_view", decor.findFocus()?.javaClass?.name ?: JSONObject.NULL)
                 .put("view_input_focus", decor.findFocus()?.let { JSONObject().put("class", it.javaClass.name)
                     .put("id", it.id).put("focused", it.isFocused).put("has_focus", it.hasFocus()) } ?: JSONObject.NULL)
+            if (diagnostic) {
+                val geometry = JSONObject(activity.intent.getStringExtra("composeGeometry") ?: "{}")
+                for (name in listOf("wideRoot", "phoneRoot", "railSpace", "columns", "categories", "channelArea", "previewColumn", "Perf 001")) {
+                    val node = geometry.optJSONObject(name) ?: JSONObject().put("observed", false)
+                    for (key in listOf("composed", "measure_callback", "placed", "focus_callback")) if (!node.has(key)) node.put(key, false)
+                    geometry.put(name, node)
+                }
+                value.put("compose_geometry", geometry).put("layout_branch",
+                    activity.intent.getStringExtra("composeGeometryBranch") ?: JSONObject.NULL)
+            }
         }
         val nodes = accessibility(diagnostic)
         value.put("accessibility", nodes).put("focused_nodes", nodes.getJSONArray("focused_nodes"))
             .put("first_channel_visible", nodes.getBoolean("first_channel_visible"))
+        if (diagnostic) {
+            val geometry = value.getJSONObject("compose_geometry")
+            for (name in geometry.keys()) {
+                val matches = JSONArray()
+                val tree = nodes.getJSONArray("tree")
+                for (index in 0 until tree.length()) {
+                    val node = tree.getJSONObject(index)
+                    if (node.optString("resource_id") == "geometry-$name") matches.put(node)
+                }
+                geometry.getJSONObject(name).put("accessibility_matches", matches)
+            }
+        }
         if (route == "web") value.put("dom", JSONObject(js(activity, "(function(){var e=document.activeElement,c=document.querySelector('.channel-open');return {id:e&&e.id,text:e&&e.textContent,viewport:[innerWidth,innerHeight],connected:!!FervoData.connected,first:!!c&&c.textContent.indexOf('Perf 001')>=0};})()")))
         return value
     }
@@ -226,6 +249,7 @@ class NativeInputPerfTest {
             .put("cache_policy", "One preparation; shared warm SQLite/ART; first Activity per client; WebView profile cleared by host; no OS/disk cache reset")
             .put("acceptance", "OPEN_THRESHOLD; native frame proxy, not final pixels/focus latency or hardware remote")
         val file = File(context.filesDir, if (diagnostic) "perf-compose-readiness.json" else "perf-native-input.json")
+        val accessibilityFlags = instrumentation.uiAutomation.serviceInfo.flags
         var stage = "guard"
         try {
             requireUiTestPackage(context.packageName)
@@ -233,9 +257,14 @@ class NativeInputPerfTest {
             check(InstrumentationRegistry.getArguments().getString("expectedMode") == "phone-forced-tv")
             check((context.getSystemService(android.content.Context.UI_MODE_SERVICE) as android.app.UiModeManager)
                 .currentModeType == android.content.res.Configuration.UI_MODE_TYPE_NORMAL)
+            if (diagnostic) instrumentation.uiAutomation.serviceInfo = instrumentation.uiAutomation.serviceInfo.apply {
+                flags = flags or android.accessibilityservice.AccessibilityServiceInfo.FLAG_REPORT_VIEW_IDS
+            }
             report.put("webview", WebView.getCurrentWebViewPackage()?.let { "${it.packageName} ${it.versionName}" })
             stage = "prepare"
+            file.writeText(report.put("stop_stage", stage).put("last_updated", clocks()).toString(2))
             prepare(report, diagnostic)
+            file.writeText(report.put("last_updated", clocks()).toString(2))
             instrumentation.setInTouchMode(false)
             for (route in if (diagnostic) listOf("compose") else listOf("compose", "web")) {
                 stage = "$route.launch"
@@ -279,7 +308,8 @@ class NativeInputPerfTest {
                 val cleanup = JSONObject()
                 try {
                     main { monitor.addLifecycleCallback(lifecycle) }
-                    scenario = ActivityScenario.launch(Intent(context, expected).putExtra("compose", route == "compose"))
+                    scenario = ActivityScenario.launch(Intent(context, expected).putExtra("compose", route == "compose")
+                        .putExtra("composeGeometryDiagnostic", diagnostic))
                     lateinit var activity: Activity
                     scenario.onActivity { activity = it }
                     result.put("activity", activity.javaClass.name)
@@ -297,6 +327,7 @@ class NativeInputPerfTest {
                         before = snapshot(activity, route, diagnostic)
                         if (!result.has("initial_readiness")) result.put("initial_readiness", before)
                         result.put("last_readiness", before)
+                        if (diagnostic) file.writeText(report.put("stop_stage", stage).put("last_updated", clocks()).toString(2))
                         check(before.getJSONObject("accessibility").isNull("error")) { "ACCESSIBILITY_READ_ERROR" }
                         ready(before) && count.get() > 0 && (if (route == "compose")
                             before.getBoolean("first_channel_visible") && before.getJSONArray("focused_nodes").length() > 0
@@ -340,6 +371,21 @@ class NativeInputPerfTest {
                 } finally {
                     // Retain partial frames even when readiness, key injection or the first frame fails.
                     try {
+                        if (diagnostic && result.has("last_readiness") && ready(result.getJSONObject("last_readiness"))) {
+                            try {
+                                val shot = instrumentation.uiAutomation.takeScreenshot()
+                                report.put("screenshot", JSONObject().put("captured", shot != null).put("synthetic_only", true))
+                                shot?.let { bitmap ->
+                                    try {
+                                        File(context.filesDir, "perf-compose-synthetic.png").outputStream().use {
+                                            check(bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it))
+                                        }
+                                    } finally { bitmap.recycle() }
+                                }
+                            } catch (error: Exception) {
+                                report.put("screenshot", JSONObject().put("captured", false).put("error", error.toString()))
+                            }
+                        }
                         main {
                             host?.let {
                                 it.window.removeOnFrameMetricsAvailableListener(listener)
@@ -380,7 +426,10 @@ class NativeInputPerfTest {
             report.put("status", "PARTIAL").put("error", error.toString()).put("comparison", "NOT_COMPARABLE")
             throw error
         } finally {
-            try { if (Build.VERSION.SDK_INT >= 33) instrumentation.resetInTouchMode() }
+            try {
+                if (diagnostic) instrumentation.uiAutomation.serviceInfo = instrumentation.uiAutomation.serviceInfo.apply { flags = accessibilityFlags }
+                if (Build.VERSION.SDK_INT >= 33) instrumentation.resetInTouchMode()
+            }
             finally { file.writeText(report.put("stop_stage", stage).put("finished", clocks()).toString(2)) }
         }
     }

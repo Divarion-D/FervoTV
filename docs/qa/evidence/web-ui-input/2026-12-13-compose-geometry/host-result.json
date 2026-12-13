@@ -1,0 +1,15 @@
+{
+  "head": "84aab42e75fcbe7867119e56735f6b58d0105c09",
+  "command": [
+    "bash",
+    "-c",
+    "python3 -m py_compile tools/web-ui-perf/run_pair.py tools/web-ui-perf/test_run_pair.py && python3 tools/web-ui-perf/test_run_pair.py"
+  ],
+  "filter": "web-ui-perf.DriverRegression",
+  "kind": "host",
+  "deadline": 30,
+  "exit_code": 0,
+  "elapsed_seconds": 0.899,
+  "live_descendants": [],
+  "cleanup_errors": []
+}

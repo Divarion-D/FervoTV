@@ -1,0 +1,16 @@
+{
+  "started_utc": "2026-12-13T17:33:56.162627+00:00",
+  "attempt": 1,
+  "authorization": "FERVOTV-85 TASK: one Compose-only diagnostic; no retries",
+  "finished_utc": "2026-12-13T17:34:51.675975+00:00",
+  "supervisor_exit_code": 1,
+  "attempts": 1,
+  "dpad_actions": 0,
+  "web_routes": 0,
+  "playback_started": false,
+  "pairs": 0,
+  "followup_device_reads": 0,
+  "restore_retries": 0,
+  "screenshot": "compose-synthetic.png",
+  "screenshot_review": "Prepared synthetic catalogue/category screen; no profile text visible. Runtime bounds evidence only, not visual acceptance."
+}

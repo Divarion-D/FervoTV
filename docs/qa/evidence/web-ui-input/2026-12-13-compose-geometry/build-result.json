@@ -1,0 +1,24 @@
+{
+  "head": "84aab42e75fcbe7867119e56735f6b58d0105c09",
+  "command": [
+    "./gradlew",
+    "-I",
+    "tools/web-ui-perf/profile.gradle",
+    "--offline",
+    "--no-daemon",
+    "--no-watch-fs",
+    "-Dorg.gradle.native=false",
+    "--max-workers=1",
+    "-Pkotlin.compiler.execution.strategy=in-process",
+    "--console=plain",
+    ":app-tv:assembleUiTest",
+    ":app-tv:assembleUiTestAndroidTest"
+  ],
+  "filter": "NativeInputPerfTest.diagnoseComposeAccessibility",
+  "kind": "build",
+  "deadline": 720,
+  "exit_code": 0,
+  "elapsed_seconds": 648.52,
+  "live_descendants": [],
+  "cleanup_errors": []
+}

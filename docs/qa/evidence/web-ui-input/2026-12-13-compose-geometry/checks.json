@@ -1,0 +1,173 @@
+{
+  "outcome": "PARTIAL / BLOCKED for visible channel input; profile restore verification FAILED",
+  "host_tests": 11,
+  "host_exit_code": 0,
+  "build_exit_code": 0,
+  "build_elapsed_seconds": 648.52,
+  "device_supervisor_exit_code": 1,
+  "device_elapsed_seconds": 55.404,
+  "device_attempts": 1,
+  "source_apk_hashes_match": true,
+  "same_model_api_webview_as_F84": true,
+  "device_type": "physical_phone",
+  "mode": "phone-forced-tv",
+  "viewport": {
+    "decor_px": [
+      1080,
+      2460
+    ],
+    "display_metrics": {
+      "width": 1080,
+      "height": 2232,
+      "density_dpi": 480,
+      "density": 3
+    },
+    "insets": [
+      0,
+      108,
+      0,
+      120
+    ],
+    "orientation": 1,
+    "branch": "wide"
+  },
+  "channel_area": {
+    "composed": true,
+    "observed": true,
+    "uptime_ms": 402255641,
+    "focus_callback": true,
+    "is_focused": false,
+    "has_focus": true,
+    "is_captured": false,
+    "measure_callback": true,
+    "constraints_px": [
+      0,
+      0,
+      1824,
+      1824
+    ],
+    "measured_px": [
+      0,
+      1824
+    ],
+    "placed": true,
+    "attached": true,
+    "size_px": [
+      0,
+      1824
+    ],
+    "position_in_window_px": [
+      864,
+      456
+    ],
+    "clipped_bounds_in_window_px": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "visible_area": false,
+    "accessibility_matches": []
+  },
+  "perf_001": {
+    "composed": true,
+    "observed": true,
+    "uptime_ms": 402255901,
+    "focus_callback": true,
+    "is_focused": true,
+    "has_focus": true,
+    "is_captured": false,
+    "measure_callback": true,
+    "constraints_px": [
+      0,
+      0,
+      0,
+      2147483647
+    ],
+    "measured_px": [
+      0,
+      168
+    ],
+    "placed": true,
+    "attached": true,
+    "size_px": [
+      0,
+      168
+    ],
+    "position_in_window_px": [
+      864,
+      1278
+    ],
+    "clipped_bounds_in_window_px": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "visible_area": false,
+    "accessibility_matches": []
+  },
+  "window_focus": true,
+  "view_input_focus": {
+    "class": "androidx.compose.ui.platform.AndroidComposeView",
+    "id": -1,
+    "focused": true,
+    "has_focus": true
+  },
+  "accessibility_focus_nodes": [],
+  "fresh_partial_json": {
+    "old_result_removed_before_launch": true,
+    "initial_uptime_ms": 402255255,
+    "last_snapshot_uptime_ms": 402275108,
+    "last_updated": {
+      "nano_time": 402275307965438,
+      "uptime_ms": 402275307,
+      "elapsed_realtime_ns": 800999823100181
+    },
+    "finished": {
+      "nano_time": 402276858861515,
+      "uptime_ms": 402276858,
+      "elapsed_realtime_ns": 801001373988258
+    }
+  },
+  "runtime_route_ms": 24610,
+  "preparation_ms": 22267,
+  "callback_count": 17,
+  "callbacks_are_input_measurements": false,
+  "cleanup": {
+    "errors": [
+      "PROFILE RESTORE FAILED: Restored profile archive differs from snapshot; immediate reread retained privately"
+    ],
+    "restored_profile": false,
+    "server_stopped": true,
+    "screen_setting_restored": true
+  },
+  "stored_preferences_match": true,
+  "profile_verification": "MISMATCH; final device profile not verified",
+  "remaining_package_processes": [],
+  "remaining_tar_processes_in_saved_cleanup_ps": 0,
+  "live_host_descendants": [],
+  "screenshot_reviewed": true,
+  "raw_archive_permissions": [
+    "0o600",
+    "0o600"
+  ],
+  "skipped": [
+    "full suite",
+    "other UI suites",
+    "additional device reads or attempts",
+    "DPAD/web/playback/input latency",
+    "production layout/focus changes",
+    "hardware TV",
+    "store/deploy",
+    "roadmap/phase acceptance"
+  ],
+  "new_evidence_links_verified": 13,
+  "artifact_hashes_verified": true,
+  "assigned_spec_ids_verified": [
+    "MPT-009",
+    "MPT-011",
+    "MPT-014",
+    "QA-UI-001"
+  ]
+}

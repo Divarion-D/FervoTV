@@ -1,0 +1,29 @@
+{
+  "review_items": [
+    "AI P2",
+    "Architecture A2"
+  ],
+  "outcome": "FIXED: reread saved before either archive is parsed",
+  "py_compile": "PASS",
+  "host_tests": 12,
+  "host_exit_code": 0,
+  "host_deadline_seconds": 30,
+  "host_elapsed_seconds": 0.476,
+  "truncated_archive_cases": [
+    "partial header",
+    "partial file payload"
+  ],
+  "assertions": [
+    "first reread byte-for-byte before parser invocation",
+    "private file mode 0600",
+    "backup unchanged",
+    "UNVERIFIED and profile_archive_restored=false on parse error",
+    "safe public hashes/status without profile contents",
+    "matching reread discarded only after successful comparison",
+    "existing mismatch/order/mtime/content/mode/link/type/missing/added regressions pass"
+  ],
+  "build": "NOT_RUN: Kotlin/profile.gradle unchanged",
+  "device": "NOT_RUN: authorized attempt exhausted",
+  "historical_evidence": "UNCHANGED",
+  "acceptance": "PARTIAL; full-profile restore and visible portrait input remain unverified/blocked"
+}

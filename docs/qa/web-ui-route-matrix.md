@@ -556,6 +556,138 @@ deadline 720 s, live_descendants=[], cleanup_errors=[].
 MPT-009/011/014 и QA-UI-001 остаются **частично/не проверено**; эта проверка сборки
 не подтверждает runtime переход фокуса, native input, perf-пороги или hardware TV.
 
+## FERVOTV-85: runtime геометрия Compose portrait — частично
+
+**Итог: частично; видимый channel input BLOCKED, восстановление полного профиля не подтверждено.**
+После merge F84 выполнены 11 адресных host tests, одна сборка пары APK и ровно одна
+Compose-only попытка. [Проверки](evidence/web-ui-input/2026-12-13-compose-geometry/checks.json),
+[исходники/APK/artifact SHA256](evidence/web-ui-input/2026-12-13-compose-geometry/source-manifest.json),
+[протокол](evidence/web-ui-input/2026-12-13-compose-geometry/attempt.json),
+[свежий partial JSON](evidence/web-ui-input/2026-12-13-compose-geometry/capture.json).
+Старое evidence F84 и backup не изменялись. Рабочая база — `84aab42e75fcbe7867119e56735f6b58d0105c09`;
+хеши выполненных файлов и приватного patch сохраняют точную версию до коммита.
+
+**Среда:** тот же физический **TECNO CH6i, Android 13 / API 33,
+com.google.android.webview 158.0.8127.92**, phone-forced-TV, portrait; 400 каналов /
+57 600 программ, Perf 001 — первый выбранный канал, preview off. DPI, системный
+TV mode и профиль ориентации не подгонялись. Активна ветка **wide**, compact/phone
+не активны. Decor/root — **1080×2460 px (360×820 dp)**; resources display metrics —
+1080×2232 px, density=3, 480 dpi; insets L/T/R/B = 0/108/0/120 px. Эти два viewport
+сохранены отдельно. Window/View readiness true, focused View — AndroidComposeView.
+
+Пассивные пробы в LiveScreen включаются только флагом диагностической Activity
+из `.uitest`; в остальных запусках возвращают прежний Modifier. По диффу constraints
+передаются дочернему элементу без изменений, размер копируется, размещение — (0,0);
+новых focus requests, размеров, ветвления layout, навигации и тестовых часов нет.
+Семантические метки дают диагностические resource IDs. Snapshot разделяет
+composition/measure/placement/focus callbacks и отсутствие каждого из них.
+Один [снимок синтетического экрана](evidence/web-ui-input/2026-12-13-compose-geometry/compose-synthetic.png)
+проверен на отсутствие текста профиля; это evidence bounds, визуальная приёмка не выполнялась.
+
+| Узел | Реальный размер px / dp | Placement и видимость | Focus / accessibility |
+|---|---|---|---|
+| wideRoot | 1080×2460 / 360×820 | placed, clipped bounds [0,0,1080,2460] | hasFocus=true; собственный isFocused=false |
+| columns | 648×1824 / 216×608 | position [288,456], bounds [288,456,936,2280] | hasFocus=true; ресурсный узел доступен |
+| categories | 528×1824 / 176×608 | видима, bounds [288,456,816,2280] | ресурсный узел доступен |
+| channelArea | **0×1824 / 0×608** | **constraints [0,0,1824,1824]**, placed/attached=true, position [864,456], clipped bounds [0,0,0,0] | isFocused=false, hasFocus=true; accessibility matches=0 |
+| Perf 001 | **0×168 / 0×56** | measured/placed=true, position [864,1278], clipped bounds пусты | **Compose isFocused=true**, hasFocus=true; accessibility matches=0 |
+| previewColumn | 24×1824 / 8×608 | видима, bounds [912,456,936,2280] | ресурсный узел доступен |
+| railSpace | 240×0 / 80×0 | это Spacer для rail, ширина выделена; собственная высота 0 | callback есть, focus=false |
+| phoneRoot | не наблюдался | composition/measure/placement callbacks=false | focus callback=false, accessibility matches=0 |
+
+Нулевая ширина channelArea подтверждена измерением, включая min/max constraints,
+а не расчётом по Activity. Гипотеза вытеснения списка **подтверждена для этой среды**.
+Perf 001 уже в начальном snapshot имеет Compose input focus; прежнее отсутствие
+accessibility-фокуса не доказывало отсутствие Compose focus. Window focus, View focus,
+Compose element input focus и accessibility focus теперь различены: дерево содержит
+49 узлов, не обрезано, но Perf 001 / focused / accessibility-focused nodes пусты.
+Readiness assertion сохранён: первый `READINESS_OR_FOCUS_TIMEOUT` завершил сбор.
+17 Window callbacks относятся к readiness, DPAD=0, web=0, playback=0, пар=0,
+результат **NOT_COMPARABLE / PARTIAL**.
+
+Доступный стартовый экран — Live с видимыми категориями «Все каналы 400» /
+«Performance 400», поиском и rail; видимого списка каналов нет. Для будущего
+input-сравнения требуется отдельное разрешённое исправление/решение для списка
+в той же portrait/360 dp среде: положительная ширина и видимые bounds channelArea
+и Perf 001, доступный channel element, наблюдаемый input focus и исходная readiness
+обоих клиентов. Window focus сам по себе этих условий не заменяет. Исправление
+layout и новый input/device-прогон в F85 не разрешены; перед F79 этот остаток открыт.
+
+**Восстановление — первичный FAIL сохранён.**
+[Историческая сверка](evidence/web-ui-input/2026-12-13-compose-geometry/historical-restore-investigation.json)
+подтвердила соответствие F84@23a7b6d source-manifest/capture/profile hashes;
+исходный backup и переданная приватная копия совпадают побайтно. Код сравнивал
+имена/type/mode/link/file SHA256, игнорировал порядок tar и mtime каталогов.
+Исторического первого reread нет; причина F84 mismatch остаётся **неизвестной**.
+Поздний read-only PASS F84 сохраняется отдельным результатом.
+
+В новой попытке немедленный reread сохранён **до diff/исключения**, без нового
+чтения или restore retry. [Безопасный diff](evidence/web-ui-input/2026-12-13-compose-geometry/profile-verification.json):
+**missing=59, added=0, type/mode/link=0, hash=1**; backup 74 записи, reread 15.
+[Офлайн-анализ](evidence/web-ui-input/2026-12-13-compose-geometry/offline-restore-analysis.json):
+57 отсутствующих записей относятся к app_webview, 2 — databases; изменённый файл
+БД содержит **61 440 из 323 584 байт**, совпадающих со строгим префиксом backup.
+Это реальные различия данных в первом чтении, а не только метаданные tar.
+Наблюдение согласуется с перекрытием восстановления и чтения; причинный механизм
+и окончательное состояние телефона **не подтверждены**. Дополнительных device reads
+и восстановлений не было. Свежий собственный snapshot F85 и первый reread остаются
+в приватном Linux-каталоге 0700, tar — 0600; backup F84 на телефон не восстанавливался.
+Публичны только счётчики/хеши/статус, без serial, tar, имён файлов и содержимого профиля.
+
+[Supervisor](evidence/web-ui-input/2026-12-13-compose-geometry/device-result.json):
+**55.404 s / 300 s, exit 1**, stop stage `compose.readiness` в native JSON;
+подготовка 22.267 s, runtime route 24.610 s. Бюджет: host-lock ≤30 s,
+work ≤180 s, cleanup reserve 80 s, exit margin 10 s; подготовка ≤120 s, runtime ≤60 s.
+Primary readiness error и cleanup error сохранены раздельно. Listener/ActivityScenario/
+handler закрыты, orientation/stay-on восстановлены; сохранённые shared_prefs совпали
+по содержимому/правам (включая хранилище forced-TV). Процессы обоих собственных
+пакетов и tar в сохранённом cleanup ps отсутствуют, host descendants=[]; server/reverse
+не создавались. **Полный профиль после mismatch не помечен восстановленным**.
+В локальном HUMAN.md арбитру назначена отдельная read-only сверка текущего профиля
+и решение о следующем назначении для portrait layout до удаления Compose.
+
+**Проверки:** [py_compile + 11 адресных host tests PASS](evidence/web-ui-input/2026-12-13-compose-geometry/host-tests.txt)
+([supervisor 0.899 s / 30 s](evidence/web-ui-input/2026-12-13-compose-geometry/host-result.json));
+первый reread сохраняется byte-for-byte до diff/error, backup не меняется, mismatch
+не становится PASS, данные профиля не попадают в diff; tar order/mtime игнорируются,
+изменения содержимого/mode/link/type/missing/added различаются.
+[Одна сборка обоих APK exit 0 / 648.520 s](evidence/web-ui-input/2026-12-13-compose-geometry/build-result.json),
+один worker, прежние heap/key/cache/profile;
+[сертификаты обоих APK совпали с F84](evidence/web-ui-input/2026-12-13-compose-geometry/apk-signatures.json).
+Новых зависимостей/Compose test rule нет. Полный suite, остальные UI suites,
+дополнительные device/input/web/playback нагрузки, visual/design acceptance,
+physical TV, performance thresholds, магазины/деплой и roadmap не проверялись.
+
+| ID | Подтверждено F85 | Статус и открытый остаток |
+|---|---|---|
+| MPT-009 | Runtime channelArea 0 px; Perf 001 имеет Compose focus при пустых visible bounds | **Частично**; видимый input BLOCKED, DPAD/EPG/пороги/hardware remote не проверены |
+| MPT-011 | Exact source/APK/artifact hashes; 11 host tests, один build/device; первый mismatch tar сохранён | **Частично**; окончательный профиль и причины двух mismatch открыты, пары/разброса нет |
+| MPT-014 G1 | MainActivity/root/категории доступны, runtime branch/constraints/focus измерены | **Частично**; visible channel readiness FAIL, web/minimum TV runtime не проверены |
+| MPT-014 G2/G3 | Media/network не запускались; stay-on/shared_prefs совпали, full-profile mismatch сохранён | Изоляция **частично**; полный профиль после restore не проверен, network/memory/storage бюджеты не проверены |
+| MPT-014 G4/G5 | Новых playback/remote/store проверок нет | **Не проверено**, прежние остатки сохранены |
+| QA-UI-001 | Реальный phone forced-TV portrait; channel/element геометрия и раздельный focus | **Частично**; pixels/визуальный паритет/input/hardware TV не приняты |
+
+### Доработка после ревью: ошибка разбора reread (P2 / A2)
+
+Оба ревьюера подтвердили потерю первого reread при усечённом tar: исключение
+возникало до его записи. Host теперь сохраняет байты приватно **до разбора обоих
+архивов**, выставляет `profile_archive_restored=false` и безопасные хеши/status
+`UNVERIFIED`. Ошибка разбора по-прежнему приводит к cleanup error; diff отсутствует,
+если сравнение выполнить нельзя. Только полностью проверенный MATCH удаляет
+лишнюю копию reread; mismatch/parse error сохраняют первый архив без замены backup.
+
+[py_compile и 12 адресных host tests PASS](evidence/web-ui-input/2026-12-13-compose-geometry/rework-a2/host-tests.txt),
+[supervisor exit 0 / 0.476 s, deadline 30 s](evidence/web-ui-input/2026-12-13-compose-geometry/rework-a2/host-result.json),
+[хеши исправленных файлов](evidence/web-ui-input/2026-12-13-compose-geometry/rework-a2/source-manifest.json),
+[проверки](evidence/web-ui-input/2026-12-13-compose-geometry/rework-a2/checks.json).
+Новый regression проверяет усечённые header и payload, наличие byte-for-byte архива
+**до вызова parser**, mode 0600, неизменность backup, отсутствие PASS и данных
+профиля в публичном результате. Kotlin/profile.gradle и APK не менялись, сборка
+не повторялась. Единственная разрешённая device-попытка уже израсходована;
+новых чтений/restore/input не было. Исходные evidence/hash manifest не изменены.
+MPT-009/011/014 и QA-UI-001 сохраняют итог **частично/не проверено**: портретный
+список остаётся невидимым, полное восстановление профиля не подтверждено.
+
 ## Готовность API и включения целого сайта
 
 | Маршрут | Основание API/ресурсов в W1–W5 | Фактический остаток | Решение о включении |

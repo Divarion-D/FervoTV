@@ -1,0 +1,6 @@
+{
+  "app_test_historical_certificates_match": true,
+  "certificate_sha256": "682cad6e71f2639b8beac89833f9170b36568ec1419b34166064c2279171a6bb",
+  "historical_app_sha256": "ca6154fa98cf203cb81288fb7d70d41da2714f1c0b17e7cd454020946c909970",
+  "install_policy": "-r -t; signature mismatch fails without uninstall or data clear"
+}

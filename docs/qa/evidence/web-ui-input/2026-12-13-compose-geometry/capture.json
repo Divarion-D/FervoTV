@@ -1,0 +1,4978 @@
+{
+  "schema": 1,
+  "context": {
+    "apk_sha256": "f14dbaa4bcecae59061cb2055d1d27aef9fd5214f69051ce40a6307f311ddfb8",
+    "test_apk_sha256": "4681e6e442819a71c12eba28d534510164402bb375532c9a0f19b3356bd36d70",
+    "collector_sha256": "b47928b4f52b2eef5991100a96ea6cde2b1d94a1585fa56e3b223224ebba11fa",
+    "instrumentation_sha256": "0d6e3b598fd9a2e71be072aeeec7a7eb70bb2fed756f2e52e43779d8527ef9f5",
+    "build_profile_sha256": "1c492f33535338712f33cce4f03d77851a0e09caace8c62b85ae90e44012f60c",
+    "head": "84aab42e75fcbe7867119e56735f6b58d0105c09",
+    "model": "TECNO CH6i",
+    "api": "33",
+    "webview": "(com.google.android.webview, 158.0.8127.92)",
+    "device_type": "physical_phone",
+    "mode": "phone-forced-tv",
+    "profile": "400 channels / 57600 programmes / preview off / uiTest debuggable",
+    "source": "synthetic cached catalogue; no media server"
+  },
+  "routes": {
+    "compose": {
+      "actions": [],
+      "lifecycle": [
+        {
+          "nano_time": 402252387659360,
+          "uptime_ms": 402252387,
+          "elapsed_realtime_ns": 800976902792564,
+          "activity": "app.iptvplayer.MainActivity",
+          "stage": "PRE_ON_CREATE"
+        },
+        {
+          "nano_time": 402252481763590,
+          "uptime_ms": 402252481,
+          "elapsed_realtime_ns": 800976996892257,
+          "activity": "app.iptvplayer.MainActivity",
+          "stage": "CREATED"
+        },
+        {
+          "nano_time": 402252488275898,
+          "uptime_ms": 402252488,
+          "elapsed_realtime_ns": 800977003415949,
+          "activity": "app.iptvplayer.MainActivity",
+          "stage": "STARTED"
+        },
+        {
+          "nano_time": 402252490910667,
+          "uptime_ms": 402252490,
+          "elapsed_realtime_ns": 800977006037718,
+          "activity": "app.iptvplayer.MainActivity",
+          "stage": "RESUMED"
+        }
+      ],
+      "activity": "app.iptvplayer.MainActivity",
+      "initial_readiness": {
+        "nano_time": 402255255748821,
+        "uptime_ms": 402255255,
+        "elapsed_realtime_ns": 800979770867872,
+        "activity": "app.iptvplayer.MainActivity",
+        "resumed": true,
+        "window_focus": true,
+        "attached": true,
+        "shown": true,
+        "hardware_accelerated": true,
+        "touch_mode": false,
+        "effective_tv": true,
+        "orientation": 1,
+        "requested_orientation": 1,
+        "decor_px": [
+          1080,
+          2460
+        ],
+        "decor_bounds": "[0,0][1080,2460]",
+        "display_metrics": {
+          "width": 1080,
+          "height": 2232,
+          "density_dpi": 480,
+          "density": 3
+        },
+        "insets": [
+          0,
+          108,
+          0,
+          120
+        ],
+        "focused_view": "androidx.compose.ui.platform.AndroidComposeView",
+        "view_input_focus": {
+          "class": "androidx.compose.ui.platform.AndroidComposeView",
+          "id": -1,
+          "focused": true,
+          "has_focus": true
+        },
+        "compose_geometry": {
+          "wideRoot": {
+            "composed": true,
+            "observed": true,
+            "uptime_ms": 402255178,
+            "focus_callback": true,
+            "is_focused": false,
+            "has_focus": true,
+            "is_captured": false,
+            "measure_callback": true,
+            "constraints_px": [
+              1080,
+              1080,
+              2460,
+              2460
+            ],
+            "measured_px": [
+              1080,
+              2460
+            ],
+            "placed": true,
+            "attached": true,
+            "size_px": [
+              1080,
+              2460
+            ],
+            "position_in_window_px": [
+              0,
+              0
+            ],
+            "clipped_bounds_in_window_px": [
+              0,
+              0,
+              1080,
+              2460
+            ],
+            "visible_area": true,
+            "accessibility_matches": [
+              {
+                "index": 6,
+                "parent": 5,
+                "class": "android.view.View",
+                "text": null,
+                "resource_id": "geometry-wideRoot",
+                "description": null,
+                "visible_to_user": true,
+                "focusable": false,
+                "focused": false,
+                "accessibility_focused": false,
+                "bounds": "[0,0][1080,2460]"
+              }
+            ]
+          },
+          "railSpace": {
+            "composed": true,
+            "observed": true,
+            "uptime_ms": 402255180,
+            "focus_callback": true,
+            "is_focused": false,
+            "has_focus": false,
+            "is_captured": false,
+            "measure_callback": true,
+            "constraints_px": [
+              240,
+              240,
+              0,
+              2460
+            ],
+            "measured_px": [
+              240,
+              0
+            ],
+            "placed": true,
+            "attached": true,
+            "size_px": [
+              240,
+              0
+            ],
+            "position_in_window_px": [
+              0,
+              0
+            ],
+            "clipped_bounds_in_window_px": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "visible_area": false,
+            "accessibility_matches": []
+          },
+          "columns": {
+            "composed": true,
+            "observed": true,
+            "uptime_ms": 402255182,
+            "focus_callback": true,
+            "is_focused": false,
+            "has_focus": true,
+            "is_captured": false,
+            "measure_callback": true,
+            "constraints_px": [
+              0,
+              648,
+              1824,
+              1824
+            ],
+            "measured_px": [
+              648,
+              1824
+            ],
+            "placed": true,
+            "attached": true,
+            "size_px": [
+              648,
+              1824
+            ],
+            "position_in_window_px": [
+              288,
+              456
+            ],
+            "clipped_bounds_in_window_px": [
+              288,
+              456,
+              936,
+              2280
+            ],
+            "visible_area": true,
+            "accessibility_matches": [
+              {
+                "index": 12,
+                "parent": 6,
+                "class": "android.view.View",
+                "text": null,
+                "resource_id": "geometry-columns",
+                "description": null,
+                "visible_to_user": true,
+                "focusable": false,
+                "focused": false,
+                "accessibility_focused": false,
+                "bounds": "[288,456][936,2280]"
+              }
+            ]
+          },
+          "categories": {
+            "composed": true,
+            "observed": true,
+            "uptime_ms": 402255184,
+            "focus_callback": true,
+            "is_focused": false,
+            "has_focus": false,
+            "is_captured": false,
+            "measure_callback": true,
+            "constraints_px": [
+              528,
+              528,
+              1824,
+              1824
+            ],
+            "measured_px": [
+              528,
+              1824
+            ],
+            "placed": true,
+            "attached": true,
+            "size_px": [
+              528,
+              1824
+            ],
+            "position_in_window_px": [
+              288,
+              456
+            ],
+            "clipped_bounds_in_window_px": [
+              288,
+              456,
+              816,
+              2280
+            ],
+            "visible_area": true,
+            "accessibility_matches": [
+              {
+                "index": 29,
+                "parent": 12,
+                "class": "android.view.View",
+                "text": null,
+                "resource_id": "geometry-categories",
+                "description": null,
+                "visible_to_user": true,
+                "focusable": false,
+                "focused": false,
+                "accessibility_focused": false,
+                "bounds": "[288,456][816,2280]"
+              }
+            ]
+          },
+          "channelArea": {
+            "composed": true,
+            "observed": true,
+            "uptime_ms": 402255186,
+            "focus_callback": true,
+            "is_focused": false,
+            "has_focus": true,
+            "is_captured": false,
+            "measure_callback": true,
+            "constraints_px": [
+              0,
+              0,
+              1824,
+              1824
+            ],
+            "measured_px": [
+              0,
+              1824
+            ],
+            "placed": true,
+            "attached": true,
+            "size_px": [
+              0,
+              1824
+            ],
+            "position_in_window_px": [
+              864,
+              456
+            ],
+            "clipped_bounds_in_window_px": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "visible_area": false,
+            "accessibility_matches": []
+          },
+          "previewColumn": {
+            "composed": true,
+            "observed": true,
+            "uptime_ms": 402255191,
+            "focus_callback": true,
+            "is_focused": false,
+            "has_focus": false,
+            "is_captured": false,
+            "measure_callback": true,
+            "constraints_px": [
+              24,
+              24,
+              1824,
+              1824
+            ],
+            "measured_px": [
+              24,
+              1824
+            ],
+            "placed": true,
+            "attached": true,
+            "size_px": [
+              24,
+              1824
+            ],
+            "position_in_window_px": [
+              912,
+              456
+            ],
+            "clipped_bounds_in_window_px": [
+              912,
+              456,
+              936,
+              2280
+            ],
+            "visible_area": true,
+            "accessibility_matches": [
+              {
+                "index": 30,
+                "parent": 12,
+                "class": "android.view.View",
+                "text": null,
+                "resource_id": "geometry-previewColumn",
+                "description": null,
+                "visible_to_user": true,
+                "focusable": false,
+                "focused": false,
+                "accessibility_focused": false,
+                "bounds": "[912,456][936,2280]"
+              }
+            ]
+          },
+          "Perf 001": {
+            "composed": true,
+            "observed": true,
+            "uptime_ms": 402255232,
+            "focus_callback": true,
+            "is_focused": true,
+            "has_focus": true,
+            "is_captured": false,
+            "measure_callback": true,
+            "constraints_px": [
+              0,
+              0,
+              0,
+              2147483647
+            ],
+            "measured_px": [
+              0,
+              168
+            ],
+            "placed": true,
+            "attached": true,
+            "size_px": [
+              0,
+              168
+            ],
+            "position_in_window_px": [
+              864,
+              1278
+            ],
+            "clipped_bounds_in_window_px": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "visible_area": false,
+            "accessibility_matches": []
+          },
+          "phoneRoot": {
+            "observed": false,
+            "composed": false,
+            "measure_callback": false,
+            "placed": false,
+            "focus_callback": false,
+            "accessibility_matches": []
+          }
+        },
+        "layout_branch": "wide",
+        "accessibility": {
+          "expected_package": "io.github.divarion_d.fervotv.uitest",
+          "root_received": true,
+          "root": {
+            "package": "io.github.divarion_d.fervotv.uitest",
+            "window_id": 3273,
+            "class": "android.widget.FrameLayout"
+          },
+          "rejected_foreign_package": false,
+          "error": null,
+          "focused_nodes": [],
+          "accessibility_focused_nodes": [],
+          "first_channel_visible": false,
+          "perf_001_matches": [],
+          "tree": [
+            {
+              "index": 0,
+              "parent": null,
+              "class": "android.widget.FrameLayout",
+              "text": null,
+              "resource_id": null,
+              "description": null,
+              "visible_to_user": true,
+              "focusable": false,
+              "focused": false,
+              "accessibility_focused": false,
+              "bounds": "[0,0][1080,2460]"
+            },
+            {
+              "index": 1,
+              "parent": 0,
+              "class": "android.widget.LinearLayout",
+              "text": null,
+              "resource_id": null,
+              "description": null,
+              "visible_to_user": true,
+              "focusable": false,
+              "focused": false,
+              "accessibility_focused": false,
+              "bounds": "[0,0][1080,2460]"
+            },
+            {
+              "index": 2,
+              "parent": 1,
+              "class": "android.widget.FrameLayout",
+              "text": null,
+              "resource_id": "android:id/content",
+              "description": null,
+              "visible_to_user": true,
+              "focusable": false,
+              "focused": false,
+              "accessibility_focused": false,
+              "bounds": "[0,0][1080,2460]"
+            },
+            {
+              "index": 3,
+              "parent": 2,
+              "class": "androidx.compose.ui.platform.ComposeView",
+              "text": null,
+              "resource_id": null,
+              "description": null,
+              "visible_to_user": true,
+              "focusable": false,
+              "focused": false,
+              "accessibility_focused": false,
+              "bounds": "[0,0][1080,2460]"
+            },
+            {
+              "index": 4,
+              "parent": 3,
+              "class": "android.view.View",
+              "text": null,
+              "resource_id": null,
+              "description": null,
+              "visible_to_user": true,
+              "focusable": false,
+              "focused": false,
+              "accessibility_focused": false,
+              "bounds": "[0,0][1080,2460]"
+            },
+            {
+              "index": 5,
+              "parent": 4,
+              "class": "android.view.View",
+              "text": null,
+              "resource_id": null,
+              "description": null,
+              "visible_to_user": true,
+              "focusable": false,
+              "focused": false,
+              "accessibility_focused": false,
+              "bounds": "[0,0][1080,2460]"
+            },
+            {
+              "index": 6,
+              "parent": 5,
+              "class": "android.view.View",
+              "text": null,
+              "resource_id": "geometry-wideRoot",
+              "description": null,
+              "visible_to_user": true,
+              "focusable": false,
+              "focused": false,
+              "accessibility_focused": false,
+              "bounds": "[0,0][1080,2460]"
+            },
+            {
+              "index": 7,
+              "parent": 5,
+              "class": "android.widget.ScrollView",
+              "text": null,
+              "resource_id": null,
+              "description": null,
+              "visible_to_user": true,
+              "focusable": false,
+              "focused": false,
+              "accessibility_focused": false,
+              "bounds": "[36,72][204,2226]"
+            },
+            {
+              "index": 8,
+              "parent": 5,
+              "class": "android.view.View",
+              "text": null,
+              "resource_id": null,
+              "description": null,
+              "visible_to_user": true,
+              "focusable": true,
+              "focused": false,
+              "accessibility_focused": false,
+              "bounds": "[36,2244][204,2388]"
+            },
+            {
+              "index": 9,
+              "parent": 6,
+              "class": "android.view.View",
+              "text": null,
+              "resource_id": null,
+              "description": null,
+              "visible_to_user": true,
+              "focusable": true,
+              "focused": false,
+              "accessibility_focused": false,
+              "bounds": "[288,114][600,258]"
+            },
+            {
+              "index": 10,
+              "parent": 6,
+              "class": "android.view.View",
+              "text": null,
+              "resource_id": null,
+              "description": null,
+              "visible_to_user": true,
+              "focusable": true,
+              "focused": false,
+              "accessibility_focused": false,
+              "bounds": "[636,72][936,288]"
+            },
+            {
+              "index": 11,
+              "parent": 6,
+              "class": "android.view.View",
+              "text": null,
+              "resource_id": "live-toolbar",
+              "description": null,
+              "visible_to_user": true,
+              "focusable": false,
+              "focused": false,
+              "accessibility_focused": false,
+              "bounds": "[288,300][936,420]"
+            },
+            {
+              "index": 12,
+              "parent": 6,
+              "class": "android.view.View",
+              "text": null,
+              "resource_id": "geometry-columns",
+              "description": null,
+              "visible_to_user": true,
+              "focusable": false,
+              "focused": false,
+              "accessibility_focused": false,
+              "bounds": "[288,456][936,2280]"
+            },
+            {
+              "index": 13,
+              "parent": 6,
+              "class": "android.widget.TextView",
+              "text": "OK",
+              "resource_id": null,
+              "description": null,
+              "visible_to_user": true,
+              "focusable": false,
+              "focused": false,
+              "accessibility_focused": false,
+              "bounds": "[309,2319][357,2361]"
+            },
+            {
+              "index": 14,
+              "parent": 6,
+              "class": "android.widget.TextView",
+              "text": "Смотреть",
+              "resource_id": null,
+              "description": null,
+              "visible_to_user": true,
+              "focusable": false,
+              "focused": false,
+              "accessibility_focused": false,
+              "bounds": "[402,2316][593,2365]"
+            },
+            {
+              "index": 15,
+              "parent": 6,
+              "class": "android.widget.TextView",
+              "text": "◀",
+              "resource_id": null,
+              "description": null,
+              "visible_to_user": true,
+              "focusable": false,
+              "focused": false,
+              "accessibility_focused": false,
+              "bounds": "[686,2316][722,2365]"
+            },
+            {
+              "index": 16,
+              "parent": 6,
+              "class": "android.widget.TextView",
+              "text": "Категории",
+              "resource_id": null,
+              "description": null,
+              "visible_to_user": true,
+              "focusable": false,
+              "focused": false,
+              "accessibility_focused": false,
+              "bounds": "[767,2304][936,2376]"
+            },
+            {
+              "index": 17,
+              "parent": 7,
+              "class": "android.view.View",
+              "text": null,
+              "resource_id": null,
+              "description": null,
+              "visible_to_user": true,
+              "focusable": true,
+              "focused": false,
+              "accessibility_focused": false,
+              "bounds": "[36,72][204,216]"
+            },
+            {
+              "index": 18,
+              "parent": 7,
+              "class": "android.view.View",
+              "text": null,
+              "resource_id": null,
+              "description": null,
+              "visible_to_user": true,
+              "focusable": true,
+              "focused": false,
+              "accessibility_focused": false,
+              "bounds": "[36,234][204,378]"
+            },
+            {
+              "index": 19,
+              "parent": 7,
+              "class": "android.view.View",
+              "text": null,
+              "resource_id": null,
+              "description": null,
+              "visible_to_user": true,
+              "focusable": true,
+              "focused": false,
+              "accessibility_focused": false,
+              "bounds": "[36,396][204,540]"
+            },
+            {
+              "index": 20,
+              "parent": 7,
+              "class": "android.view.View",
+              "text": null,
+              "resource_id": null,
+              "description": null,
+              "visible_to_user": true,
+              "focusable": true,
+              "focused": false,
+              "accessibility_focused": false,
+              "bounds": "[36,558][204,702]"
+            },
+            {
+              "index": 21,
+              "parent": 7,
+              "class": "android.view.View",
+              "text": null,
+              "resource_id": null,
+              "description": null,
+              "visible_to_user": true,
+              "focusable": true,
+              "focused": false,
+              "accessibility_focused": false,
+              "bounds": "[36,720][204,864]"
+            },
+            {
+              "index": 22,
+              "parent": 8,
+              "class": "android.view.View",
+              "text": null,
+              "resource_id": null,
+              "description": "Ещё",
+              "visible_to_user": true,
+              "focusable": false,
+              "focused": false,
+              "accessibility_focused": false,
+              "bounds": "[84,2280][156,2352]"
+            },
+            {
+              "index": 23,
+              "parent": 9,
+              "class": "android.widget.TextView",
+              "text": "M3U",
+              "resource_id": null,
+              "description": null,
+              "visible_to_user": true,
+              "focusable": false,
+              "focused": false,
+              "accessibility_focused": false,
+              "bounds": "[438,156][528,216]"
+            },
+            {
+              "index": 24,
+              "parent": 9,
+              "class": "android.widget.Button",
+              "text": null,
+              "resource_id": null,
+              "description": null,
+              "visible_to_user": true,
+              "focusable": false,
+              "focused": false,
+              "accessibility_focused": false,
+              "bounds": "[288,126][600,246]"
+            },
+            {
+              "index": 25,
+              "parent": 10,
+              "class": "android.widget.TextView",
+              "text": "Источники",
+              "resource_id": null,
+              "description": null,
+              "visible_to_user": true,
+              "focusable": false,
+              "focused": false,
+              "accessibility_focused": false,
+              "bounds": "[786,96][864,276]"
+            },
+            {
+              "index": 26,
+              "parent": 10,
+              "class": "android.widget.Button",
+              "text": null,
+              "resource_id": null,
+              "description": null,
+              "visible_to_user": true,
+              "focusable": false,
+              "focused": false,
+              "accessibility_focused": false,
+              "bounds": "[636,72][936,300]"
+            },
+            {
+              "index": 27,
+              "parent": 11,
+              "class": "android.view.View",
+              "text": null,
+              "resource_id": null,
+              "description": null,
+              "visible_to_user": true,
+              "focusable": true,
+              "focused": false,
+              "accessibility_focused": false,
+              "bounds": "[288,288][864,432]"
+            },
+            {
+              "index": 28,
+              "parent": 11,
+              "class": "android.view.View",
+              "text": null,
+              "resource_id": null,
+              "description": null,
+              "visible_to_user": true,
+              "focusable": true,
+              "focused": false,
+              "accessibility_focused": false,
+              "bounds": "[864,288][1008,432]"
+            },
+            {
+              "index": 29,
+              "parent": 12,
+              "class": "android.view.View",
+              "text": null,
+              "resource_id": "geometry-categories",
+              "description": null,
+              "visible_to_user": true,
+              "focusable": false,
+              "focused": false,
+              "accessibility_focused": false,
+              "bounds": "[288,456][816,2280]"
+            },
+            {
+              "index": 30,
+              "parent": 12,
+              "class": "android.view.View",
+              "text": null,
+              "resource_id": "geometry-previewColumn",
+              "description": null,
+              "visible_to_user": true,
+              "focusable": false,
+              "focused": false,
+              "accessibility_focused": false,
+              "bounds": "[912,456][936,2280]"
+            },
+            {
+              "index": 31,
+              "parent": 17,
+              "class": "android.view.View",
+              "text": null,
+              "resource_id": null,
+              "description": "Поиск",
+              "visible_to_user": true,
+              "focusable": false,
+              "focused": false,
+              "accessibility_focused": false,
+              "bounds": "[84,108][156,180]"
+            },
+            {
+              "index": 32,
+              "parent": 18,
+              "class": "android.view.View",
+              "text": null,
+              "resource_id": null,
+              "description": "Эфир",
+              "visible_to_user": true,
+              "focusable": false,
+              "focused": false,
+              "accessibility_focused": false,
+              "bounds": "[84,270][156,342]"
+            },
+            {
+              "index": 33,
+              "parent": 19,
+              "class": "android.view.View",
+              "text": null,
+              "resource_id": null,
+              "description": "Телегид",
+              "visible_to_user": true,
+              "focusable": false,
+              "focused": false,
+              "accessibility_focused": false,
+              "bounds": "[84,432][156,504]"
+            },
+            {
+              "index": 34,
+              "parent": 20,
+              "class": "android.view.View",
+              "text": null,
+              "resource_id": null,
+              "description": "Фильмы",
+              "visible_to_user": true,
+              "focusable": false,
+              "focused": false,
+              "accessibility_focused": false,
+              "bounds": "[84,594][156,666]"
+            },
+            {
+              "index": 35,
+              "parent": 21,
+              "class": "android.view.View",
+              "text": null,
+              "resource_id": null,
+              "description": "Сериалы",
+              "visible_to_user": true,
+              "focusable": false,
+              "focused": false,
+              "accessibility_focused": false,
+              "bounds": "[84,756][156,828]"
+            },
+            {
+              "index": 36,
+              "parent": 27,
+              "class": "android.widget.TextView",
+              "text": "Поиск каналов",
+              "resource_id": null,
+              "description": null,
+              "visible_to_user": true,
+              "focusable": false,
+              "focused": false,
+              "accessibility_focused": false,
+              "bounds": "[432,332][864,389]"
+            },
+            {
+              "index": 37,
+              "parent": 29,
+              "class": "android.widget.TextView",
+              "text": "Категории",
+              "resource_id": null,
+              "description": null,
+              "visible_to_user": true,
+              "focusable": false,
+              "focused": false,
+              "accessibility_focused": false,
+              "bounds": "[342,492][548,541]"
+            },
+            {
+              "index": 38,
+              "parent": 29,
+              "class": "android.view.View",
+              "text": null,
+              "resource_id": null,
+              "description": null,
+              "visible_to_user": true,
+              "focusable": false,
+              "focused": false,
+              "accessibility_focused": false,
+              "bounds": "[312,565][792,889]"
+            },
+            {
+              "index": 39,
+              "parent": 30,
+              "class": "android.view.View",
+              "text": null,
+              "resource_id": "live-preview-overlay",
+              "description": null,
+              "visible_to_user": true,
+              "focusable": true,
+              "focused": false,
+              "accessibility_focused": false,
+              "bounds": "[852,391][996,535]"
+            },
+            {
+              "index": 40,
+              "parent": 38,
+              "class": "android.view.View",
+              "text": null,
+              "resource_id": null,
+              "description": null,
+              "visible_to_user": true,
+              "focusable": true,
+              "focused": false,
+              "accessibility_focused": false,
+              "bounds": "[312,547][792,655]"
+            },
+            {
+              "index": 41,
+              "parent": 38,
+              "class": "android.view.View",
+              "text": null,
+              "resource_id": null,
+              "description": null,
+              "visible_to_user": true,
+              "focusable": true,
+              "focused": false,
+              "accessibility_focused": false,
+              "bounds": "[312,655][792,763]"
+            },
+            {
+              "index": 42,
+              "parent": 38,
+              "class": "android.view.View",
+              "text": null,
+              "resource_id": null,
+              "description": null,
+              "visible_to_user": true,
+              "focusable": true,
+              "focused": false,
+              "accessibility_focused": false,
+              "bounds": "[312,763][792,907]"
+            },
+            {
+              "index": 43,
+              "parent": 40,
+              "class": "android.widget.TextView",
+              "text": "Избранное",
+              "resource_id": null,
+              "description": null,
+              "visible_to_user": true,
+              "focusable": false,
+              "focused": false,
+              "accessibility_focused": false,
+              "bounds": "[426,595][724,644]"
+            },
+            {
+              "index": 44,
+              "parent": 40,
+              "class": "android.widget.TextView",
+              "text": "0",
+              "resource_id": null,
+              "description": null,
+              "visible_to_user": true,
+              "focusable": false,
+              "focused": false,
+              "accessibility_focused": false,
+              "bounds": "[742,598][762,640]"
+            },
+            {
+              "index": 45,
+              "parent": 41,
+              "class": "android.widget.TextView",
+              "text": "Все каналы",
+              "resource_id": null,
+              "description": null,
+              "visible_to_user": true,
+              "focusable": false,
+              "focused": false,
+              "accessibility_focused": false,
+              "bounds": "[426,703][684,752]"
+            },
+            {
+              "index": 46,
+              "parent": 41,
+              "class": "android.widget.TextView",
+              "text": "400",
+              "resource_id": null,
+              "description": null,
+              "visible_to_user": true,
+              "focusable": false,
+              "focused": false,
+              "accessibility_focused": false,
+              "bounds": "[702,706][762,748]"
+            },
+            {
+              "index": 47,
+              "parent": 42,
+              "class": "android.widget.TextView",
+              "text": "Performance",
+              "resource_id": null,
+              "description": null,
+              "visible_to_user": true,
+              "focusable": false,
+              "focused": false,
+              "accessibility_focused": false,
+              "bounds": "[426,811][684,860]"
+            },
+            {
+              "index": 48,
+              "parent": 42,
+              "class": "android.widget.TextView",
+              "text": "400",
+              "resource_id": null,
+              "description": null,
+              "visible_to_user": true,
+              "focusable": false,
+              "focused": false,
+              "accessibility_focused": false,
+              "bounds": "[702,814][762,856]"
+            }
+          ],
+          "visited_nodes": 49,
+          "node_limit": 256,
+          "truncated": false,
+          "stale_nodes": 0
+        },
+        "focused_nodes": [],
+        "first_channel_visible": false
+      },
+      "last_readiness": {
+        "nano_time": 402275108369515,
+        "uptime_ms": 402275108,
+        "elapsed_realtime_ns": 800999623527027,
+        "activity": "app.iptvplayer.MainActivity",
+        "resumed": true,
+        "window_focus": true,
+        "attached": true,
+        "shown": true,
+        "hardware_accelerated": true,
+        "touch_mode": false,
+        "effective_tv": true,
+        "orientation": 1,
+        "requested_orientation": 1,
+        "decor_px": [
+          1080,
+          2460
+        ],
+        "decor_bounds": "[0,0][1080,2460]",
+        "display_metrics": {
+          "width": 1080,
+          "height": 2232,
+          "density_dpi": 480,
+          "density": 3
+        },
+        "insets": [
+          0,
+          108,
+          0,
+          120
+        ],
+        "focused_view": "androidx.compose.ui.platform.AndroidComposeView",
+        "view_input_focus": {
+          "class": "androidx.compose.ui.platform.AndroidComposeView",
+          "id": -1,
+          "focused": true,
+          "has_focus": true
+        },
+        "compose_geometry": {
+          "wideRoot": {
+            "composed": true,
+            "observed": true,
+            "uptime_ms": 402255633,
+            "focus_callback": true,
+            "is_focused": false,
+            "has_focus": true,
+            "is_captured": false,
+            "measure_callback": true,
+            "constraints_px": [
+              1080,
+              1080,
+              2460,
+              2460
+            ],
+            "measured_px": [
+              1080,
+              2460
+            ],
+            "placed": true,
+            "attached": true,
+            "size_px": [
+              1080,
+              2460
+            ],
+            "position_in_window_px": [
+              0,
+              0
+            ],
+            "clipped_bounds_in_window_px": [
+              0,
+              0,
+              1080,
+              2460
+            ],
+            "visible_area": true,
+            "accessibility_matches": [
+              {
+                "index": 6,
+                "parent": 5,
+                "class": "android.view.View",
+                "text": null,
+                "resource_id": "geometry-wideRoot",
+                "description": null,
+                "visible_to_user": true,
+                "focusable": false,
+                "focused": false,
+                "accessibility_focused": false,
+                "bounds": "[0,0][1080,2460]"
+              }
+            ]
+          },
+          "railSpace": {
+            "composed": true,
+            "observed": true,
+            "uptime_ms": 402255635,
+            "focus_callback": true,
+            "is_focused": false,
+            "has_focus": false,
+            "is_captured": false,
+            "measure_callback": true,
+            "constraints_px": [
+              240,
+              240,
+              0,
+              2460
+            ],
+            "measured_px": [
+              240,
+              0
+            ],
+            "placed": true,
+            "attached": true,
+            "size_px": [
+              240,
+              0
+            ],
+            "position_in_window_px": [
+              0,
+              0
+            ],
+            "clipped_bounds_in_window_px": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "visible_area": false,
+            "accessibility_matches": []
+          },
+          "columns": {
+            "composed": true,
+            "observed": true,
+            "uptime_ms": 402255637,
+            "focus_callback": true,
+            "is_focused": false,
+            "has_focus": true,
+            "is_captured": false,
+            "measure_callback": true,
+            "constraints_px": [
+              0,
+              648,
+              1824,
+              1824
+            ],
+            "measured_px": [
+              648,
+              1824
+            ],
+            "placed": true,
+            "attached": true,
+            "size_px": [
+              648,
+              1824
+            ],
+            "position_in_window_px": [
+              288,
+              456
+            ],
+            "clipped_bounds_in_window_px": [
+              288,
+              456,
+              936,
+              2280
+            ],
+            "visible_area": true,
+            "accessibility_matches": [
+              {
+                "index": 12,
+                "parent": 6,
+                "class": "android.view.View",
+                "text": null,
+                "resource_id": "geometry-columns",
+                "description": null,
+                "visible_to_user": true,
+                "focusable": false,
+                "focused": false,
+                "accessibility_focused": false,
+                "bounds": "[288,456][936,2280]"
+              }
+            ]
+          },
+          "categories": {
+            "composed": true,
+            "observed": true,
+            "uptime_ms": 402255639,
+            "focus_callback": true,
+            "is_focused": false,
+            "has_focus": false,
+            "is_captured": false,
+            "measure_callback": true,
+            "constraints_px": [
+              528,
+              528,
+              1824,
+              1824
+            ],
+            "measured_px": [
+              528,
+              1824
+            ],
+            "placed": true,
+            "attached": true,
+            "size_px": [
+              528,
+              1824
+            ],
+            "position_in_window_px": [
+              288,
+              456
+            ],
+            "clipped_bounds_in_window_px": [
+              288,
+              456,
+              816,
+              2280
+            ],
+            "visible_area": true,
+            "accessibility_matches": [
+              {
+                "index": 29,
+                "parent": 12,
+                "class": "android.view.View",
+                "text": null,
+                "resource_id": "geometry-categories",
+                "description": null,
+                "visible_to_user": true,
+                "focusable": false,
+                "focused": false,
+                "accessibility_focused": false,
+                "bounds": "[288,456][816,2280]"
+              }
+            ]
+          },
+          "channelArea": {
+            "composed": true,
+            "observed": true,
+            "uptime_ms": 402255641,
+            "focus_callback": true,
+            "is_focused": false,
+            "has_focus": true,
+            "is_captured": false,
+            "measure_callback": true,
+            "constraints_px": [
+              0,
+              0,
+              1824,
+              1824
+            ],
+            "measured_px": [
+              0,
+              1824
+            ],
+            "placed": true,
+            "attached": true,
+            "size_px": [
+              0,
+              1824
+            ],
+            "position_in_window_px": [
+              864,
+              456
+            ],
+            "clipped_bounds_in_window_px": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "visible_area": false,
+            "accessibility_matches": []
+          },
+          "previewColumn": {
+            "composed": true,
+            "observed": true,
+            "uptime_ms": 402255646,
+            "focus_callback": true,
+            "is_focused": false,
+            "has_focus": false,
+            "is_captured": false,
+            "measure_callback": true,
+            "constraints_px": [
+              24,
+              24,
+              1824,
+              1824
+            ],
+            "measured_px": [
+              24,
+              1824
+            ],
+            "placed": true,
+            "attached": true,
+            "size_px": [
+              24,
+              1824
+            ],
+            "position_in_window_px": [
+              912,
+              456
+            ],
+            "clipped_bounds_in_window_px": [
+              912,
+              456,
+              936,
+              2280
+            ],
+            "visible_area": true,
+            "accessibility_matches": [
+              {
+                "index": 30,
+                "parent": 12,
+                "class": "android.view.View",
+                "text": null,
+                "resource_id": "geometry-previewColumn",
+                "description": null,
+                "visible_to_user": true,
+                "focusable": false,
+                "focused": false,
+                "accessibility_focused": false,
+                "bounds": "[912,456][936,2280]"
+              }
+            ]
+          },
+          "Perf 001": {
+            "composed": true,
+            "observed": true,
+            "uptime_ms": 402255901,
+            "focus_callback": true,
+            "is_focused": true,
+            "has_focus": true,
+            "is_captured": false,
+            "measure_callback": true,
+            "constraints_px": [
+              0,
+              0,
+              0,
+              2147483647
+            ],
+            "measured_px": [
+              0,
+              168
+            ],
+            "placed": true,
+            "attached": true,
+            "size_px": [
+              0,
+              168
+            ],
+            "position_in_window_px": [
+              864,
+              1278
+            ],
+            "clipped_bounds_in_window_px": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "visible_area": false,
+            "accessibility_matches": []
+          },
+          "phoneRoot": {
+            "observed": false,
+            "composed": false,
+            "measure_callback": false,
+            "placed": false,
+            "focus_callback": false,
+            "accessibility_matches": []
+          }
+        },
+        "layout_branch": "wide",
+        "accessibility": {
+          "expected_package": "io.github.divarion_d.fervotv.uitest",
+          "root_received": true,
+          "root": {
+            "package": "io.github.divarion_d.fervotv.uitest",
+            "window_id": 3273,
+            "class": "android.widget.FrameLayout"
+          },
+          "rejected_foreign_package": false,
+          "error": null,
+          "focused_nodes": [],
+          "accessibility_focused_nodes": [],
+          "first_channel_visible": false,
+          "perf_001_matches": [],
+          "tree": [
+            {
+              "index": 0,
+              "parent": null,
+              "class": "android.widget.FrameLayout",
+              "text": null,
+              "resource_id": null,
+              "description": null,
+              "visible_to_user": true,
+              "focusable": false,
+              "focused": false,
+              "accessibility_focused": false,
+              "bounds": "[0,0][1080,2460]"
+            },
+            {
+              "index": 1,
+              "parent": 0,
+              "class": "android.widget.LinearLayout",
+              "text": null,
+              "resource_id": null,
+              "description": null,
+              "visible_to_user": true,
+              "focusable": false,
+              "focused": false,
+              "accessibility_focused": false,
+              "bounds": "[0,0][1080,2460]"
+            },
+            {
+              "index": 2,
+              "parent": 1,
+              "class": "android.widget.FrameLayout",
+              "text": null,
+              "resource_id": "android:id/content",
+              "description": null,
+              "visible_to_user": true,
+              "focusable": false,
+              "focused": false,
+              "accessibility_focused": false,
+              "bounds": "[0,0][1080,2460]"
+            },
+            {
+              "index": 3,
+              "parent": 2,
+              "class": "androidx.compose.ui.platform.ComposeView",
+              "text": null,
+              "resource_id": null,
+              "description": null,
+              "visible_to_user": true,
+              "focusable": false,
+              "focused": false,
+              "accessibility_focused": false,
+              "bounds": "[0,0][1080,2460]"
+            },
+            {
+              "index": 4,
+              "parent": 3,
+              "class": "android.view.View",
+              "text": null,
+              "resource_id": null,
+              "description": null,
+              "visible_to_user": true,
+              "focusable": false,
+              "focused": false,
+              "accessibility_focused": false,
+              "bounds": "[0,0][1080,2460]"
+            },
+            {
+              "index": 5,
+              "parent": 4,
+              "class": "android.view.View",
+              "text": null,
+              "resource_id": null,
+              "description": null,
+              "visible_to_user": true,
+              "focusable": false,
+              "focused": false,
+              "accessibility_focused": false,
+              "bounds": "[0,0][1080,2460]"
+            },
+            {
+              "index": 6,
+              "parent": 5,
+              "class": "android.view.View",
+              "text": null,
+              "resource_id": "geometry-wideRoot",
+              "description": null,
+              "visible_to_user": true,
+              "focusable": false,
+              "focused": false,
+              "accessibility_focused": false,
+              "bounds": "[0,0][1080,2460]"
+            },
+            {
+              "index": 7,
+              "parent": 5,
+              "class": "android.widget.ScrollView",
+              "text": null,
+              "resource_id": null,
+              "description": null,
+              "visible_to_user": true,
+              "focusable": false,
+              "focused": false,
+              "accessibility_focused": false,
+              "bounds": "[36,72][204,2226]"
+            },
+            {
+              "index": 8,
+              "parent": 5,
+              "class": "android.view.View",
+              "text": null,
+              "resource_id": null,
+              "description": null,
+              "visible_to_user": true,
+              "focusable": true,
+              "focused": false,
+              "accessibility_focused": false,
+              "bounds": "[36,2244][204,2388]"
+            },
+            {
+              "index": 9,
+              "parent": 6,
+              "class": "android.view.View",
+              "text": null,
+              "resource_id": null,
+              "description": null,
+              "visible_to_user": true,
+              "focusable": true,
+              "focused": false,
+              "accessibility_focused": false,
+              "bounds": "[288,114][600,258]"
+            },
+            {
+              "index": 10,
+              "parent": 6,
+              "class": "android.view.View",
+              "text": null,
+              "resource_id": null,
+              "description": null,
+              "visible_to_user": true,
+              "focusable": true,
+              "focused": false,
+              "accessibility_focused": false,
+              "bounds": "[636,72][936,288]"
+            },
+            {
+              "index": 11,
+              "parent": 6,
+              "class": "android.view.View",
+              "text": null,
+              "resource_id": "live-toolbar",
+              "description": null,
+              "visible_to_user": true,
+              "focusable": false,
+              "focused": false,
+              "accessibility_focused": false,
+              "bounds": "[288,300][936,420]"
+            },
+            {
+              "index": 12,
+              "parent": 6,
+              "class": "android.view.View",
+              "text": null,
+              "resource_id": "geometry-columns",
+              "description": null,
+              "visible_to_user": true,
+              "focusable": false,
+              "focused": false,
+              "accessibility_focused": false,
+              "bounds": "[288,456][936,2280]"
+            },
+            {
+              "index": 13,
+              "parent": 6,
+              "class": "android.widget.TextView",
+              "text": "OK",
+              "resource_id": null,
+              "description": null,
+              "visible_to_user": true,
+              "focusable": false,
+              "focused": false,
+              "accessibility_focused": false,
+              "bounds": "[309,2319][357,2361]"
+            },
+            {
+              "index": 14,
+              "parent": 6,
+              "class": "android.widget.TextView",
+              "text": "Смотреть",
+              "resource_id": null,
+              "description": null,
+              "visible_to_user": true,
+              "focusable": false,
+              "focused": false,
+              "accessibility_focused": false,
+              "bounds": "[402,2316][593,2365]"
+            },
+            {
+              "index": 15,
+              "parent": 6,
+              "class": "android.widget.TextView",
+              "text": "◀",
+              "resource_id": null,
+              "description": null,
+              "visible_to_user": true,
+              "focusable": false,
+              "focused": false,
+              "accessibility_focused": false,
+              "bounds": "[686,2316][722,2365]"
+            },
+            {
+              "index": 16,
+              "parent": 6,
+              "class": "android.widget.TextView",
+              "text": "Категории",
+              "resource_id": null,
+              "description": null,
+              "visible_to_user": true,
+              "focusable": false,
+              "focused": false,
+              "accessibility_focused": false,
+              "bounds": "[767,2304][936,2376]"
+            },
+            {
+              "index": 17,
+              "parent": 7,
+              "class": "android.view.View",
+              "text": null,
+              "resource_id": null,
+              "description": null,
+              "visible_to_user": true,
+              "focusable": true,
+              "focused": false,
+              "accessibility_focused": false,
+              "bounds": "[36,72][204,216]"
+            },
+            {
+              "index": 18,
+              "parent": 7,
+              "class": "android.view.View",
+              "text": null,
+              "resource_id": null,
+              "description": null,
+              "visible_to_user": true,
+              "focusable": true,
+              "focused": false,
+              "accessibility_focused": false,
+              "bounds": "[36,234][204,378]"
+            },
+            {
+              "index": 19,
+              "parent": 7,
+              "class": "android.view.View",
+              "text": null,
+              "resource_id": null,
+              "description": null,
+              "visible_to_user": true,
+              "focusable": true,
+              "focused": false,
+              "accessibility_focused": false,
+              "bounds": "[36,396][204,540]"
+            },
+            {
+              "index": 20,
+              "parent": 7,
+              "class": "android.view.View",
+              "text": null,
+              "resource_id": null,
+              "description": null,
+              "visible_to_user": true,
+              "focusable": true,
+              "focused": false,
+              "accessibility_focused": false,
+              "bounds": "[36,558][204,702]"
+            },
+            {
+              "index": 21,
+              "parent": 7,
+              "class": "android.view.View",
+              "text": null,
+              "resource_id": null,
+              "description": null,
+              "visible_to_user": true,
+              "focusable": true,
+              "focused": false,
+              "accessibility_focused": false,
+              "bounds": "[36,720][204,864]"
+            },
+            {
+              "index": 22,
+              "parent": 8,
+              "class": "android.view.View",
+              "text": null,
+              "resource_id": null,
+              "description": "Ещё",
+              "visible_to_user": true,
+              "focusable": false,
+              "focused": false,
+              "accessibility_focused": false,
+              "bounds": "[84,2280][156,2352]"
+            },
+            {
+              "index": 23,
+              "parent": 9,
+              "class": "android.widget.TextView",
+              "text": "M3U",
+              "resource_id": null,
+              "description": null,
+              "visible_to_user": true,
+              "focusable": false,
+              "focused": false,
+              "accessibility_focused": false,
+              "bounds": "[438,156][528,216]"
+            },
+            {
+              "index": 24,
+              "parent": 9,
+              "class": "android.widget.Button",
+              "text": null,
+              "resource_id": null,
+              "description": null,
+              "visible_to_user": true,
+              "focusable": false,
+              "focused": false,
+              "accessibility_focused": false,
+              "bounds": "[288,126][600,246]"
+            },
+            {
+              "index": 25,
+              "parent": 10,
+              "class": "android.widget.TextView",
+              "text": "Источники",
+              "resource_id": null,
+              "description": null,
+              "visible_to_user": true,
+              "focusable": false,
+              "focused": false,
+              "accessibility_focused": false,
+              "bounds": "[786,96][864,276]"
+            },
+            {
+              "index": 26,
+              "parent": 10,
+              "class": "android.widget.Button",
+              "text": null,
+              "resource_id": null,
+              "description": null,
+              "visible_to_user": true,
+              "focusable": false,
+              "focused": false,
+              "accessibility_focused": false,
+              "bounds": "[636,72][936,300]"
+            },
+            {
+              "index": 27,
+              "parent": 11,
+              "class": "android.view.View",
+              "text": null,
+              "resource_id": null,
+              "description": null,
+              "visible_to_user": true,
+              "focusable": true,
+              "focused": false,
+              "accessibility_focused": false,
+              "bounds": "[288,288][864,432]"
+            },
+            {
+              "index": 28,
+              "parent": 11,
+              "class": "android.view.View",
+              "text": null,
+              "resource_id": null,
+              "description": null,
+              "visible_to_user": true,
+              "focusable": true,
+              "focused": false,
+              "accessibility_focused": false,
+              "bounds": "[864,288][1008,432]"
+            },
+            {
+              "index": 29,
+              "parent": 12,
+              "class": "android.view.View",
+              "text": null,
+              "resource_id": "geometry-categories",
+              "description": null,
+              "visible_to_user": true,
+              "focusable": false,
+              "focused": false,
+              "accessibility_focused": false,
+              "bounds": "[288,456][816,2280]"
+            },
+            {
+              "index": 30,
+              "parent": 12,
+              "class": "android.view.View",
+              "text": null,
+              "resource_id": "geometry-previewColumn",
+              "description": null,
+              "visible_to_user": true,
+              "focusable": false,
+              "focused": false,
+              "accessibility_focused": false,
+              "bounds": "[912,456][936,2280]"
+            },
+            {
+              "index": 31,
+              "parent": 17,
+              "class": "android.view.View",
+              "text": null,
+              "resource_id": null,
+              "description": "Поиск",
+              "visible_to_user": true,
+              "focusable": false,
+              "focused": false,
+              "accessibility_focused": false,
+              "bounds": "[84,108][156,180]"
+            },
+            {
+              "index": 32,
+              "parent": 18,
+              "class": "android.view.View",
+              "text": null,
+              "resource_id": null,
+              "description": "Эфир",
+              "visible_to_user": true,
+              "focusable": false,
+              "focused": false,
+              "accessibility_focused": false,
+              "bounds": "[84,270][156,342]"
+            },
+            {
+              "index": 33,
+              "parent": 19,
+              "class": "android.view.View",
+              "text": null,
+              "resource_id": null,
+              "description": "Телегид",
+              "visible_to_user": true,
+              "focusable": false,
+              "focused": false,
+              "accessibility_focused": false,
+              "bounds": "[84,432][156,504]"
+            },
+            {
+              "index": 34,
+              "parent": 20,
+              "class": "android.view.View",
+              "text": null,
+              "resource_id": null,
+              "description": "Фильмы",
+              "visible_to_user": true,
+              "focusable": false,
+              "focused": false,
+              "accessibility_focused": false,
+              "bounds": "[84,594][156,666]"
+            },
+            {
+              "index": 35,
+              "parent": 21,
+              "class": "android.view.View",
+              "text": null,
+              "resource_id": null,
+              "description": "Сериалы",
+              "visible_to_user": true,
+              "focusable": false,
+              "focused": false,
+              "accessibility_focused": false,
+              "bounds": "[84,756][156,828]"
+            },
+            {
+              "index": 36,
+              "parent": 27,
+              "class": "android.widget.TextView",
+              "text": "Поиск каналов",
+              "resource_id": null,
+              "description": null,
+              "visible_to_user": true,
+              "focusable": false,
+              "focused": false,
+              "accessibility_focused": false,
+              "bounds": "[432,332][864,389]"
+            },
+            {
+              "index": 37,
+              "parent": 29,
+              "class": "android.widget.TextView",
+              "text": "Категории",
+              "resource_id": null,
+              "description": null,
+              "visible_to_user": true,
+              "focusable": false,
+              "focused": false,
+              "accessibility_focused": false,
+              "bounds": "[342,492][548,541]"
+            },
+            {
+              "index": 38,
+              "parent": 29,
+              "class": "android.view.View",
+              "text": null,
+              "resource_id": null,
+              "description": null,
+              "visible_to_user": true,
+              "focusable": false,
+              "focused": false,
+              "accessibility_focused": false,
+              "bounds": "[312,565][792,889]"
+            },
+            {
+              "index": 39,
+              "parent": 30,
+              "class": "android.view.View",
+              "text": null,
+              "resource_id": "live-preview-overlay",
+              "description": null,
+              "visible_to_user": true,
+              "focusable": true,
+              "focused": false,
+              "accessibility_focused": false,
+              "bounds": "[852,391][996,535]"
+            },
+            {
+              "index": 40,
+              "parent": 38,
+              "class": "android.view.View",
+              "text": null,
+              "resource_id": null,
+              "description": null,
+              "visible_to_user": true,
+              "focusable": true,
+              "focused": false,
+              "accessibility_focused": false,
+              "bounds": "[312,547][792,655]"
+            },
+            {
+              "index": 41,
+              "parent": 38,
+              "class": "android.view.View",
+              "text": null,
+              "resource_id": null,
+              "description": null,
+              "visible_to_user": true,
+              "focusable": true,
+              "focused": false,
+              "accessibility_focused": false,
+              "bounds": "[312,655][792,763]"
+            },
+            {
+              "index": 42,
+              "parent": 38,
+              "class": "android.view.View",
+              "text": null,
+              "resource_id": null,
+              "description": null,
+              "visible_to_user": true,
+              "focusable": true,
+              "focused": false,
+              "accessibility_focused": false,
+              "bounds": "[312,763][792,907]"
+            },
+            {
+              "index": 43,
+              "parent": 40,
+              "class": "android.widget.TextView",
+              "text": "Избранное",
+              "resource_id": null,
+              "description": null,
+              "visible_to_user": true,
+              "focusable": false,
+              "focused": false,
+              "accessibility_focused": false,
+              "bounds": "[426,595][724,644]"
+            },
+            {
+              "index": 44,
+              "parent": 40,
+              "class": "android.widget.TextView",
+              "text": "0",
+              "resource_id": null,
+              "description": null,
+              "visible_to_user": true,
+              "focusable": false,
+              "focused": false,
+              "accessibility_focused": false,
+              "bounds": "[742,598][762,640]"
+            },
+            {
+              "index": 45,
+              "parent": 41,
+              "class": "android.widget.TextView",
+              "text": "Все каналы",
+              "resource_id": null,
+              "description": null,
+              "visible_to_user": true,
+              "focusable": false,
+              "focused": false,
+              "accessibility_focused": false,
+              "bounds": "[426,703][684,752]"
+            },
+            {
+              "index": 46,
+              "parent": 41,
+              "class": "android.widget.TextView",
+              "text": "400",
+              "resource_id": null,
+              "description": null,
+              "visible_to_user": true,
+              "focusable": false,
+              "focused": false,
+              "accessibility_focused": false,
+              "bounds": "[702,706][762,748]"
+            },
+            {
+              "index": 47,
+              "parent": 42,
+              "class": "android.widget.TextView",
+              "text": "Performance",
+              "resource_id": null,
+              "description": null,
+              "visible_to_user": true,
+              "focusable": false,
+              "focused": false,
+              "accessibility_focused": false,
+              "bounds": "[426,811][684,860]"
+            },
+            {
+              "index": 48,
+              "parent": 42,
+              "class": "android.widget.TextView",
+              "text": "400",
+              "resource_id": null,
+              "description": null,
+              "visible_to_user": true,
+              "focusable": false,
+              "focused": false,
+              "accessibility_focused": false,
+              "bounds": "[702,814][762,856]"
+            }
+          ],
+          "visited_nodes": 49,
+          "node_limit": 256,
+          "truncated": false,
+          "stale_nodes": 0
+        },
+        "focused_nodes": [],
+        "first_channel_visible": false
+      },
+      "cleanup": {
+        "listener_removed": true,
+        "orientation_restored": true,
+        "scenario_closed": true,
+        "handler_thread_stopped": true
+      },
+      "route_ms": 24610,
+      "callback_count": 17,
+      "drops": 0,
+      "frames": [
+        {
+          "nano_time": 402253357909436,
+          "uptime_ms": 402253357,
+          "elapsed_realtime_ns": 800977873053180,
+          "sequence": 1,
+          "dropped_before": 0,
+          "intended_vsync_ns": 402252531296129,
+          "vsync_ns": 402252547993310,
+          "total_ns": 808101923,
+          "unknown_delay_ns": 27065307,
+          "input_ns": 3154,
+          "animation_ns": 150770,
+          "layout_ns": 671556538,
+          "draw_ns": 18126231,
+          "sync_ns": 451615,
+          "command_ns": 80866231,
+          "swap_ns": 3028000,
+          "first_draw": 1
+        },
+        {
+          "nano_time": 402254271392821,
+          "uptime_ms": 402254271,
+          "elapsed_realtime_ns": 800978786540564,
+          "sequence": 2,
+          "dropped_before": 0,
+          "intended_vsync_ns": 402252630999757,
+          "vsync_ns": 402253431230365,
+          "total_ns": 1624380218,
+          "unknown_delay_ns": 814445372,
+          "input_ns": 3692,
+          "animation_ns": 428563154,
+          "layout_ns": 214154,
+          "draw_ns": 208605538,
+          "sync_ns": 153769,
+          "command_ns": 167921847,
+          "swap_ns": 3504692,
+          "first_draw": 0
+        },
+        {
+          "nano_time": 402254371803052,
+          "uptime_ms": 402254371,
+          "elapsed_realtime_ns": 800978886940180,
+          "sequence": 3,
+          "dropped_before": 0,
+          "intended_vsync_ns": 402253447000335,
+          "vsync_ns": 402254179816771,
+          "total_ns": 915283948,
+          "unknown_delay_ns": 746672486,
+          "input_ns": 4077,
+          "animation_ns": 108879692,
+          "layout_ns": 163308,
+          "draw_ns": 47379385,
+          "sync_ns": 341000,
+          "command_ns": 8749462,
+          "swap_ns": 2964077,
+          "first_draw": 0
+        },
+        {
+          "nano_time": 402254903020590,
+          "uptime_ms": 402254903,
+          "elapsed_realtime_ns": 800979418156180,
+          "sequence": 4,
+          "dropped_before": 0,
+          "intended_vsync_ns": 402254363219947,
+          "vsync_ns": 402254379880053,
+          "total_ns": 520030105,
+          "unknown_delay_ns": 22538182,
+          "input_ns": 3923,
+          "animation_ns": 66529846,
+          "layout_ns": 151077,
+          "draw_ns": 424040615,
+          "sync_ns": 196307,
+          "command_ns": 4399770,
+          "swap_ns": 1566384,
+          "first_draw": 0
+        },
+        {
+          "nano_time": 402254918803975,
+          "uptime_ms": 402254918,
+          "elapsed_realtime_ns": 800979433945488,
+          "sequence": 5,
+          "dropped_before": 0,
+          "intended_vsync_ns": 402254462950885,
+          "vsync_ns": 402254879328960,
+          "total_ns": 433026321,
+          "unknown_delay_ns": 426540782,
+          "input_ns": 3616,
+          "animation_ns": 1271077,
+          "layout_ns": 129000,
+          "draw_ns": 237154,
+          "sync_ns": 142769,
+          "command_ns": 2806846,
+          "swap_ns": 1039385,
+          "first_draw": 0
+        },
+        {
+          "nano_time": 402255068882052,
+          "uptime_ms": 402255068,
+          "elapsed_realtime_ns": 800979584018103,
+          "sequence": 6,
+          "dropped_before": 0,
+          "intended_vsync_ns": 402254895984083,
+          "vsync_ns": 402254895984083,
+          "total_ns": 160570046,
+          "unknown_delay_ns": 7258046,
+          "input_ns": 3385,
+          "animation_ns": 2992000,
+          "layout_ns": 164000,
+          "draw_ns": 145571307,
+          "sync_ns": 201000,
+          "command_ns": 2007385,
+          "swap_ns": 1314385,
+          "first_draw": 0
+        },
+        {
+          "nano_time": 402255218497744,
+          "uptime_ms": 402255218,
+          "elapsed_realtime_ns": 800979733625103,
+          "sequence": 7,
+          "dropped_before": 0,
+          "intended_vsync_ns": 402254912639206,
+          "vsync_ns": 402255045881982,
+          "total_ns": 288492154,
+          "unknown_delay_ns": 140640692,
+          "input_ns": 3385,
+          "animation_ns": 79464384,
+          "layout_ns": 378693,
+          "draw_ns": 62942846,
+          "sync_ns": 156538,
+          "command_ns": 2698154,
+          "swap_ns": 1188385,
+          "first_draw": 0
+        },
+        {
+          "nano_time": 402255251883667,
+          "uptime_ms": 402255251,
+          "elapsed_realtime_ns": 800979767012488,
+          "sequence": 8,
+          "dropped_before": 0,
+          "intended_vsync_ns": 402255062569657,
+          "vsync_ns": 402255212467780,
+          "total_ns": 178082318,
+          "unknown_delay_ns": 151087549,
+          "input_ns": 3384,
+          "animation_ns": 10977462,
+          "layout_ns": 139769,
+          "draw_ns": 11092231,
+          "sync_ns": 238461,
+          "command_ns": 1767769,
+          "swap_ns": 1514154,
+          "first_draw": 0
+        },
+        {
+          "nano_time": 402255268420590,
+          "uptime_ms": 402255268,
+          "elapsed_realtime_ns": 800979783552488,
+          "sequence": 9,
+          "dropped_before": 0,
+          "intended_vsync_ns": 402255229074075,
+          "vsync_ns": 402255229074075,
+          "total_ns": 17181515,
+          "unknown_delay_ns": 8621900,
+          "input_ns": 3923,
+          "animation_ns": 2015385,
+          "layout_ns": 137000,
+          "draw_ns": 1871000,
+          "sync_ns": 160231,
+          "command_ns": 1838769,
+          "swap_ns": 1246462,
+          "first_draw": 0
+        },
+        {
+          "nano_time": 402255285273744,
+          "uptime_ms": 402255285,
+          "elapsed_realtime_ns": 800979800425180,
+          "sequence": 10,
+          "dropped_before": 0,
+          "intended_vsync_ns": 402255245717845,
+          "vsync_ns": 402255245717845,
+          "total_ns": 10747361,
+          "unknown_delay_ns": 592284,
+          "input_ns": 3923,
+          "animation_ns": 2743385,
+          "layout_ns": 192000,
+          "draw_ns": 2393307,
+          "sync_ns": 218385,
+          "command_ns": 1902230,
+          "swap_ns": 1431000,
+          "first_draw": 0
+        },
+        {
+          "nano_time": 402255334922437,
+          "uptime_ms": 402255334,
+          "elapsed_realtime_ns": 800979850057795,
+          "sequence": 11,
+          "dropped_before": 0,
+          "intended_vsync_ns": 402255262371995,
+          "vsync_ns": 402255312331808,
+          "total_ns": 67507057,
+          "unknown_delay_ns": 57166442,
+          "input_ns": 3384,
+          "animation_ns": 2400231,
+          "layout_ns": 711462,
+          "draw_ns": 1960846,
+          "sync_ns": 350692,
+          "command_ns": 2160077,
+          "swap_ns": 1657846,
+          "first_draw": 0
+        },
+        {
+          "nano_time": 402255501673206,
+          "uptime_ms": 402255501,
+          "elapsed_realtime_ns": 800980016800257,
+          "sequence": 12,
+          "dropped_before": 0,
+          "intended_vsync_ns": 402255345533598,
+          "vsync_ns": 402255345533598,
+          "total_ns": 150508839,
+          "unknown_delay_ns": 3750685,
+          "input_ns": 3615,
+          "animation_ns": 87565000,
+          "layout_ns": 148231,
+          "draw_ns": 53778538,
+          "sync_ns": 167077,
+          "command_ns": 2476923,
+          "swap_ns": 1042385,
+          "first_draw": 0
+        },
+        {
+          "nano_time": 402255667916206,
+          "uptime_ms": 402255667,
+          "elapsed_realtime_ns": 800980183038334,
+          "sequence": 13,
+          "dropped_before": 0,
+          "intended_vsync_ns": 402255495424656,
+          "vsync_ns": 402255528732438,
+          "total_ns": 160350934,
+          "unknown_delay_ns": 46309165,
+          "input_ns": 3923,
+          "animation_ns": 59954231,
+          "layout_ns": 144231,
+          "draw_ns": 48694538,
+          "sync_ns": 173230,
+          "command_ns": 2127462,
+          "swap_ns": 1407000,
+          "first_draw": 0
+        },
+        {
+          "nano_time": 402255718159052,
+          "uptime_ms": 402255718,
+          "elapsed_realtime_ns": 800980233285180,
+          "sequence": 14,
+          "dropped_before": 0,
+          "intended_vsync_ns": 402255661945794,
+          "vsync_ns": 402255678599337,
+          "total_ns": 39377258,
+          "unknown_delay_ns": 31332873,
+          "input_ns": 3462,
+          "animation_ns": 1702461,
+          "layout_ns": 136231,
+          "draw_ns": 241616,
+          "sync_ns": 158846,
+          "command_ns": 2200538,
+          "swap_ns": 2206231,
+          "first_draw": 0
+        },
+        {
+          "nano_time": 402255851316590,
+          "uptime_ms": 402255851,
+          "elapsed_realtime_ns": 800980366455872,
+          "sequence": 15,
+          "dropped_before": 0,
+          "intended_vsync_ns": 402255811773317,
+          "vsync_ns": 402255811773317,
+          "total_ns": 31515504,
+          "unknown_delay_ns": 510658,
+          "input_ns": 3385,
+          "animation_ns": 12022769,
+          "layout_ns": 132308,
+          "draw_ns": 12134769,
+          "sync_ns": 559385,
+          "command_ns": 3287692,
+          "swap_ns": 808308,
+          "first_draw": 0
+        },
+        {
+          "nano_time": 402255901427667,
+          "uptime_ms": 402255901,
+          "elapsed_realtime_ns": 800980416573180,
+          "sequence": 16,
+          "dropped_before": 0,
+          "intended_vsync_ns": 402255828425798,
+          "vsync_ns": 402255861730760,
+          "total_ns": 55893485,
+          "unknown_delay_ns": 48613869,
+          "input_ns": 3077,
+          "animation_ns": 88231,
+          "layout_ns": 172308,
+          "draw_ns": 233615,
+          "sync_ns": 162153,
+          "command_ns": 3300000,
+          "swap_ns": 1244000,
+          "first_draw": 0
+        },
+        {
+          "nano_time": 402255918016206,
+          "uptime_ms": 402255918,
+          "elapsed_realtime_ns": 800980433148488,
+          "sequence": 17,
+          "dropped_before": 0,
+          "intended_vsync_ns": 402255895006629,
+          "vsync_ns": 402255895006629,
+          "total_ns": 13901885,
+          "unknown_delay_ns": 560038,
+          "input_ns": 3154,
+          "animation_ns": 111385,
+          "layout_ns": 157461,
+          "draw_ns": 7330154,
+          "sync_ns": 148000,
+          "command_ns": 1889000,
+          "swap_ns": 1373769,
+          "first_draw": 0
+        }
+      ]
+    }
+  },
+  "thresholds": {},
+  "limitations": [],
+  "diagnostic_only": true,
+  "timing_budget": {
+    "supervisor_seconds": 300,
+    "host_lock_reserve_seconds": 30,
+    "driver_seconds": 260,
+    "work_seconds": 180,
+    "cleanup_reserve_seconds": 80,
+    "exit_margin_seconds": 10
+  },
+  "screen": {
+    "stay_on_before": "0",
+    "stay_on_during": "7",
+    "wake_requested": true,
+    "keyguard_dismiss_requested": true
+  },
+  "error": "diagnoseComposeAccessibility: instrumentation did not pass; see private log",
+  "input": {
+    "status": "PARTIAL",
+    "routes": {
+      "compose": {
+        "actions": [],
+        "lifecycle": [
+          {
+            "nano_time": 402252387659360,
+            "uptime_ms": 402252387,
+            "elapsed_realtime_ns": 800976902792564,
+            "activity": "app.iptvplayer.MainActivity",
+            "stage": "PRE_ON_CREATE"
+          },
+          {
+            "nano_time": 402252481763590,
+            "uptime_ms": 402252481,
+            "elapsed_realtime_ns": 800976996892257,
+            "activity": "app.iptvplayer.MainActivity",
+            "stage": "CREATED"
+          },
+          {
+            "nano_time": 402252488275898,
+            "uptime_ms": 402252488,
+            "elapsed_realtime_ns": 800977003415949,
+            "activity": "app.iptvplayer.MainActivity",
+            "stage": "STARTED"
+          },
+          {
+            "nano_time": 402252490910667,
+            "uptime_ms": 402252490,
+            "elapsed_realtime_ns": 800977006037718,
+            "activity": "app.iptvplayer.MainActivity",
+            "stage": "RESUMED"
+          }
+        ],
+        "activity": "app.iptvplayer.MainActivity",
+        "initial_readiness": {
+          "nano_time": 402255255748821,
+          "uptime_ms": 402255255,
+          "elapsed_realtime_ns": 800979770867872,
+          "activity": "app.iptvplayer.MainActivity",
+          "resumed": true,
+          "window_focus": true,
+          "attached": true,
+          "shown": true,
+          "hardware_accelerated": true,
+          "touch_mode": false,
+          "effective_tv": true,
+          "orientation": 1,
+          "requested_orientation": 1,
+          "decor_px": [
+            1080,
+            2460
+          ],
+          "decor_bounds": "[0,0][1080,2460]",
+          "display_metrics": {
+            "width": 1080,
+            "height": 2232,
+            "density_dpi": 480,
+            "density": 3
+          },
+          "insets": [
+            0,
+            108,
+            0,
+            120
+          ],
+          "focused_view": "androidx.compose.ui.platform.AndroidComposeView",
+          "view_input_focus": {
+            "class": "androidx.compose.ui.platform.AndroidComposeView",
+            "id": -1,
+            "focused": true,
+            "has_focus": true
+          },
+          "compose_geometry": {
+            "wideRoot": {
+              "composed": true,
+              "observed": true,
+              "uptime_ms": 402255178,
+              "focus_callback": true,
+              "is_focused": false,
+              "has_focus": true,
+              "is_captured": false,
+              "measure_callback": true,
+              "constraints_px": [
+                1080,
+                1080,
+                2460,
+                2460
+              ],
+              "measured_px": [
+                1080,
+                2460
+              ],
+              "placed": true,
+              "attached": true,
+              "size_px": [
+                1080,
+                2460
+              ],
+              "position_in_window_px": [
+                0,
+                0
+              ],
+              "clipped_bounds_in_window_px": [
+                0,
+                0,
+                1080,
+                2460
+              ],
+              "visible_area": true,
+              "accessibility_matches": [
+                {
+                  "index": 6,
+                  "parent": 5,
+                  "class": "android.view.View",
+                  "text": null,
+                  "resource_id": "geometry-wideRoot",
+                  "description": null,
+                  "visible_to_user": true,
+                  "focusable": false,
+                  "focused": false,
+                  "accessibility_focused": false,
+                  "bounds": "[0,0][1080,2460]"
+                }
+              ]
+            },
+            "railSpace": {
+              "composed": true,
+              "observed": true,
+              "uptime_ms": 402255180,
+              "focus_callback": true,
+              "is_focused": false,
+              "has_focus": false,
+              "is_captured": false,
+              "measure_callback": true,
+              "constraints_px": [
+                240,
+                240,
+                0,
+                2460
+              ],
+              "measured_px": [
+                240,
+                0
+              ],
+              "placed": true,
+              "attached": true,
+              "size_px": [
+                240,
+                0
+              ],
+              "position_in_window_px": [
+                0,
+                0
+              ],
+              "clipped_bounds_in_window_px": [
+                0,
+                0,
+                0,
+                0
+              ],
+              "visible_area": false,
+              "accessibility_matches": []
+            },
+            "columns": {
+              "composed": true,
+              "observed": true,
+              "uptime_ms": 402255182,
+              "focus_callback": true,
+              "is_focused": false,
+              "has_focus": true,
+              "is_captured": false,
+              "measure_callback": true,
+              "constraints_px": [
+                0,
+                648,
+                1824,
+                1824
+              ],
+              "measured_px": [
+                648,
+                1824
+              ],
+              "placed": true,
+              "attached": true,
+              "size_px": [
+                648,
+                1824
+              ],
+              "position_in_window_px": [
+                288,
+                456
+              ],
+              "clipped_bounds_in_window_px": [
+                288,
+                456,
+                936,
+                2280
+              ],
+              "visible_area": true,
+              "accessibility_matches": [
+                {
+                  "index": 12,
+                  "parent": 6,
+                  "class": "android.view.View",
+                  "text": null,
+                  "resource_id": "geometry-columns",
+                  "description": null,
+                  "visible_to_user": true,
+                  "focusable": false,
+                  "focused": false,
+                  "accessibility_focused": false,
+                  "bounds": "[288,456][936,2280]"
+                }
+              ]
+            },
+            "categories": {
+              "composed": true,
+              "observed": true,
+              "uptime_ms": 402255184,
+              "focus_callback": true,
+              "is_focused": false,
+              "has_focus": false,
+              "is_captured": false,
+              "measure_callback": true,
+              "constraints_px": [
+                528,
+                528,
+                1824,
+                1824
+              ],
+              "measured_px": [
+                528,
+                1824
+              ],
+              "placed": true,
+              "attached": true,
+              "size_px": [
+                528,
+                1824
+              ],
+              "position_in_window_px": [
+                288,
+                456
+              ],
+              "clipped_bounds_in_window_px": [
+                288,
+                456,
+                816,
+                2280
+              ],
+              "visible_area": true,
+              "accessibility_matches": [
+                {
+                  "index": 29,
+                  "parent": 12,
+                  "class": "android.view.View",
+                  "text": null,
+                  "resource_id": "geometry-categories",
+                  "description": null,
+                  "visible_to_user": true,
+                  "focusable": false,
+                  "focused": false,
+                  "accessibility_focused": false,
+                  "bounds": "[288,456][816,2280]"
+                }
+              ]
+            },
+            "channelArea": {
+              "composed": true,
+              "observed": true,
+              "uptime_ms": 402255186,
+              "focus_callback": true,
+              "is_focused": false,
+              "has_focus": true,
+              "is_captured": false,
+              "measure_callback": true,
+              "constraints_px": [
+                0,
+                0,
+                1824,
+                1824
+              ],
+              "measured_px": [
+                0,
+                1824
+              ],
+              "placed": true,
+              "attached": true,
+              "size_px": [
+                0,
+                1824
+              ],
+              "position_in_window_px": [
+                864,
+                456
+              ],
+              "clipped_bounds_in_window_px": [
+                0,
+                0,
+                0,
+                0
+              ],
+              "visible_area": false,
+              "accessibility_matches": []
+            },
+            "previewColumn": {
+              "composed": true,
+              "observed": true,
+              "uptime_ms": 402255191,
+              "focus_callback": true,
+              "is_focused": false,
+              "has_focus": false,
+              "is_captured": false,
+              "measure_callback": true,
+              "constraints_px": [
+                24,
+                24,
+                1824,
+                1824
+              ],
+              "measured_px": [
+                24,
+                1824
+              ],
+              "placed": true,
+              "attached": true,
+              "size_px": [
+                24,
+                1824
+              ],
+              "position_in_window_px": [
+                912,
+                456
+              ],
+              "clipped_bounds_in_window_px": [
+                912,
+                456,
+                936,
+                2280
+              ],
+              "visible_area": true,
+              "accessibility_matches": [
+                {
+                  "index": 30,
+                  "parent": 12,
+                  "class": "android.view.View",
+                  "text": null,
+                  "resource_id": "geometry-previewColumn",
+                  "description": null,
+                  "visible_to_user": true,
+                  "focusable": false,
+                  "focused": false,
+                  "accessibility_focused": false,
+                  "bounds": "[912,456][936,2280]"
+                }
+              ]
+            },
+            "Perf 001": {
+              "composed": true,
+              "observed": true,
+              "uptime_ms": 402255232,
+              "focus_callback": true,
+              "is_focused": true,
+              "has_focus": true,
+              "is_captured": false,
+              "measure_callback": true,
+              "constraints_px": [
+                0,
+                0,
+                0,
+                2147483647
+              ],
+              "measured_px": [
+                0,
+                168
+              ],
+              "placed": true,
+              "attached": true,
+              "size_px": [
+                0,
+                168
+              ],
+              "position_in_window_px": [
+                864,
+                1278
+              ],
+              "clipped_bounds_in_window_px": [
+                0,
+                0,
+                0,
+                0
+              ],
+              "visible_area": false,
+              "accessibility_matches": []
+            },
+            "phoneRoot": {
+              "observed": false,
+              "composed": false,
+              "measure_callback": false,
+              "placed": false,
+              "focus_callback": false,
+              "accessibility_matches": []
+            }
+          },
+          "layout_branch": "wide",
+          "accessibility": {
+            "expected_package": "io.github.divarion_d.fervotv.uitest",
+            "root_received": true,
+            "root": {
+              "package": "io.github.divarion_d.fervotv.uitest",
+              "window_id": 3273,
+              "class": "android.widget.FrameLayout"
+            },
+            "rejected_foreign_package": false,
+            "error": null,
+            "focused_nodes": [],
+            "accessibility_focused_nodes": [],
+            "first_channel_visible": false,
+            "perf_001_matches": [],
+            "tree": [
+              {
+                "index": 0,
+                "parent": null,
+                "class": "android.widget.FrameLayout",
+                "text": null,
+                "resource_id": null,
+                "description": null,
+                "visible_to_user": true,
+                "focusable": false,
+                "focused": false,
+                "accessibility_focused": false,
+                "bounds": "[0,0][1080,2460]"
+              },
+              {
+                "index": 1,
+                "parent": 0,
+                "class": "android.widget.LinearLayout",
+                "text": null,
+                "resource_id": null,
+                "description": null,
+                "visible_to_user": true,
+                "focusable": false,
+                "focused": false,
+                "accessibility_focused": false,
+                "bounds": "[0,0][1080,2460]"
+              },
+              {
+                "index": 2,
+                "parent": 1,
+                "class": "android.widget.FrameLayout",
+                "text": null,
+                "resource_id": "android:id/content",
+                "description": null,
+                "visible_to_user": true,
+                "focusable": false,
+                "focused": false,
+                "accessibility_focused": false,
+                "bounds": "[0,0][1080,2460]"
+              },
+              {
+                "index": 3,
+                "parent": 2,
+                "class": "androidx.compose.ui.platform.ComposeView",
+                "text": null,
+                "resource_id": null,
+                "description": null,
+                "visible_to_user": true,
+                "focusable": false,
+                "focused": false,
+                "accessibility_focused": false,
+                "bounds": "[0,0][1080,2460]"
+              },
+              {
+                "index": 4,
+                "parent": 3,
+                "class": "android.view.View",
+                "text": null,
+                "resource_id": null,
+                "description": null,
+                "visible_to_user": true,
+                "focusable": false,
+                "focused": false,
+                "accessibility_focused": false,
+                "bounds": "[0,0][1080,2460]"
+              },
+              {
+                "index": 5,
+                "parent": 4,
+                "class": "android.view.View",
+                "text": null,
+                "resource_id": null,
+                "description": null,
+                "visible_to_user": true,
+                "focusable": false,
+                "focused": false,
+                "accessibility_focused": false,
+                "bounds": "[0,0][1080,2460]"
+              },
+              {
+                "index": 6,
+                "parent": 5,
+                "class": "android.view.View",
+                "text": null,
+                "resource_id": "geometry-wideRoot",
+                "description": null,
+                "visible_to_user": true,
+                "focusable": false,
+                "focused": false,
+                "accessibility_focused": false,
+                "bounds": "[0,0][1080,2460]"
+              },
+              {
+                "index": 7,
+                "parent": 5,
+                "class": "android.widget.ScrollView",
+                "text": null,
+                "resource_id": null,
+                "description": null,
+                "visible_to_user": true,
+                "focusable": false,
+                "focused": false,
+                "accessibility_focused": false,
+                "bounds": "[36,72][204,2226]"
+              },
+              {
+                "index": 8,
+                "parent": 5,
+                "class": "android.view.View",
+                "text": null,
+                "resource_id": null,
+                "description": null,
+                "visible_to_user": true,
+                "focusable": true,
+                "focused": false,
+                "accessibility_focused": false,
+                "bounds": "[36,2244][204,2388]"
+              },
+              {
+                "index": 9,
+                "parent": 6,
+                "class": "android.view.View",
+                "text": null,
+                "resource_id": null,
+                "description": null,
+                "visible_to_user": true,
+                "focusable": true,
+                "focused": false,
+                "accessibility_focused": false,
+                "bounds": "[288,114][600,258]"
+              },
+              {
+                "index": 10,
+                "parent": 6,
+                "class": "android.view.View",
+                "text": null,
+                "resource_id": null,
+                "description": null,
+                "visible_to_user": true,
+                "focusable": true,
+                "focused": false,
+                "accessibility_focused": false,
+                "bounds": "[636,72][936,288]"
+              },
+              {
+                "index": 11,
+                "parent": 6,
+                "class": "android.view.View",
+                "text": null,
+                "resource_id": "live-toolbar",
+                "description": null,
+                "visible_to_user": true,
+                "focusable": false,
+                "focused": false,
+                "accessibility_focused": false,
+                "bounds": "[288,300][936,420]"
+              },
+              {
+                "index": 12,
+                "parent": 6,
+                "class": "android.view.View",
+                "text": null,
+                "resource_id": "geometry-columns",
+                "description": null,
+                "visible_to_user": true,
+                "focusable": false,
+                "focused": false,
+                "accessibility_focused": false,
+                "bounds": "[288,456][936,2280]"
+              },
+              {
+                "index": 13,
+                "parent": 6,
+                "class": "android.widget.TextView",
+                "text": "OK",
+                "resource_id": null,
+                "description": null,
+                "visible_to_user": true,
+                "focusable": false,
+                "focused": false,
+                "accessibility_focused": false,
+                "bounds": "[309,2319][357,2361]"
+              },
+              {
+                "index": 14,
+                "parent": 6,
+                "class": "android.widget.TextView",
+                "text": "Смотреть",
+                "resource_id": null,
+                "description": null,
+                "visible_to_user": true,
+                "focusable": false,
+                "focused": false,
+                "accessibility_focused": false,
+                "bounds": "[402,2316][593,2365]"
+              },
+              {
+                "index": 15,
+                "parent": 6,
+                "class": "android.widget.TextView",
+                "text": "◀",
+                "resource_id": null,
+                "description": null,
+                "visible_to_user": true,
+                "focusable": false,
+                "focused": false,
+                "accessibility_focused": false,
+                "bounds": "[686,2316][722,2365]"
+              },
+              {
+                "index": 16,
+                "parent": 6,
+                "class": "android.widget.TextView",
+                "text": "Категории",
+                "resource_id": null,
+                "description": null,
+                "visible_to_user": true,
+                "focusable": false,
+                "focused": false,
+                "accessibility_focused": false,
+                "bounds": "[767,2304][936,2376]"
+              },
+              {
+                "index": 17,
+                "parent": 7,
+                "class": "android.view.View",
+                "text": null,
+                "resource_id": null,
+                "description": null,
+                "visible_to_user": true,
+                "focusable": true,
+                "focused": false,
+                "accessibility_focused": false,
+                "bounds": "[36,72][204,216]"
+              },
+              {
+                "index": 18,
+                "parent": 7,
+                "class": "android.view.View",
+                "text": null,
+                "resource_id": null,
+                "description": null,
+                "visible_to_user": true,
+                "focusable": true,
+                "focused": false,
+                "accessibility_focused": false,
+                "bounds": "[36,234][204,378]"
+              },
+              {
+                "index": 19,
+                "parent": 7,
+                "class": "android.view.View",
+                "text": null,
+                "resource_id": null,
+                "description": null,
+                "visible_to_user": true,
+                "focusable": true,
+                "focused": false,
+                "accessibility_focused": false,
+                "bounds": "[36,396][204,540]"
+              },
+              {
+                "index": 20,
+                "parent": 7,
+                "class": "android.view.View",
+                "text": null,
+                "resource_id": null,
+                "description": null,
+                "visible_to_user": true,
+                "focusable": true,
+                "focused": false,
+                "accessibility_focused": false,
+                "bounds": "[36,558][204,702]"
+              },
+              {
+                "index": 21,
+                "parent": 7,
+                "class": "android.view.View",
+                "text": null,
+                "resource_id": null,
+                "description": null,
+                "visible_to_user": true,
+                "focusable": true,
+                "focused": false,
+                "accessibility_focused": false,
+                "bounds": "[36,720][204,864]"
+              },
+              {
+                "index": 22,
+                "parent": 8,
+                "class": "android.view.View",
+                "text": null,
+                "resource_id": null,
+                "description": "Ещё",
+                "visible_to_user": true,
+                "focusable": false,
+                "focused": false,
+                "accessibility_focused": false,
+                "bounds": "[84,2280][156,2352]"
+              },
+              {
+                "index": 23,
+                "parent": 9,
+                "class": "android.widget.TextView",
+                "text": "M3U",
+                "resource_id": null,
+                "description": null,
+                "visible_to_user": true,
+                "focusable": false,
+                "focused": false,
+                "accessibility_focused": false,
+                "bounds": "[438,156][528,216]"
+              },
+              {
+                "index": 24,
+                "parent": 9,
+                "class": "android.widget.Button",
+                "text": null,
+                "resource_id": null,
+                "description": null,
+                "visible_to_user": true,
+                "focusable": false,
+                "focused": false,
+                "accessibility_focused": false,
+                "bounds": "[288,126][600,246]"
+              },
+              {
+                "index": 25,
+                "parent": 10,
+                "class": "android.widget.TextView",
+                "text": "Источники",
+                "resource_id": null,
+                "description": null,
+                "visible_to_user": true,
+                "focusable": false,
+                "focused": false,
+                "accessibility_focused": false,
+                "bounds": "[786,96][864,276]"
+              },
+              {
+                "index": 26,
+                "parent": 10,
+                "class": "android.widget.Button",
+                "text": null,
+                "resource_id": null,
+                "description": null,
+                "visible_to_user": true,
+                "focusable": false,
+                "focused": false,
+                "accessibility_focused": false,
+                "bounds": "[636,72][936,300]"
+              },
+              {
+                "index": 27,
+                "parent": 11,
+                "class": "android.view.View",
+                "text": null,
+                "resource_id": null,
+                "description": null,
+                "visible_to_user": true,
+                "focusable": true,
+                "focused": false,
+                "accessibility_focused": false,
+                "bounds": "[288,288][864,432]"
+              },
+              {
+                "index": 28,
+                "parent": 11,
+                "class": "android.view.View",
+                "text": null,
+                "resource_id": null,
+                "description": null,
+                "visible_to_user": true,
+                "focusable": true,
+                "focused": false,
+                "accessibility_focused": false,
+                "bounds": "[864,288][1008,432]"
+              },
+              {
+                "index": 29,
+                "parent": 12,
+                "class": "android.view.View",
+                "text": null,
+                "resource_id": "geometry-categories",
+                "description": null,
+                "visible_to_user": true,
+                "focusable": false,
+                "focused": false,
+                "accessibility_focused": false,
+                "bounds": "[288,456][816,2280]"
+              },
+              {
+                "index": 30,
+                "parent": 12,
+                "class": "android.view.View",
+                "text": null,
+                "resource_id": "geometry-previewColumn",
+                "description": null,
+                "visible_to_user": true,
+                "focusable": false,
+                "focused": false,
+                "accessibility_focused": false,
+                "bounds": "[912,456][936,2280]"
+              },
+              {
+                "index": 31,
+                "parent": 17,
+                "class": "android.view.View",
+                "text": null,
+                "resource_id": null,
+                "description": "Поиск",
+                "visible_to_user": true,
+                "focusable": false,
+                "focused": false,
+                "accessibility_focused": false,
+                "bounds": "[84,108][156,180]"
+              },
+              {
+                "index": 32,
+                "parent": 18,
+                "class": "android.view.View",
+                "text": null,
+                "resource_id": null,
+                "description": "Эфир",
+                "visible_to_user": true,
+                "focusable": false,
+                "focused": false,
+                "accessibility_focused": false,
+                "bounds": "[84,270][156,342]"
+              },
+              {
+                "index": 33,
+                "parent": 19,
+                "class": "android.view.View",
+                "text": null,
+                "resource_id": null,
+                "description": "Телегид",
+                "visible_to_user": true,
+                "focusable": false,
+                "focused": false,
+                "accessibility_focused": false,
+                "bounds": "[84,432][156,504]"
+              },
+              {
+                "index": 34,
+                "parent": 20,
+                "class": "android.view.View",
+                "text": null,
+                "resource_id": null,
+                "description": "Фильмы",
+                "visible_to_user": true,
+                "focusable": false,
+                "focused": false,
+                "accessibility_focused": false,
+                "bounds": "[84,594][156,666]"
+              },
+              {
+                "index": 35,
+                "parent": 21,
+                "class": "android.view.View",
+                "text": null,
+                "resource_id": null,
+                "description": "Сериалы",
+                "visible_to_user": true,
+                "focusable": false,
+                "focused": false,
+                "accessibility_focused": false,
+                "bounds": "[84,756][156,828]"
+              },
+              {
+                "index": 36,
+                "parent": 27,
+                "class": "android.widget.TextView",
+                "text": "Поиск каналов",
+                "resource_id": null,
+                "description": null,
+                "visible_to_user": true,
+                "focusable": false,
+                "focused": false,
+                "accessibility_focused": false,
+                "bounds": "[432,332][864,389]"
+              },
+              {
+                "index": 37,
+                "parent": 29,
+                "class": "android.widget.TextView",
+                "text": "Категории",
+                "resource_id": null,
+                "description": null,
+                "visible_to_user": true,
+                "focusable": false,
+                "focused": false,
+                "accessibility_focused": false,
+                "bounds": "[342,492][548,541]"
+              },
+              {
+                "index": 38,
+                "parent": 29,
+                "class": "android.view.View",
+                "text": null,
+                "resource_id": null,
+                "description": null,
+                "visible_to_user": true,
+                "focusable": false,
+                "focused": false,
+                "accessibility_focused": false,
+                "bounds": "[312,565][792,889]"
+              },
+              {
+                "index": 39,
+                "parent": 30,
+                "class": "android.view.View",
+                "text": null,
+                "resource_id": "live-preview-overlay",
+                "description": null,
+                "visible_to_user": true,
+                "focusable": true,
+                "focused": false,
+                "accessibility_focused": false,
+                "bounds": "[852,391][996,535]"
+              },
+              {
+                "index": 40,
+                "parent": 38,
+                "class": "android.view.View",
+                "text": null,
+                "resource_id": null,
+                "description": null,
+                "visible_to_user": true,
+                "focusable": true,
+                "focused": false,
+                "accessibility_focused": false,
+                "bounds": "[312,547][792,655]"
+              },
+              {
+                "index": 41,
+                "parent": 38,
+                "class": "android.view.View",
+                "text": null,
+                "resource_id": null,
+                "description": null,
+                "visible_to_user": true,
+                "focusable": true,
+                "focused": false,
+                "accessibility_focused": false,
+                "bounds": "[312,655][792,763]"
+              },
+              {
+                "index": 42,
+                "parent": 38,
+                "class": "android.view.View",
+                "text": null,
+                "resource_id": null,
+                "description": null,
+                "visible_to_user": true,
+                "focusable": true,
+                "focused": false,
+                "accessibility_focused": false,
+                "bounds": "[312,763][792,907]"
+              },
+              {
+                "index": 43,
+                "parent": 40,
+                "class": "android.widget.TextView",
+                "text": "Избранное",
+                "resource_id": null,
+                "description": null,
+                "visible_to_user": true,
+                "focusable": false,
+                "focused": false,
+                "accessibility_focused": false,
+                "bounds": "[426,595][724,644]"
+              },
+              {
+                "index": 44,
+                "parent": 40,
+                "class": "android.widget.TextView",
+                "text": "0",
+                "resource_id": null,
+                "description": null,
+                "visible_to_user": true,
+                "focusable": false,
+                "focused": false,
+                "accessibility_focused": false,
+                "bounds": "[742,598][762,640]"
+              },
+              {
+                "index": 45,
+                "parent": 41,
+                "class": "android.widget.TextView",
+                "text": "Все каналы",
+                "resource_id": null,
+                "description": null,
+                "visible_to_user": true,
+                "focusable": false,
+                "focused": false,
+                "accessibility_focused": false,
+                "bounds": "[426,703][684,752]"
+              },
+              {
+                "index": 46,
+                "parent": 41,
+                "class": "android.widget.TextView",
+                "text": "400",
+                "resource_id": null,
+                "description": null,
+                "visible_to_user": true,
+                "focusable": false,
+                "focused": false,
+                "accessibility_focused": false,
+                "bounds": "[702,706][762,748]"
+              },
+              {
+                "index": 47,
+                "parent": 42,
+                "class": "android.widget.TextView",
+                "text": "Performance",
+                "resource_id": null,
+                "description": null,
+                "visible_to_user": true,
+                "focusable": false,
+                "focused": false,
+                "accessibility_focused": false,
+                "bounds": "[426,811][684,860]"
+              },
+              {
+                "index": 48,
+                "parent": 42,
+                "class": "android.widget.TextView",
+                "text": "400",
+                "resource_id": null,
+                "description": null,
+                "visible_to_user": true,
+                "focusable": false,
+                "focused": false,
+                "accessibility_focused": false,
+                "bounds": "[702,814][762,856]"
+              }
+            ],
+            "visited_nodes": 49,
+            "node_limit": 256,
+            "truncated": false,
+            "stale_nodes": 0
+          },
+          "focused_nodes": [],
+          "first_channel_visible": false
+        },
+        "last_readiness": {
+          "nano_time": 402275108369515,
+          "uptime_ms": 402275108,
+          "elapsed_realtime_ns": 800999623527027,
+          "activity": "app.iptvplayer.MainActivity",
+          "resumed": true,
+          "window_focus": true,
+          "attached": true,
+          "shown": true,
+          "hardware_accelerated": true,
+          "touch_mode": false,
+          "effective_tv": true,
+          "orientation": 1,
+          "requested_orientation": 1,
+          "decor_px": [
+            1080,
+            2460
+          ],
+          "decor_bounds": "[0,0][1080,2460]",
+          "display_metrics": {
+            "width": 1080,
+            "height": 2232,
+            "density_dpi": 480,
+            "density": 3
+          },
+          "insets": [
+            0,
+            108,
+            0,
+            120
+          ],
+          "focused_view": "androidx.compose.ui.platform.AndroidComposeView",
+          "view_input_focus": {
+            "class": "androidx.compose.ui.platform.AndroidComposeView",
+            "id": -1,
+            "focused": true,
+            "has_focus": true
+          },
+          "compose_geometry": {
+            "wideRoot": {
+              "composed": true,
+              "observed": true,
+              "uptime_ms": 402255633,
+              "focus_callback": true,
+              "is_focused": false,
+              "has_focus": true,
+              "is_captured": false,
+              "measure_callback": true,
+              "constraints_px": [
+                1080,
+                1080,
+                2460,
+                2460
+              ],
+              "measured_px": [
+                1080,
+                2460
+              ],
+              "placed": true,
+              "attached": true,
+              "size_px": [
+                1080,
+                2460
+              ],
+              "position_in_window_px": [
+                0,
+                0
+              ],
+              "clipped_bounds_in_window_px": [
+                0,
+                0,
+                1080,
+                2460
+              ],
+              "visible_area": true,
+              "accessibility_matches": [
+                {
+                  "index": 6,
+                  "parent": 5,
+                  "class": "android.view.View",
+                  "text": null,
+                  "resource_id": "geometry-wideRoot",
+                  "description": null,
+                  "visible_to_user": true,
+                  "focusable": false,
+                  "focused": false,
+                  "accessibility_focused": false,
+                  "bounds": "[0,0][1080,2460]"
+                }
+              ]
+            },
+            "railSpace": {
+              "composed": true,
+              "observed": true,
+              "uptime_ms": 402255635,
+              "focus_callback": true,
+              "is_focused": false,
+              "has_focus": false,
+              "is_captured": false,
+              "measure_callback": true,
+              "constraints_px": [
+                240,
+                240,
+                0,
+                2460
+              ],
+              "measured_px": [
+                240,
+                0
+              ],
+              "placed": true,
+              "attached": true,
+              "size_px": [
+                240,
+                0
+              ],
+              "position_in_window_px": [
+                0,
+                0
+              ],
+              "clipped_bounds_in_window_px": [
+                0,
+                0,
+                0,
+                0
+              ],
+              "visible_area": false,
+              "accessibility_matches": []
+            },
+            "columns": {
+              "composed": true,
+              "observed": true,
+              "uptime_ms": 402255637,
+              "focus_callback": true,
+              "is_focused": false,
+              "has_focus": true,
+              "is_captured": false,
+              "measure_callback": true,
+              "constraints_px": [
+                0,
+                648,
+                1824,
+                1824
+              ],
+              "measured_px": [
+                648,
+                1824
+              ],
+              "placed": true,
+              "attached": true,
+              "size_px": [
+                648,
+                1824
+              ],
+              "position_in_window_px": [
+                288,
+                456
+              ],
+              "clipped_bounds_in_window_px": [
+                288,
+                456,
+                936,
+                2280
+              ],
+              "visible_area": true,
+              "accessibility_matches": [
+                {
+                  "index": 12,
+                  "parent": 6,
+                  "class": "android.view.View",
+                  "text": null,
+                  "resource_id": "geometry-columns",
+                  "description": null,
+                  "visible_to_user": true,
+                  "focusable": false,
+                  "focused": false,
+                  "accessibility_focused": false,
+                  "bounds": "[288,456][936,2280]"
+                }
+              ]
+            },
+            "categories": {
+              "composed": true,
+              "observed": true,
+              "uptime_ms": 402255639,
+              "focus_callback": true,
+              "is_focused": false,
+              "has_focus": false,
+              "is_captured": false,
+              "measure_callback": true,
+              "constraints_px": [
+                528,
+                528,
+                1824,
+                1824
+              ],
+              "measured_px": [
+                528,
+                1824
+              ],
+              "placed": true,
+              "attached": true,
+              "size_px": [
+                528,
+                1824
+              ],
+              "position_in_window_px": [
+                288,
+                456
+              ],
+              "clipped_bounds_in_window_px": [
+                288,
+                456,
+                816,
+                2280
+              ],
+              "visible_area": true,
+              "accessibility_matches": [
+                {
+                  "index": 29,
+                  "parent": 12,
+                  "class": "android.view.View",
+                  "text": null,
+                  "resource_id": "geometry-categories",
+                  "description": null,
+                  "visible_to_user": true,
+                  "focusable": false,
+                  "focused": false,
+                  "accessibility_focused": false,
+                  "bounds": "[288,456][816,2280]"
+                }
+              ]
+            },
+            "channelArea": {
+              "composed": true,
+              "observed": true,
+              "uptime_ms": 402255641,
+              "focus_callback": true,
+              "is_focused": false,
+              "has_focus": true,
+              "is_captured": false,
+              "measure_callback": true,
+              "constraints_px": [
+                0,
+                0,
+                1824,
+                1824
+              ],
+              "measured_px": [
+                0,
+                1824
+              ],
+              "placed": true,
+              "attached": true,
+              "size_px": [
+                0,
+                1824
+              ],
+              "position_in_window_px": [
+                864,
+                456
+              ],
+              "clipped_bounds_in_window_px": [
+                0,
+                0,
+                0,
+                0
+              ],
+              "visible_area": false,
+              "accessibility_matches": []
+            },
+            "previewColumn": {
+              "composed": true,
+              "observed": true,
+              "uptime_ms": 402255646,
+              "focus_callback": true,
+              "is_focused": false,
+              "has_focus": false,
+              "is_captured": false,
+              "measure_callback": true,
+              "constraints_px": [
+                24,
+                24,
+                1824,
+                1824
+              ],
+              "measured_px": [
+                24,
+                1824
+              ],
+              "placed": true,
+              "attached": true,
+              "size_px": [
+                24,
+                1824
+              ],
+              "position_in_window_px": [
+                912,
+                456
+              ],
+              "clipped_bounds_in_window_px": [
+                912,
+                456,
+                936,
+                2280
+              ],
+              "visible_area": true,
+              "accessibility_matches": [
+                {
+                  "index": 30,
+                  "parent": 12,
+                  "class": "android.view.View",
+                  "text": null,
+                  "resource_id": "geometry-previewColumn",
+                  "description": null,
+                  "visible_to_user": true,
+                  "focusable": false,
+                  "focused": false,
+                  "accessibility_focused": false,
+                  "bounds": "[912,456][936,2280]"
+                }
+              ]
+            },
+            "Perf 001": {
+              "composed": true,
+              "observed": true,
+              "uptime_ms": 402255901,
+              "focus_callback": true,
+              "is_focused": true,
+              "has_focus": true,
+              "is_captured": false,
+              "measure_callback": true,
+              "constraints_px": [
+                0,
+                0,
+                0,
+                2147483647
+              ],
+              "measured_px": [
+                0,
+                168
+              ],
+              "placed": true,
+              "attached": true,
+              "size_px": [
+                0,
+                168
+              ],
+              "position_in_window_px": [
+                864,
+                1278
+              ],
+              "clipped_bounds_in_window_px": [
+                0,
+                0,
+                0,
+                0
+              ],
+              "visible_area": false,
+              "accessibility_matches": []
+            },
+            "phoneRoot": {
+              "observed": false,
+              "composed": false,
+              "measure_callback": false,
+              "placed": false,
+              "focus_callback": false,
+              "accessibility_matches": []
+            }
+          },
+          "layout_branch": "wide",
+          "accessibility": {
+            "expected_package": "io.github.divarion_d.fervotv.uitest",
+            "root_received": true,
+            "root": {
+              "package": "io.github.divarion_d.fervotv.uitest",
+              "window_id": 3273,
+              "class": "android.widget.FrameLayout"
+            },
+            "rejected_foreign_package": false,
+            "error": null,
+            "focused_nodes": [],
+            "accessibility_focused_nodes": [],
+            "first_channel_visible": false,
+            "perf_001_matches": [],
+            "tree": [
+              {
+                "index": 0,
+                "parent": null,
+                "class": "android.widget.FrameLayout",
+                "text": null,
+                "resource_id": null,
+                "description": null,
+                "visible_to_user": true,
+                "focusable": false,
+                "focused": false,
+                "accessibility_focused": false,
+                "bounds": "[0,0][1080,2460]"
+              },
+              {
+                "index": 1,
+                "parent": 0,
+                "class": "android.widget.LinearLayout",
+                "text": null,
+                "resource_id": null,
+                "description": null,
+                "visible_to_user": true,
+                "focusable": false,
+                "focused": false,
+                "accessibility_focused": false,
+                "bounds": "[0,0][1080,2460]"
+              },
+              {
+                "index": 2,
+                "parent": 1,
+                "class": "android.widget.FrameLayout",
+                "text": null,
+                "resource_id": "android:id/content",
+                "description": null,
+                "visible_to_user": true,
+                "focusable": false,
+                "focused": false,
+                "accessibility_focused": false,
+                "bounds": "[0,0][1080,2460]"
+              },
+              {
+                "index": 3,
+                "parent": 2,
+                "class": "androidx.compose.ui.platform.ComposeView",
+                "text": null,
+                "resource_id": null,
+                "description": null,
+                "visible_to_user": true,
+                "focusable": false,
+                "focused": false,
+                "accessibility_focused": false,
+                "bounds": "[0,0][1080,2460]"
+              },
+              {
+                "index": 4,
+                "parent": 3,
+                "class": "android.view.View",
+                "text": null,
+                "resource_id": null,
+                "description": null,
+                "visible_to_user": true,
+                "focusable": false,
+                "focused": false,
+                "accessibility_focused": false,
+                "bounds": "[0,0][1080,2460]"
+              },
+              {
+                "index": 5,
+                "parent": 4,
+                "class": "android.view.View",
+                "text": null,
+                "resource_id": null,
+                "description": null,
+                "visible_to_user": true,
+                "focusable": false,
+                "focused": false,
+                "accessibility_focused": false,
+                "bounds": "[0,0][1080,2460]"
+              },
+              {
+                "index": 6,
+                "parent": 5,
+                "class": "android.view.View",
+                "text": null,
+                "resource_id": "geometry-wideRoot",
+                "description": null,
+                "visible_to_user": true,
+                "focusable": false,
+                "focused": false,
+                "accessibility_focused": false,
+                "bounds": "[0,0][1080,2460]"
+              },
+              {
+                "index": 7,
+                "parent": 5,
+                "class": "android.widget.ScrollView",
+                "text": null,
+                "resource_id": null,
+                "description": null,
+                "visible_to_user": true,
+                "focusable": false,
+                "focused": false,
+                "accessibility_focused": false,
+                "bounds": "[36,72][204,2226]"
+              },
+              {
+                "index": 8,
+                "parent": 5,
+                "class": "android.view.View",
+                "text": null,
+                "resource_id": null,
+                "description": null,
+                "visible_to_user": true,
+                "focusable": true,
+                "focused": false,
+                "accessibility_focused": false,
+                "bounds": "[36,2244][204,2388]"
+              },
+              {
+                "index": 9,
+                "parent": 6,
+                "class": "android.view.View",
+                "text": null,
+                "resource_id": null,
+                "description": null,
+                "visible_to_user": true,
+                "focusable": true,
+                "focused": false,
+                "accessibility_focused": false,
+                "bounds": "[288,114][600,258]"
+              },
+              {
+                "index": 10,
+                "parent": 6,
+                "class": "android.view.View",
+                "text": null,
+                "resource_id": null,
+                "description": null,
+                "visible_to_user": true,
+                "focusable": true,
+                "focused": false,
+                "accessibility_focused": false,
+                "bounds": "[636,72][936,288]"
+              },
+              {
+                "index": 11,
+                "parent": 6,
+                "class": "android.view.View",
+                "text": null,
+                "resource_id": "live-toolbar",
+                "description": null,
+                "visible_to_user": true,
+                "focusable": false,
+                "focused": false,
+                "accessibility_focused": false,
+                "bounds": "[288,300][936,420]"
+              },
+              {
+                "index": 12,
+                "parent": 6,
+                "class": "android.view.View",
+                "text": null,
+                "resource_id": "geometry-columns",
+                "description": null,
+                "visible_to_user": true,
+                "focusable": false,
+                "focused": false,
+                "accessibility_focused": false,
+                "bounds": "[288,456][936,2280]"
+              },
+              {
+                "index": 13,
+                "parent": 6,
+                "class": "android.widget.TextView",
+                "text": "OK",
+                "resource_id": null,
+                "description": null,
+                "visible_to_user": true,
+                "focusable": false,
+                "focused": false,
+                "accessibility_focused": false,
+                "bounds": "[309,2319][357,2361]"
+              },
+              {
+                "index": 14,
+                "parent": 6,
+                "class": "android.widget.TextView",
+                "text": "Смотреть",
+                "resource_id": null,
+                "description": null,
+                "visible_to_user": true,
+                "focusable": false,
+                "focused": false,
+                "accessibility_focused": false,
+                "bounds": "[402,2316][593,2365]"
+              },
+              {
+                "index": 15,
+                "parent": 6,
+                "class": "android.widget.TextView",
+                "text": "◀",
+                "resource_id": null,
+                "description": null,
+                "visible_to_user": true,
+                "focusable": false,
+                "focused": false,
+                "accessibility_focused": false,
+                "bounds": "[686,2316][722,2365]"
+              },
+              {
+                "index": 16,
+                "parent": 6,
+                "class": "android.widget.TextView",
+                "text": "Категории",
+                "resource_id": null,
+                "description": null,
+                "visible_to_user": true,
+                "focusable": false,
+                "focused": false,
+                "accessibility_focused": false,
+                "bounds": "[767,2304][936,2376]"
+              },
+              {
+                "index": 17,
+                "parent": 7,
+                "class": "android.view.View",
+                "text": null,
+                "resource_id": null,
+                "description": null,
+                "visible_to_user": true,
+                "focusable": true,
+                "focused": false,
+                "accessibility_focused": false,
+                "bounds": "[36,72][204,216]"
+              },
+              {
+                "index": 18,
+                "parent": 7,
+                "class": "android.view.View",
+                "text": null,
+                "resource_id": null,
+                "description": null,
+                "visible_to_user": true,
+                "focusable": true,
+                "focused": false,
+                "accessibility_focused": false,
+                "bounds": "[36,234][204,378]"
+              },
+              {
+                "index": 19,
+                "parent": 7,
+                "class": "android.view.View",
+                "text": null,
+                "resource_id": null,
+                "description": null,
+                "visible_to_user": true,
+                "focusable": true,
+                "focused": false,
+                "accessibility_focused": false,
+                "bounds": "[36,396][204,540]"
+              },
+              {
+                "index": 20,
+                "parent": 7,
+                "class": "android.view.View",
+                "text": null,
+                "resource_id": null,
+                "description": null,
+                "visible_to_user": true,
+                "focusable": true,
+                "focused": false,
+                "accessibility_focused": false,
+                "bounds": "[36,558][204,702]"
+              },
+              {
+                "index": 21,
+                "parent": 7,
+                "class": "android.view.View",
+                "text": null,
+                "resource_id": null,
+                "description": null,
+                "visible_to_user": true,
+                "focusable": true,
+                "focused": false,
+                "accessibility_focused": false,
+                "bounds": "[36,720][204,864]"
+              },
+              {
+                "index": 22,
+                "parent": 8,
+                "class": "android.view.View",
+                "text": null,
+                "resource_id": null,
+                "description": "Ещё",
+                "visible_to_user": true,
+                "focusable": false,
+                "focused": false,
+                "accessibility_focused": false,
+                "bounds": "[84,2280][156,2352]"
+              },
+              {
+                "index": 23,
+                "parent": 9,
+                "class": "android.widget.TextView",
+                "text": "M3U",
+                "resource_id": null,
+                "description": null,
+                "visible_to_user": true,
+                "focusable": false,
+                "focused": false,
+                "accessibility_focused": false,
+                "bounds": "[438,156][528,216]"
+              },
+              {
+                "index": 24,
+                "parent": 9,
+                "class": "android.widget.Button",
+                "text": null,
+                "resource_id": null,
+                "description": null,
+                "visible_to_user": true,
+                "focusable": false,
+                "focused": false,
+                "accessibility_focused": false,
+                "bounds": "[288,126][600,246]"
+              },
+              {
+                "index": 25,
+                "parent": 10,
+                "class": "android.widget.TextView",
+                "text": "Источники",
+                "resource_id": null,
+                "description": null,
+                "visible_to_user": true,
+                "focusable": false,
+                "focused": false,
+                "accessibility_focused": false,
+                "bounds": "[786,96][864,276]"
+              },
+              {
+                "index": 26,
+                "parent": 10,
+                "class": "android.widget.Button",
+                "text": null,
+                "resource_id": null,
+                "description": null,
+                "visible_to_user": true,
+                "focusable": false,
+                "focused": false,
+                "accessibility_focused": false,
+                "bounds": "[636,72][936,300]"
+              },
+              {
+                "index": 27,
+                "parent": 11,
+                "class": "android.view.View",
+                "text": null,
+                "resource_id": null,
+                "description": null,
+                "visible_to_user": true,
+                "focusable": true,
+                "focused": false,
+                "accessibility_focused": false,
+                "bounds": "[288,288][864,432]"
+              },
+              {
+                "index": 28,
+                "parent": 11,
+                "class": "android.view.View",
+                "text": null,
+                "resource_id": null,
+                "description": null,
+                "visible_to_user": true,
+                "focusable": true,
+                "focused": false,
+                "accessibility_focused": false,
+                "bounds": "[864,288][1008,432]"
+              },
+              {
+                "index": 29,
+                "parent": 12,
+                "class": "android.view.View",
+                "text": null,
+                "resource_id": "geometry-categories",
+                "description": null,
+                "visible_to_user": true,
+                "focusable": false,
+                "focused": false,
+                "accessibility_focused": false,
+                "bounds": "[288,456][816,2280]"
+              },
+              {
+                "index": 30,
+                "parent": 12,
+                "class": "android.view.View",
+                "text": null,
+                "resource_id": "geometry-previewColumn",
+                "description": null,
+                "visible_to_user": true,
+                "focusable": false,
+                "focused": false,
+                "accessibility_focused": false,
+                "bounds": "[912,456][936,2280]"
+              },
+              {
+                "index": 31,
+                "parent": 17,
+                "class": "android.view.View",
+                "text": null,
+                "resource_id": null,
+                "description": "Поиск",
+                "visible_to_user": true,
+                "focusable": false,
+                "focused": false,
+                "accessibility_focused": false,
+                "bounds": "[84,108][156,180]"
+              },
+              {
+                "index": 32,
+                "parent": 18,
+                "class": "android.view.View",
+                "text": null,
+                "resource_id": null,
+                "description": "Эфир",
+                "visible_to_user": true,
+                "focusable": false,
+                "focused": false,
+                "accessibility_focused": false,
+                "bounds": "[84,270][156,342]"
+              },
+              {
+                "index": 33,
+                "parent": 19,
+                "class": "android.view.View",
+                "text": null,
+                "resource_id": null,
+                "description": "Телегид",
+                "visible_to_user": true,
+                "focusable": false,
+                "focused": false,
+                "accessibility_focused": false,
+                "bounds": "[84,432][156,504]"
+              },
+              {
+                "index": 34,
+                "parent": 20,
+                "class": "android.view.View",
+                "text": null,
+                "resource_id": null,
+                "description": "Фильмы",
+                "visible_to_user": true,
+                "focusable": false,
+                "focused": false,
+                "accessibility_focused": false,
+                "bounds": "[84,594][156,666]"
+              },
+              {
+                "index": 35,
+                "parent": 21,
+                "class": "android.view.View",
+                "text": null,
+                "resource_id": null,
+                "description": "Сериалы",
+                "visible_to_user": true,
+                "focusable": false,
+                "focused": false,
+                "accessibility_focused": false,
+                "bounds": "[84,756][156,828]"
+              },
+              {
+                "index": 36,
+                "parent": 27,
+                "class": "android.widget.TextView",
+                "text": "Поиск каналов",
+                "resource_id": null,
+                "description": null,
+                "visible_to_user": true,
+                "focusable": false,
+                "focused": false,
+                "accessibility_focused": false,
+                "bounds": "[432,332][864,389]"
+              },
+              {
+                "index": 37,
+                "parent": 29,
+                "class": "android.widget.TextView",
+                "text": "Категории",
+                "resource_id": null,
+                "description": null,
+                "visible_to_user": true,
+                "focusable": false,
+                "focused": false,
+                "accessibility_focused": false,
+                "bounds": "[342,492][548,541]"
+              },
+              {
+                "index": 38,
+                "parent": 29,
+                "class": "android.view.View",
+                "text": null,
+                "resource_id": null,
+                "description": null,
+                "visible_to_user": true,
+                "focusable": false,
+                "focused": false,
+                "accessibility_focused": false,
+                "bounds": "[312,565][792,889]"
+              },
+              {
+                "index": 39,
+                "parent": 30,
+                "class": "android.view.View",
+                "text": null,
+                "resource_id": "live-preview-overlay",
+                "description": null,
+                "visible_to_user": true,
+                "focusable": true,
+                "focused": false,
+                "accessibility_focused": false,
+                "bounds": "[852,391][996,535]"
+              },
+              {
+                "index": 40,
+                "parent": 38,
+                "class": "android.view.View",
+                "text": null,
+                "resource_id": null,
+                "description": null,
+                "visible_to_user": true,
+                "focusable": true,
+                "focused": false,
+                "accessibility_focused": false,
+                "bounds": "[312,547][792,655]"
+              },
+              {
+                "index": 41,
+                "parent": 38,
+                "class": "android.view.View",
+                "text": null,
+                "resource_id": null,
+                "description": null,
+                "visible_to_user": true,
+                "focusable": true,
+                "focused": false,
+                "accessibility_focused": false,
+                "bounds": "[312,655][792,763]"
+              },
+              {
+                "index": 42,
+                "parent": 38,
+                "class": "android.view.View",
+                "text": null,
+                "resource_id": null,
+                "description": null,
+                "visible_to_user": true,
+                "focusable": true,
+                "focused": false,
+                "accessibility_focused": false,
+                "bounds": "[312,763][792,907]"
+              },
+              {
+                "index": 43,
+                "parent": 40,
+                "class": "android.widget.TextView",
+                "text": "Избранное",
+                "resource_id": null,
+                "description": null,
+                "visible_to_user": true,
+                "focusable": false,
+                "focused": false,
+                "accessibility_focused": false,
+                "bounds": "[426,595][724,644]"
+              },
+              {
+                "index": 44,
+                "parent": 40,
+                "class": "android.widget.TextView",
+                "text": "0",
+                "resource_id": null,
+                "description": null,
+                "visible_to_user": true,
+                "focusable": false,
+                "focused": false,
+                "accessibility_focused": false,
+                "bounds": "[742,598][762,640]"
+              },
+              {
+                "index": 45,
+                "parent": 41,
+                "class": "android.widget.TextView",
+                "text": "Все каналы",
+                "resource_id": null,
+                "description": null,
+                "visible_to_user": true,
+                "focusable": false,
+                "focused": false,
+                "accessibility_focused": false,
+                "bounds": "[426,703][684,752]"
+              },
+              {
+                "index": 46,
+                "parent": 41,
+                "class": "android.widget.TextView",
+                "text": "400",
+                "resource_id": null,
+                "description": null,
+                "visible_to_user": true,
+                "focusable": false,
+                "focused": false,
+                "accessibility_focused": false,
+                "bounds": "[702,706][762,748]"
+              },
+              {
+                "index": 47,
+                "parent": 42,
+                "class": "android.widget.TextView",
+                "text": "Performance",
+                "resource_id": null,
+                "description": null,
+                "visible_to_user": true,
+                "focusable": false,
+                "focused": false,
+                "accessibility_focused": false,
+                "bounds": "[426,811][684,860]"
+              },
+              {
+                "index": 48,
+                "parent": 42,
+                "class": "android.widget.TextView",
+                "text": "400",
+                "resource_id": null,
+                "description": null,
+                "visible_to_user": true,
+                "focusable": false,
+                "focused": false,
+                "accessibility_focused": false,
+                "bounds": "[702,814][762,856]"
+              }
+            ],
+            "visited_nodes": 49,
+            "node_limit": 256,
+            "truncated": false,
+            "stale_nodes": 0
+          },
+          "focused_nodes": [],
+          "first_channel_visible": false
+        },
+        "cleanup": {
+          "listener_removed": true,
+          "orientation_restored": true,
+          "scenario_closed": true,
+          "handler_thread_stopped": true
+        },
+        "route_ms": 24610,
+        "callback_count": 17,
+        "drops": 0,
+        "frames": [
+          {
+            "nano_time": 402253357909436,
+            "uptime_ms": 402253357,
+            "elapsed_realtime_ns": 800977873053180,
+            "sequence": 1,
+            "dropped_before": 0,
+            "intended_vsync_ns": 402252531296129,
+            "vsync_ns": 402252547993310,
+            "total_ns": 808101923,
+            "unknown_delay_ns": 27065307,
+            "input_ns": 3154,
+            "animation_ns": 150770,
+            "layout_ns": 671556538,
+            "draw_ns": 18126231,
+            "sync_ns": 451615,
+            "command_ns": 80866231,
+            "swap_ns": 3028000,
+            "first_draw": 1
+          },
+          {
+            "nano_time": 402254271392821,
+            "uptime_ms": 402254271,
+            "elapsed_realtime_ns": 800978786540564,
+            "sequence": 2,
+            "dropped_before": 0,
+            "intended_vsync_ns": 402252630999757,
+            "vsync_ns": 402253431230365,
+            "total_ns": 1624380218,
+            "unknown_delay_ns": 814445372,
+            "input_ns": 3692,
+            "animation_ns": 428563154,
+            "layout_ns": 214154,
+            "draw_ns": 208605538,
+            "sync_ns": 153769,
+            "command_ns": 167921847,
+            "swap_ns": 3504692,
+            "first_draw": 0
+          },
+          {
+            "nano_time": 402254371803052,
+            "uptime_ms": 402254371,
+            "elapsed_realtime_ns": 800978886940180,
+            "sequence": 3,
+            "dropped_before": 0,
+            "intended_vsync_ns": 402253447000335,
+            "vsync_ns": 402254179816771,
+            "total_ns": 915283948,
+            "unknown_delay_ns": 746672486,
+            "input_ns": 4077,
+            "animation_ns": 108879692,
+            "layout_ns": 163308,
+            "draw_ns": 47379385,
+            "sync_ns": 341000,
+            "command_ns": 8749462,
+            "swap_ns": 2964077,
+            "first_draw": 0
+          },
+          {
+            "nano_time": 402254903020590,
+            "uptime_ms": 402254903,
+            "elapsed_realtime_ns": 800979418156180,
+            "sequence": 4,
+            "dropped_before": 0,
+            "intended_vsync_ns": 402254363219947,
+            "vsync_ns": 402254379880053,
+            "total_ns": 520030105,
+            "unknown_delay_ns": 22538182,
+            "input_ns": 3923,
+            "animation_ns": 66529846,
+            "layout_ns": 151077,
+            "draw_ns": 424040615,
+            "sync_ns": 196307,
+            "command_ns": 4399770,
+            "swap_ns": 1566384,
+            "first_draw": 0
+          },
+          {
+            "nano_time": 402254918803975,
+            "uptime_ms": 402254918,
+            "elapsed_realtime_ns": 800979433945488,
+            "sequence": 5,
+            "dropped_before": 0,
+            "intended_vsync_ns": 402254462950885,
+            "vsync_ns": 402254879328960,
+            "total_ns": 433026321,
+            "unknown_delay_ns": 426540782,
+            "input_ns": 3616,
+            "animation_ns": 1271077,
+            "layout_ns": 129000,
+            "draw_ns": 237154,
+            "sync_ns": 142769,
+            "command_ns": 2806846,
+            "swap_ns": 1039385,
+            "first_draw": 0
+          },
+          {
+            "nano_time": 402255068882052,
+            "uptime_ms": 402255068,
+            "elapsed_realtime_ns": 800979584018103,
+            "sequence": 6,
+            "dropped_before": 0,
+            "intended_vsync_ns": 402254895984083,
+            "vsync_ns": 402254895984083,
+            "total_ns": 160570046,
+            "unknown_delay_ns": 7258046,
+            "input_ns": 3385,
+            "animation_ns": 2992000,
+            "layout_ns": 164000,
+            "draw_ns": 145571307,
+            "sync_ns": 201000,
+            "command_ns": 2007385,
+            "swap_ns": 1314385,
+            "first_draw": 0
+          },
+          {
+            "nano_time": 402255218497744,
+            "uptime_ms": 402255218,
+            "elapsed_realtime_ns": 800979733625103,
+            "sequence": 7,
+            "dropped_before": 0,
+            "intended_vsync_ns": 402254912639206,
+            "vsync_ns": 402255045881982,
+            "total_ns": 288492154,
+            "unknown_delay_ns": 140640692,
+            "input_ns": 3385,
+            "animation_ns": 79464384,
+            "layout_ns": 378693,
+            "draw_ns": 62942846,
+            "sync_ns": 156538,
+            "command_ns": 2698154,
+            "swap_ns": 1188385,
+            "first_draw": 0
+          },
+          {
+            "nano_time": 402255251883667,
+            "uptime_ms": 402255251,
+            "elapsed_realtime_ns": 800979767012488,
+            "sequence": 8,
+            "dropped_before": 0,
+            "intended_vsync_ns": 402255062569657,
+            "vsync_ns": 402255212467780,
+            "total_ns": 178082318,
+            "unknown_delay_ns": 151087549,
+            "input_ns": 3384,
+            "animation_ns": 10977462,
+            "layout_ns": 139769,
+            "draw_ns": 11092231,
+            "sync_ns": 238461,
+            "command_ns": 1767769,
+            "swap_ns": 1514154,
+            "first_draw": 0
+          },
+          {
+            "nano_time": 402255268420590,
+            "uptime_ms": 402255268,
+            "elapsed_realtime_ns": 800979783552488,
+            "sequence": 9,
+            "dropped_before": 0,
+            "intended_vsync_ns": 402255229074075,
+            "vsync_ns": 402255229074075,
+            "total_ns": 17181515,
+            "unknown_delay_ns": 8621900,
+            "input_ns": 3923,
+            "animation_ns": 2015385,
+            "layout_ns": 137000,
+            "draw_ns": 1871000,
+            "sync_ns": 160231,
+            "command_ns": 1838769,
+            "swap_ns": 1246462,
+            "first_draw": 0
+          },
+          {
+            "nano_time": 402255285273744,
+            "uptime_ms": 402255285,
+            "elapsed_realtime_ns": 800979800425180,
+            "sequence": 10,
+            "dropped_before": 0,
+            "intended_vsync_ns": 402255245717845,
+            "vsync_ns": 402255245717845,
+            "total_ns": 10747361,
+            "unknown_delay_ns": 592284,
+            "input_ns": 3923,
+            "animation_ns": 2743385,
+            "layout_ns": 192000,
+            "draw_ns": 2393307,
+            "sync_ns": 218385,
+            "command_ns": 1902230,
+            "swap_ns": 1431000,
+            "first_draw": 0
+          },
+          {
+            "nano_time": 402255334922437,
+            "uptime_ms": 402255334,
+            "elapsed_realtime_ns": 800979850057795,
+            "sequence": 11,
+            "dropped_before": 0,
+            "intended_vsync_ns": 402255262371995,
+            "vsync_ns": 402255312331808,
+            "total_ns": 67507057,
+            "unknown_delay_ns": 57166442,
+            "input_ns": 3384,
+            "animation_ns": 2400231,
+            "layout_ns": 711462,
+            "draw_ns": 1960846,
+            "sync_ns": 350692,
+            "command_ns": 2160077,
+            "swap_ns": 1657846,
+            "first_draw": 0
+          },
+          {
+            "nano_time": 402255501673206,
+            "uptime_ms": 402255501,
+            "elapsed_realtime_ns": 800980016800257,
+            "sequence": 12,
+            "dropped_before": 0,
+            "intended_vsync_ns": 402255345533598,
+            "vsync_ns": 402255345533598,
+            "total_ns": 150508839,
+            "unknown_delay_ns": 3750685,
+            "input_ns": 3615,
+            "animation_ns": 87565000,
+            "layout_ns": 148231,
+            "draw_ns": 53778538,
+            "sync_ns": 167077,
+            "command_ns": 2476923,
+            "swap_ns": 1042385,
+            "first_draw": 0
+          },
+          {
+            "nano_time": 402255667916206,
+            "uptime_ms": 402255667,
+            "elapsed_realtime_ns": 800980183038334,
+            "sequence": 13,
+            "dropped_before": 0,
+            "intended_vsync_ns": 402255495424656,
+            "vsync_ns": 402255528732438,
+            "total_ns": 160350934,
+            "unknown_delay_ns": 46309165,
+            "input_ns": 3923,
+            "animation_ns": 59954231,
+            "layout_ns": 144231,
+            "draw_ns": 48694538,
+            "sync_ns": 173230,
+            "command_ns": 2127462,
+            "swap_ns": 1407000,
+            "first_draw": 0
+          },
+          {
+            "nano_time": 402255718159052,
+            "uptime_ms": 402255718,
+            "elapsed_realtime_ns": 800980233285180,
+            "sequence": 14,
+            "dropped_before": 0,
+            "intended_vsync_ns": 402255661945794,
+            "vsync_ns": 402255678599337,
+            "total_ns": 39377258,
+            "unknown_delay_ns": 31332873,
+            "input_ns": 3462,
+            "animation_ns": 1702461,
+            "layout_ns": 136231,
+            "draw_ns": 241616,
+            "sync_ns": 158846,
+            "command_ns": 2200538,
+            "swap_ns": 2206231,
+            "first_draw": 0
+          },
+          {
+            "nano_time": 402255851316590,
+            "uptime_ms": 402255851,
+            "elapsed_realtime_ns": 800980366455872,
+            "sequence": 15,
+            "dropped_before": 0,
+            "intended_vsync_ns": 402255811773317,
+            "vsync_ns": 402255811773317,
+            "total_ns": 31515504,
+            "unknown_delay_ns": 510658,
+            "input_ns": 3385,
+            "animation_ns": 12022769,
+            "layout_ns": 132308,
+            "draw_ns": 12134769,
+            "sync_ns": 559385,
+            "command_ns": 3287692,
+            "swap_ns": 808308,
+            "first_draw": 0
+          },
+          {
+            "nano_time": 402255901427667,
+            "uptime_ms": 402255901,
+            "elapsed_realtime_ns": 800980416573180,
+            "sequence": 16,
+            "dropped_before": 0,
+            "intended_vsync_ns": 402255828425798,
+            "vsync_ns": 402255861730760,
+            "total_ns": 55893485,
+            "unknown_delay_ns": 48613869,
+            "input_ns": 3077,
+            "animation_ns": 88231,
+            "layout_ns": 172308,
+            "draw_ns": 233615,
+            "sync_ns": 162153,
+            "command_ns": 3300000,
+            "swap_ns": 1244000,
+            "first_draw": 0
+          },
+          {
+            "nano_time": 402255918016206,
+            "uptime_ms": 402255918,
+            "elapsed_realtime_ns": 800980433148488,
+            "sequence": 17,
+            "dropped_before": 0,
+            "intended_vsync_ns": 402255895006629,
+            "vsync_ns": 402255895006629,
+            "total_ns": 13901885,
+            "unknown_delay_ns": 560038,
+            "input_ns": 3154,
+            "animation_ns": 111385,
+            "layout_ns": 157461,
+            "draw_ns": 7330154,
+            "sync_ns": 148000,
+            "command_ns": 1889000,
+            "swap_ns": 1373769,
+            "first_draw": 0
+          }
+        ]
+      }
+    },
+    "model": "TECNO CH6i",
+    "api": 33,
+    "device_type": "physical_phone",
+    "mode": "phone-forced-tv",
+    "compose_rule_applied": false,
+    "pairs": 0,
+    "diagnostic_only": true,
+    "cache_policy": "One preparation; shared warm SQLite/ART; first Activity per client; WebView profile cleared by host; no OS/disk cache reset",
+    "acceptance": "OPEN_THRESHOLD; native frame proxy, not final pixels/focus latency or hardware remote",
+    "webview": "com.google.android.webview 158.0.8127.92",
+    "stop_stage": "compose.readiness",
+    "last_updated": {
+      "nano_time": 402275307965438,
+      "uptime_ms": 402275307,
+      "elapsed_realtime_ns": 800999823100181
+    },
+    "profile": {
+      "channels": 400,
+      "programmes": 57600,
+      "epg_start_ms": 1797033600000,
+      "source_id": "aafeef26-f1a7-4ff3-a1af-5d1701edc87a",
+      "source": "synthetic-loopback-mp4; cached only, never played",
+      "preview": false,
+      "preparation_ms": 22267
+    },
+    "catalog": {
+      "channels": 400,
+      "programmes": 57600,
+      "perf_001_count": 1,
+      "selected_channels": 400,
+      "selected_first_channel": "Perf 001",
+      "preview": false
+    },
+    "screenshot": {
+      "captured": true,
+      "synthetic_only": true
+    },
+    "error": "java.lang.IllegalStateException: READINESS_OR_FOCUS_TIMEOUT",
+    "comparison": "NOT_COMPARABLE",
+    "finished": {
+      "nano_time": 402276858861515,
+      "uptime_ms": 402276858,
+      "elapsed_realtime_ns": 801001373988258
+    }
+  },
+  "exit_code": 1,
+  "profile_archive_restored": false,
+  "profile_verification": {
+    "status": "MISMATCH",
+    "backup_sha256": "45eb75cd309aad8e26ee287bcfb1eb1061f8d5cbb529a12af8705644d7b05ccc",
+    "immediate_reread_sha256": "1daeccd069637b26839a45ab9653d2af46fbaa6d468fd2286ff6d40b772126b6",
+    "immediate_reread_retained": true,
+    "differences": {
+      "missing": 59,
+      "added": 0,
+      "type": 0,
+      "mode": 0,
+      "link": 0,
+      "hash": 1
+    }
+  },
+  "remaining_package_processes": [],
+  "cleanup": {
+    "errors": [
+      "PROFILE RESTORE FAILED: Restored profile archive differs from snapshot; immediate reread retained privately"
+    ],
+    "restored_profile": false,
+    "server_stopped": true,
+    "screen_setting_restored": true
+  },
+  "stop_stage": "diagnoseComposeAccessibility",
+  "elapsed_seconds": 55.20265482200193
+}
