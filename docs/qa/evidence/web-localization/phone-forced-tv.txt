@@ -1,0 +1,12 @@
+Device: TECNO CH6i, Android 13 / API 33, physical phone, app UI phone-forced-tv.
+Actions: programmatic DOM clicks in the real WebView; not a physical TV or remote acceptance.
+Test: app.iptvplayer.WebLocalizationUiTest#wizardEnglishSettingsRussianAndRestart
+Private full log: .gradle/scoped-check/run-ap6q5gm8/output.log
+INSTRUMENTATION_STATUS: stream=LOCALIZATION_PHONE (forced-TV): old-selection PASS
+INSTRUMENTATION_STATUS: stream=LOCALIZATION_PHONE (forced-TV): platform-language-selector-resync PASS
+INSTRUMENTATION_STATUS: stream=LOCALIZATION_PHONE (forced-TV): wizard-English-error PASS
+INSTRUMENTATION_STATUS: stream=LOCALIZATION_PHONE (forced-TV): API-error-keeps-English PASS
+INSTRUMENTATION_STATUS: stream=LOCALIZATION_PHONE (forced-TV): settings-Russian-without-reload PASS
+INSTRUMENTATION_STATUS: stream=LOCALIZATION_PHONE (forced-TV): backup-and-Activity-restart PASS
+OK (1 test)
+Runner exit_code=0, live_descendants=[], cleanup_errors=[]

@@ -1599,3 +1599,17 @@ html.native-preview body, html.native-preview .main, .native-full body, .native-
 .native-live .preview-body { background: var(--surface); }
 .native-full .shell { visibility: hidden; }
 .native-full #media { visibility: hidden; }
+/* UI-022: keep timeline coordinates and playback time increasing left to right. */
+[dir="rtl"].mode-tv .main { left: 0; right: var(--rail-space); }
+[dir="rtl"].mode-tv .rail { left: auto; right: 0; border-right: 0; border-left: 1px solid #473b32; }
+[dir="rtl"] .nav-item,
+[dir="rtl"] .setting-row,
+[dir="rtl"] .channel-row,
+[dir="rtl"] .result-row,
+[dir="rtl"] .settings-card { text-align: start; }
+[dir="rtl"] .nav-item .icon { margin-right: 0; margin-left: 10px; }
+[dir="rtl"].mode-tv .nav-item .icon { margin-left: 0; }
+[dir="rtl"].mode-tv.rail-expanded .nav-item .icon { margin-left: 12px; }
+[dir="rtl"] .brand-name { margin-left: 0; margin-right: 10px; }
+[dir="rtl"] .detail-copy { margin-left: 0; margin-right: 28px; }
+.guide-board, .seek-line, input[type="url"] { direction: ltr; }

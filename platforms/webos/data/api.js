@@ -256,18 +256,20 @@
     }
     function userKey(row, c) { return [row.sourceId, accountKey(c), row.identity]; }
     function settings(args) {
-      var types = {theme: 'string', shadows: 'boolean', muted: 'boolean', cover: 'boolean'};
+      var types = {theme: 'string', shadows: 'boolean', muted: 'boolean', cover: 'boolean', language: 'string'};
       var values = args.values;
       if (values !== undefined) {
         if (!object(values) || Object.keys(values).some(function (key) {
           return !own(types, key) || typeof values[key] !== types[key] ||
-            key === 'theme' && ['graphite', 'fjord', 'pine', 'plum'].indexOf(values[key]) < 0;
+            key === 'theme' && ['graphite', 'fjord', 'pine', 'plum'].indexOf(values[key]) < 0 ||
+            key === 'language' && ['', 'ru', 'en'].indexOf(values[key]) < 0;
         })) throw data.error('INVALID');
       }
       return store.get('meta', 'settings').then(function (saved) {
         saved = saved || {theme: 'graphite', shadows: true, muted: false, cover: false};
         Object.keys(values || {}).forEach(function (key) { saved[key] = values[key]; });
         return (values ? store.put('meta', saved, 'settings') : Promise.resolve()).then(function () {
+          if (['', 'ru', 'en'].indexOf(saved.language) < 0) saved.language = '';
           return {values: saved, writable: Object.keys(types)};
         });
       });

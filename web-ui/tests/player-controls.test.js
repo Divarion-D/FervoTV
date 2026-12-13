@@ -135,7 +135,7 @@ for (const mode of ['mobile', 'tv']) test('existing panel → platform API → t
   const {chromium} = require('playwright');
   const browser = await chromium.launch({headless: true, executablePath: process.env.CHROMIUM_EXECUTABLE || '/usr/bin/google-chrome'});
   t.after(() => browser.close());
-  const context = await browser.newContext({viewport: mode === 'tv' ? {width: 1280, height: 720} : {width: 390, height: 844}});
+  const context = await browser.newContext({locale: 'ru-RU', viewport: mode === 'tv' ? {width: 1280, height: 720} : {width: 390, height: 844}});
   const root = path.resolve(__dirname, '..');
   const mime = {'.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.jpg': 'image/jpeg', '.woff': 'font/woff'};
   await context.route('http://fervo.test/**', async route => {
@@ -291,7 +291,7 @@ test('LG acknowledged cancellation prevents a queued player command and an open 
 test('LG pagehide closes the port and store even when disposal rejects or throws', async () => {
   for (const synchronous of [false, true]) {
     const events = {}, closed = [];
-    const context = {Promise, location: {search: '?host=android&mode=tv'},
+    const context = {FervoI18n: require('../i18n.js'), Promise, location: {search: '?host=android&mode=tv'},
       document: {getElementById: () => null}, addEventListener(name, fn) { events[name] = fn; }, postMessage() {},
       MessageChannel: class { constructor() { this.port1 = {close() { closed.push('port'); }}; this.port2 = {}; } },
       FervoWebOSData: {open: async () => ({close() { closed.push('store'); }}), create: () => ({})},

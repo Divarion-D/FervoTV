@@ -74,6 +74,8 @@ private class LocaleContext(base: Context, private val res: Resources) : Context
 private fun firstLocale(c: Configuration): Locale =
     if (Build.VERSION.SDK_INT >= 24) c.locales[0] else @Suppress("DEPRECATION") c.locale
 
+fun systemLanguageTag(): String = firstLocale(Resources.getSystem().configuration).toLanguageTag()
+
 /** The activity under any wrappers ([Localized] wraps it before Android 13). */
 fun Context.findActivity(): android.app.Activity? =
     this as? android.app.Activity ?: (this as? ContextWrapper)?.baseContext?.findActivity()

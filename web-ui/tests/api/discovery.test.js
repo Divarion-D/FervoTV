@@ -210,7 +210,7 @@ for (const mode of ['mobile', 'tv']) test('search → card → Back, reentry, fa
   const browser = await chromium.launch({headless: true,
     ...(process.env.CHROMIUM_EXECUTABLE ? {executablePath: process.env.CHROMIUM_EXECUTABLE} : {})});
   t.after(() => browser.close());
-  const context = await browser.newContext({viewport: mode === 'tv' ? {width: 1280, height: 720} : {width: 390, height: 844}});
+  const context = await browser.newContext({locale: 'ru-RU', viewport: mode === 'tv' ? {width: 1280, height: 720} : {width: 390, height: 844}});
   const root = path.resolve(__dirname, '../..');
   const hostFile = await fs.readFile(path.join(root, '../app-tv/src/main/java/app/iptvplayer/web/DesignActivity.kt'), 'utf8');
   const allowed = new Set([.../private val files by lazy\s*\{\s*setOf\(([\s\S]*?)\)\s*\+/.exec(hostFile)[1].matchAll(/"([^"\n]+)"/g)].map(m => m[1]));

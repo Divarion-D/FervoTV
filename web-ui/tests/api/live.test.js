@@ -119,11 +119,11 @@ const vm = require('node:vm');
 const apiClient = require('../../api/client.js');
 function startup(sources) {
   const nodes = {}, events = {}, sent = [];
-  for (const id of ['shell', 'setup', 'playlist-form', 'playlist-url', 'setup-status', 'import-playlist', 'demo-mode', 'classic-mode', 'startup-type', 'startup-user', 'startup-password', 'startup-account']) {
-    nodes[id] = {value: '', focus() {}};
+  for (const id of ['shell', 'setup', 'playlist-form', 'playlist-url', 'setup-status', 'import-playlist', 'demo-mode', 'classic-mode', 'startup-type', 'startup-user', 'startup-password', 'startup-account', 'startup-language']) {
+    nodes[id] = {value: '', focus() {}, setAttribute() {}};
   }
   const demo = {catalogs: {channels: [{id: 'demo'}], movies: [], series: []}};
-  const window = {FervoData: demo, FervoApi: apiClient, FervoLive: {create},
+  const window = {FervoI18n: require('../../i18n.js'), FervoData: demo, FervoApi: apiClient, FervoLive: {create},
     FervoGuide: require('../../api/guide.js'), FervoSettings: require('../../api/settings.js'),
     FervoSources: sources || {create() { return {read() { return Promise.resolve(); }}; }}, addEventListener(name, fn) { events[name] = fn; }};
   const timers = new Map(); let timer = 0;
@@ -150,7 +150,7 @@ test('startup connects the actual transport and a late catalogue cannot replace 
   const f = startup();
   f.reply('source.state', {configured: true, pending: false});
   await tick();
-  assert.deepEqual(f.sent.map(r => r.op), ['source.state', 'catalog.list', 'catalog.categories', 'settings.get']);
+  assert.deepEqual(f.sent.map(r => r.op), ['source.state', 'settings.get', 'catalog.list', 'catalog.categories']);
   assert.notEqual(f.sent[0].id, f.sent[1].id);
   f.nodes['demo-mode'].onclick();
   f.reply('catalog.list', page([row('private')])); f.reply('catalog.categories', page([]));
@@ -595,7 +595,7 @@ test('registered catalog change handler clears shared guide history once and Bac
     state: null, pushState(state) { states.push(state); this.state = state; },
     replaceState(state) { states[states.length ? states.length - 1 : 0] = state; this.state = state; }
   };
-  const window = {innerWidth: 800, addEventListener(name, fn) { events[name] = fn; }};
+  const window = {FervoI18n: require('../../i18n.js'), innerWidth: 800, addEventListener(name, fn) { events[name] = fn; }};
   const context = vm.createContext({window, history, location: {search: '?mode=mobile'},
     navigator: {userAgent: ''}, localStorage: {getItem() { return null; }, setItem() {}},
     setInterval() {}, setTimeout() {}, clearTimeout() {},

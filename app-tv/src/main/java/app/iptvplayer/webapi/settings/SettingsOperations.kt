@@ -5,6 +5,10 @@ import android.content.Intent
 import android.content.ActivityNotFoundException
 import android.net.Uri
 import app.iptvplayer.BuildConfig
+import app.iptvplayer.LANGUAGES
+import app.iptvplayer.applyLanguage
+import app.iptvplayer.platformLanguage
+import app.iptvplayer.systemLanguageTag
 import app.iptvplayer.core.Defaults
 import app.iptvplayer.core.Repository
 import app.iptvplayer.core.model.PlaylistRefresh
@@ -51,6 +55,7 @@ class SettingsOperations(
                     in numbers -> require(value is Number && value.toDouble().isFinite() &&
                         value.toDouble() == value.toInt().toDouble() && value.toInt() in numbers.getValue(key))
                     "theme" -> require(value is String && value in themes)
+                    "language" -> require(value is String && value in LANGUAGES)
                     "playlistRefresh" -> require(value is String && PlaylistRefresh.entries.any { it.name == value })
                     else -> throw IllegalArgumentException()
                 }
@@ -64,6 +69,7 @@ class SettingsOperations(
                 if (patch.getBoolean("muted")) 0 else appearance.getInt("audibleVolume", Defaults.PLAYER_VOLUME)
             } else number("playerVolume", s.playerVolume)
             repo.settings = s.copy(
+                language = if (patch.has("language")) patch.getString("language") else s.language,
                 preview = flag("preview", s.preview), previewSound = flag("previewSound", s.previewSound),
                 rememberLive = flag("rememberLive", s.rememberLive), guideEmpty = flag("guideEmpty", s.guideEmpty),
                 autoLogos = flag("autoLogos", s.autoLogos), autoNext = flag("autoNext", s.autoNext),
@@ -76,7 +82,10 @@ class SettingsOperations(
                 if (patch.has("theme")) putString("theme", patch.getString("theme"))
                 for (key in listOf("shadows", "cover")) if (patch.has(key)) putBoolean(key, patch.getBoolean(key))
             }.apply()
-            withContext(Dispatchers.Main.immediate) { changed(s.playerVolume != volume) }
+            withContext(Dispatchers.Main.immediate) {
+                if (patch.has("language")) applyLanguage(context, patch.getString("language"))
+                changed(s.playerVolume != volume)
+            }
             read()
         },
         "settings.action" to { args ->
@@ -96,7 +105,9 @@ class SettingsOperations(
 
     private fun read(): JSONObject {
         val s = repo.settings
-        return JSONObject().put("values", JSONObject()
+        return JSONObject().put("systemLanguage", systemLanguageTag())
+            .put("values", JSONObject()
+            .put("language", (platformLanguage(context) ?: s.language).takeIf { it in LANGUAGES } ?: "")
             .put("theme", appearance.getString("theme", "graphite").takeIf { it in themes } ?: "graphite")
             .put("shadows", appearance.getBoolean("shadows", true)).put("cover", cover).put("muted", s.playerVolume == 0)
             .put("preview", s.preview).put("previewSound", s.previewSound).put("rememberLive", s.rememberLive)

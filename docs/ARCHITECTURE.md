@@ -709,6 +709,12 @@ Back (пульт, кнопка, жест) ──▶ BackHandler
 
 ## Языки интерфейса (UI-022)
 
+- Общий сайт Android/LG: `web-ui/locales.js` (RU/EN и plural-ресурсы), `i18n.js`
+  (переключение, английский fallback, Intl, dir), selector в мастере и настройках.
+  `settings.get/set` передаёт `language`; Android использует тот же `Settings.language`,
+  LG — запись `meta/settings`. WebView обновляет текст без пересоздания video.
+  Состояние приёмки и ограничения — [FERVOTV-78](qa/web-localization.md).
+
 - Все строки `app-tv` — в `res/values` (английский, он же запасной) и `res/values-ru`; множественные формы — `<plurals>`.
   `make check-hardcoded-text` не даёт вернуть кириллицу в литералы Kotlin.
 - `core` текста не производит: ошибки — `CoreException(ErrorCode)`, воспроизведение — `PlaybackError.Kind`, итог телегида —
