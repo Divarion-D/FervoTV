@@ -9,6 +9,7 @@ import app.iptvplayer.core.model.Source
 import app.iptvplayer.core.model.SourceScope
 import app.iptvplayer.core.player.PlayerSession
 import app.iptvplayer.core.player.playItem
+import app.iptvplayer.webapi.guide.GuideOperations
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.*
@@ -34,6 +35,7 @@ class WebApi(
     private val commands = Mutex()
     private val running = ConcurrentHashMap<String, Deferred<Any>>()
     private val registeredExtensions = extensions(::resolve)
+    private val guide = GuideOperations(repo)
     // The only registration point. Later waves supply exact reserved operations, without replacing core handlers.
     private val adapters: Map<String, WebApiOperation> = buildMap {
         put("source.list") { sources() }
@@ -60,14 +62,7 @@ class WebApi(
         }
         put("epg.window") { args ->
             val row = resolve(string(args, "ref"))
-            require(args.has("fromMs") && args.has("toMs"))
-            val from = integer(args, "fromMs", 0, 0, 8_640_000_000_000_000L)
-            val to = integer(args, "toMs", 0, from + 1, from + 86_400_000)
-            JSONArray().apply {
-                for (p in repo.schedule(requireNotNull(row.channel.sourceId), row.channel.key, from, to)) {
-                    put(JSONObject().put("fromMs", p.start).put("toMs", p.stop).put("title", display(p.title)))
-                }
-            }
+            guide.window(row, args)
         }
         if (player != null && "player.open" !in registeredExtensions) put("player.open") { args ->
             val row = resolve(string(args, "ref"))
