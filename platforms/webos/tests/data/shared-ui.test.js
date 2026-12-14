@@ -26,13 +26,17 @@ test('packaged startup imports real sources and shares episode history with the 
     return route.fulfill({contentType: 'application/json', headers: {'Access-Control-Allow-Origin': '*'}, body: JSON.stringify(rows[action])});
   });
   await page.goto('http://fervo.test/index.html?mode=tv&host=android');
-  await page.waitForFunction(() => !document.getElementById('import-playlist').disabled);
-  await page.locator('#startup-type').selectOption('XTREAM');
-  await page.locator('#playlist-url').fill('http://provider.test');
-  await page.locator('#startup-user').fill('synthetic');
-  await page.locator('#startup-password').fill('synthetic');
-  await page.locator('#import-playlist').click();
-  await page.locator('#nav-home').waitFor();
+  await page.locator('.screen-home').waitFor();
+  assert.equal(await page.locator('#setup, #startup-language').count(), 0);
+  await page.locator('#nav-settings').click(); await page.locator('#settings-tab-sources').click();
+  await page.locator('#source-add-xtream').click();
+  await page.locator('#playlist-name').fill('Fixture');
+  await page.locator('#playlist-draft-url').fill('http://provider.test');
+  await page.locator('#source-username').fill('synthetic');
+  await page.locator('#source-password').fill('synthetic');
+  await page.locator('#playlist-save').click();
+  await page.waitForFunction(() => !window.fervoSources.isBusy() && FervoData.catalogs.channels.length === 1);
+  await page.locator('#nav-home').click();
   const result = await page.evaluate(async () => {
     const api = FervoData.api;
     const film = (await api.call('catalog.list', {kind: 'movie'})).items[0];

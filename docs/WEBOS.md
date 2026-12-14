@@ -87,8 +87,8 @@ Channel preview in this shared UI is a still image, not a second video decoder.
 ## Тестовые медиа
 
 Фикстуры вынесены из IPK: HLS находится в `platforms/webos/tests/fixtures`,
-MP4 — в `tools/web-ui-test/fixtures/clip.mp4`. Рабочий вход всегда открывает
-источники или их мастер. Проверка декодирования, Retry и возврата фокуса
+MP4 — в `tools/web-ui-test/fixtures/clip.mp4`. Рабочий вход чистого профиля открывает
+«Главную»; источник добавляется через «Настройки → Источники» (FERVOTV-88). Проверка декодирования, Retry и возврата фокуса
 перенесена на [браузерный API-стенд](TESTING.md#браузерный-api-стенд).
 Он использует тот же DOM-video адаптер LG, но не подтверждает native LG HLS/кодеки.
 Новые `package-report.json` не меняют исторические `tools/evidence/`.

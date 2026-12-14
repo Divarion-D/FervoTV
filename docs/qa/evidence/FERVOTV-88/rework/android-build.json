@@ -1,0 +1,19 @@
+{
+  "appPackage": {
+    "kind": "build",
+    "filter": "FERVOTV-88-review-uiTest",
+    "exit_code": 0,
+    "elapsed_seconds": 32.246,
+    "live_descendants": [],
+    "cleanup_errors": []
+  },
+  "device": {
+    "kind": "device",
+    "filter": "app.iptvplayer.WebLocalizationUiTest#homeEnglishSettingsRussianAndRestart",
+    "device_package": "io.github.divarion_d.fervotv.uitest",
+    "exit_code": 0,
+    "elapsed_seconds": 25.062,
+    "live_descendants": [],
+    "cleanup_errors": []
+  }
+}

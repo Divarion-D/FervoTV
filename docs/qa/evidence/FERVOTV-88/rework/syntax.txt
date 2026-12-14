@@ -1,0 +1,7 @@
+tools/web-ui-test/localization.test.cjs: PASS
+tools/web-ui-test/server.test.cjs: PASS
+web-ui/api/settings.js: PASS
+web-ui/api/sources.js: PASS
+web-ui/app.js: PASS
+web-ui/tests/api/startup-retry.test.cjs: PASS
+web-ui/tests/i18n.test.js: PASS

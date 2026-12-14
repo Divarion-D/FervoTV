@@ -1,0 +1,37 @@
+✔ JSON locales: empty Home, settings, restart, form focus and active playback (3121.755264ms)
+✔ v1 client, fixture import failure/Retry, pagination, favorites, settings, position and reset isolation (6.720793ms)
+✔ same origin, runtime allowlist, Range, private sessions and server-only transport injection (154.289309ms)
+mobile: decoded local MP4, import/media Retry, focus and persisted VOD resume PASS
+✔ browser mobile: empty → import → live/Back focus → VOD seek/resume → Retry (5337.214186ms)
+tv: decoded local MP4, import/media Retry, focus and persisted VOD resume PASS
+✔ browser tv: empty → import → live/Back focus → VOD seek/resume → Retry (4612.772655ms)
+✔ empty, configured and pending profiles launch the shell without an import: {} (59.46787ms)
+✔ empty, configured and pending profiles launch the shell without an import: {"configured":true} (5.129381ms)
+✔ empty, configured and pending profiles launch the shell without an import: {"pending":true,"pendingSourceId":"pending","items":[{"sourceId":"pending","pending":true}]} (8.273374ms)
+✔ source.state failure opens the shell; source settings can refresh without a URL (8.656176ms)
+✔ catalog.list failure opens the shell; source settings can refresh without a URL (6.52782ms)
+✔ loading source opens the shell while polling; completion updates the catalogue (8.774696ms)
+✔ missing bridge opens usable shell and a late bridge reuses the same data and app (7.822895ms)
+✔ silent source state timeout opens shell without duplicate import (9.208343ms)
+✔ unavailable settings keep the language and still launch the empty Home data (12.273484ms)
+✔ adding JSON locale de preserves its registry code, fallback and platform validation (39.651137ms)
+✔ adding JSON locale pt-br preserves its registry code, fallback and platform validation (16.181405ms)
+✔ all shared UI keys have RU/EN resources with the same placeholders (21.853176ms)
+✔ RU/EN plural categories include Russian 11–14 and large counts (2.263917ms)
+✔ system locale determines formatting and RTL, untranslated strings fall back to English (13.478393ms)
+✔ browser selection survives a new document and updates annotated text (12.762865ms)
+✔ platform settings keep the old selection, translate choices lazily and preserve language on unrelated writes (18.985478ms)
+✔ LG uses its persisted settings record and rejects unsupported languages atomically (3.986213ms)
+✔ out-of-range Xtream expiry cannot remove source controls after checking an account (10.029682ms)
+✔ legacy Intl without PluralRules or getCanonicalLocales still supports RU/EN and RTL (9.820157ms)
+✔ legacy Hebrew and Yiddish system tags retain canonical locales and RTL with either Intl profile (6.995061ms)
+✔ Android language refresh over port synchronizes Home and settings (22.73367ms)
+✔ Android language refresh over legacy synchronizes Home and settings (5.312436ms)
+ℹ tests 27
+ℹ suites 0
+ℹ pass 27
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 15204.152035

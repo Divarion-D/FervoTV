@@ -253,23 +253,22 @@ test('entry script dependencies are packaged safely and fixed resources reject s
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
   await page.goto(pathToFileURL(path.join(app, 'index.html')).href + '?mode=tv');
-  await page.waitForFunction(() => !document.getElementById('import-playlist').disabled);
-  await page.locator('#playlist-url').waitFor({state: 'visible'});
+  await page.locator('.screen-home').waitFor();
   assert.equal(await page.evaluate(() => window.fixtureEntry.synthetic && window.f67RootEntry), true);
   assert.deepEqual(errors, []);
 });
 
-test('clean packaged UI starts offline at source setup without test fixtures', {timeout: 30000}, async t => {
+test('clean packaged UI starts offline at Home without test fixtures', {timeout: 30000}, async t => {
   const browser = await chromium.launch({headless: true,
     ...(process.env.CHROMIUM_EXECUTABLE ? {executablePath: process.env.CHROMIUM_EXECUTABLE} : {})});
   t.after(() => browser.close());
   const page = await browser.newPage({offline: true});
   const errors = []; page.on('pageerror', e => errors.push(e.message));
   await page.goto(pathToFileURL(path.join(platform, 'build/app/index.html')).href);
-  await page.locator('#playlist-url').waitFor({state: 'visible'});
-  await page.waitForFunction(() => !document.getElementById('import-playlist').disabled);
+  await page.locator('.screen-home').waitFor();
+  assert.equal(await page.locator('#playlist-form, #startup-language').count(), 0);
   assert.match(page.url(), /mode=tv/);
-  assert.equal(await page.locator('#shell').isVisible(), false);
+  assert.equal(await page.locator('#shell').isVisible(), true);
   assert.equal(await page.locator('#demo-mode').count(), 0);
   assert.deepEqual(errors, []);
 });

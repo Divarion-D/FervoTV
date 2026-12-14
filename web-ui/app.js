@@ -468,7 +468,11 @@
         attr('data-id', channel.id));
     }).join('');
     var state = discovery && discovery.home();
+    var noSources = sources && sources.isEmpty();
     return '<section class="screen screen-home">' + header(t("home"), dateClock()) +
+      (noSources ? empty(t("no_sources_yet"), t("add_source_in_settings"), 'screen') :
+        data.catalogAvailable === false ? empty(t("catalog_unavailable"), t("could_not_read_channels_retry_reading_in_source_settings"), 'retry') : '') +
+      (noSources || data.catalogAvailable === false ? control('home-sources', 'settings-tab', t("sources"), 'button', attr('data-value', 'sources')) : '') +
       (state && state.pending ? '<p role="status">' + t("loading") + '</p>' : '') +
       (state && (state.error || state.historyError) ? '<p role="status">' + t("could_not_load_part_of_the_home_page") + '</p>' : '') +
       (state ? control('home-refresh', 'home-refresh', t("refresh"), 'button') : '') +
@@ -1016,7 +1020,7 @@
       if (page.screen === 'search' || page.screen === 'favorites') discovery.ensure(page.screen, page.query);
     }
     if (data.live && !catalogLoading && data.catalogAvailable !== false && (page.screen === 'search' || page.screen === 'favorites')) data.live.collect(page.screen, page.query).catch(liveError);
-    main.innerHTML = (catalogLoading || data.catalogAvailable === false) && page.screen !== 'settings' ?
+    main.innerHTML = (catalogLoading || data.catalogAvailable === false) && page.screen !== 'settings' && page.screen !== 'home' ?
       empty(catalogLoading ? t("refreshing_catalog") : t("catalog_unavailable"), catalogLoading ?
         t("wait_for_loading_to_finish") : t("could_not_read_channels_retry_reading_in_source_settings"), 'retry') +
       control('catalog-sources', 'settings-tab', t("sources"), 'button', attr('data-value', 'sources')) : renderers[page.screen](page);

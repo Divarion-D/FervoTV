@@ -322,16 +322,8 @@
       "no_channels_available": "Нет доступных каналов.",
       "the_category_changed_choose_another": "Категория изменилась. Выберите другую.",
       "the_channel_list_was_refreshed_choose_the_channel_again": "Список каналов обновлён. Выберите канал ещё раз.",
-      "connecting_to_the_app": "Подключение к приложению…",
-      "playlist_is_still_loading": "Загрузка плейлиста продолжается…",
       "retry_loading": "Повторить загрузку",
-      "load_playlist": "Загрузить плейлист",
       "import_is_incomplete_leave_the_address_empty_to_retry_enter_a_new_m3u_address_to_replace_it": "Импорт не завершён. Оставьте адрес пустым для повтора. Для замены адреса M3U введите новый.",
-      "retry_reading": "Повторить чтение",
-      "could_not_load_the_playlist_check_the_address_and_connection": "Не удалось загрузить плейлист. Проверьте адрес и соединение.",
-      "could_not_read_the_state_or_catalog_press_retry_reading": "Не удалось прочитать состояние или каталог. Нажмите «Повторить чтение».",
-      "the_playlist_address_must_not_exceed_4096_characters": "Адрес плейлиста не должен превышать 4096 символов.",
-      "loading_playlist": "Загрузка плейлиста…",
       "working": "Выполняется…",
       "could_not_complete_the_operation_check_the_connection_and_retry": "Не удалось выполнить операцию. Проверьте подключение и повторите.",
       "done": "Готово",
@@ -410,8 +402,6 @@
       "system_language": "Язык системы",
       "russian": "Русский",
       "english": "English",
-      "source_type": "Тип источника",
-      "playlist_server_address": "Адрес M3U-плейлиста / сервера Xtream",
       "navigation": "Разделы Fervo TV",
       "count_channels": {
         "one": "{n} канал",
@@ -427,7 +417,9 @@
       },
       "playlist_added": "Плейлист «{name}» добавлен",
       "original_document_language": "Документ показан на языке оригинала.",
-      "4_settings": "4 параметра"
+      "4_settings": "4 параметра",
+      "no_sources_yet": "Источников пока нет",
+      "add_source_in_settings": "Добавьте плейлист в разделе «Настройки → Источники»."
     },
     "en": {
       "reset_saved_choices": "Reset saved choices",
@@ -734,16 +726,8 @@
       "no_channels_available": "No channels available.",
       "the_category_changed_choose_another": "The category changed. Choose another.",
       "the_channel_list_was_refreshed_choose_the_channel_again": "The channel list was refreshed. Choose the channel again.",
-      "connecting_to_the_app": "Connecting to the app…",
-      "playlist_is_still_loading": "Playlist is still loading…",
       "retry_loading": "Retry loading",
-      "load_playlist": "Load playlist",
       "import_is_incomplete_leave_the_address_empty_to_retry_enter_a_new_m3u_address_to_replace_it": "Import is incomplete. Leave the address empty to retry. Enter a new M3U address to replace it.",
-      "retry_reading": "Retry reading",
-      "could_not_load_the_playlist_check_the_address_and_connection": "Could not load the playlist. Check the address and connection.",
-      "could_not_read_the_state_or_catalog_press_retry_reading": "Could not read the state or catalog. Press “Retry reading”.",
-      "the_playlist_address_must_not_exceed_4096_characters": "The playlist address must not exceed 4096 characters.",
-      "loading_playlist": "Loading playlist…",
       "working": "Working…",
       "could_not_complete_the_operation_check_the_connection_and_retry": "Could not complete the operation. Check the connection and retry.",
       "done": "Done",
@@ -822,8 +806,6 @@
       "system_language": "System language",
       "russian": "Русский",
       "english": "English",
-      "source_type": "Source type",
-      "playlist_server_address": "M3U playlist / Xtream server address",
       "navigation": "Fervo TV sections",
       "count_channels": {
         "one": "{n} channel",
@@ -835,7 +817,9 @@
       },
       "playlist_added": "Playlist “{name}” added",
       "original_document_language": "This document is shown in its original language.",
-      "4_settings": "4 settings"
+      "4_settings": "4 settings",
+      "no_sources_yet": "No sources yet",
+      "add_source_in_settings": "Add a playlist in Settings → Sources."
     }
   }
 };

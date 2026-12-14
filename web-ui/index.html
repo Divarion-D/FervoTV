@@ -9,24 +9,6 @@
   <link rel="stylesheet" href="styles.css?v=playlist-1">
 </head>
 <body>
-  <section id="setup" class="screen" hidden aria-labelledby="setup-title">
-    <form id="playlist-form" class="settings-sheet">
-      <label for="startup-language" data-i18n="interface_language">Interface language</label>
-      <select id="startup-language"></select>
-      <h1 id="setup-title" data-i18n="add_playlist">Add playlist</h1>
-      <label for="playlist-url" data-i18n="playlist_server_address">M3U playlist / Xtream server address</label>
-      <input id="playlist-url" type="url" autocomplete="off" spellcheck="false" placeholder="https://…" required>
-      <label for="startup-type" data-i18n="source_type">Source type</label>
-      <select id="startup-type"><option value="M3U">M3U / M3U8</option><option value="XTREAM">Xtream</option></select>
-      <div id="startup-account" hidden>
-        <label for="startup-user" data-i18n="username">Username</label><input id="startup-user" autocomplete="off">
-        <label for="startup-password" data-i18n="password">Password</label><input id="startup-password" type="password" autocomplete="off">
-      </div>
-      <button class="button button-accent" id="import-playlist" data-i18n="load_playlist">Load playlist</button>
-      <p id="setup-status" role="status"></p>
-      <button type="button" class="button" id="source-file" data-i18n="from_file">From file</button>
-    </form>
-  </section>
   <div id="shell" class="shell" hidden>
     <aside class="rail">
       <div id="brand" class="brand"></div>

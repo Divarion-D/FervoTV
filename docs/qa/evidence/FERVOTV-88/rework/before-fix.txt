@@ -1,0 +1,64 @@
+✖ review: late bridge applies persisted appearance with the same language (mobile) (20969.862586ms)
+✖ review: late bridge applies persisted appearance with the same language (tv) (20793.699842ms)
+✖ review: VOD-only failure retains Home errors, retry and history (mobile) (1138.468103ms)
+✖ review: VOD-only failure retains Home errors, retry and history (tv) (657.401676ms)
+ℹ tests 4
+ℹ suites 0
+ℹ pass 0
+ℹ fail 4
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 42138.001355
+
+✖ failing tests:
+
+test at tools/web-ui-test/localization.test.cjs:77:38
+✖ review: late bridge applies persisted appearance with the same language (mobile) (20969.862586ms)
+  page.waitForFunction: Timeout 12000ms exceeded.
+      at TestContext.<anonymous> (/mnt/FILES/Programming/Video-and-Downloaders/IPTV_PLAYER-TASKS/FERVOTV-88/tools/web-ui-test/localization.test.cjs:101:14) {
+    name: 'TimeoutError',
+    log: []
+  }
+
+test at tools/web-ui-test/localization.test.cjs:77:38
+✖ review: late bridge applies persisted appearance with the same language (tv) (20793.699842ms)
+  page.waitForFunction: Timeout 12000ms exceeded.
+      at TestContext.<anonymous> (/mnt/FILES/Programming/Video-and-Downloaders/IPTV_PLAYER-TASKS/FERVOTV-88/tools/web-ui-test/localization.test.cjs:101:14) {
+    name: 'TimeoutError',
+    log: []
+  }
+
+test at tools/web-ui-test/server.test.cjs:168:38
+✖ review: VOD-only failure retains Home errors, retry and history (mobile) (1138.468103ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+
+  1 !== 0
+
+      at TestContext.<anonymous> (/mnt/FILES/Programming/Video-and-Downloaders/IPTV_PLAYER-TASKS/FERVOTV-88/tools/web-ui-test/server.test.cjs:192:10)
+      at async Test.run (node:internal/test_runner/test:1208:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:385:3) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 1,
+    expected: 0,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at tools/web-ui-test/server.test.cjs:168:38
+✖ review: VOD-only failure retains Home errors, retry and history (tv) (657.401676ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+
+  1 !== 0
+
+      at TestContext.<anonymous> (/mnt/FILES/Programming/Video-and-Downloaders/IPTV_PLAYER-TASKS/FERVOTV-88/tools/web-ui-test/server.test.cjs:192:10)
+      at async Test.run (node:internal/test_runner/test:1208:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:831:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 1,
+    expected: 0,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }

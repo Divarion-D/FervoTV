@@ -1,0 +1,20 @@
+FERVOTV-88 — final Android WebView check, 14.12.2026
+Device: TECNO CH6i, physical phone, touch mode (not a television).
+Package: io.github.divarion_d.fervotv.uitest (isolated test profile).
+Profile: empty Repository; stored WebView route temporarily reset for clean-document startup and restored.
+Method: app.iptvplayer.WebLocalizationUiTest#homeEnglishSettingsRussianAndRestart
+Command: make test-ui-device ANDROID_SERIAL=<local serial> TEST_FILTER=app.iptvplayer.WebLocalizationUiTest#homeEnglishSettingsRussianAndRestart DEVICE_MODE=phone
+
+INSTRUMENTATION_STATUS: stream=LOCALIZATION_PHONE (touch): empty-Home PASS
+INSTRUMENTATION_STATUS: stream=LOCALIZATION_PHONE (touch): file-picker-open (com.google.android.documentsui) PASS
+INSTRUMENTATION_STATUS: stream=LOCALIZATION_PHONE (touch): cancel-file-focus PASS
+INSTRUMENTATION_STATUS: stream=LOCALIZATION_PHONE (touch): platform-language-settings-resync PASS
+INSTRUMENTATION_STATUS: stream=LOCALIZATION_PHONE (touch): settings-import PASS
+INSTRUMENTATION_STATUS: stream=LOCALIZATION_PHONE (touch): API-error-keeps-English PASS
+INSTRUMENTATION_STATUS: stream=LOCALIZATION_PHONE (touch): settings-Russian-without-reload PASS
+INSTRUMENTATION_STATUS: stream=LOCALIZATION_PHONE (touch): backup-and-Activity-restart PASS
+OK (1 test)
+Runner: exit_code=0; elapsed_seconds=17.372; live_descendants=[]; cleanup_errors=[]
+
+No phone forced-TV, physical TV or frame-timing acceptance claimed.
+Full device log and serial remain local in .gradle/scoped-check/.
