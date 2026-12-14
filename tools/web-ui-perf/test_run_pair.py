@@ -128,8 +128,8 @@ class DriverRegression(unittest.TestCase):
             previous = Path.cwd()
             try:
                 os.chdir(directory)
-                for name in ("app-tv/build/outputs/apk/uiTest/app-tv-uiTest.apk",
-                             "app-tv/build/outputs/apk/androidTest/uiTest/app-tv-uiTest-androidTest.apk",
+                for name in ("platforms/android/build/outputs/apk/uiTest/app-tv-uiTest.apk",
+                             "platforms/android/build/outputs/apk/androidTest/uiTest/app-tv-uiTest-androidTest.apk",
                              "media/multi.mp4"):
                     path = Path(name)
                     path.parent.mkdir(parents=True, exist_ok=True)

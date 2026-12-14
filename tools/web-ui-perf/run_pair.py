@@ -151,8 +151,8 @@ def main():
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         for sig in (signal.SIGTERM, signal.SIGINT):
             signal.signal(sig, stopped)
-        apks = [Path("app-tv/build/outputs/apk/uiTest/app-tv-uiTest.apk"),
-                Path("app-tv/build/outputs/apk/androidTest/uiTest/app-tv-uiTest-androidTest.apk")]
+        apks = [Path("platforms/android/build/outputs/apk/uiTest/app-tv-uiTest.apk"),
+                Path("platforms/android/build/outputs/apk/androidTest/uiTest/app-tv-uiTest-androidTest.apk")]
         capture["context"] = dict(apk_sha256=sha(apks[0]), test_apk_sha256=sha(apks[1]),
             collector_sha256=sha(__file__), instrumentation_sha256=sha(Path(__file__).parent / "androidTest" /
                 ("NativeInputPerfTest.kt" if bounded_input else "PerfPairTest.kt")),

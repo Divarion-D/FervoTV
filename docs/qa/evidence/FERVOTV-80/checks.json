@@ -1,0 +1,538 @@
+{
+  "task": "FERVOTV-80",
+  "base": "1a3e2342b494c13a2068deffc352a8aa1d5095b2",
+  "androidFilesByteIdentical": 49,
+  "build": {
+    "head": "1a3e2342b494c13a2068deffc352a8aa1d5095b2",
+    "command": [
+      "./gradlew",
+      "--no-daemon",
+      "--max-workers=1",
+      "-Pkotlin.compiler.execution.strategy=in-process",
+      "--console=plain",
+      "--no-watch-fs",
+      "-Dorg.gradle.native=false",
+      "--offline",
+      "--init-script",
+      ".gradle/fervotv80/local.gradle",
+      "projects",
+      ":app-tv:assembleDebug"
+    ],
+    "filter": "projects :app-tv:assembleDebug",
+    "kind": "build",
+    "device_package": null,
+    "deadline": 720,
+    "exit_code": 0,
+    "elapsed_seconds": 237.569,
+    "live_descendants": [],
+    "cleanup_errors": []
+  },
+  "apk": {
+    "apk": "platforms/android/build/outputs/apk/debug/app-tv-debug.apk",
+    "sha256": "4c62ebe72a4708b7fe750f9b49b05d9cb30053ce7803c3bab0870c9be307730b",
+    "package": "io.github.divarion_d.fervotv.debug",
+    "versionCode": 6,
+    "versionName": "1.0.3",
+    "minSdk": 21,
+    "targetSdk": 35,
+    "launcher": "app.iptvplayer.MainActivity",
+    "launcherCategories": [
+      "android.intent.category.LAUNCHER",
+      "android.intent.category.LEANBACK_LAUNCHER"
+    ],
+    "sourceManifest": "byte-identical to base (see layout checks)",
+    "sharedWebFiles": [
+      {
+        "file": "api/client.js",
+        "sha256": "7e664c22e7d19da1dc47b2d3e7e6467ac51d76365e67f9ca2301cd22ec9ca54c"
+      },
+      {
+        "file": "api/contract.js",
+        "sha256": "fe519ea3909a9a11961f4394d01bc73d899ad525a16083ddf9a5b483cfa7ca45"
+      },
+      {
+        "file": "api/discovery.js",
+        "sha256": "1821ef15b30c2cbe69743201d2cfacb083b871665008d241f0e4bca253132ecd"
+      },
+      {
+        "file": "api/guide.js",
+        "sha256": "edfec9f277d816f9c80c8df717deabbe65cb278c71ac67a33b708d057c641cc0"
+      },
+      {
+        "file": "api/library.js",
+        "sha256": "511b7d81b769ebe4d36f7e1ce11d29f496fa818d801d74a4f8066cbe27b832a1"
+      },
+      {
+        "file": "api/live.js",
+        "sha256": "652693d1d3485fb1d4d9d36c7bf083c70819067a7aef87020cd0a41e25fa9a3d"
+      },
+      {
+        "file": "api/settings.js",
+        "sha256": "1413bf89feb2a5a427604c031b2823f159b37f05c8b20082aea497dfda791157"
+      },
+      {
+        "file": "api/sources.js",
+        "sha256": "45e89624767212089dfcbb74e34ef4a99fa46deff454b578ba5b2cdac1c97a6a"
+      },
+      {
+        "file": "app.js",
+        "sha256": "03132a5425d67b6d79722ffaa334fbe684a20c1e1cf5f8e923bc5432fb1d6be6"
+      },
+      {
+        "file": "assets/Manrope-OFL.txt",
+        "sha256": "58172e0c0fac2cda8a37b348164bb55e44b0e69051e557e92b1d3f6910141f7b"
+      },
+      {
+        "file": "assets/demo-ambient.mp4",
+        "sha256": "f0d925f3a00e06e93d0156b19ed910470d9dc86fa1130bf417c02c4bc93b1cd7"
+      },
+      {
+        "file": "assets/demo-ru.vtt",
+        "sha256": "c41e2814513117db3a190f070590d1c442b3141cbb15aa525832253ffb6f3547"
+      },
+      {
+        "file": "assets/demo.mp4",
+        "sha256": "351c7f31978b0923954877db2fff7de69615181a8f50d5a3ee18205a4b1ac028"
+      },
+      {
+        "file": "assets/favicon.svg",
+        "sha256": "a1b23ff643b6ce053dc88eae1a9ea5243df4fce5ce73505e6f231a4bbb17d553"
+      },
+      {
+        "file": "assets/hero.jpg",
+        "sha256": "459b04f8f4af11108e3f2933eb6824fa32c133386a925aaa23d29feb4fb0b787"
+      },
+      {
+        "file": "assets/live-coast.mp4",
+        "sha256": "e272596a1ae36ef47c7f6efac81eab5d3e0a3de0bb2a21033b75c6d819c7b45c"
+      },
+      {
+        "file": "assets/live-desert.mp4",
+        "sha256": "85cc3a6bd8f887a3ff06a04ad01e886b4067f41f6f9ea3851d9d3b350706c52a"
+      },
+      {
+        "file": "assets/live-forest.mp4",
+        "sha256": "e7176496cb2447cff2eb26c84ed18b60f38b180bb760e6f304615ad3ea3e3358"
+      },
+      {
+        "file": "assets/live-july.mp4",
+        "sha256": "7236eaa37a6280d8766cd4521eed230a00af19a02ee72963b02c8ec40e527342"
+      },
+      {
+        "file": "assets/live-neon.mp4",
+        "sha256": "b206cca4b27decf30daa447f2f75674b44f15bd2f3a8b99d5b2a6918ba0e9538"
+      },
+      {
+        "file": "assets/live-orbit.mp4",
+        "sha256": "f90a77dc30843fe85a0e397b98492a1b52429c1c69ce42e0224ef7a0ebb9716a"
+      },
+      {
+        "file": "assets/live.mp4",
+        "sha256": "5b85236abd241586a4c24ed9f3cda68a3fa8d2bace64d15cfae947259b118dae"
+      },
+      {
+        "file": "assets/manrope-400.woff",
+        "sha256": "675fcd15545ce77bc2be36f3a41adf36f47b0bc9352f4a55b9c0833a50ff27f6"
+      },
+      {
+        "file": "assets/manrope-700.woff",
+        "sha256": "7e266177c8ffeb6b3604dac4a7acd8ffdede98579fc5800b47a561d6dde3b3bf"
+      },
+      {
+        "file": "assets/poster-coast.jpg",
+        "sha256": "cd3b0db11ff9d085cede1da19043b212bd64385f4e15d58ffca38bcd1f1b4df8"
+      },
+      {
+        "file": "assets/poster-desert.jpg",
+        "sha256": "f384b3a5329ab9be4b16d9c9853afbf69ecdd70bb885b2f421d1b640f37a8e73"
+      },
+      {
+        "file": "assets/poster-forest.jpg",
+        "sha256": "738b6a3e802cdafe786b0db1506211ff3ba547c1a300baa0ec93c5af97bccd92"
+      },
+      {
+        "file": "assets/poster-july.jpg",
+        "sha256": "092b796b5a5653a95093b710835dded2d505fbad60ca2b368e76900ffa0ebb29"
+      },
+      {
+        "file": "assets/poster-neon.jpg",
+        "sha256": "0b230629fca3f3f9738cd986311e3d6c1e26460edc3a6e3b79c0bd7b5df9fee1"
+      },
+      {
+        "file": "assets/poster-orbit.jpg",
+        "sha256": "1343eaa7c4b958bc67821c701e87342ad825a841e23ef7ecba7d43182538007b"
+      },
+      {
+        "file": "assets/still-coast.jpg",
+        "sha256": "f61d2e80379c425aab62aa383a3cc92b2860055a045111b6acd723bac0a9bf35"
+      },
+      {
+        "file": "assets/still-desert.jpg",
+        "sha256": "78a90ba34db0a1c7417dce1b4a77193540b637a3b7ef5bb6ed7ca106e3e2fc5c"
+      },
+      {
+        "file": "assets/still-forest.jpg",
+        "sha256": "6e09d8ff445947d382f1aee07526ea23a702bdb0a1faef625522927bade25f7f"
+      },
+      {
+        "file": "assets/still-july.jpg",
+        "sha256": "7e8d27622fd6c0c575523c5733f6cd5be4f6a6e073a104f141637a7b93d9d8e9"
+      },
+      {
+        "file": "assets/still-neon.jpg",
+        "sha256": "26eb472a1d02e8fc04878f8a837545d12201a290af1fef3b8e610a7a6e0b5be4"
+      },
+      {
+        "file": "assets/still-orbit.jpg",
+        "sha256": "f328416543b9a18e60f422ae6f214f9c02c9f3c3665560dfeefce6b1721ea40e"
+      },
+      {
+        "file": "demo-data.js",
+        "sha256": "67f323b295ca19098c2671fa0df16bb4b4a3d426db4d7a45a79bf3755d101252"
+      },
+      {
+        "file": "i18n.js",
+        "sha256": "72e06bd9787ee07e2251b8996f100c634fbefa896cac7b397beefe193fb61780"
+      },
+      {
+        "file": "index.html",
+        "sha256": "3ed9628fed1dd6f92f96dac19d1227d369aa8bab5e1e4758b99cefb3d1b0961c"
+      },
+      {
+        "file": "locales.js",
+        "sha256": "b07bbb0d76c77221eacd023aae5b7fb17d69e3f1d128c682bb59f8d2d957f72c"
+      },
+      {
+        "file": "playback.js",
+        "sha256": "c38f5b0fdfcf591c0fe050e25aaa836326810093e60f53ffbcc58c1925909afb"
+      },
+      {
+        "file": "startup.js",
+        "sha256": "f318e8ed800498a4e7e87abcd11a7f73d347988743d149ada033ad2d0719fb1a"
+      },
+      {
+        "file": "styles.css",
+        "sha256": "8bff8887e6be186b15c42bc4e7b1436cef3d73f3e3932eace7b26b9710014fc1"
+      },
+      {
+        "file": "tests/api/contract.test.js",
+        "sha256": "987f01ffff807cfa805025d2fa35eaa256ab4e781f1644c11c946566bba0dc1e"
+      },
+      {
+        "file": "tests/api/discovery.test.js",
+        "sha256": "cb3e041752289f3aa1359dc0a12dfea501104c4c4d0b08019ea8c3cdef7d30ce"
+      },
+      {
+        "file": "tests/api/guide-data.test.js",
+        "sha256": "33e8f12e388e1f77416ad15bf1735fdf42b2cbfeb5c969653b9222e7dc1d540a"
+      },
+      {
+        "file": "tests/api/library-data.test.js",
+        "sha256": "90368dbe25d15206289543f25e375fd947a6b8ba8b7c3f82e3990c835d1bf850"
+      },
+      {
+        "file": "tests/api/live.test.js",
+        "sha256": "9b7bd257641f3b543310a4044f377786f0450e15a9a9e594fb361f9b1744a4e3"
+      },
+      {
+        "file": "tests/api/settings-data.test.js",
+        "sha256": "ede26f6a5234e9108312ef928319c0b71f5e90408d70e89f5dd24a4cf294cac6"
+      },
+      {
+        "file": "tests/api/startup-retry.test.cjs",
+        "sha256": "77beeb6dd9dbb2c94565fd32dcfd947f58e05917172c4d86f2ca7be8bcab3c4b"
+      },
+      {
+        "file": "tests/i18n.test.js",
+        "sha256": "bcca67367ff7df5b21712fc37b03fedc5ca586cd01a73117f45cde1c86834c0b"
+      },
+      {
+        "file": "tests/player-controls.test.js",
+        "sha256": "b8663ca90d16789f97219ae742b009f33671575551d3aef57e04ead51d013f8b"
+      }
+    ],
+    "additionalCoreAssets": [
+      "assets/CHANGELOG.md",
+      "assets/LICENSES.md"
+    ]
+  },
+  "checks": {
+    "diffCheck": "PASS",
+    "liveOldPhysicalPathConsumers": 0,
+    "scopedRunnerTests": {
+      "command": "timeout --signal=TERM --kill-after=20s 90s python3 tools/tests/test_scoped_check.py",
+      "passed": 11,
+      "exitCode": 0
+    },
+    "movedChecks": {
+      "command": "timeout --signal=TERM --kill-after=20s 90s node --test poc/webview/tests/bridge.test.cjs web-ui/tests/api/startup-retry.test.cjs",
+      "passed": 8,
+      "exitCode": 0,
+      "fixtureUpdate": "real FervoI18n, Russian language and startup-language node added for current startup.js"
+    },
+    "releasePaths": {
+      "command": "make -n release",
+      "exitCode": 0,
+      "source": "platforms/android/build/outputs/apk/release/app-tv-release.apk",
+      "destination": "dist/FervoTV-1.0.3.apk"
+    },
+    "syntax": "6 changed Python files compiled; node --check on 5 changed/new JS tests: PASS",
+    "documentationLinks": [
+      {
+        "doc": "ADB_TEST_CHECKLIST.md",
+        "target": "platforms/android/build.gradle.kts"
+      },
+      {
+        "doc": "PLAN.md",
+        "target": "docs/spec/01-architecture.md"
+      },
+      {
+        "doc": "PLAN.md",
+        "target": "docs/qa/component-layout.md#исторические-пути"
+      },
+      {
+        "doc": "README.md",
+        "target": "docs/spec/01-architecture.md"
+      },
+      {
+        "doc": "README.md",
+        "target": "docs/spec/01-architecture.md"
+      },
+      {
+        "doc": "README.md",
+        "target": "docs/spec/01-architecture.md"
+      },
+      {
+        "doc": "docs/ARCHITECTURE.md",
+        "target": "spec/01-architecture.md"
+      },
+      {
+        "doc": "docs/ARCHITECTURE.md",
+        "target": "https://github.com/Divarion-D/FervoTV/blob/1a3e2342b494c13a2068deffc352a8aa1d5095b2/docs/ARCHITECTURE.md"
+      },
+      {
+        "doc": "docs/ARCHITECTURE.md",
+        "target": "qa/component-layout.md"
+      },
+      {
+        "doc": "docs/MULTIPLATFORM_TASKS.md",
+        "target": "spec/01-architecture.md"
+      },
+      {
+        "doc": "docs/MULTIPLATFORM_TASKS.md",
+        "target": "https://github.com/Divarion-D/FervoTV/blob/6bba66981067df726414d968b5ae59080a4b6bbe/app-tv/src/main/java/app/iptvplayer/ui/LiveScreen.kt"
+      },
+      {
+        "doc": "docs/MULTIPLATFORM_TASKS.md",
+        "target": "https://github.com/Divarion-D/FervoTV/blob/6bba66981067df726414d968b5ae59080a4b6bbe/app-tv/src/main/java/app/iptvplayer/Input.kt"
+      },
+      {
+        "doc": "docs/MULTIPLATFORM_TASKS.md",
+        "target": "../core/src/main/java/app/iptvplayer/core/player/ExoEngine.kt"
+      },
+      {
+        "doc": "docs/MULTIPLATFORM_TASKS.md",
+        "target": "https://github.com/Divarion-D/FervoTV/blob/6bba66981067df726414d968b5ae59080a4b6bbe/app-tv/src/main/java/app/iptvplayer/ui/VideoPanels.kt"
+      },
+      {
+        "doc": "docs/MULTIPLATFORM_TASKS.md",
+        "target": "https://github.com/Divarion-D/FervoTV/blob/6bba66981067df726414d968b5ae59080a4b6bbe/app-tv/src/main/java/app/iptvplayer/ui/Theme.kt"
+      },
+      {
+        "doc": "docs/MULTIPLATFORM_TASKS.md",
+        "target": "https://github.com/Divarion-D/FervoTV/blob/6bba66981067df726414d968b5ae59080a4b6bbe/app-tv/src/main/res/values/strings.xml"
+      },
+      {
+        "doc": "docs/MULTIPLATFORM_TASKS.md",
+        "target": "https://github.com/Divarion-D/FervoTV/blob/6bba66981067df726414d968b5ae59080a4b6bbe/app-tv/src/main/java/app/iptvplayer/ui/Sections.kt"
+      },
+      {
+        "doc": "docs/MULTIPLATFORM_TASKS.md",
+        "target": "https://github.com/Divarion-D/FervoTV/blob/6bba66981067df726414d968b5ae59080a4b6bbe/app-tv/src/main/java/app/iptvplayer/Input.kt"
+      },
+      {
+        "doc": "docs/MULTIPLATFORM_TASKS.md",
+        "target": "https://github.com/Divarion-D/FervoTV/blob/6bba66981067df726414d968b5ae59080a4b6bbe/app-tv/src/main/java/app/iptvplayer/ui/SetupScreen.kt"
+      },
+      {
+        "doc": "docs/MULTIPLATFORM_TASKS.md",
+        "target": "https://github.com/Divarion-D/FervoTV/blob/6bba66981067df726414d968b5ae59080a4b6bbe/app-tv/src/main/java/app/iptvplayer/ui/SettingsScreen.kt"
+      },
+      {
+        "doc": "docs/MULTIPLATFORM_TASKS.md",
+        "target": "https://github.com/Divarion-D/FervoTV/blob/6bba66981067df726414d968b5ae59080a4b6bbe/app-tv/src/main/java/app/iptvplayer/ui/LiveScreen.kt"
+      },
+      {
+        "doc": "docs/MULTIPLATFORM_TASKS.md",
+        "target": "https://github.com/Divarion-D/FervoTV/blob/6bba66981067df726414d968b5ae59080a4b6bbe/app-tv/src/main/java/app/iptvplayer/ui/GuideGrid.kt"
+      },
+      {
+        "doc": "docs/MULTIPLATFORM_TASKS.md",
+        "target": "https://github.com/Divarion-D/FervoTV/blob/6bba66981067df726414d968b5ae59080a4b6bbe/app-tv/src/main/java/app/iptvplayer/ui/LibraryScreen.kt"
+      },
+      {
+        "doc": "docs/MULTIPLATFORM_TASKS.md",
+        "target": "https://github.com/Divarion-D/FervoTV/blob/6bba66981067df726414d968b5ae59080a4b6bbe/app-tv/src/main/java/app/iptvplayer/ui/VodPages.kt"
+      },
+      {
+        "doc": "docs/MULTIPLATFORM_TASKS.md",
+        "target": "https://github.com/Divarion-D/FervoTV/blob/6bba66981067df726414d968b5ae59080a4b6bbe/app-tv/src/main/java/app/iptvplayer/ui/HomeScreen.kt"
+      },
+      {
+        "doc": "docs/MULTIPLATFORM_TASKS.md",
+        "target": "https://github.com/Divarion-D/FervoTV/blob/6bba66981067df726414d968b5ae59080a4b6bbe/app-tv/src/main/java/app/iptvplayer/ui/SearchScreen.kt"
+      },
+      {
+        "doc": "docs/MULTIPLATFORM_TASKS.md",
+        "target": "https://github.com/Divarion-D/FervoTV/blob/6bba66981067df726414d968b5ae59080a4b6bbe/app-tv/src/main/java/app/iptvplayer/ui/PlayerTools.kt"
+      },
+      {
+        "doc": "docs/MULTIPLATFORM_TASKS.md",
+        "target": "https://github.com/Divarion-D/FervoTV/blob/6bba66981067df726414d968b5ae59080a4b6bbe/app-tv/src/main/java/app/iptvplayer/ui/SubtitleOverlay.kt"
+      },
+      {
+        "doc": "docs/MULTIPLATFORM_TASKS.md",
+        "target": "https://github.com/Divarion-D/FervoTV/blob/6bba66981067df726414d968b5ae59080a4b6bbe/app-tv/src/main/java/app/iptvplayer/MainActivity.kt"
+      },
+      {
+        "doc": "docs/MULTIPLATFORM_TASKS.md",
+        "target": "https://github.com/Divarion-D/FervoTV/blob/6bba66981067df726414d968b5ae59080a4b6bbe/app-tv/build.gradle.kts"
+      },
+      {
+        "doc": "docs/MULTIPLATFORM_TASKS.md",
+        "target": "https://github.com/Divarion-D/FervoTV/blob/6bba66981067df726414d968b5ae59080a4b6bbe/app-tv/src/main/AndroidManifest.xml"
+      },
+      {
+        "doc": "docs/MULTIPLATFORM_TASKS.md",
+        "target": "../Makefile"
+      },
+      {
+        "doc": "docs/MULTIPLATFORM_TASKS.md",
+        "target": "https://github.com/Divarion-D/FervoTV/blob/6bba66981067df726414d968b5ae59080a4b6bbe/app-tv/build.gradle.kts"
+      },
+      {
+        "doc": "docs/WEBVIEW_PILOT_API.md",
+        "target": "qa/component-layout.md#исторические-пути"
+      },
+      {
+        "doc": "docs/WEBVIEW_PILOT_API.md",
+        "target": "spec/01-architecture.md#эксперименты-и-результаты"
+      },
+      {
+        "doc": "docs/WEBVIEW_PILOT_API.md",
+        "target": "../platforms/android/src/main/java/app/iptvplayer/web/DesignActivity.kt"
+      },
+      {
+        "doc": "docs/WEBVIEW_PILOT_API.md",
+        "target": "../web-ui/startup.js"
+      },
+      {
+        "doc": "docs/qa/component-layout.md",
+        "target": "https://github.com/Divarion-D/FervoTV/tree/1a3e2342b494c13a2068deffc352a8aa1d5095b2"
+      },
+      {
+        "doc": "docs/qa/component-layout.md",
+        "target": "../spec/01-architecture.md"
+      },
+      {
+        "doc": "docs/qa/component-layout.md",
+        "target": "evidence/FERVOTV-80/checks.json"
+      },
+      {
+        "doc": "docs/spec/01-architecture.md",
+        "target": "../qa/component-layout.md"
+      },
+      {
+        "doc": "docs/spec/01-architecture.md",
+        "target": "../qa/web-ui-android-acceptance.md"
+      },
+      {
+        "doc": "docs/spec/15-player.md",
+        "target": "https://github.com/Divarion-D/FervoTV/blob/8223097c6b00a3918732c91abed3b543ca3927f4/app-tv/src/testDebug/java/app/iptvplayer/PlaybackOverlayUiTest.kt"
+      },
+      {
+        "doc": "docs/spec/15-player.md",
+        "target": "https://github.com/Divarion-D/FervoTV/blob/8223097c6b00a3918732c91abed3b543ca3927f4/app-tv/src/androidTest/java/app/iptvplayer/RemoteAcceptanceUiTest.kt"
+      },
+      {
+        "doc": "docs/spec/15-player.md",
+        "target": "https://github.com/Divarion-D/FervoTV/blob/8223097c6b00a3918732c91abed3b543ca3927f4/app-tv/src/testDebug/java/app/iptvplayer/RadioPlaybackUiTest.kt"
+      },
+      {
+        "doc": "docs/spec/32-backup-sync-updates.md",
+        "target": "../../platforms/android/src/main/AndroidManifest.xml"
+      },
+      {
+        "doc": "docs/spec/90-roadmap.md",
+        "target": "30-ui-navigation.md#ui-022-языки-интерфейса"
+      },
+      {
+        "doc": "docs/spec/90-roadmap.md",
+        "target": "../../platforms/android/src/main/res"
+      },
+      {
+        "doc": "docs/spec/91-verification.md",
+        "target": "https://github.com/Divarion-D/FervoTV/blob/8223097c6b00a3918732c91abed3b543ca3927f4/app-tv/src/androidTest/java/app/iptvplayer/P0ImportFrameUiTest.kt"
+      },
+      {
+        "doc": "docs/spec/91-verification.md",
+        "target": "https://github.com/Divarion-D/FervoTV/blob/8223097c6b00a3918732c91abed3b543ca3927f4/app-tv/src/main/java/app/iptvplayer/ui/LiveParts.kt"
+      },
+      {
+        "doc": "docs/spec/91-verification.md",
+        "target": "https://github.com/Divarion-D/FervoTV/blob/8223097c6b00a3918732c91abed3b543ca3927f4/app-tv/src/main/java/app/iptvplayer/ui/SourceSelector.kt"
+      },
+      {
+        "doc": "docs/spec/91-verification.md",
+        "target": "https://github.com/Divarion-D/FervoTV/blob/8223097c6b00a3918732c91abed3b543ca3927f4/app-tv/src/testDebug/java/app/iptvplayer/SourceScopeUiTest.kt"
+      },
+      {
+        "doc": "docs/spec/91-verification.md",
+        "target": "https://github.com/Divarion-D/FervoTV/blob/8223097c6b00a3918732c91abed3b543ca3927f4/app-tv/src/main/java/app/iptvplayer/ui/LiveScreen.kt"
+      },
+      {
+        "doc": "docs/spec/91-verification.md",
+        "target": "https://github.com/Divarion-D/FervoTV/blob/8223097c6b00a3918732c91abed3b543ca3927f4/app-tv/src/main/java/app/iptvplayer/ui/PlayerScreen.kt"
+      },
+      {
+        "doc": "docs/spec/91-verification.md",
+        "target": "https://github.com/Divarion-D/FervoTV/blob/8223097c6b00a3918732c91abed3b543ca3927f4/app-tv/src/testDebug/java/app/iptvplayer/ActivityGuideClockTest.kt"
+      },
+      {
+        "doc": "docs/spec/91-verification.md",
+        "target": "15-player.md#plr-026-системная-картинка-в-картинке"
+      },
+      {
+        "doc": "docs/spec/91-verification.md",
+        "target": "https://github.com/Divarion-D/FervoTV/blob/8223097c6b00a3918732c91abed3b543ca3927f4/app-tv/src/androidTest/java/app/iptvplayer/RemoteAcceptanceUiTest.kt"
+      }
+    ]
+  },
+  "historicalPaths": "Preserved in immutable evidence and historic documents; source links to removed Compose files are pinned to existing Git blobs. Multiplatform task links use audit revision 6bba66981067df726414d968b5ae59080a4b6bbe.",
+  "webos": "Packaging inputs unchanged (resources.json and entry scripts); no IPK rebuild required. Shared source still web-ui.",
+  "skipped": [
+    "full test suites and lint",
+    "device execution and installation",
+    "real IPTV sources",
+    "physical TV/player measurements",
+    "release build, signing and publication",
+    "GitHub Projects status re-query",
+    "LG packaging/runtime acceptance"
+  ],
+  "logs": ".gradle/fervotv80/ (ignored local outputs)",
+  "reworkA2": {
+    "basedOn": "247adac43b25a45d9fe80b8d6b9abfd7a8a72882",
+    "file": ".github/workflows/ci.yml",
+    "addedReportPaths": [
+      "platforms/android/build/reports/",
+      "platforms/android/build/test-results/"
+    ],
+    "checks": [
+      "git diff --check",
+      "git grep: old physical paths and CI report consumers reviewed",
+      "make -n release"
+    ],
+    "previousResults": "Original build/APK/tests remain evidence for 247adac; no build or runtime inputs changed, so no rerun.",
+    "specification": "Component map, requirement IDs and product acceptance unchanged; only CI diagnostic artifact collection corrected."
+  }
+}

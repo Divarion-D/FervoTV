@@ -38,10 +38,12 @@ jobs:
           path: |
             */build/reports/
             */build/test-results/
+            platforms/android/build/reports/
+            platforms/android/build/test-results/
 
       - name: Debug APK
         uses: actions/upload-artifact@v7
         with:
           name: FervoTV-debug-${{ github.sha }}
-          path: app-tv/build/outputs/apk/debug/app-tv-debug.apk
+          path: platforms/android/build/outputs/apk/debug/app-tv-debug.apk
           retention-days: 14

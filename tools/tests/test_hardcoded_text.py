@@ -44,11 +44,11 @@ Modifier.semantics { stateDescription = "Playing" }
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             for name, content in {
-                "app/src/main/java/Screen.kt": 'Text(stringResource(R.string.play))',
-                "app/src/testDebug/java/ScreenTest.kt": 'Text("Fixture")',
-                "app/build/generated/java/Generated.kt": 'Text("Generated")',
-                "app/src/main/res/values-ru/strings.xml": '<resources/>',
-                "app/src/debug/res/layout/screen.xml": '<View/>',
+                "platforms/android/src/main/java/Screen.kt": 'Text(stringResource(R.string.play))',
+                "platforms/android/src/testDebug/java/ScreenTest.kt": 'Text("Fixture")',
+                "platforms/android/build/generated/java/Generated.kt": 'Text("Generated")',
+                "platforms/android/src/main/res/values-ru/strings.xml": '<resources/>',
+                "platforms/android/src/debug/res/layout/screen.xml": '<View/>',
             }.items():
                 path = root / name
                 path.parent.mkdir(parents=True, exist_ok=True)
@@ -58,13 +58,13 @@ Modifier.semantics { stateDescription = "Playing" }
             errors = io.StringIO()
             with contextlib.redirect_stdout(output), contextlib.redirect_stderr(errors):
                 self.assertEqual(scanner["main"](root), 0)
-                (root / "app/src/main/java/Screen.kt").write_text('Text("Play")', encoding="utf-8")
+                (root / "platforms/android/src/main/java/Screen.kt").write_text('Text("Play")', encoding="utf-8")
                 self.assertEqual(scanner["main"](root), 1)
-                (root / "app/src/debug/res/layout/screen.xml").write_text("<View", encoding="utf-8")
+                (root / "platforms/android/src/debug/res/layout/screen.xml").write_text("<View", encoding="utf-8")
                 self.assertEqual(scanner["main"](root), 2)
 
-            self.assertIn("app/src/main/java/Screen.kt:1: Text.text:", output.getvalue())
-            self.assertIn("app/src/debug/res/layout/screen.xml:", errors.getvalue())
+            self.assertIn("platforms/android/src/main/java/Screen.kt:1: Text.text:", output.getvalue())
+            self.assertIn("platforms/android/src/debug/res/layout/screen.xml:", errors.getvalue())
 
 
 if __name__ == "__main__":

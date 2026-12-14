@@ -4,7 +4,8 @@ on:
   push:
     branches: [main]
     paths:
-      - app-tv/**
+      - platforms/android/**
+      - web-ui/**
       - core/**
       - .github/workflows/ui-tests.yml
       - build.gradle.kts
@@ -17,7 +18,8 @@ on:
       - tools/tests/test_scoped_check.py
   pull_request:
     paths:
-      - app-tv/**
+      - platforms/android/**
+      - web-ui/**
       - core/**
       - .github/workflows/ui-tests.yml
       - build.gradle.kts

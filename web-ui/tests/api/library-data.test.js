@@ -144,7 +144,7 @@ test('a late UNKNOWN_REF cannot reload a filter selected after playback began', 
 });
 
 async function androidFiles() {
-  const host = await fs.readFile(path.resolve(__dirname, '../../../app-tv/src/main/java/app/iptvplayer/web/DesignActivity.kt'), 'utf8');
+  const host = await fs.readFile(path.resolve(__dirname, '../../../platforms/android/src/main/java/app/iptvplayer/web/DesignActivity.kt'), 'utf8');
   const list = /private val files by lazy\s*\{\s*setOf\(([\s\S]*?)\)\s*\+/.exec(host);
   assert.ok(list, 'read the Android document allowlist');
   return new Set([...list[1].matchAll(/"([^"\n]+)"/g)].map(match => match[1]));

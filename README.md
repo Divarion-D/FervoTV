@@ -162,7 +162,7 @@ make run-debug
 ```bash
 make check        # то же, что CI на каждый коммит: тесты + lint + debug-сборка
 make test         # unit-тесты и debug UI-регрессии; make test-fast — только ядро
-make test-ui-host   # быстрые Compose/Robolectric UI-тесты без устройства
+make test-ui-host   # быстрые WebView/Robolectric UI-тесты без устройства
 make test-ui-build  # собрать изолированное .uitest-приложение и его tests APK
 make release      # один подписанный универсальный APK для TV, телефона и планшета → dist/
 make install run  # собрать release, поставить по adb и запустить (данные сохраняются)
@@ -174,7 +174,7 @@ make media-serve     # запустить медиастенд по HTTP с Rang
 make test-media-fixtures  # проверить генерацию, форматы и HTTP-поведение стенда
 ```
 
-Host UI-регрессии выполняются через Compose/Robolectric. Сборка изолированного APK,
+Host UI-регрессии выполняются через WebView/Robolectric. Сборка изолированного APK,
 выбор режима, фильтр метода, медиастенд и сбор артефактов описаны в
 [ADB-чеклисте](ADB_TEST_CHECKLIST.md). Правила ограниченных запусков находятся в
 [TESTING.md](docs/TESTING.md).
@@ -245,9 +245,9 @@ export ANDROID_HOME=~/Android/Sdk
 echo "sdk.dir=$ANDROID_HOME" > local.properties   # один раз
 
 ./gradlew testDebugUnitTest lintDebug   # то же, что CI на каждый коммит
-./gradlew :app-tv:assembleDebug         # app-tv/build/outputs/apk/debug/app-tv-debug.apk
-./gradlew :app-tv:assembleRelease       # app-tv/build/outputs/apk/release/app-tv-release.apk (R8)
-./gradlew :app-tv:bundleRelease         # app-tv/build/outputs/bundle/release/app-tv-release.aab — для Google Play
+./gradlew :app-tv:assembleDebug         # platforms/android/build/outputs/apk/debug/app-tv-debug.apk
+./gradlew :app-tv:assembleRelease       # platforms/android/build/outputs/apk/release/app-tv-release.apk (R8)
+./gradlew :app-tv:bundleRelease         # platforms/android/build/outputs/bundle/release/app-tv-release.aab — для Google Play
 ```
 
 Без ключа подписи получится `app-tv-release-unsigned.apk`.
@@ -267,9 +267,13 @@ Android — 5.0 (API 21). Для магазина используется `make
 
 - `core` — всё, что не интерфейс: модели, разбор M3U и XMLTV, Xtream, база данных, логотипы, плеер, команды ввода.
   Все значения по умолчанию собраны в одном файле — [`Defaults.kt`](core/src/main/java/app/iptvplayer/core/Defaults.kt).
-- `app-tv` — приложение, которое выпускается: одно и то же для TV, телефонов и планшетов, раскладка подстраивается под экран.
+- `web-ui/` — общий DOM-интерфейс и его `tests/`; один источник веб-ресурсов для Android и LG.
+- `platforms/android/` — выпускаемый универсальный Android-хост (Gradle `:app-tv`), WebView/API и native player.
+- `platforms/webos/` — LG PoC, адаптер, backend, инструменты IPK и платформенные тесты.
+- `tools/` — сборка, медиастенд, ограниченные проверки и их тесты; `poc/webview/` — изолированный opt-in пилот.
+- `docs/` — спецификация и QA; карта дерева и условия вывода PoC — в [архитектуре](docs/spec/01-architecture.md).
 
-Подробнее — в [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), облик и компоненты — в
+Подробнее — в [карте архитектуры](docs/spec/01-architecture.md), облик и компоненты — в
 [дизайн-системе](docs/spec/33-design.md) и [макете](docs/design/mockup.html) (открыть в браузере).
 
 Порядок подписания, проверки и публикации — в [чеклисте выпуска](docs/PRE_RELEASE.md).
@@ -296,9 +300,8 @@ Android — 5.0 (API 21). Для магазина используется `make
 | Что | Чем | Версия |
 |---|---|---|
 | Язык | Kotlin, корутины | 2.1 · 1.8 |
-| Интерфейс | Jetpack Compose, Material 3 | BOM 2024.12 |
+| Интерфейс | общий DOM/CSS/JavaScript, Android WebView | — |
 | Плеер | Media3 ExoPlayer (HLS, DASH), FFmpeg audio renderer | 1.5 |
-| Картинки | Coil | 2.7 |
 | Данные | Room (SQLite, полнотекстовый поиск FTS4), Paging | 2.6 · 3.3 |
 | QR-коды | ZXing core | 3.5 |
 | Сеть и JSON | средства платформы, без сторонних библиотек | — |
@@ -327,7 +330,7 @@ Android — 5.0 (API 21). Для магазина используется `make
 
 | Раздел | Ссылка |
 |---|---|
-| Устройство проекта | [Архитектура](docs/ARCHITECTURE.md) |
+| Устройство проекта | [Архитектура](docs/spec/01-architecture.md) |
 | Функции и критерии приёмки | [Спецификация](docs/spec/00-overview.md) |
 | Статусы требований и задачи | [План по фазам](docs/spec/90-roadmap.md) · [Связи с задачами](docs/spec/92-task-traceability.md) |
 | LG webOS и Samsung Tizen | [Аудит и план перехода](docs/MULTIPLATFORM_AUDIT.md) |
