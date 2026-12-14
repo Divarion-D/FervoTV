@@ -164,3 +164,51 @@ for (const mode of ['mobile', 'tv']) test('browser ' + mode + ': empty → impor
   assert.deepEqual(errors, []); assert.deepEqual(external, []);
   console.log(mode + ': decoded local MP4, import/media Retry, focus and persisted VOD resume PASS');
 });
+
+for (const mode of ['mobile', 'tv']) test('review: VOD-only failure retains Home errors, retry and history (' + mode + ')', {timeout: 30000}, async t => {
+  const {chromium} = require('playwright');
+  const server = createServer(); await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  const browser = await chromium.launch({headless: true, ...(process.env.CHROMIUM_EXECUTABLE ? {executablePath: process.env.CHROMIUM_EXECUTABLE} : {})});
+  t.after(async () => {await browser.close(); await new Promise(resolve => {server.closeAllConnections(); server.close(resolve);});});
+  const page = await browser.newPage({locale: 'ru-RU', viewport: mode === 'tv' ? {width: 1280, height: 720} : {width: 390, height: 844}});
+  page.setDefaultTimeout(8000);
+  const origin = 'http://127.0.0.1:' + server.address().port;
+  const errors = []; page.on('pageerror', e => errors.push(e.message));
+  await page.goto(origin + '/__test/reset?profile=seeded&mode=' + mode);
+  await page.locator('.screen-home').waitFor();
+  await page.evaluate(() => FervoData.api.call('position.set', {ref: 'film', positionMs: 6500, durationMs: 30000}));
+  let vodFailed = true, historyFailed = false, empty = false;
+  await page.route(origin + '/__test/api', async route => {
+    const request = route.request().postDataJSON();
+    if (request.op === 'catalog.list' || request.op === 'catalog.categories') {
+      if (request.args.kind !== 'live' && vodFailed) return route.fulfill({json: {v: 1, id: request.id, error: 'UNAVAILABLE'}});
+      if (request.args.kind === 'live' || empty) return route.fulfill({json: {v: 1, id: request.id, value: {items: [], nextOffset: null}}});
+    }
+    if (request.op === 'history.list' && historyFailed) return route.fulfill({json: {v: 1, id: request.id, error: 'UNAVAILABLE'}});
+    return route.continue();
+  });
+  await page.reload();
+  await page.waitForFunction(() => FervoData.discovery.home().error && !FervoData.discovery.home().pending);
+  assert.equal(await page.getByText('Источников пока нет', {exact: true}).count(), 0);
+  await page.getByText('Не удалось загрузить часть главной.', {exact: true}).waitFor();
+  await page.locator('#history-movies-film').waitFor(); await page.locator('#continue-movies-film').waitFor();
+  await page.locator('#home-refresh').waitFor();
+  // A transient unavailable catalogue must also keep already loaded history and retry visible.
+  await page.evaluate(() => {FervoData.catalogAvailable = false; document.getElementById('nav-channels').click(); document.getElementById('nav-home').click();});
+  await page.locator('#history-movies-film').waitFor(); await page.locator('#home-refresh').waitFor();
+  assert.equal(await page.getByText('Источников пока нет', {exact: true}).count(), 0);
+  await page.evaluate(() => {FervoData.catalogAvailable = true;});
+  historyFailed = true;
+  await page.locator('#home-refresh').click();
+  await page.waitForFunction(() => FervoData.discovery.home().historyError && !FervoData.discovery.home().pending);
+  await page.locator('#history-more').waitFor();
+  historyFailed = vodFailed = false;
+  await page.locator('#history-more').click(); await page.locator('#history-movies-film').waitFor();
+  await page.locator('#home-refresh').click(); await page.locator('#home-watch').waitFor();
+  empty = true;
+  await page.locator('#home-refresh').click();
+  await page.waitForFunction(() => !FervoData.discovery.home().pending && !FervoData.home.feature && !FervoData.home.picks.length);
+  assert.equal(await page.getByText('Источников пока нет', {exact: true}).count(), 0);
+  await page.locator('#history-movies-film').waitFor();
+  assert.deepEqual(errors, []);
+});

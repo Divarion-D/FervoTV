@@ -73,3 +73,36 @@ test('JSON locales: empty Home, settings, restart, form focus and active playbac
   assert.deepEqual(errors, []);
   assert.deepEqual(external, []);
 });
+
+for (const mode of ['mobile', 'tv']) test('review: late bridge applies persisted appearance with the same language (' + mode + ')', {timeout: 30000}, async t => {
+  const server = createServer(); await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  const browser = await chromium.launch({headless: true, ...(process.env.CHROMIUM_EXECUTABLE ? {executablePath: process.env.CHROMIUM_EXECUTABLE} : {})});
+  t.after(async () => {await browser.close(); await new Promise(resolve => {server.closeAllConnections(); server.close(resolve);});});
+  const context = await browser.newContext({locale: 'ru-RU', viewport: mode === 'tv' ? {width: 1280, height: 720} : {width: 390, height: 844}});
+  const origin = 'http://127.0.0.1:' + server.address().port;
+  await context.request.get(origin);
+  await context.request.post(origin + '/__test/api', {data: {v: 1, id: '1', op: 'settings.set', args: {values: {language: 'ru', theme: 'fjord', shadows: false, cover: true}}}});
+  await context.addInitScript(() => {
+    if (location.protocol === 'http:') localStorage.setItem('fervo-tv.language', 'ru');
+    const send = window.postMessage.bind(window);
+    window.postMessage = function (...args) {
+      if (args[0] === 'fervo-design-v1') window.attachReviewBridge = () => send(...args);
+      else send(...args);
+    };
+  });
+  const page = await context.newPage(); page.setDefaultTimeout(12000);
+  const errors = []; page.on('pageerror', e => errors.push(e.message));
+  await page.goto(origin + '/?mode=' + mode);
+  await page.locator('.screen-home').waitFor(); // The real eight-second startup timeout has elapsed.
+  assert.equal(await page.evaluate(() => FervoI18n.selection()), 'ru');
+  assert.equal(await page.locator('html').getAttribute('data-theme'), 'graphite');
+  const url = page.url();
+  await page.evaluate(() => {window.reviewDocument = 88; window.attachReviewBridge();});
+  await page.waitForFunction(() => FervoData.settings.values.theme === 'fjord');
+  await page.waitForFunction(() => document.documentElement.dataset.theme === 'fjord' &&
+    document.documentElement.classList.contains('no-shadows') && document.documentElement.classList.contains('video-cover'));
+  assert.equal(page.url(), url);
+  assert.equal(await page.evaluate(() => window.reviewDocument), 88);
+  assert.equal(await page.locator('script[src="app.js"]').count(), 1);
+  assert.deepEqual(errors, []);
+});

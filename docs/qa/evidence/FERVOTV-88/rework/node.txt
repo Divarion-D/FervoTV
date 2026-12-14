@@ -1,0 +1,41 @@
+✔ JSON locales: empty Home, settings, restart, form focus and active playback (2308.873361ms)
+✔ review: late bridge applies persisted appearance with the same language (mobile) (8821.941672ms)
+✔ review: late bridge applies persisted appearance with the same language (tv) (8816.690075ms)
+✔ v1 client, fixture import failure/Retry, pagination, favorites, settings, position and reset isolation (3.761831ms)
+✔ same origin, runtime allowlist, Range, private sessions and server-only transport injection (92.20729ms)
+mobile: decoded local MP4, import/media Retry, focus and persisted VOD resume PASS
+✔ browser mobile: empty → import → live/Back focus → VOD seek/resume → Retry (4503.942659ms)
+tv: decoded local MP4, import/media Retry, focus and persisted VOD resume PASS
+✔ browser tv: empty → import → live/Back focus → VOD seek/resume → Retry (3622.953172ms)
+✔ review: VOD-only failure retains Home errors, retry and history (mobile) (956.0841ms)
+✔ review: VOD-only failure retains Home errors, retry and history (tv) (965.227756ms)
+✔ empty, configured and pending profiles launch the shell without an import: {} (39.321594ms)
+✔ empty, configured and pending profiles launch the shell without an import: {"configured":true} (7.393135ms)
+✔ empty, configured and pending profiles launch the shell without an import: {"pending":true,"pendingSourceId":"pending","items":[{"sourceId":"pending","pending":true}]} (3.48171ms)
+✔ source.state failure opens the shell; source settings can refresh without a URL (5.56582ms)
+✔ catalog.list failure opens the shell; source settings can refresh without a URL (4.56029ms)
+✔ loading source opens the shell while polling; completion updates the catalogue (3.583186ms)
+✔ missing bridge opens usable shell and a late bridge reuses the same data and app (3.289236ms)
+✔ silent source state timeout opens shell without duplicate import (4.80249ms)
+✔ unavailable settings keep the language and still launch the empty Home data (3.236159ms)
+✔ adding JSON locale de preserves its registry code, fallback and platform validation (28.162298ms)
+✔ adding JSON locale pt-br preserves its registry code, fallback and platform validation (8.005964ms)
+✔ all shared UI keys have RU/EN resources with the same placeholders (11.331656ms)
+✔ RU/EN plural categories include Russian 11–14 and large counts (1.249194ms)
+✔ system locale determines formatting and RTL, untranslated strings fall back to English (6.340534ms)
+✔ browser selection survives a new document and updates annotated text (5.234508ms)
+✔ platform settings keep the old selection, translate choices lazily and preserve language on unrelated writes (9.210602ms)
+✔ LG uses its persisted settings record and rejects unsupported languages atomically (2.619349ms)
+✔ out-of-range Xtream expiry cannot remove source controls after checking an account (9.689972ms)
+✔ legacy Intl without PluralRules or getCanonicalLocales still supports RU/EN and RTL (6.151483ms)
+✔ legacy Hebrew and Yiddish system tags retain canonical locales and RTL with either Intl profile (6.128087ms)
+✔ Android language refresh over port synchronizes Home and settings (20.810018ms)
+✔ Android language refresh over legacy synchronizes Home and settings (5.807739ms)
+ℹ tests 31
+ℹ suites 0
+ℹ pass 31
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 20343.037594

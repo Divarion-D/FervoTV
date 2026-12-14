@@ -59,7 +59,10 @@
     }
     return {
       values: values,
-      read: function () { return api.call('settings.get').then(accept); },
+      read: function () { return api.call('settings.get').then(accept).then(function (value) {
+        if (ui) ui.changed();
+        return value;
+      }); },
       write: write,
       bind: function (helpers) { ui = helpers; },
       sync: function (container) {

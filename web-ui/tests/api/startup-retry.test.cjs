@@ -57,6 +57,7 @@ for (const state of [{}, {configured: true}, {pending: true, pendingSourceId: 'p
     assert.deepEqual(ui.scripts, ['app.js']);
     assert.equal(ui.window.FervoData.catalogs.channels.length, 0);
     assert.equal(ui.window.FervoData.catalogAvailable, true);
+    assert.equal(ui.window.fervoSources.isEmpty(), !state.configured && !state.pending);
     assert.equal(ui.requests.some(r => /^source\.(add|retry)$/.test(r.op)), false);
   });
 }
@@ -85,6 +86,7 @@ test('missing bridge opens usable shell and a late bridge reuses the same data a
   const ui = startup(response, false), data = ui.window.FervoData;
   ui.timers.fire(8000); assert.equal(ui.shell.hidden, false);
   assert.equal(data.catalogAvailable, false);
+  assert.equal(ui.window.fervoSources.isEmpty(), false, 'unknown source state is not an empty profile');
   ui.attach(); await flush();
   assert.equal(ui.window.FervoData, data);
   assert.equal(data.catalogAvailable, true);

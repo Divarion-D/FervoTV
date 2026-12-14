@@ -133,12 +133,12 @@ test('browser selection survives a new document and updates annotated text', () 
 });
 
 test('platform settings keep the old selection, translate choices lazily and preserve language on unrelated writes', async () => {
-  let saved = {language: 'ru', epgDays: 7}, notifications = 0;
+  let saved = {language: 'ru', epgDays: 7}, notifications = 0, applied = 0;
   const api = settings.create({call: async (op, args) => {
     if (op === 'settings.set') Object.assign(saved, args.values);
     return {values: {...saved}, systemLanguage: 'en-US'};
   }});
-  api.bind({dialogOption: () => '', esc: value => value, stateChanged() {}});
+  api.bind({dialogOption: () => '', esc: value => value, stateChanged() {}, changed() { applied++; }});
   i18n.onChange(() => notifications++);
   await api.read();
   assert.equal(i18n.t('settings'), 'Настройки');
@@ -153,6 +153,11 @@ test('platform settings keep the old selection, translate choices lazily and pre
   await api.write({epgDays: 5});
   assert.equal(notifications, before);
   assert.equal(saved.language, 'en');
+  const previous = notifications; saved.theme = 'fjord';
+  await api.read();
+  assert.equal(notifications, previous, 'unchanged language emits no language event');
+  assert.equal(applied, 2, 'both reads notify the bound UI, even with the same language');
+  assert.equal(api.values.theme, 'fjord');
 });
 
 test('LG uses its persisted settings record and rejects unsupported languages atomically', async () => {

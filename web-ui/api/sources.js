@@ -60,6 +60,7 @@
       }
       return {
         read: read,
+        isEmpty: function () { return !busy && state.configured === false && !state.pending && !state.loading && !state.items.length; },
         pickFile: function () { return call('settings.action', {action: 'source-file'}); },
         bind: function (helpers) { ui = helpers; },
         rows: function () {
