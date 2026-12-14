@@ -51,7 +51,8 @@ function operate(s, op, args = {}) {
   }
   if (op === 'source.retry') { if (!s.pending) fail('INVALID'); s.configured = true; s.pending = false; return {sourceId: 'fixture'}; }
   if (op === 'source.select') { if (args.sourceId !== null && args.sourceId !== 'fixture') fail('INVALID'); s.selected = args.sourceId; return {selected: s.selected}; }
-  if (op === 'source.remove') { if (args.sourceId !== 'fixture') fail('INVALID'); Object.assign(s, createProfile()); return {removed: true}; }
+  if (op === 'source.remove') { if (args.sourceId !== 'fixture') fail('INVALID'); s.configured = s.pending = false; s.selected = null; s.favorites = {}; s.positions = {}; s.history = {}; return {removed: true}; }
+  if (op === 'source.refresh' && s.pending) return operate(s, 'source.retry', args);
   if (op === 'source.refresh' || op === 'epg.refresh') return {savedAtMs: 1800000000000};
   if (op === 'settings.get') return {values: s.settings, writable: Object.keys(defaults), systemLanguage: 'ru'};
   if (op === 'settings.set') {

@@ -458,6 +458,11 @@
   }
 
   function homePage() {
+    if (data.connected && (data.catalogAvailable === false || (!catalogs.channels.length && !data.home.feature && !data.home.picks.length))) {
+      return '<section class="screen screen-home">' + header(t("home"), dateClock()) +
+        empty(data.catalogAvailable === false ? t("catalog_unavailable") : t("no_sources_yet"), t("add_source_in_settings"), 'screen') +
+        control('home-sources', 'settings-tab', t("sources"), 'button', attr('data-value', 'sources')) + '</section>';
+    }
     var film = data.item('movies', data.home.feature);
     var filmAttr = film && attr('data-id', film.id);
     var resume = film && hasResume(contentKey('movies', film.id));
@@ -1016,7 +1021,7 @@
       if (page.screen === 'search' || page.screen === 'favorites') discovery.ensure(page.screen, page.query);
     }
     if (data.live && !catalogLoading && data.catalogAvailable !== false && (page.screen === 'search' || page.screen === 'favorites')) data.live.collect(page.screen, page.query).catch(liveError);
-    main.innerHTML = (catalogLoading || data.catalogAvailable === false) && page.screen !== 'settings' ?
+    main.innerHTML = (catalogLoading || data.catalogAvailable === false) && page.screen !== 'settings' && page.screen !== 'home' ?
       empty(catalogLoading ? t("refreshing_catalog") : t("catalog_unavailable"), catalogLoading ?
         t("wait_for_loading_to_finish") : t("could_not_read_channels_retry_reading_in_source_settings"), 'retry') +
       control('catalog-sources', 'settings-tab', t("sources"), 'button', attr('data-value', 'sources')) : renderers[page.screen](page);

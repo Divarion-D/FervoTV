@@ -112,7 +112,7 @@ test('system locale determines formatting and RTL, untranslated strings fall bac
 });
 
 test('browser selection survives a new document and updates annotated text', () => {
-  const store = new Map(), node = {textContent: '', getAttribute: () => 'add_playlist', setAttribute() {}};
+  const store = new Map(), node = {textContent: '', getAttribute: () => 'home', setAttribute() {}};
   function document() {
     const root = {navigator: {language: 'ru-RU'}, localStorage: {getItem: k => store.get(k), setItem: (k, v) => store.set(k, v)},
       document: {documentElement: {}, querySelectorAll: selector => selector === '[data-i18n]' ? [node] : []}};
@@ -121,15 +121,15 @@ test('browser selection survives a new document and updates annotated text', () 
     return root;
   }
   let root = document();
-  assert.equal(node.textContent, 'Добавить плейлист');
+  assert.equal(node.textContent, 'Главная');
   root.FervoI18n.use('en');
-  assert.equal(node.textContent, 'Add playlist');
+  assert.equal(node.textContent, 'Home');
   root = document();
   assert.equal(root.FervoI18n.selection(), 'en');
   assert.equal(root.document.documentElement.lang, 'en');
   root.FervoI18n.use('', 'ar');
   assert.equal(root.document.documentElement.dir, 'rtl');
-  assert.equal(node.textContent, 'Add playlist');
+  assert.equal(node.textContent, 'Home');
 });
 
 test('platform settings keep the old selection, translate choices lazily and preserve language on unrelated writes', async () => {
@@ -229,11 +229,15 @@ test('legacy Hebrew and Yiddish system tags retain canonical locales and RTL wit
   }
 });
 
-for (const transport of ['port', 'legacy']) test('Android language refresh over ' + transport + ' synchronizes the wizard and settings', async () => {
+for (const transport of ['port', 'legacy']) test('Android language refresh over ' + transport + ' synchronizes Home and settings', async () => {
   const {root, node, load, events} = browserFixture();
   root.location.search = '?host=android';
   let saved = 'ru';
-  root.FervoSources = {create: () => ({})};
+  root.FervoSources = {create: () => ({read: () => Promise.resolve()})};
+  root.FervoData = {catalogs: {}};
+  root.FervoLive = {create: data => {data.live = {load: () => Promise.resolve(), invalidate() {}};}};
+  root.FervoGuide = {create() {}};
+  root.document.body = {appendChild() {}};
   load('api/contract.js'); load('api/client.js'); load('api/settings.js'); load('startup.js');
   const port = {postMessage(raw) {
     if (raw === 'fervo-design-ready-v1') return;
@@ -253,14 +257,12 @@ for (const transport of ['port', 'legacy']) test('Android language refresh over 
     root.fervoConnectNative(42);
   }
   await new Promise(setImmediate);
-  assert.equal(node('startup-language').value, 'ru');
+  assert.equal(root.FervoI18n.selection(), 'ru');
   saved = 'en';
   root.fervoRefreshLanguage();
   await new Promise(setImmediate);
   assert.equal(root.FervoI18n.selection(), 'en');
-  assert.equal(node('startup-language').value, 'en');
-  node('startup-language').value = 'ru';
-  node('startup-language').onchange();
+  await root.FervoData.settings.write({language: 'ru'});
   await new Promise(setImmediate);
   assert.equal(saved, 'ru');
   assert.equal(root.FervoI18n.selection(), 'ru');

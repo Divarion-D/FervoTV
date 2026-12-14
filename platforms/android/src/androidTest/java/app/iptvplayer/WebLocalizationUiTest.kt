@@ -1,7 +1,9 @@
 package app.iptvplayer
 
+import android.accessibilityservice.AccessibilityService
 import android.content.Intent
 import android.os.Bundle
+import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
 import android.webkit.WebView
@@ -37,7 +39,7 @@ class WebLocalizationUiTest {
         assertEquals("", languageFromRegistry("fr-FR", languages))
     }
 
-    @Test fun wizardEnglishSettingsRussianAndRestart() {
+    @Test fun homeEnglishSettingsRussianAndRestart() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext
         val repo = Repository(context)
@@ -69,11 +71,16 @@ class WebLocalizationUiTest {
             check(latch.await(5, TimeUnit.SECONDS)) { "JS timed out" }
             return value
         }
-        fun waitFor(activity: DesignActivity, code: String) {
+        fun waitFor(activity: DesignActivity, code: String, reloading: Boolean = false) {
             val deadline = System.currentTimeMillis() + 20000
-            while (js(activity, code) != "true") {
+            while (true) {
+                val result = try { js(activity, code) } catch (error: IllegalStateException) {
+                    if (!reloading || error.message != "JS timed out") throw error
+                    "false"
+                }
+                if (result == "true") return
                 check(System.currentTimeMillis() < deadline) {
-                    "Condition failed: $code; " + js(activity, "JSON.stringify({url:location.href,language:window.FervoI18n&&FervoI18n.selection(),setup:document.getElementById('setup-status').textContent,submit:document.getElementById('import-playlist').disabled,nav:!!document.getElementById('nav-settings')})")
+                    "Condition failed: $code; " + js(activity, "JSON.stringify({url:location.href,language:window.FervoI18n&&FervoI18n.selection(),nav:!!document.getElementById('nav-settings'),overlay:document.getElementById('overlay').textContent,notice:document.getElementById('notice').textContent})")
                 }
                 Thread.sleep(100)
             }
@@ -89,41 +96,98 @@ class WebLocalizationUiTest {
             open().use { scenario ->
                 lateinit var activity: DesignActivity
                 scenario.onActivity { activity = it }
-                waitFor(activity, "!!window.FervoI18n && !document.getElementById('startup-language').disabled && FervoI18n.selection() === 'ru'")
-                assertEquals("\"Добавить плейлист\"", js(activity, "document.getElementById('setup-title').textContent"))
-                phase("old-selection")
-                if (oldPlatform != null) {
-                    instrumentation.runOnMainSync { applyLanguage(context, "en") }
-                    waitFor(activity, "FervoI18n.selection() === 'en' && document.getElementById('startup-language').value === 'en'")
-                    js(activity, "var select=document.getElementById('startup-language'); select.value='ru'; select.dispatchEvent(new Event('change'))")
-                    waitFor(activity, "FervoI18n.selection() === 'ru' && !document.getElementById('startup-language').disabled")
-                    phase("platform-language-selector-resync")
+                waitFor(activity, "!!document.getElementById('nav-settings')")
+                val savedNavigation = js(activity, "localStorage.getItem('fervo-tv.playlist.navigation')")
+                try {
+                    js(activity, "localStorage.removeItem('fervo-tv.playlist.navigation'); window.__f88Reload=true; history.replaceState(null,''); location.reload()")
+                    waitFor(activity, "!window.__f88Reload && !!document.querySelector('.screen-home') && FervoI18n.selection() === 'ru'", reloading = true)
+                    assertEquals("true", js(activity, "!document.getElementById('setup') && !document.getElementById('startup-language') && document.getElementById('main').textContent.includes('Настройки → Источники')"))
+                    phase("empty-Home")
+                    js(activity, "document.getElementById('nav-settings').click(); document.getElementById('settings-tab-sources').click(); document.getElementById('settings-source-file').focus()")
+                    instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_ENTER)
+                    val settingsFile = DesignActivity::class.java.getDeclaredField("settingsFile").apply { isAccessible = true }.get(activity)
+                    val choice = settingsFile.javaClass.getDeclaredField("busy").apply { isAccessible = true }
+                    val deadline = System.currentTimeMillis() + 10000
+                    while (!choice.getBoolean(settingsFile)) {
+                        check(System.currentTimeMillis() < deadline) { "File chooser did not open" }
+                        Thread.sleep(100)
+                    }
+                    while (true) {
+                        val root = instrumentation.uiAutomation.rootInActiveWindow
+                        val activePackage = root?.packageName?.toString()
+                        root?.recycle()
+                        var hostFocused = true
+                        instrumentation.runOnMainSync { hostFocused = find(activity.window.decorView)!!.hasWindowFocus() }
+                        if (activePackage != null && activePackage != context.packageName &&
+                            activePackage != instrumentation.context.packageName && !hostFocused) {
+                            phase("file-picker-open ($activePackage)")
+                            break
+                        }
+                        check(System.currentTimeMillis() < deadline) { "System file picker did not become active: $activePackage" }
+                        Thread.sleep(100)
+                    }
+                    js(activity, "document.activeElement.blur()")
+                    assertTrue(instrumentation.uiAutomation.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK))
+                    val cancelledBy = System.currentTimeMillis() + 10000
+                    while (true) {
+                        var cancelled = false
+                        instrumentation.runOnMainSync {
+                            val web = find(activity.window.decorView)!!
+                            cancelled = !choice.getBoolean(settingsFile) && web.hasWindowFocus() && web.hasFocus()
+                        }
+                        if (cancelled) break
+                        check(System.currentTimeMillis() < cancelledBy) { "File chooser cancellation or WebView focus is still pending" }
+                        Thread.sleep(100)
+                    }
+                    waitFor(activity, "document.activeElement.id === 'settings-source-file'")
+                    assertFalse(choice.getBoolean(settingsFile))
+                    phase("cancel-file-focus")
+                    js(activity, "document.getElementById('settings-home').click()")
+                    waitFor(activity, "!!document.getElementById('settings-tab-interface')")
+                    js(activity, "document.getElementById('settings-tab-interface').click()")
+                    waitFor(activity, "!!document.getElementById('setting-language') && !document.getElementById('setting-language').disabled")
+                    if (oldPlatform != null) {
+                        instrumentation.runOnMainSync { applyLanguage(context, "en") }
+                        waitFor(activity, "FervoI18n.selection() === 'en'")
+                        js(activity, "document.getElementById('setting-language').click()")
+                        waitFor(activity, "!!document.getElementById('settings-option-1') && !document.getElementById('settings-option-1').disabled")
+                        js(activity, "document.getElementById('settings-option-1').click()")
+                        waitFor(activity, "FervoI18n.selection() === 'ru' && document.getElementById('overlay').hidden")
+                        phase("platform-language-settings-resync")
+                    }
+                    js(activity, "window.languageDocument=88; document.getElementById('setting-language').click()")
+                    waitFor(activity, "!!document.getElementById('settings-option-2') && !document.getElementById('settings-option-2').disabled")
+                    js(activity, "document.getElementById('settings-option-2').click()")
+                    waitFor(activity, "FervoI18n.selection() === 'en' && document.getElementById('overlay').hidden")
+                    js(activity, "document.getElementById('settings-home').click()")
+                    waitFor(activity, "!!document.getElementById('settings-tab-sources')")
+                    js(activity, "document.getElementById('settings-tab-sources').click()")
+                    waitFor(activity, "!!document.getElementById('source-add-m3u')")
+                    js(activity, "document.getElementById('source-add-m3u').click()")
+                    js(activity, "var nameField=document.getElementById('playlist-name'); nameField.value='Fixture'; nameField.dispatchEvent(new Event('input',{bubbles:true})); var url=document.getElementById('playlist-draft-url'); url.value='http://127.0.0.1:${server.localPort}/playlist.m3u'; url.dispatchEvent(new Event('input',{bubbles:true})); document.getElementById('playlist-save').click()")
+                    waitFor(activity, "!window.fervoSources.isBusy() && FervoData.catalogs.channels.length === 1 && !!document.getElementById('source-add-m3u')")
+                    phase("settings-import")
+                    assertEquals(fixture.tv.toString(), js(activity, "document.documentElement.classList.contains('mode-tv')"))
+                    js(activity, "document.getElementById('nav-channels').click()")
+                    waitFor(activity, "document.getElementById('main').textContent.includes('Название из IPTV')")
+                    js(activity, "document.getElementById('nav-settings').click(); document.getElementById('settings-tab-interface').click(); document.getElementById('setting-language').click()")
+                    // Send one invalid patch through the real port to exercise the translated API failure.
+                    js(activity, "var originalCall=FervoData.api.call; FervoData.api.call=function(op,args){if(op==='settings.set'){FervoData.api.call=originalCall; return originalCall(op,{values:{language:'invalid'}});} return originalCall(op,args);}; document.getElementById('settings-option-1').click()")
+                    waitFor(activity, "document.getElementById('notice').textContent === 'Could not save the setting. Try again.' && !document.getElementById('settings-option-1').disabled")
+                    assertEquals("\"en\"", js(activity, "FervoI18n.selection()"))
+                    phase("API-error-keeps-English")
+                    js(activity, "document.getElementById('settings-option-1').click()")
+                    waitFor(activity, "FervoI18n.selection() === 'ru' && document.getElementById('overlay').hidden")
+                    assertEquals("88", js(activity, "window.languageDocument"))
+                    assertEquals("ru", Repository(context).settings.language)
+                    assertEquals("\"Настройки\"", js(activity, "document.getElementById('nav-settings').textContent"))
+                    js(activity, "document.getElementById('nav-channels').click()")
+                    waitFor(activity, "document.getElementById('main').textContent.includes('Название из IPTV')")
+                    phase("settings-Russian-without-reload")
+                } finally {
+                    js(activity, if (savedNavigation == "null") "localStorage.removeItem('fervo-tv.playlist.navigation')"
+                        else "localStorage.setItem('fervo-tv.playlist.navigation',$savedNavigation)")
                 }
-                js(activity, "window.languageDocument=78; var select=document.getElementById('startup-language'); select.value='en'; select.dispatchEvent(new Event('change'))")
-                waitFor(activity, "FervoI18n.selection() === 'en' && !document.getElementById('startup-language').disabled")
-                assertEquals("\"Add playlist\"", js(activity, "document.getElementById('setup-title').textContent"))
-                js(activity, "document.getElementById('playlist-url').value='https://example.invalid/'+'x'.repeat(4096); document.getElementById('playlist-form').dispatchEvent(new Event('submit',{cancelable:true}))")
-                waitFor(activity, "document.getElementById('setup-status').textContent === 'The playlist address must not exceed 4096 characters.'")
-                phase("wizard-English-error")
-                js(activity, "document.getElementById('playlist-url').value='http://127.0.0.1:${server.localPort}/playlist.m3u'; document.getElementById('playlist-form').dispatchEvent(new Event('submit',{cancelable:true}))")
-                waitFor(activity, "!!document.getElementById('nav-settings') && FervoData.connected")
-                assertEquals(fixture.tv.toString(), js(activity, "document.documentElement.classList.contains('mode-tv')"))
-                js(activity, "document.getElementById('nav-channels').click()")
-                waitFor(activity, "document.getElementById('main').textContent.includes('Название из IPTV')")
-                js(activity, "document.getElementById('nav-settings').click(); document.getElementById('settings-tab-interface').click(); document.getElementById('setting-language').click()")
-                // Send one invalid patch through the real port to exercise the translated API failure.
-                js(activity, "var originalCall=FervoData.api.call; FervoData.api.call=function(op,args){if(op==='settings.set'){FervoData.api.call=originalCall; return originalCall(op,{values:{language:'invalid'}});} return originalCall(op,args);}; document.getElementById('settings-option-1').click()")
-                waitFor(activity, "document.getElementById('notice').textContent === 'Could not save the setting. Try again.' && !document.getElementById('settings-option-1').disabled")
-                assertEquals("\"en\"", js(activity, "FervoI18n.selection()"))
-                phase("API-error-keeps-English")
-                js(activity, "document.getElementById('settings-option-1').click()")
-                waitFor(activity, "FervoI18n.selection() === 'ru' && document.getElementById('overlay').hidden")
-                assertEquals("78", js(activity, "window.languageDocument"))
-                assertEquals("ru", Repository(context).settings.language)
-                assertEquals("\"Настройки\"", js(activity, "document.getElementById('nav-settings').textContent"))
-                js(activity, "document.getElementById('nav-channels').click()")
-                waitFor(activity, "document.getElementById('main').textContent.includes('Название из IPTV')")
-                phase("settings-Russian-without-reload")
             }
             // The WebView host imported the source through its own Repository snapshot.
             val savedRepo = Repository(context)

@@ -61,10 +61,23 @@ for (const mode of ['mobile', 'tv']) test('browser ' + mode + ': empty → impor
   const origin = 'http://127.0.0.1:' + server.address().port;
   page.on('request', r => {if (!r.url().startsWith(origin)) external.push(r.url());});
   await page.goto(origin + '/?mode=' + mode);
-  await page.locator('#playlist-url').fill('https://fixture.test/retry.m3u');
-  await page.locator('#import-playlist').click();
-  await page.waitForFunction(() => !document.getElementById('import-playlist').disabled && document.getElementById('playlist-url').required === false);
-  await page.locator('#playlist-url').fill(''); await page.locator('#import-playlist').click();
+  await page.locator('.screen-home').waitFor();
+  assert.match(await page.locator('#main').textContent(), /Настройки → Источники/);
+  assert.equal(await page.locator('#setup, #startup-language, #playlist-form').count(), 0);
+  async function activate(id) {
+    if (mode === 'tv') { await page.locator(id).focus(); await page.keyboard.press('Enter'); }
+    else await page.locator(id).click();
+  }
+  await activate('#nav-settings'); await activate('#settings-tab-sources');
+  await activate('#source-add-m3u');
+  await page.locator('#playlist-name').fill('Fixture');
+  await page.locator('#playlist-draft-url').fill('https://fixture.test/retry.m3u');
+  await activate('#playlist-save');
+  await page.waitForFunction(() => !window.fervoSources.isBusy());
+  assert.match(await page.locator('#main').textContent(), /проверьте|Проверьте/);
+  await activate('#playlist-back');
+  await activate('#source-refresh-fixture');
+  await page.waitForFunction(() => !window.fervoSources.isBusy() && FervoData.catalogs.channels.length === 3);
   await page.locator('#nav-channels').click(); await page.locator('#ch-ch-1').click();
   await page.waitForFunction(() => FervoData.live.state().ref === 'ch-1');
   await page.waitForFunction(() => {const v = document.querySelector('video[aria-hidden="true"]'); return v && v.currentTime > 0.1 && v.getVideoPlaybackQuality().totalVideoFrames > 0;});
@@ -94,8 +107,7 @@ for (const mode of ['mobile', 'tv']) test('browser ' + mode + ': empty → impor
   await page.locator('#nav-search').click(); await page.locator('#search-input').fill('фильм');
   await page.locator('#result-movies-film').waitFor();
   await page.locator('#nav-settings').click(); await page.locator('#settings-tab-sources').click();
-  assert.equal(await page.locator('#source-file').count(), 1, 'startup keeps its own hidden file button');
-  assert.equal(await page.locator('#source-file').isVisible(), false);
+  assert.equal(await page.locator('#source-file').count(), 0, 'startup file action removed');
   let fileChoice;
   const nativeFileChoice = async route => {
     const request = route.request().postDataJSON();
@@ -133,6 +145,22 @@ for (const mode of ['mobile', 'tv']) test('browser ' + mode + ': empty → impor
   await page.locator('#player-back').click(); await page.waitForFunction(() => document.getElementById('player').hidden);
   await page.evaluate(() => { localStorage.setItem('fervo-tv.playlist.navigation', '{invalid'); history.replaceState(null, ''); });
   await page.reload(); await page.locator('.screen-home').waitFor();
+  await page.locator('#nav-settings').click(); await page.locator('#settings-tab-sources').click();
+  await page.locator('#source-remove-fixture').click(); await page.locator('#source-confirm-remove').click();
+  await page.waitForFunction(() => !window.fervoSources.isBusy() && FervoData.catalogs.channels.length === 0);
+  await page.locator('#nav-home').click(); await page.locator('.screen-home').waitFor();
+  assert.match(await page.locator('#main').textContent(), /Настройки → Источники|Settings → Sources/);
+  await activate('#nav-settings'); await activate('#settings-tab-sources');
+  await activate('#source-add-xtream');
+  await page.locator('#playlist-name').fill('Xtream fixture');
+  await page.locator('#playlist-draft-url').fill('https://fixture.test/xtream');
+  await page.locator('#source-username').fill('synthetic'); await page.locator('#source-password').fill('synthetic');
+  await activate('#playlist-save');
+  await page.waitForFunction(() => !window.fervoSources.isBusy() && FervoData.catalogs.channels.length === 3);
+  await page.goto(origin + '/__test/reset?profile=seeded&mode=' + mode);
+  await page.locator('#source-add-m3u').waitFor(); // Saved settings screen survives a filled-profile restart.
+  await page.locator('#nav-home').click(); await page.locator('.screen-home').waitFor();
+  await page.waitForFunction(() => FervoData.catalogs.channels.length === 3);
   assert.deepEqual(errors, []); assert.deepEqual(external, []);
   console.log(mode + ': decoded local MP4, import/media Retry, focus and persisted VOD resume PASS');
 });

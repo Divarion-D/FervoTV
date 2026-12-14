@@ -1,0 +1,12 @@
+platforms/webos/tests/data/recovery.test.js: PASS
+platforms/webos/tests/data/shared-ui.test.js: PASS
+platforms/webos/tests/player/adapter.test.js: PASS
+tools/web-ui-test/localization.test.cjs: PASS
+tools/web-ui-test/server.cjs: PASS
+tools/web-ui-test/server.test.cjs: PASS
+web-ui/app.js: PASS
+web-ui/locales.js: PASS
+web-ui/startup.js: PASS
+web-ui/tests/api/live.test.js: PASS
+web-ui/tests/api/startup-retry.test.cjs: PASS
+web-ui/tests/i18n.test.js: PASS

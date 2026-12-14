@@ -1,0 +1,27 @@
+{
+  "appPackage": {
+    "kind": "build",
+    "filter": "WebLocalizationUiTest-package",
+    "exit_code": 0,
+    "elapsed_seconds": 45.813,
+    "live_descendants": [],
+    "cleanup_errors": []
+  },
+  "instrumentationPackage": {
+    "kind": "build",
+    "filter": "WebLocalizationUiTest-compile",
+    "exit_code": 0,
+    "elapsed_seconds": 40.474,
+    "live_descendants": [],
+    "cleanup_errors": []
+  },
+  "device": {
+    "kind": "device",
+    "filter": "app.iptvplayer.WebLocalizationUiTest#homeEnglishSettingsRussianAndRestart",
+    "device_package": "io.github.divarion_d.fervotv.uitest",
+    "exit_code": 0,
+    "elapsed_seconds": 17.372,
+    "live_descendants": [],
+    "cleanup_errors": []
+  }
+}

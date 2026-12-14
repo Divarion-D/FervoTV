@@ -92,11 +92,7 @@ before(async () => {
     const file = new URL(req.url, 'http://fixture.invalid').pathname.slice(1);
     if (file === 'bridge.html') {
       res.setHeader('Content-Type', 'text/html; charset=utf-8');
-      res.end('<div id="shell"></div><div id="setup"><form id="playlist-form">' +
-        '<select id="startup-type"><option value="M3U">M3U</option></select><div id="startup-account">' +
-        '<input id="startup-user"><input id="startup-password"></div><input id="playlist-url">' +
-        '<button id="import-playlist">Import</button></form><p id="setup-status"></p>' +
-        '</div>' +
+      res.end('<div id="shell"></div>' +
         scripts.concat(['web-ui/api/client.js', 'web-ui/api/live.js', 'web-ui/api/sources.js', 'web-ui/api/guide.js', 'web-ui/api/settings.js', 'web-ui/data.js',
           'platforms/webos/data/bootstrap.js', 'web-ui/startup.js']).map(name => `<script src="/${name}"></script>`).join('')); return;
     }
@@ -322,11 +318,13 @@ test('protocol cancellation aborts pending import and leaves last whole catalog'
 test('webOS bootstrap connects the unchanged shared startup through a real MessageChannel', async t => {
   const f = await fixture(t);
   await f.page.goto(origin + '/bridge.html?mode=tv&host=android');
-  await f.page.waitForFunction(() => !document.getElementById('import-playlist').disabled);
-  assert.equal(await f.page.locator('#classic-mode').isVisible(), false);
-  await f.page.locator('#playlist-url').fill(remote + '/allowed');
-  await f.page.locator('#import-playlist').click();
   await f.page.waitForFunction(() => window.FervoAppStarted === true);
+  assert.equal(await f.page.locator('#playlist-form, #startup-language').count(), 0);
+  assert.equal(await f.page.evaluate(() => FervoData.catalogs.channels.length), 0);
+  await f.page.evaluate(async url => {
+    await FervoData.api.call('source.add', {connection: {type: 'M3U', url}});
+    await FervoData.live.load('all');
+  }, remote + '/allowed');
   assert.equal(await f.page.evaluate(() => FervoData.catalogs.channels.length), 3);
   await f.page.reload();
   await f.page.waitForFunction(() => window.FervoAppStarted === true);

@@ -119,13 +119,11 @@ const vm = require('node:vm');
 const apiClient = require('../../api/client.js');
 function startup(sources) {
   const nodes = {}, events = {}, sent = [];
-  for (const id of ['shell', 'setup', 'playlist-form', 'playlist-url', 'setup-status', 'import-playlist', 'source-file', 'startup-type', 'startup-user', 'startup-password', 'startup-account', 'startup-language']) {
-    nodes[id] = {value: '', focus() {}, setAttribute() {}};
-  }
+  nodes.shell = {hidden: true};
   const demo = {catalogs: {channels: [{id: 'demo'}], movies: [], series: []}};
   const window = {FervoI18n: require('../../i18n.js'), FervoData: demo, FervoApi: apiClient, FervoLive: {create},
     FervoGuide: require('../../api/guide.js'), FervoSettings: require('../../api/settings.js'),
-    FervoSources: sources || {create() { return {read() { return Promise.resolve(); }}; }}, addEventListener(name, fn) { events[name] = fn; }};
+    FervoSources: sources || {create(call) { return {read() { return call('source.state'); }}; }}, addEventListener(name, fn) { events[name] = fn; }};
   const timers = new Map(); let timer = 0;
   vm.runInNewContext(fs.readFileSync(require.resolve('../../startup.js'), 'utf8'), {
     window, location: {search: '?host=android'}, sessionStorage: {getItem() {}},
@@ -148,12 +146,12 @@ function startup(sources) {
 
 test('startup installs real rows and functions without demo channels', async () => {
   const f = startup();
-  f.reply('source.state', {configured: true, pending: false}); await tick();
+  await tick(); f.reply('source.state', {configured: true, pending: false}); await tick();
   f.reply('catalog.list', page([row('private')])); f.reply('catalog.categories', page([])); await tick();
   assert.equal(f.window.FervoData.connected, true);
   assert.equal(f.window.FervoData.item('channels', 'private').ref, 'private');
   assert.equal(f.window.FervoData.item('channels', 'demo'), undefined);
-  assert.equal(f.nodes.setup.hidden, true);
+  assert.equal(f.nodes.shell.hidden, false);
 });
 
 test('search and the favorites screen query the entire selected source, independently of live filters', async () => {
@@ -269,8 +267,8 @@ test('mute preference is part of the native open command', async () => {
 });
 
 test('source adapter callbacks reload through the live API instead of catalog.channels', async () => {
-  const f = startup({create(call, reload, invalidate) { return {reload, invalidate, read() { return Promise.resolve(); }}; }});
-  f.reply('source.state', {configured: true, pending: false}); await tick();
+  const f = startup({create(call, reload, invalidate) { return {reload, invalidate, read() { return call('source.state'); }}; }});
+  await tick(); f.reply('source.state', {configured: true, pending: false}); await tick();
   f.reply('catalog.list', page([row('old-source')])); f.reply('catalog.categories', page([])); await tick();
   const reload = f.window.fervoSources.reload(); await tick();
   f.reply('player.close', {ref: null});

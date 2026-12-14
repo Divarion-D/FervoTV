@@ -1600,11 +1600,6 @@ html[data-theme]:not([data-theme="graphite"]) {
   .mode-mobile .home-channel { flex: 1 1 0; }
 }
 
-#setup { max-width: 40rem; margin: auto; overflow: auto; height: 100%; }
-#playlist-form { display: flex; flex-direction: column; padding: 2rem; }
-#playlist-form > * { margin-bottom: 1rem; }
-#setup input, #setup select { font: inherit; padding: .8em; width: 100%; color: inherit; background: #302925; border: 1px solid #aa998b; border-radius: .6em; }
-#setup :focus { outline: 3px solid #ffa640; }
 
 /* Native playback stays below the existing DOM controls. */
 html.native-preview body, html.native-preview .main, .native-full body, .native-live .preview, .native-full .player { background: transparent; }

@@ -303,16 +303,8 @@
   "no_channels_available": "No channels available.",
   "the_category_changed_choose_another": "The category changed. Choose another.",
   "the_channel_list_was_refreshed_choose_the_channel_again": "The channel list was refreshed. Choose the channel again.",
-  "connecting_to_the_app": "Connecting to the app…",
-  "playlist_is_still_loading": "Playlist is still loading…",
   "retry_loading": "Retry loading",
-  "load_playlist": "Load playlist",
   "import_is_incomplete_leave_the_address_empty_to_retry_enter_a_new_m3u_address_to_replace_it": "Import is incomplete. Leave the address empty to retry. Enter a new M3U address to replace it.",
-  "retry_reading": "Retry reading",
-  "could_not_load_the_playlist_check_the_address_and_connection": "Could not load the playlist. Check the address and connection.",
-  "could_not_read_the_state_or_catalog_press_retry_reading": "Could not read the state or catalog. Press “Retry reading”.",
-  "the_playlist_address_must_not_exceed_4096_characters": "The playlist address must not exceed 4096 characters.",
-  "loading_playlist": "Loading playlist…",
   "working": "Working…",
   "could_not_complete_the_operation_check_the_connection_and_retry": "Could not complete the operation. Check the connection and retry.",
   "done": "Done",
@@ -391,8 +383,6 @@
   "system_language": "System language",
   "russian": "Русский",
   "english": "English",
-  "source_type": "Source type",
-  "playlist_server_address": "M3U playlist / Xtream server address",
   "navigation": "Fervo TV sections",
   "count_channels": {
     "one": "{n} channel",
@@ -404,5 +394,7 @@
   },
   "playlist_added": "Playlist “{name}” added",
   "original_document_language": "This document is shown in its original language.",
-  "4_settings": "4 settings"
+  "4_settings": "4 settings",
+  "no_sources_yet": "No sources yet",
+  "add_source_in_settings": "Add a playlist in Settings → Sources."
 }
