@@ -15,6 +15,12 @@ input-only этап, F79 сохраняет after-76/78/81. Пороги и phys
 Продолжение F79 после статического аудита: [реализация и Android-проверки](web-ui-android-acceptance.md).
 Сведения владельца о signed WebView-release закрывают прежнюю неопределённость
 факта выпуска/запуска; длительное наблюдение и минимальный API ими не приняты.
+14.12.2026 адресный функциональный поднабор TASK прошёл на TECNO CH6i/API33:
+оба launcher, эфир/Back, ошибка пакета/Retry, настройки и update/VOD resume
+в phone и phone-forced-TV. Evidence — в отчёте по ссылке выше и
+[checks.connectedAcceptance](evidence/FERVOTV-79/implementation/checks.json).
+MPT-001 — частично по общей матрице; MPT-009/011/014 и QA-UI-001 не повышены:
+performance, minimum API21–22, SET-паритет и Go/No-Go остаются открыты.
 
 ## FERVOTV-79: условия удаления Compose — не подтверждены
 

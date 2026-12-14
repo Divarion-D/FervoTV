@@ -30,7 +30,8 @@
     "postReconnectCleanup": "PASS",
     "phoneTouchMedia": "NOT_ACCEPTED",
     "phoneForcedTvMedia": "NOT_RUN",
-    "coldResume": "NOT_RUN"
+    "coldResume": "NOT_RUN",
+    "scope": "Historical ADB attempt only; current results are in connectedAcceptance"
   },
   "minimumApi21_22": {
     "status": "NOT_ACCEPTED",
@@ -61,7 +62,7 @@
     "all-platform measurements",
     "physical Android TV/LG/Samsung"
   ],
-  "note": "Preparation and initial removal checks remain historical. reviewRework records the current three review fixes; minimum/live/release acceptance is still open.",
+  "note": "Earlier checks/ADB failure stay historical. Current API33 functional subset is in connectedAcceptance. Minimum API21–22, full SET parity and release Go/No-Go remain open.",
   "webOnlyTransition": {
     "status": "CODE_PREPARED_LIVE_AND_GO_NO_GO_OPEN",
     "checks": {
@@ -193,5 +194,232 @@
     "preFix": "run-2tlkh8td: 4 reproduced failures",
     "intermediate": "run-fg3fn5r2: selector/empty-div visibility assertions corrected; demo numeric passed",
     "acceptance": "minimum/live/Go-No-Go/SET remain OPEN; no main/release permission"
+  },
+  "connectedAcceptance": {
+    "date": "2026-12-14",
+    "sourceHead": "e55b91e68f7dd80f0d69fd99bee11621725b4442",
+    "sourceChanges": "androidTest only: bounded reload wait, router explicit Intent, Retry reconnection assertion",
+    "status": "TASK_API33_FUNCTIONAL_SUBSET_PASS",
+    "device": {
+      "model": "TECNO CH6i",
+      "sdk": "33",
+      "firmware": "CH6i-H6921A-T-RU-240619V2327",
+      "webview": [
+        "Current WebView package (name, version): (com.google.android.webview, 158.0.8127.92)"
+      ],
+      "synthetic_packages": [
+        "package:io.github.divarion_d.fervotv.uitest.test",
+        "package:io.github.divarion_d.fervotv.uitest"
+      ]
+    },
+    "hardwareTv": false,
+    "releaseModified": false,
+    "preexistingUitestModified": false,
+    "cases": {
+      "launchPhone": {
+        "run": "run-_jed5vwb",
+        "exit_code": 0,
+        "elapsed_seconds": 19.217,
+        "cleanup_errors": [],
+        "live_descendants": []
+      },
+      "launchPhoneForcedTv": {
+        "run": "run-2n1_fmvb",
+        "exit_code": 0,
+        "elapsed_seconds": 17.582,
+        "cleanup_errors": [],
+        "live_descendants": []
+      },
+      "missingPackageRetry": {
+        "run": "run-hk9q63i5",
+        "exit_code": 0,
+        "elapsed_seconds": 9.696,
+        "cleanup_errors": [],
+        "live_descendants": []
+      },
+      "settingsRestartPickerCancel": {
+        "run": "run-6vltl5n2",
+        "exit_code": 0,
+        "elapsed_seconds": 15.593,
+        "cleanup_errors": [],
+        "live_descendants": []
+      }
+    },
+    "updateAndColdResume": {
+      "phone": {
+        "supervisor": {
+          "run": "run-24of_gzn",
+          "exit_code": 0,
+          "elapsed_seconds": 29.614,
+          "cleanup_errors": [],
+          "live_descendants": []
+        },
+        "status": "PASS",
+        "updateWithoutClear": true,
+        "pidChanged": true,
+        "sourcePreserved": true,
+        "before": {
+          "positionMs": 25000,
+          "volume": 40,
+          "movieFavorite": true
+        },
+        "after": {
+          "positionMs": 25000,
+          "volume": 40,
+          "movieFavorite": true,
+          "resumedPositionMs": 25160
+        },
+        "errors": [],
+        "cleanup": [
+          {
+            "package": "io.github.divarion_d.fervotv.uitest.upgrade74.test",
+            "result": "Success"
+          },
+          {
+            "package": "io.github.divarion_d.fervotv.uitest.upgrade74",
+            "result": "Success"
+          }
+        ]
+      },
+      "phone-forced-tv": {
+        "supervisor": {
+          "run": "run-_4zw9sg0",
+          "exit_code": 0,
+          "elapsed_seconds": 27.919,
+          "cleanup_errors": [],
+          "live_descendants": []
+        },
+        "status": "PASS",
+        "updateWithoutClear": true,
+        "pidChanged": true,
+        "sourcePreserved": true,
+        "before": {
+          "positionMs": 25000,
+          "volume": 40,
+          "movieFavorite": true
+        },
+        "after": {
+          "positionMs": 25000,
+          "volume": 40,
+          "movieFavorite": true,
+          "resumedPositionMs": 25117
+        },
+        "errors": [],
+        "cleanup": [
+          {
+            "package": "io.github.divarion_d.fervotv.uitest.upgrade74.test",
+            "result": "Success"
+          },
+          {
+            "package": "io.github.divarion_d.fervotv.uitest.upgrade74",
+            "result": "Success"
+          }
+        ]
+      }
+    },
+    "apkIdentity": {
+      "baseline": {
+        "packageMetadata": "package: name='io.github.divarion_d.fervotv.uitest.upgrade74' versionCode='7' versionName='1.0.3' platformBuildVersionName='15' platformBuildVersionCode='35' compileSdkVersion='35' compileSdkVersionCodename='15'",
+        "sha256": "d03e8f35988d72ee1e0613e24b2a576858b2fcb3ea3dfd11b698f4b306a74283",
+        "signerSha256": "682cad6e71f2639b8beac89833f9170b36568ec1419b34166064c2279171a6bb"
+      },
+      "candidate": {
+        "packageMetadata": "package: name='io.github.divarion_d.fervotv.uitest.upgrade74' versionCode='7' versionName='1.0.3' platformBuildVersionName='15' platformBuildVersionCode='35' compileSdkVersion='35' compileSdkVersionCodename='15'",
+        "sha256": "c2e27ef173590c06c5b77d003d49c6593f3f721e7c91b9e5438393e51a764c24",
+        "signerSha256": "682cad6e71f2639b8beac89833f9170b36568ec1419b34166064c2279171a6bb"
+      }
+    },
+    "testApkSha256": "8f8959b7c762cf4015b4cc59fd036d02ffe3e3317a792647f19a011b2af06002",
+    "builds": {
+      "f79App": {
+        "run": "run-panta_md",
+        "exit_code": 0,
+        "elapsed_seconds": 81.142,
+        "cleanup_errors": [],
+        "live_descendants": []
+      },
+      "f79Test": {
+        "run": "run-1gkx859z",
+        "exit_code": 0,
+        "elapsed_seconds": 100.519,
+        "cleanup_errors": [],
+        "live_descendants": []
+      },
+      "reloadFixTest": {
+        "run": "run-qgnzb8t2",
+        "exit_code": 0,
+        "elapsed_seconds": 96.335,
+        "cleanup_errors": [],
+        "live_descendants": []
+      },
+      "routerFixTest": {
+        "run": "run-mymt_tri",
+        "exit_code": 0,
+        "elapsed_seconds": 80.078,
+        "cleanup_errors": [],
+        "live_descendants": []
+      },
+      "upgradeApp": {
+        "run": "run-_nfxs6m6",
+        "exit_code": 0,
+        "elapsed_seconds": 93.79,
+        "cleanup_errors": [],
+        "live_descendants": []
+      },
+      "upgradeTest": {
+        "run": "run-e_53p294",
+        "exit_code": 0,
+        "elapsed_seconds": 80.382,
+        "cleanup_errors": [],
+        "live_descendants": []
+      }
+    },
+    "preFixFailures": {
+      "reloadCallback": {
+        "run": "run-7ye6t5kd",
+        "exit_code": 1,
+        "elapsed_seconds": 21.98,
+        "cleanup_errors": [],
+        "live_descendants": []
+      },
+      "scenarioIntentLifecycle": {
+        "run": "run-sq9u07jj",
+        "exit_code": 1,
+        "elapsed_seconds": 69.479,
+        "cleanup_errors": [],
+        "live_descendants": []
+      }
+    },
+    "cleanup": {
+      "ownedPackages": [
+        {
+          "package": "io.github.divarion_d.fervotv.uitest.f79.test",
+          "uninstall": "Success"
+        },
+        {
+          "package": "io.github.divarion_d.fervotv.uitest.f79",
+          "uninstall": "Success"
+        }
+      ],
+      "reverse": ""
+    },
+    "mediaSupervisors": {
+      "live": {
+        "run": "run-oqptowpk",
+        "exit_code": 143,
+        "elapsed_seconds": 499.54,
+        "cleanup_errors": [],
+        "live_descendants": []
+      },
+      "upgrade": {
+        "run": "run-2qqwr7tw",
+        "exit_code": 143,
+        "elapsed_seconds": 93.377,
+        "cleanup_errors": [],
+        "live_descendants": []
+      },
+      "exit143": "Intentional SIGTERM after scenarios, no timeout"
+    },
+    "scope": "Only TASK checks; separate instrumentation Class#method commands, serial lock, deadline300; existing media fixtures. Private local cold harness configuration adds baseline install and install -r -t before resume; no public runner expansion. No minimum/performance/observation/hardware TV acceptance."
   }
 }

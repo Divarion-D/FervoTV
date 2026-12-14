@@ -62,13 +62,14 @@ class WebLiveUiTest {
     }
 
     @Test fun missingPackagedDocumentShowsRetryWithoutStartingAnotherActivity() {
+        fun web(view: View): WebView? = if (view is WebView) view else (view as? ViewGroup)?.let { group ->
+            (0 until group.childCount).firstNotNullOfOrNull { web(group.getChildAt(it)) }
+        }
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
         ActivityScenario.launch(DesignActivity::class.java).use { scenario ->
             lateinit var host: DesignActivity
             scenario.onActivity { activity ->
                 host = activity
-                fun web(view: View): WebView? = if (view is WebView) view else (view as? ViewGroup)?.let { group ->
-                    (0 until group.childCount).firstNotNullOfOrNull { web(group.getChildAt(it)) }
-                }
                 web(activity.window.decorView)!!.loadUrl("https://appassets.androidplatform.net/f79-missing.html")
             }
             val deadline = android.os.SystemClock.elapsedRealtime() + 20_000
@@ -81,6 +82,25 @@ class WebLiveUiTest {
                 if (retry == null) Thread.sleep(100)
             }
             scenario.onActivity { assertFalse(it.isFinishing); retry!!.performClick() }
+            val recoveredBy = android.os.SystemClock.elapsedRealtime() + 20_000
+            var connected = false
+            while (!connected) {
+                val reply = CountDownLatch(1)
+                instrumentation.runOnMainSync {
+                    val restored = androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry.getInstance()
+                        .getActivitiesInStage(androidx.test.runner.lifecycle.Stage.RESUMED)
+                        .filterIsInstance<DesignActivity>().singleOrNull { it !== host }
+                    val view = restored?.let { web(it.window.decorView) }
+                    if (view == null) reply.countDown()
+                    else view.evaluateJavascript("!!(window.FervoData && FervoData.connected && document.getElementById('nav-channels'))") {
+                        if (it == "true") connected = true
+                        reply.countDown()
+                    }
+                }
+                reply.await(5, TimeUnit.SECONDS)
+                check(android.os.SystemClock.elapsedRealtime() < recoveredBy) { "Retry did not reconnect a fresh WebView" }
+                if (!connected) Thread.sleep(100)
+            }
         }
     }
 

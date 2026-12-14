@@ -42,7 +42,8 @@ internal class WebUiSession(val tv: Boolean, liveUrl: String = "http://127.0.0.1
             val rows = repo.firstChannels(ChannelFilter(), 2)
             repo.watched(rows[1].channel.key); kotlinx.coroutines.delay(10); repo.watched(rows[0].channel.key)
         }
-        scenario = ActivityScenario.launch(DesignActivity::class.java)
+        // Match the router's explicit intent so onNewIntent keeps ActivityScenario lifecycle tracking.
+        scenario = ActivityScenario.launch(Intent(context, DesignActivity::class.java))
         scenario.onActivity {
             activity = it
             if (tv) it.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
@@ -51,7 +52,7 @@ internal class WebUiSession(val tv: Boolean, liveUrl: String = "http://127.0.0.1
             waitFor("window.FervoData && FervoData.connected && !!document.getElementById('nav-channels')")
             savedNavigation = js("localStorage.getItem('fervo-tv.playlist.navigation')")
             js("localStorage.removeItem('fervo-tv.playlist.navigation'); window.__f79Reload=true; history.replaceState(null,''); location.reload()")
-            waitFor("!window.__f79Reload && !!document.querySelector('.screen-home') && FervoData.connected")
+            waitFor("!window.__f79Reload && !!document.querySelector('.screen-home') && FervoData.connected", reloading = true)
         } catch (failure: Throwable) {
             scenario.close()
             throw failure
@@ -73,9 +74,15 @@ internal class WebUiSession(val tv: Boolean, liveUrl: String = "http://127.0.0.1
         return result
     }
 
-    fun waitFor(condition: String) {
+    fun waitFor(condition: String, reloading: Boolean = false) {
         val end = SystemClock.elapsedRealtime() + 20_000
-        while (js(condition) != "true") {
+        while (true) {
+            // Navigation can discard a callback belonging to the previous document.
+            val result = try { js(condition) } catch (error: IllegalStateException) {
+                if (!reloading || error.message != "JS timed out") throw error
+                "false"
+            }
+            if (result == "true") return
             check(SystemClock.elapsedRealtime() < end) { "DOM condition: $condition" }
             Thread.sleep(100)
         }
@@ -169,7 +176,7 @@ internal class WebUiSession(val tv: Boolean, liveUrl: String = "http://127.0.0.1
 
     fun restartActivity() {
         scenario.close()
-        scenario = ActivityScenario.launch(DesignActivity::class.java)
+        scenario = ActivityScenario.launch(Intent(context, DesignActivity::class.java))
         scenario.onActivity { activity = it }
         waitFor("window.FervoData && FervoData.connected && !!document.getElementById('nav-channels')")
     }

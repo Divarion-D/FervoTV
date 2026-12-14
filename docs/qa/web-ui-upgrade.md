@@ -175,7 +175,12 @@ MPT-001 остаётся **частично**; удаление Compose и ег�
 PASS, старые снимки по-прежнему PASS. Это адресная проверка checker, не новый
 Android device PASS.
 
-Прежние cold APK собраны до удаления Compose; актуальная device-проверка не выполнена.
+14.12.2026 на TECNO CH6i/API33 выполнено изолированное обновление архивного
+baseline до актуального WebView-only APK без clear-data: phone и phone-forced-TV
+PASS. Два отдельных WebColdResumeUiTest-вызова подтвердили смену PID, сохранение
+sourceId, favorite=true, volume=40, positionMs=25000 и продвижение после resume.
+Это синтетический update с versionCode7/той же подписью; minimum API21–22,
+расширенный SET и release Go/No-Go не приняты. Результаты — в существующем отчёте.
 Единственный отчёт о потере ADB и последующей cleanup — Android acceptance ниже.
 История и остаток — [Android acceptance](web-ui-android-acceptance.md),
 [checks](evidence/FERVOTV-79/implementation/checks.json).

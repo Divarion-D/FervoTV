@@ -43,7 +43,8 @@ request/reply/events, reload/stale replies, проигрывание и ошиб
 ## Перенос обязательных сценариев
 
 NavigationUiTest/HomeResumeUiTest удалены после переноса контрактов на WebView.
-Методы подготовлены на изолированном .uitest-профиле; новая live-приёмка не заявлена.
+Методы перенесены на изолированный .uitest-профиль; ниже зафиксирован адресный
+API33 functional PASS после подключения телефона. Остальные методы не прогонялись.
 Остальные удалённые Compose UI-тесты больше не тестируют существующий интерфейс;
 их исторические PASS не переносятся на WebView. Core/API tests/fixtures сохранены.
 
@@ -95,9 +96,9 @@ update поверх release без очистки, подпись/байты/for
 Остаток SET: DNS/прокси, сбросы PlayerMemory, закрепление и отдельные source settings
 не экспонировались Web API и после удаления Compose недоступны через UI; значения
 Repository сохранены. Полный паритет требует разбора до Go/No-Go.
-Остаток приёмки: minimum provider, актуальное изолированное обновление без clear-data с
-сохранностью settings/favorites/VOD и ручным Retry, согласованное Android Go/No-Go
-по наблюдению/допускам. Phone forced-TV не является аппаратной TV-приёмкой.
+Изолированное обновление без clear-data с сохранностью settings/favorites/VOD и
+ручной Retry проверены на API33 (результаты ниже). Остаток приёмки: minimum
+provider и согласованное Android Go/No-Go по наблюдению/допускам. Phone forced-TV не является аппаратной TV-приёмкой.
 QA-UI-001, MPT-001/009/011/014 остаются частичными/не проверенными по прежним
 runtime/performance критериям. Изменены только затронутые QA-контракты; общий roadmap
 и фазовые статусы не повышены.
@@ -190,3 +191,60 @@ cleanup_errors=[]/live_descendants=[]. Это headless DOM/keyboard и mock plat
 а не реальный Android provider или аппаратный TV. Установленный release не менялся,
 device/F76/полный suite не запускались. QA-UI-001 и MPT-009/014 остаются частичными;
 прежние HUMAN minimum/update/SET/наблюдение действуют, разрешения на main/release нет.
+
+
+## Подключённый телефон: адресная проверка TASK, 14.12.2026
+
+**Итог: обязательный функциональный поднабор API33 PASS; общая приёмка частично.**
+Физический TECNO CH6i, Android13/API33, firmware CH6i-H6921A-T-RU-240619V2327,
+WebView com.google.android.webview 158.0.8127.92. Phone и phone-forced-TV с
+программными клавишами — функциональная проверка телефона, не аппаратного TV.
+Пользовательский release и ранее установленный базовый `.uitest` не менялись.
+
+Использованы существующие fixtures/media и тесты; публичные runner/стенд не расширены.
+Профиль `.uitest.f79` проверил оба launcher → эфир с продвижением Media3 → Back,
+settings write/restart и системный file-picker cancel/focus. После отсутствующего
+пакетного документа проверены native Retry, новая Activity и подключённый WebView.
+
+| Проверка | Результат | .gradle/scoped-check/ |
+|---|---|---|
+| WebLiveUiTest#navigatesWithTheDeviceInputMode, phone | exit0 / 19.217s | run-_jed5vwb |
+| Тот же метод, phone-forced-tv | exit0 / 17.582s | run-2n1_fmvb |
+| missingPackagedDocumentShowsRetryWithoutStartingAnotherActivity, phone | exit0 / 9.696s | run-hk9q63i5 |
+| WebSettingsUiTest#webWriteRestartAndCancelFileChoice, phone | exit0 / 15.593s | run-6vltl5n2 |
+| WebColdResumeUiTest#seedAndSeek → APK update → #resumeAfterProcessStop, phone | exit0 / 29.614s | run-24of_gzn |
+| Те же два отдельных instrumentation-вызова, phone-forced-tv | exit0 / 27.919s | run-_4zw9sg0 |
+
+Для update использована разовая локальная конфигурация существующего
+`run_cold_resume.py`: установка архивного baseline `.uitest.upgrade74`, seed/seek,
+force-stop, `install -r -t` текущего APK, затем второй метод в новом процессе.
+Clear-data отсутствует. ID/подписи проверены до установки, оба versionCode=7:
+это замена APK на тестовом профиле, не новая production-версия и не downgrade.
+Baseline SHA256 `d03e8f35988d72ee1e0613e24b2a576858b2fcb3ea3dfd11b698f4b306a74283`,
+candidate SHA256 `c2e27ef173590c06c5b77d003d49c6593f3f721e7c91b9e5438393e51a764c24`.
+В обоих режимах PID сменился, sourceId сохранился, favorite=true, volume=40,
+positionMs=25000 до/после; resumedPositionMs=25160/25117 и дальнейшее продвижение
+проверены тестом. Снимки, APK identity и результаты — в существующем
+[checks.json](evidence/FERVOTV-79/implementation/checks.json), `connectedAcceptance`.
+
+Две первичные ошибки тестовой связки сохранены: run-7ye6t5kd (exit1/21.980s,
+потерянный evaluateJavascript callback при reload) и run-sq9u07jj (exit1/69.479s,
+ActivityScenario.close оставался PAUSED после Intent router). Исправлены bounded
+ожидание перезагрузки и explicit Intent без action как у router: launch(Class)
+добавлял ACTION_MAIN, после onNewIntent lifecycle matching переставал совпадать.
+Успех сценария до ошибки cleanup не засчитывался как JUnit PASS. Повторы выполнены
+только после этих адресных исправлений; production Kotlin в этом ходе не менялся.
+UItest app/test собраны отдельно, последний test build exit0/80.078s;
+upgrade app/test — exit0/93.790s и exit0/80.382s. Предыдущие debug/release,
+Compose NONE/source scan и JS/checker результаты e55b91e выше остаются актуальны.
+
+Каждый instrumentation-вызов ограничен одним Class#method и deadline300, с serial
+lock. Все завершённые проверки: cleanup_errors=[]/live_descendants=[]. После
+прогонов оба новых профиля и их test APK удалены (Success), reverse пуст;
+собственные media supervisors остановлены SIGTERM (exit143, без timeout и детей).
+Исторический ADB failure выше сохранён; нового transport failure не было.
+
+MPT-001 — подтверждён этот синтетический API33 update, общая матрица остаётся
+частичной. MPT-009/011/014 и QA-UI-001 не повышены до полной приёмки: minimum
+API21–22, расширенный SET-паритет, наблюдение/допуски и Android Go/No-Go открыты.
+Полный suite, F76/F86 повтор, perf, магазины и hardware TV не запускались.
