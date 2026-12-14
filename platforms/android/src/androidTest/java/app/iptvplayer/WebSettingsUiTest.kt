@@ -96,6 +96,7 @@ class WebSettingsUiTest {
                     check(System.currentTimeMillis() < deadline) { "System file picker did not become active: $activePackage" }
                     Thread.sleep(100)
                 }
+                js(activity, "document.activeElement.blur()")
                 assertTrue(instrumentation.uiAutomation.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK))
                 val cancelledBy = System.currentTimeMillis() + 10000
                 while (true) {

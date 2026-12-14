@@ -116,7 +116,7 @@ open class DesignActivity : ComponentActivity() {
     private var disconnect: (() -> Unit)? = null
     private var document = 0
     private var bridgeStarted = false
-    private val settingsFile = SettingsFile(this, { repo }) {
+    private val settingsFile = SettingsFile(this, { repo }, ::restoreFileFocus) {
         app.iptvplayer.applyLanguage(this, repo.settings.language)
         recreate()
     }

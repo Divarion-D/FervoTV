@@ -1,0 +1,75 @@
+{
+  "task": "FERVOTV-82",
+  "review": "A2",
+  "reviewedCommit": "a1095db30fbfc6ec8023757aff112b1547804f6e",
+  "implementation": "Native cancellation callback connected to existing restoreFileFocus; system picker verification remains open.",
+  "nativeVerification": {
+    "status": "NOT TESTED",
+    "reason": "User restricts checks to TASK.md; host/device methods requested by A2 are not listed there. Scope expansion requested from conveyor arbiter in local .task-conveyor/task/HUMAN.md.",
+    "hostPrepared": "app.iptvplayer.webapi.settings.SettingsDataTest.nativeFileActionsDoNotOverlapAndCancelUnlocksTheNextAction",
+    "devicePrepared": "app.iptvplayer.WebSettingsUiTest#webWriteRestartAndCancelFileChoice",
+    "testCompilation": "NOT RUN (outside TASK.md)"
+  },
+  "files": [
+    {
+      "file": "platforms/android/src/main/java/app/iptvplayer/web/DesignActivity.kt",
+      "sha256": "39b5bfdf3a6b78b49f426200544fd26c3c083f104525e5a1c94df8798dfa11c7"
+    },
+    {
+      "file": "platforms/android/src/main/java/app/iptvplayer/web/SettingsFile.kt",
+      "sha256": "adab04e5495484248015a3de105a0cfc7b9cfa9c92f47d766d8de338e206e007"
+    },
+    {
+      "file": "platforms/android/src/testDebug/java/app/iptvplayer/webapi/settings/SettingsDataTest.kt",
+      "sha256": "bd967774097a12dcb34491cc71f8bc7c69ca87702b9f63b846256fa1d6704c84"
+    },
+    {
+      "file": "platforms/android/src/androidTest/java/app/iptvplayer/WebSettingsUiTest.kt",
+      "sha256": "10691493d8fb693aa5b3f21e11996f78037a932fc2e9be476cdb6e190994aee5"
+    }
+  ],
+  "node": {
+    "command": "NODE_PATH=/home/divarion_d/node_modules CHROMIUM_EXECUTABLE=/usr/bin/google-chrome timeout --kill-after=20s 180s node --test tools/web-ui-test/server.test.cjs web-ui/tests/api/contract.test.js web-ui/tests/player-controls.test.js",
+    "exitCode": 0,
+    "tests": 41,
+    "passed": 41,
+    "failed": 0,
+    "skipped": 0,
+    "evidence": "node-tests.txt",
+    "scope": "Headless browser mobile/TV; native action response and JS callback simulated, no Android picker proof."
+  },
+  "syntax": "No JS/CJS changed; production Kotlin compilation is covered by release build, test Kotlin compilation is not claimed.",
+  "android": {
+    "status": "PASS",
+    "command": "JAVA_HOME=<JDK17> ANDROID_HOME=<SDK35> GRADLE_USER_HOME=<writable cached Gradle home> python3 tools/run-scoped-check.py --deadline 720 --filter release-inventory-rework-A2 -- ./gradlew --init-script .gradle/f82-init.gradle --no-daemon --max-workers=1 -Pkotlin.compiler.execution.strategy=in-process --console=plain :app-tv:assembleRelease",
+    "exitCode": 0,
+    "elapsedSeconds": 145.017,
+    "cleanup": {
+      "liveDescendants": [],
+      "errors": []
+    },
+    "inventory": "android-inventory.json",
+    "scope": "Production Kotlin compilation and release packaging; test source compilation and native host/device execution not run."
+  },
+  "lg": {
+    "status": "PASS (unchanged artifact)",
+    "source": "../rework-A1/lg-inventory.json",
+    "entryEvidence": "../rework-A1/lg-entry.json",
+    "method": "IPK SHA-256 and packaged shared source hashes compared with current files; no web-ui/LG changes in A2, previous headless entry reused."
+  },
+  "links": {
+    "status": "PASS",
+    "localPathsChecked": 25,
+    "scope": "Changed QA/specification Markdown; Gradle/Make/CI paths unchanged."
+  },
+  "skipped": [
+    "full test suites",
+    "real IPTV providers",
+    "hardware measurements",
+    "physical Android TV/LG/Samsung acceptance",
+    "Android host/device tests outside TASK.md",
+    "store release",
+    "GitHub Projects re-audit"
+  ],
+  "specification": "No requirement IDs or phase/hardware acceptance statuses promoted. A2 native check explicitly NOT TESTED."
+}
