@@ -1,0 +1,40 @@
+FERVOTV-87 Android device checks after A1
+Revision: 043ed199ad64f98fc609e5fed96dc5b0db449f76
+Device: TECNO CH6i, Android 13 / API 33 (phone)
+Ready uiTest APKs from the successful build recorded in a1-packaging.txt; no rebuild or full test suite.
+platforms/android/build/outputs/apk/uiTest/app-tv-uiTest.apk SHA-256: 2f183009f17c7bd432226fa107a78c19d82b2763edc68382ac532672ef6e62d0
+platforms/android/build/outputs/apk/androidTest/uiTest/app-tv-uiTest-androidTest.apk SHA-256: 48f1f5eff268012e61da3f2f13e0c93cfdcd79f29994ff71236719bf21ed2c3d
+
+Method: app.iptvplayer.WebLocalizationUiTest#wizardEnglishSettingsRussianAndRestart
+Mode: phone
+Command: make test-ui-device ANDROID_SERIAL=<local serial> TEST_FILTER=app.iptvplayer.WebLocalizationUiTest#wizardEnglishSettingsRussianAndRestart DEVICE_MODE=phone
+INSTRUMENTATION_STATUS: stream=LOCALIZATION_PHONE (touch): old-selection PASS
+INSTRUMENTATION_STATUS: stream=LOCALIZATION_PHONE (touch): platform-language-selector-resync PASS
+INSTRUMENTATION_STATUS: stream=LOCALIZATION_PHONE (touch): wizard-English-error PASS
+INSTRUMENTATION_STATUS: stream=LOCALIZATION_PHONE (touch): API-error-keeps-English PASS
+INSTRUMENTATION_STATUS: stream=LOCALIZATION_PHONE (touch): settings-Russian-without-reload PASS
+INSTRUMENTATION_STATUS: stream=LOCALIZATION_PHONE (touch): backup-and-Activity-restart PASS
+OK (1 test)
+Runner: exit_code=0; elapsed_seconds=16.15; live_descendants=[]; cleanup_errors=[]
+
+Method: app.iptvplayer.WebLocalizationUiTest#wizardEnglishSettingsRussianAndRestart
+Mode: phone-forced-tv
+Command: make test-ui-device ANDROID_SERIAL=<local serial> TEST_FILTER=app.iptvplayer.WebLocalizationUiTest#wizardEnglishSettingsRussianAndRestart DEVICE_MODE=phone-forced-tv
+INSTRUMENTATION_STATUS: stream=LOCALIZATION_PHONE (forced-TV): old-selection PASS
+INSTRUMENTATION_STATUS: stream=LOCALIZATION_PHONE (forced-TV): platform-language-selector-resync PASS
+INSTRUMENTATION_STATUS: stream=LOCALIZATION_PHONE (forced-TV): wizard-English-error PASS
+INSTRUMENTATION_STATUS: stream=LOCALIZATION_PHONE (forced-TV): API-error-keeps-English PASS
+INSTRUMENTATION_STATUS: stream=LOCALIZATION_PHONE (forced-TV): settings-Russian-without-reload PASS
+INSTRUMENTATION_STATUS: stream=LOCALIZATION_PHONE (forced-TV): backup-and-Activity-restart PASS
+OK (1 test)
+Runner: exit_code=0; elapsed_seconds=14.495; live_descendants=[]; cleanup_errors=[]
+
+Method: app.iptvplayer.WebLocalizationUiTest#regionalLanguageKeepsRegistrySpelling
+Mode: phone
+Command: make test-ui-device ANDROID_SERIAL=<local serial> TEST_FILTER=app.iptvplayer.WebLocalizationUiTest#regionalLanguageKeepsRegistrySpelling DEVICE_MODE=phone
+OK (1 test)
+Runner: exit_code=0; elapsed_seconds=5.117; live_descendants=[]; cleanup_errors=[]
+
+3/3 single-method instrumentation runs PASS. Serial and full logs remain local.
+phone-forced-tv is a software TV layout on a phone; no physical TV, remote control, or frame-timing acceptance claimed.
+The A1 test checks the production registry matcher and Android/JDK tag normalization; no new production translation was added.

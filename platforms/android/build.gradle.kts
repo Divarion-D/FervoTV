@@ -5,6 +5,14 @@ plugins {
 
 // Version and release signing: root build.gradle.kts.
 
+val generateWebLocales by tasks.registering(Exec::class) {
+    inputs.dir(rootProject.file("web-ui/locales"))
+    inputs.file(rootProject.file("tools/build-web-locales.cjs"))
+    outputs.files(rootProject.file("web-ui/locales.js"), file("src/main/res/xml/locales_config.xml"))
+    commandLine("node", rootProject.file("tools/build-web-locales.cjs"))
+}
+tasks.named("preBuild") { dependsOn(generateWebLocales) }
+
 android {
     namespace = "app.iptvplayer"
     compileSdk = 35

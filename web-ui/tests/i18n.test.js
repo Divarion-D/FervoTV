@@ -5,9 +5,41 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 const i18n = require('../i18n.js');
-const strings = require('../locales.js');
+const resources = require('../locales.js');
+const strings = resources.dictionaries;
+const {bundle} = require('../../tools/build-web-locales.cjs');
 const settings = require('../api/settings.js');
 const web = path.resolve(__dirname, '..');
+
+for (const [code, system] of [['de', 'de-DE'], ['pt-br', 'pt-BR']]) test('adding JSON locale ' + code + ' preserves its registry code, fallback and platform validation', async () => {
+  const directory = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'fervo-locales-'));
+  try {
+    fs.cpSync(path.join(web, 'locales'), path.join(directory, 'locales'), {recursive: true});
+    fs.writeFileSync(path.join(directory, 'locales/languages.json'), JSON.stringify(resources.languages.concat({code, name: 'Test language'})));
+    fs.writeFileSync(path.join(directory, 'locales', code + '.json'), JSON.stringify({home: 'Test home', playlist_added: 'Test {name}'}));
+    const root = {navigator: {language: system}, document: {documentElement: {}, querySelectorAll: () => []}};
+    root.window = root;
+    vm.runInNewContext(bundle(directory), root);
+    vm.runInNewContext(fs.readFileSync(path.join(web, 'i18n.js'), 'utf8'), root);
+    const extra = root.FervoI18n;
+    assert.equal(extra.t('home'), 'Test home');
+    assert.equal(extra.t('playlist_added', {name: 'IPTV'}), 'Test IPTV');
+    assert.equal(extra.t('settings'), 'Settings');
+    assert.equal(extra.count('channels', 2), '2 channels');
+    assert.equal(extra.t('missing_key'), 'missing_key');
+    assert.equal(extra.languages().at(-1)[1], 'Test language');
+    extra.use(code);
+    assert.equal(extra.selection(), code);
+    assert.equal(root.document.documentElement.lang, code);
+    root.FervoWebOSData = {error: code => new Error(code)};
+    vm.runInNewContext(fs.readFileSync(path.resolve(web, '../platforms/webos/data/api.js'), 'utf8'), root);
+    let saved;
+    const api = root.FervoWebOSData.create({transaction: () => Promise.resolve(), get: async () => saved,
+      put: async (_, value) => { saved = structuredClone(value); }});
+    assert.equal((await api.call('settings.set', {values: {language: code}})).values.language, code);
+    assert.equal((await api.call('settings.get', {})).values.language, code);
+  } finally { fs.rmSync(directory, {recursive: true, force: true}); }
+});
 
 function browserFixture(intl = Intl) {
   const nodes = {}, events = {}, store = new Map();
@@ -16,13 +48,13 @@ function browserFixture(intl = Intl) {
     classList: {add() {}, remove() {}, toggle() {}}, contains() { return true; },
     querySelectorAll() { return []; }, querySelector() { return null; }, parentNode: {addEventListener() {}},
     getAttribute(key) { return this.attributes[key] || null; }, setAttribute(key, value) { this.attributes[key] = value; },
-    removeAttribute(key) { delete this.attributes[key]; }, focus() {}, addEventListener() {}
+    removeAttribute(key) { delete this.attributes[key]; }, focus() {}, addEventListener() {}, appendChild() {}
   });
   const root = {Intl: intl, navigator: {language: 'ru-RU', userAgent: ''}, innerWidth: 800,
     location: {search: '?mode=mobile'}, history: {state: null, pushState() {}, replaceState() {}},
     localStorage: {getItem: key => store.get(key), setItem: (key, value) => store.set(key, value)},
     sessionStorage: {getItem() {}}, setTimeout() {}, clearTimeout() {}, setInterval() {},
-    document: {getElementById: node, activeElement: node('active'), documentElement: node('html'),
+    document: {createElement: () => node('new-option'), getElementById: node, activeElement: node('active'), documentElement: node('html'),
       querySelector: () => node('meta'), querySelectorAll: () => [], addEventListener: (name, fn) => { events['document-' + name] = fn; }},
     addEventListener: (name, fn) => { events[name] = fn; }};
   root.window = root;
@@ -34,18 +66,20 @@ function browserFixture(intl = Intl) {
 
 test('all shared UI keys have RU/EN resources with the same placeholders', () => {
   function placeholders(value) { return [...String(value).matchAll(/\{\w+\}/g)].map(m => m[0]).sort(); }
-  for (const [key, values] of Object.entries(strings)) {
-    assert.equal(values.length, 2, key);
+  assert.deepEqual(Object.keys(strings.en), Object.keys(strings.ru));
+  assert.equal(fs.readFileSync(path.join(web, 'locales.js'), 'utf8'), bundle());
+  for (const [key, english] of Object.entries(strings.en)) {
+    const values = [english, strings.ru[key]];
     for (const value of values) assert.ok(value, key);
     if (typeof values[0] === 'string') assert.deepEqual(placeholders(values[0]), placeholders(values[1]), key);
     else for (const forms of values) for (const text of Object.values(forms)) assert.deepEqual(placeholders(text), ['{n}'], key);
   }
   for (const file of ['app.js', 'startup.js', 'api/sources.js', 'api/settings.js']) {
-    for (const match of fs.readFileSync(path.join(web, file), 'utf8').matchAll(/\bt\(['"]([^'"]+)['"]/g)) {
-      assert.ok(strings[match[1]], `${file}: ${match[1]}`);
+    for (const match of fs.readFileSync(path.join(web, file), 'utf8').matchAll(/\bt\(['"]([^'"]+)['"]\s*[,)]/g)) {
+      assert.ok(strings.en[match[1]], `${file}: ${match[1]}`);
     }
   }
-  for (const match of fs.readFileSync(path.join(web, 'index.html'), 'utf8').matchAll(/data-i18n(?:-label)?="([^"]+)"/g)) assert.ok(strings[match[1]], match[1]);
+  for (const match of fs.readFileSync(path.join(web, 'index.html'), 'utf8').matchAll(/data-i18n(?:-label)?="([^"]+)"/g)) assert.ok(strings.en[match[1]], match[1]);
 });
 
 test('RU/EN plural categories include Russian 11–14 and large counts', () => {
@@ -69,9 +103,9 @@ test('system locale determines formatting and RTL, untranslated strings fall bac
   }
   assert.equal(i18n.t('home'), 'Home');
   i18n.use('ru');
-  const ru = strings.home[1];
-  try { strings.home[1] = ''; assert.equal(i18n.t('home'), 'Home'); }
-  finally { strings.home[1] = ru; }
+  const ru = strings.ru.home;
+  try { strings.ru.home = ''; assert.equal(i18n.t('home'), 'Home'); }
+  finally { strings.ru.home = ru; }
   i18n.use('', 'invalid_tag');
   assert.equal(i18n.locale(), 'en');
   assert.throws(() => i18n.use('bad'), /INVALID_LANGUAGE/);
@@ -123,7 +157,7 @@ test('platform settings keep the old selection, translate choices lazily and pre
 
 test('LG uses its persisted settings record and rejects unsupported languages atomically', async () => {
   const stored = new Map([['settings', {language: 'ru', theme: 'graphite'}]]);
-  const root = {FervoWebOSData: {error: code => Object.assign(new Error(code), {code})}};
+  const root = {FervoI18n: i18n, FervoWebOSData: {error: code => Object.assign(new Error(code), {code})}};
   root.window = root;
   vm.runInNewContext(fs.readFileSync(path.resolve(web, '../platforms/webos/data/api.js'), 'utf8'), root);
   const store = {transaction: () => Promise.resolve(), get: async (_, key) => structuredClone(stored.get(key)),
@@ -167,9 +201,9 @@ test('legacy Intl without PluralRules or getCanonicalLocales still supports RU/E
   const legacy = root.FervoI18n;
   for (const language of ['ru', 'en']) {
     legacy.use(language);
-    assert.equal(legacy.t('home'), strings.home[language === 'ru' ? 1 : 0]);
+    assert.equal(legacy.t('home'), strings[language].home);
     for (const n of [0, 1, 2, 5, 11, 12, 14, 21, 22, 111, 1001, -1, -22, 1.5, 2.25]) {
-      const forms = strings.count_channels[language === 'ru' ? 1 : 0];
+      const forms = strings[language].count_channels;
       const expected = forms[new Intl.PluralRules(language).select(n)] || forms.other;
       assert.equal(legacy.count('channels', n), expected.replace('{n}', new Intl.NumberFormat(language).format(n)));
     }

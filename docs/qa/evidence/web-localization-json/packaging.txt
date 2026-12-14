@@ -1,0 +1,11 @@
+Android: GRADLE_USER_HOME=<cached Gradle home> make test-ui-build TEST_ARGS="--init-script .gradle/f87-init.gradle --no-watch-fs -Dorg.gradle.native=false --offline"
+Build PASS; uiTest app + AndroidTest APK; no device test executed; no live descendants or cleanup errors.
+APK assets/locales.js: PASS, identical to current resource
+APK assets/locales/languages.json: PASS, identical to current resource
+APK assets/locales/en.json: PASS, identical to current resource
+APK assets/locales/ru.json: PASS, identical to current resource
+webOS: node platforms/webos/tools/build.cjs
+IPK usr/palm/applications/app.fervo.tv/locales.js: PASS, identical to generated JSON bundle
+Package builder verified archive hashes and ES5 syntax. Hardware webOS runtime unverified.
+Android WebView: NOT RUN; adb devices returned an empty list. Follow-up recorded in local HUMAN.md.
+Initial Android attempts: canceled uncached Gradle home; one host-lock timeout before Gradle; one local init-script configuration failure. Final build above passed.

@@ -1,0 +1,2 @@
+en: all 400 keys, texts, plural forms and parameters are byte-for-byte identical as JSON values
+ru: all 400 keys, texts, plural forms and parameters are byte-for-byte identical as JSON values

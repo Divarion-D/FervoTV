@@ -1,0 +1,10 @@
+make test-ui-build with cached Gradle home, local init-script, --offline: PASS
+Both uiTest APKs compiled, including the new Android regional-code regression; no device test executed.
+APK assets/locales.js: PASS, identical to current resource
+APK assets/locales/languages.json: PASS, identical to current resource
+APK assets/locales/en.json: PASS, identical to current resource
+APK assets/locales/ru.json: PASS, identical to current resource
+node platforms/webos/tools/build.cjs: PASS
+IPK usr/palm/applications/app.fervo.tv/locales.js: PASS, identical to generated JSON bundle
+Android device checks NOT RUN: adb devices returned an empty list; both WebLocalizationUiTest methods are pending in HUMAN.md.
+Full test suites, layout measurements, physical TVs and a second Projects audit skipped per TASK.md.

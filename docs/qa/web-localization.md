@@ -125,3 +125,121 @@ LG-публикация, полный прогон тестов и измере�
 **touch 1/1 PASS, phone-forced-tv 1/1 PASS**; ссылки evidence выше обновлены.
 Это проверка логики нормализации; аппаратная RTL-приёмка и старый webOS по-прежнему
 не объявляются пройденными.
+
+## FERVOTV-87: JSON-словари
+
+14.12.2026. **Закрыто в объёме FERVOTV-87:** перенос, browser-сценарий и
+повторная проверка Android WebView на подключённом телефоне выполнены.
+Общий статус UI-022 остаётся частичным: Android до 13, аппаратный RTL и
+физические TV не проверялись. [Актуальный device-результат](#подключённый-телефон-итог-fervotv-87).
+
+- `web-ui/locales/en.json` и `ru.json` — исходники. Все 400 ключей каждого
+  языка, строки, формы и параметры совпадают с исходным словарём до переноса.
+- `locales/languages.json` задаёт коды и названия; мастер и настройки читают
+  один список. Android settings API и webOS принимают те же коды, `""` остаётся
+  системным языком. Формат настроек и резервных копий сохранён.
+- `tools/build-web-locales.cjs` формирует `locales.js` и Android locale-config.
+  Android запускает генератор до сборки; webOS и автономный browser-host
+  собирают тот же JS из JSON. Во время запуска словарям не нужна внешняя сеть.
+  [Инструкция по добавлению языка](../web-ui-localization.md).
+- `node --test web-ui/tests/i18n.test.js` — **12/12 PASS**: ключи/параметры,
+  plural-формы, fallback, сохранение выбора, старый Intl/RTL, дополнительная
+  тестовая локаль из JSON и её сохранение через webOS API.
+- `node --check` изменённых JS/CJS — **PASS**.
+- `NODE_PATH="$PWD/platforms/webos/tools/node_modules" CHROMIUM_EXECUTABLE=/usr/bin/google-chrome node --test tools/web-ui-test/localization.test.cjs`
+  — **1/1 PASS**, headless Chrome, сенсорная browser-компоновка, локальный API
+  FERVOTV-82. Проверены мастер EN → новый документ с EN → настройки RU →
+  новый документ с RU; маршрут, введённый поиск, фокус; смена языка при
+  воспроизведении с декодированными кадрами без замены video/ref/generation.
+  Внешние запросы запрещены, их нет. Найденная потеря фокуса при временном
+  `disabled` выбора языка мастера исправлена: после записи фокус возвращается,
+  если пользователь ещё не перешёл на другой элемент.
+- Упаковка webOS штатным `node platforms/webos/tools/build.cjs` — **PASS**;
+  производный `locales.js` проверен в извлечённом IPK, скрипты проходят ES5-парсер.
+- `make test-ui-build` — **PASS**: собраны изолированные uiTest и AndroidTest APK.
+  В APK проверено полное совпадение `assets/locales.js`, `locales/languages.json`,
+  `locales/en.json`, `locales/ru.json` с исходниками/производным JS.
+  Использованы JDK17, имеющийся Gradle-кэш и локальная копия debug-keystore;
+  в этом первом прогоне приложение на телефон не устанавливалось. Начальный запуск с пустым кэшем
+  остановлен, отдельная попытка не получила host-lock, ещё одна выявила ошибку
+  локального init-script; после исправления финальная сборка прошла за 3м54с,
+  без живых потомков и ошибок очистки.
+
+Вывод проверок: [unit](evidence/web-localization-json/i18n.txt),
+[browser](evidence/web-localization-json/browser.txt),
+[синтаксис](evidence/web-localization-json/syntax.txt),
+[сохранность переводов](evidence/web-localization-json/preservation.txt),
+[упаковка](evidence/web-localization-json/packaging.txt).
+
+**Первоначальный device-остаток закрыт после подключения телефона:** актуальный
+`WebLocalizationUiTest#wizardEnglishSettingsRussianAndRestart` прошёл в обоих
+режимах телефона; результат ниже. Старый evidence FERVOTV-78 выше не считается
+проверкой FERVOTV-87.
+Полный прогон, измерения вёрстки, физические TV и повторная сверка Projects
+пропущены по TASK.md. Аппаратные RTL/Android до 13/webOS и итог фазы не закрыты.
+
+## A1: регистр региональных кодов
+
+Замечание архитектурного ревью подтверждено: `Locale.toLanguageTag()` возвращает
+`pt-BR`, тогда как JSON-реестр может содержать `pt-br`. Прежнее точное сравнение
+возвращало базовый или системный язык; `DesignActivity` мог сохранить это значение
+вместо выбранного кода. Обычное ревью дополнительных дефектов не нашло.
+
+`platformLanguage` теперь использует `languageFromRegistry`: сначала сравнивает
+полный тег без учёта регистра, затем базовый и возвращает **исходный код реестра**.
+Публичный формат настроек и выбор системного языка (`""`) сохранены.
+Добавлен `WebLocalizationUiTest#regionalLanguageKeepsRegistrySpelling`: проверяет
+Android/JDK-нормализацию `pt-br` → `pt-BR`, региональный код перед базовым,
+`zh-Hant`, базовый fallback, RU/EN, пустой и неподдерживаемый тег.
+
+Разрешённые проверки после исправления:
+
+- `node --test web-ui/tests/i18n.test.js` — **13/13 PASS**, включая отдельную
+  JSON-локаль `pt-br` с системным `pt-BR`, выбором исходного кода и сохранением
+  через webOS settings API. [Вывод](evidence/web-localization-json/a1-i18n.txt).
+- Headless-сценарий `tools/web-ui-test/localization.test.cjs` — **1/1 PASS**:
+  мастер, настройки, перезапуск, ввод/фокус и активный сеанс сохранены.
+  [Вывод](evidence/web-localization-json/a1-browser.txt).
+- Синтаксис изменённого JS-теста — **PASS**.
+  [Вывод](evidence/web-localization-json/a1-syntax.txt).
+- `make test-ui-build` — **PASS**, включая компиляцию нового Android-теста;
+  повторная штатная упаковка webOS — **PASS**. В APK и извлечённом IPK проверены
+  словари/производный JS. [Вывод](evidence/web-localization-json/a1-packaging.txt).
+
+**Device-остаток A1 закрыт:** после подключения телефона оба метода
+`WebLocalizationUiTest` выполнены на Android; результат ниже.
+
+## Подключённый телефон: итог FERVOTV-87
+
+14.12.2026, исходники и готовые APK с исправлением A1, ревизия `043ed19`.
+Телефон **TECNO CH6i, Android 13 / API 33**. Использованы изолированные
+`.uitest` и AndroidTest APK, без переустановки основного приложения пользователя.
+
+- `WebLocalizationUiTest#wizardEnglishSettingsRussianAndRestart`, `DEVICE_MODE=phone`
+  — **1/1 PASS**, сенсорная компоновка.
+- Тот же метод, `DEVICE_MODE=phone-forced-tv` — **1/1 PASS**, программный TV-режим
+  на том же телефоне. Действия выполнены через DOM в настоящем WebView;
+  физический TV, пульт и D-pad этим сценарием не проверены.
+- `WebLocalizationUiTest#regionalLanguageKeepsRegistrySpelling`, `DEVICE_MODE=phone`
+  — **1/1 PASS**. На Android выполнены assertions нормализации `pt-br` → `pt-BR`
+  и поиска исходного кода реестра, включая приоритет полного тега, `zh-Hant`,
+  базовый fallback, RU/EN, пустой и неподдерживаемый тег. Новый перевод в
+  производственный реестр ради проверки не добавлялся.
+
+Оба UI-прогона подтвердили сохранённый RU → app-locale EN → синхронизацию выбора
+мастера → EN через мастер, английскую ошибку адреса, импорт локального M3U,
+ошибку настоящего settings API без сброса языка, RU через настройки без reload,
+неизменное название IPTV, `.fervo` save/read/restore и новую Activity/WebView с RU.
+Это повторная функциональная проверка локальных словарей на телефоне;
+проверка кадров активного воспроизведения остаётся browser-evidence выше.
+
+Все три runner: `exit_code=0`, `live_descendants=[]`, `cleanup_errors=[]`.
+Fixture восстанавливает тестовые настройки/реестр/TV-override; тест восстанавливает
+app-locale, закрывает server и Activity. Runner останавливает свои тестовые пакеты.
+[Вывод, команды и SHA-256 APK](evidence/web-localization-json/android-phone.txt).
+Серийный номер и полные device-логи оставлены локально.
+
+**Итог задачи: закрыто. Итог UI-022/фазы: частично.** Полный прогон, измерения
+вёрстки, физические TV и повторная сверка Projects пропущены по TASK.md.
+Android до 13, RTL на устройстве, аппаратный LG/webOS, отдельный process-death
+и кадровые критерии на телефоне этим отчётом не закрываются.

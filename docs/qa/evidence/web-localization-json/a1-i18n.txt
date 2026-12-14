@@ -1,0 +1,21 @@
+✔ adding JSON locale de preserves its registry code, fallback and platform validation (54.135769ms)
+✔ adding JSON locale pt-br preserves its registry code, fallback and platform validation (13.048411ms)
+✔ all shared UI keys have RU/EN resources with the same placeholders (18.336991ms)
+✔ RU/EN plural categories include Russian 11–14 and large counts (2.146344ms)
+✔ system locale determines formatting and RTL, untranslated strings fall back to English (12.229014ms)
+✔ browser selection survives a new document and updates annotated text (8.888425ms)
+✔ platform settings keep the old selection, translate choices lazily and preserve language on unrelated writes (15.416019ms)
+✔ LG uses its persisted settings record and rejects unsupported languages atomically (3.108012ms)
+✔ out-of-range Xtream expiry cannot remove source controls after checking an account (9.708312ms)
+✔ legacy Intl without PluralRules or getCanonicalLocales still supports RU/EN and RTL (7.873537ms)
+✔ legacy Hebrew and Yiddish system tags retain canonical locales and RTL with either Intl profile (7.556729ms)
+✔ Android language refresh over port synchronizes the wizard and settings (23.725724ms)
+✔ Android language refresh over legacy synchronizes the wizard and settings (6.506431ms)
+ℹ tests 13
+ℹ suites 0
+ℹ pass 13
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 320.60085
