@@ -1,3 +1,7 @@
+> FERVOTV-79: the Compose → Web → Compose harness below is historical (`8223097`).
+> Its Compose instrumentation is removed from the WebView-only branch. Current status:
+> [Android transition](web-ui-android-acceptance.md). The profile checker and cold-resume WebView scenario remain available.
+
 # FERVOTV-74 — обновление профиля и возврат из полного сайта в Compose
 
 ## Граница проверки
@@ -166,14 +170,13 @@ MPT-001 остаётся **частично**; удаление Compose и ег�
 Добавлены WebColdResumeUiTest и run_cold_resume.py для того же свежего
 изолированного `.uitest.upgrade74`: реальный VOD seek, Back/save, force-stop,
 новый PID и проверка sourceId/избранного/громкости/позиции до продолжения.
-Старая трёхфазная проверка update/Compose и её пять исторических снимков сохранены.
+Пять исторических снимков трёхфазной проверки сохранены; её Compose instrumentation удалена.
 Новый checker холодного продолжения включён в `--self-test`: теперь 76 assert
 PASS, старые снимки по-прежнему PASS. Это адресная проверка checker, не новый
 Android device PASS.
 
-Оба cold APK собраны, но device-фазы не запускались: более ранняя отдельная
-F79-попытка на `.uitest.f79` потеряла ADB transport, cleanup сначала завершился
-ошибками, затем собственные пакеты удалены отдельной проверенной cleanup.
+Прежние cold APK собраны до удаления Compose; актуальная device-проверка не выполнена.
+Единственный отчёт о потере ADB и последующей cleanup — Android acceptance ниже.
 История и остаток — [Android acceptance](web-ui-android-acceptance.md),
 [checks](evidence/FERVOTV-79/implementation/checks.json).
 Пользовательский release не менялся. MPT-001 и общая фаза остаются **частично**.

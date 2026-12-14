@@ -688,18 +688,12 @@
         settingValue(t("schedule"), data.guide ? t("sources") : t("demo"), data.guide ? t("connected_channel_programmes") : t("always_includes_current_programmes"));
     }
     if (category === 'sources' && sources) return sources.rows() + (settingsApi ? settingsApi.rows(category) : '');
-    if (category === 'sources' && data.connected && window.fervoClassic) {
-      return settingValue(t("catalog"), data.connected ? t("playlist") : t("demo"), data.connected ? t("channels_from_connected_sources") : t("built_in_examples")) +
-        control('open-classic', 'classic', t("manage_sources_in_the_app"), 'button button-accent') +
-        (data.connected ? control('open-demo', 'demo', t("view_demo"), 'button') : '');
-    }
     if (category === 'sources') {
       return settingValue(t("demo_catalog"), t("active"), t("local_fervo_tv_channels_movies_and_series")) +
         control('setting-source-m3u', 'add-playlist', settingText(t("add_playlist"), t("m3u_or_m3u8_from_a_link_or_file")) +
           icon('plus'), 'setting-row setting-control playlist-add') +
         settingSource('xtream', 'Xtream', t("channel_movie_and_series_catalogs")) +
-        settingSource('xmltv', 'XMLTV', t("channel_schedule")) +
-        (window.fervoClassic ? control('open-classic', 'classic', t("manage_sources_in_the_app"), 'button') : '');
+        settingSource('xmltv', 'XMLTV', t("channel_schedule"));
     }
     if (settingsApi) return settingsApi.rows('about');
     return settingValue(t("version"), t("html_prototype"), t("fervo_tv_for_phones_and_tvs")) +
@@ -2126,7 +2120,7 @@
         openLayer({ type: 'programme', id: programmeId, entry: entry }, from);
         break;
       case 'demo': sessionStorage.setItem('fervo.openDemo', '1'); location.reload(); break;
-      case 'classic': window.fervoClassic(); break;
+      case 'source-file': if (sources) sources.pickFile().catch(function () { tell(t('action_unavailable')); }); break;
       case 'live':
         openLayer({ type: 'player', kind: 'live', id: id }, from); break;
       case 'movie': openLayer({ type: 'player', kind: 'movie', id: id }, from); break;

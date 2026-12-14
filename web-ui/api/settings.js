@@ -73,7 +73,7 @@
       },
       rows: function (category) {
         if (category === 'interface') return select('language');
-        if (category === 'quick') return toggle('rememberLive', t("remember_category_and_channel"), t("live_tv_setting_shared_with_the_classic_interface"));
+        if (category === 'quick') return toggle('rememberLive', t("remember_category_and_channel"), t("shared_live_tv_setting"));
         if (category === 'playback') return select('playerVolume') +
           toggle('autoNext', t("next_episode"), t("continue_watching_automatically")) +
           toggle('preview', t("channel_preview_367"), t("video_beside_the_channel_list")) +
@@ -87,7 +87,7 @@
           ui.settingValue(t("version"), about.version + ' (' + about.build + ')' + (about.debug ? ' debug' : ''), t("installed_fervo_tv_build")) +
           ui.settingValue(t("author"), about.author, 'Fervo TV') + ui.settingValue(t("repository"), about.repository, t("the_link_remains_visible_without_a_browser")) +
           button('repository', t("open_repository")) + button('changelog', t("what_s_new")) + button('licenses', t("licenses")) +
-          button('classic', t("other_settings_settings_file"));
+          button('save-file', t('save_settings_file')) + button('load-file', t('load_settings_file'));
         return '';
       },
       modal: function (layer) {

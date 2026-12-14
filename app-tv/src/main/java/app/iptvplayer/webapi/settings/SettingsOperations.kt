@@ -22,7 +22,7 @@ class SettingsOperations(
     private val context: Context,
     private val repo: Repository,
     private val changed: (volumeChanged: Boolean) -> Unit = {},
-    private val classic: () -> Unit = {},
+    private val settingsFile: (String) -> Unit = {},
 ) {
     private val appearance = context.getSharedPreferences("web-settings", Context.MODE_PRIVATE)
     val cover get() = appearance.getBoolean("cover", false)
@@ -92,7 +92,7 @@ class SettingsOperations(
             require(args.length() == 1)
             withContext(Dispatchers.Main.immediate) {
                 when (args.get("action")) {
-                    "classic" -> classic()
+                    "source-file", "save-file", "load-file" -> settingsFile(args.getString("action"))
                     "repository" -> try {
                         context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(Defaults.GITHUB_URL)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                     } catch (_: ActivityNotFoundException) { /* The URL remains visible on the page. */ }

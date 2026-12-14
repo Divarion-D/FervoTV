@@ -8,7 +8,9 @@
 - **SRC-001, SRC-003, SRC-012:** стартовая форма принимает HTTP(S) M3U/M3U8 или
   Xtream (сервер, логин, пароль). M3U `get.php` проходит Repository.recognize;
   подтверждённый аккаунт становится Xtream. Локальный файл остаётся доступен через
-  существующий переход в обычный интерфейс; нового файлового импорта в JS нет.
+  системный OpenDocument (`settings.action: source-file`, F79): persisted read grant,
+  Repository.recognize/addSource/loadSource; содержимое/URI не возвращаются в JS.
+  [Проверки F79](web-ui-android-acceptance.md); новая device-приёмка не заявлена.
 - **SRC-004, SRC-007:** ошибка первого импорта оставляет сохранённую запись и предлагает
   повтор без повторного ввода секрета. Потеря ответа переводит форму в чтение
   состояния; `loading` опрашивается вне очереди изменения источников. Второй импорт
@@ -69,7 +71,7 @@
 `webapi/sources/SourceOperations.kt` в адаптер источников, включая source.list/select.
 Чтение state/list обходит очередь мутаций; защита от повторного импорта сохранена.
 Остальные доменные операции идут через WebApi с LiveCatalog/LivePlayer;
-app.classic остаётся локальным переходом. Старый catalog.channels удалён из хоста,
+В F79 `app.classic` удалён; файловый выбор вызывается явным native action. Старый catalog.channels удалён из хоста,
 избранное и воспроизведение используют непрозрачный ref. api/sources.js работает
 через переданную функцию call; реестр и правила FERVOTV-50 не меняются.
 Штатный Android bootstrap создаёт data.live из FERVOTV-66. Callback перезагрузки сначала вызывает

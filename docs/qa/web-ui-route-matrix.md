@@ -1007,8 +1007,8 @@ FAIL/NOT_COMPARABLE, F79 after-F86, Go/No-Go, продуктовые порог�
 
 | Маршрут | Основание API/ресурсов в W1–W5 | Фактический остаток | Решение о включении |
 |---|---|---|---|
-| Android Compose | Существующие Repository/Room/Media3; тот же профиль в паре | Прежняя QA-UI-001/железная приёмка не переименована в web PASS | Сохранить доступным до Go/No-Go |
-| Android полный сайт | `DesignActivity` локальный top-document/WebMessagePort; `api/contract.js` v1; sources/live/EPG/library/discovery/settings/player связаны с ядром. [Источники](web-sources-api.md), [настройки](web-settings-api.md), [поиск/история](web-discovery-api.md), [плеер](web-player-controls.md) | Полная матрица функций и perf-gates не приняты; один phone-прогон не проверяет все операции API и все страницы | Только существующее opt-in/debug включение; общий переход не разрешён |
+| Android Compose | В ветке F79 удалён; прежние сравнения относятся к `8223097` и более ранним ревизиям | Исторические результаты не принимают новый APK | Выпуск/мерж заблокирован до minimum runtime и Android Go/No-Go |
+| Android полный сайт | `DesignActivity` локальный top-document/WebMessagePort; `api/contract.js` v1; sources/live/EPG/library/discovery/settings/player связаны с ядром. [Источники](web-sources-api.md), [настройки](web-settings-api.md), [поиск/история](web-discovery-api.md), [плеер](web-player-controls.md) | Полная матрица функций и perf-gates не приняты; один phone-прогон не проверяет все операции API и все страницы | В F79 сайт пакетируется для всех вариантов; реализация подготовлена к ревью, выпуск не принят |
 | LG общий сайт + IPK | [F67 packaging](../../platforms/webos/tools/evidence/checks.md): общий `web-ui/`, allowlist/entry scripts, ES5-проверка и распакованный IPK; [F70 data](../../platforms/webos/data/README.md): IndexedDB/transport/API; F71: player adapter и общий контроллер | Финализатор включил `webos/data/*` и bootstrap в инвентарь IPK; [проверки интеграции](web-ui-finalization.md). Реальная webOS storage/network/HTML5-video/пульт и память не измерены | Экспериментальный пакет; пользовательское включение/поддержка не подтверждены |
 | Samsung общий сайт + WGT | `web-ui/` — кандидат общего bundle. Android WebMessagePort и LG bootstrap не являются Samsung-адаптером | В базе нет `platforms/tizen`/WGT упаковки, Samsung data/storage/transport wiring, AVPlay adapter, привязки TVInputDevice/Return/Back, suspend/resume и store evidence | Не включать; отдельная работа FERVOTV-77 и аппаратная FERVOTV-76 |
 | Linux host Chromium | [F64 пакет/навигация](web-design-parity.md), F67 host HTML5 playback, JS/API-тесты W2–W5 | Современный host не проверяет старый WebKit/Chromium, Android WebView, LG/Samsung decoder, sandbox/привилегии и аппаратный пульт | Только инструментальное evidence; платформенная поддержка из него не следует |
@@ -1028,8 +1028,8 @@ FAIL/NOT_COMPARABLE, F79 after-F86, Go/No-Go, продуктовые порог�
 
 | Android-маршрут | Runtime/устройство | API-привязка и целый сайт | Решение и остаток |
 |---|---|---|---|
-| API 21–22, прежний WebView | Сохранён minSdk21; `shouldLaunch` требует API ≥23 | Compose; WebView сайта не создаётся по этому guard | Сохранить Compose. Аппаратный прогон этой группы не выполнялся |
-| API ≥23, WebView без требуемого runtime/transport | Хост сайта имеет guard, timeout/error fallback | Не обещать запуск полного сайта по одному Android API | Возврат в Compose; проверить конкретную версию WebView отдельно |
+| API21–22 | minSdk21 сохранён; LegacyBridge через AndroidX WebKit `WEB_MESSAGE_LISTENER` | Exact origin, main-frame, URL и поколение документа; без `addJavascriptInterface` | Код подготовлен; реальный provider/устройство не проверены. Без feature — диагностика с Retry/Exit; обновление WebView обязательно |
+| API≥23, несовместимый WebView | Прежний MessagePort изолирован в PortBridge | Ошибка/тайм-аут → native Retry/Exit, без перехода в другую Activity | Не обещать весь сайт по одному Android API; проверить конкретный provider |
 | API ≥23, современный WebView | Реализация Android API есть | Кандидат полного сайта; фактическое phone-evidence указано выше | Общая поддержка всех API/OEM из одного телефона не следует |
 | Физический Android/Google TV | Здесь недоступен | Та же Android-ветка, отдельные decoder/remote/lifecycle условия | Не проверено; FERVOTV-76 |
 
@@ -1072,21 +1072,20 @@ FAIL/NOT_COMPARABLE, F79 after-F86, Go/No-Go, продуктовые порог�
 шаги владельца после конкретного пакета. В FERVOTV-75 они не создаются/не запрашиваются.
 
 ## Возврат и Go/No-Go
+В F79 по уточнению владельца подготовлено удаление Compose до live-приёмки.
+MainActivity сохраняет имя обоих launcher-входов и передаёт управление единственному
+WebView-хосту DesignActivity. Пакетный сайт включён во все варианты; `compose=true`,
+ENABLE_WEB_UI, fervoWebUi и classic action больше не переключают интерфейс.
+Ошибки загрузки/renderer/тайм-аут показывают Retry/Exit; корневой Back завершает Activity.
 
-В текущей базе `MainActivity` принимает `compose=true`, а
-`DesignActivity.returnToCompose()` открывает весь прежний клиент через этот Intent.
-Настройки сайта вызывают существующее `settings.action` для возврата, а не только
-отдельный Compose-экран. `MainActivity.onNewIntent` сохраняет compose-extra текущего
-task. Ошибка/отсутствие runtime сайта также ведёт в Compose.
-Парный прогон использует этот явный Compose-вход; автоматический fallback и
-настройка постоянного режима в нём не переигрываются.
-
-Release по умолчанию сохраняет `ENABLE_WEB_UI=false`; `-PfervoWebUi=false` явно
-отключает сайт в профиле сборки. Debug по умолчанию включает сайт; тестовый профиль
-F75 включает его только для `.uitest`. Постоянная пользовательская обратимость,
-upgrade/перезапуск и полный переход сайта — отдельная FERVOTV-74 и её
-`web-ui-upgrade.md` после объединения W6. Не считать текущий session Intent доказанной
-постоянной настройкой и не объявлять ещё не объединённый результат соседа готовым.
+Восстановление после выпуска — совместимый пакетный сайт/корректирующий APK с тем же
+applicationId, подписью и совместимой БД. In-app Compose fallback удалён. Исторический
+парный Compose/web collector и его команды требуют ревизии `8223097`.
+Ветка готовится к code review, но **Go/No-Go на выпуск/мерж не подтверждён**:
+нужны настоящий API21–22 provider, изолированное обновление без очистки профиля,
+перенесённые Android-сценарии и согласованное наблюдение/допуски. Signed test release
+`f7ce0bf` уже подтверждён владельцем и повторно не доказывается.
+[Реальный дифф, проверки и остаток F79](web-ui-android-acceptance.md).
 
 | Требование / gate | Фактический результат F75 | Статус и открытый остаток |
 |---|---|---|
@@ -1103,4 +1102,4 @@ upgrade/перезапуск и полный переход сайта — от�
 кадровый бюджет EPG и допустимая регрессия web к Compose, бюджет **всей** памяти,
 целевые модели/каталоги и Go/No-Go включения. Порог 100 ms из другого сценария
 импорта P0 не переносится автоматически на EPG. Пока нет решения/evidence,
-`OPEN_THRESHOLD` и частичный результат не разрешают сменить клиент по умолчанию.
+`OPEN_THRESHOLD` и частичный результат не разрешают выпускать/мержить новый клиент по умолчанию.

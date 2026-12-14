@@ -331,9 +331,10 @@ test('about uses installed metadata, safely displays packaged documents and rout
   await page.keyboard.press('Escape');
   await page.waitForFunction(() => document.activeElement.id === 'settings-changelog');
   await page.locator('#settings-repository').click();
-  await page.locator('#settings-classic').click();
+  await page.locator('#settings-save-file').click();
+  await page.locator('#settings-load-file').click();
   await page.waitForTimeout(50);
-  assert.deepEqual(calls.filter(c => c.op === 'settings.action').map(c => c.args.action), ['repository', 'classic']);
+  assert.deepEqual(calls.filter(c => c.op === 'settings.action').map(c => c.args.action), ['repository', 'save-file', 'load-file']);
 });
 
 test('read failure stays on retry form; it never falls back to demo settings', async t => {

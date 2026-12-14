@@ -1,5 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<resources>
-    <string name="player_sleep_end_programme">Stop at the end of this programme</string>
-    <string name="player_external_position">External player (position if supported)</string>
-</resources>

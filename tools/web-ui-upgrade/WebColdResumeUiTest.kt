@@ -42,7 +42,6 @@ class WebColdResumeUiTest {
         check(context.packageName == "io.github.divarion_d.fervotv.uitest.upgrade74")
         check(instrumentation.context.packageName == context.packageName + ".test")
         check(mode in setOf("phone", "phone-forced-tv"))
-        check(BuildConfig.ENABLE_WEB_UI)
         assertEquals(android.content.res.Configuration.UI_MODE_TYPE_NORMAL,
             (context.getSystemService(android.content.Context.UI_MODE_SERVICE) as android.app.UiModeManager).currentModeType)
         assertFalse(context.packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_LEANBACK))

@@ -61,35 +61,27 @@ class WebLiveUiTest {
         }
     }
 
-    @Test fun missingPackagedDocumentFallsBackOnceAndCanBeRelaunched() {
-        val instrumentation = InstrumentationRegistry.getInstrumentation()
-        var fallback: MainActivity? = null
-        try {
-            ActivityScenario.launch(DesignActivity::class.java).use { scenario ->
-                scenario.onActivity { activity ->
-                    fun web(view: View): WebView? = if (view is WebView) view else (view as? ViewGroup)?.let { group ->
-                        (0 until group.childCount).firstNotNullOfOrNull { web(group.getChildAt(it)) }
-                    }
-                    web(activity.window.decorView)!!.loadUrl("https://appassets.androidplatform.net/f79-missing.html")
+    @Test fun missingPackagedDocumentShowsRetryWithoutStartingAnotherActivity() {
+        ActivityScenario.launch(DesignActivity::class.java).use { scenario ->
+            lateinit var host: DesignActivity
+            scenario.onActivity { activity ->
+                host = activity
+                fun web(view: View): WebView? = if (view is WebView) view else (view as? ViewGroup)?.let { group ->
+                    (0 until group.childCount).firstNotNullOfOrNull { web(group.getChildAt(it)) }
                 }
-                val end = android.os.SystemClock.elapsedRealtime() + 20_000
-                while (fallback == null) {
-                    instrumentation.runOnMainSync {
-                        val resumed = androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry.getInstance()
-                            .getActivitiesInStage(androidx.test.runner.lifecycle.Stage.RESUMED)
-                        fallback = resumed.filterIsInstance<MainActivity>().singleOrNull()
-                    }
-                    check(android.os.SystemClock.elapsedRealtime() < end) { "Missing document must fall back without a launch loop" }
-                    if (fallback == null) Thread.sleep(100)
+                web(activity.window.decorView)!!.loadUrl("https://appassets.androidplatform.net/f79-missing.html")
+            }
+            val deadline = android.os.SystemClock.elapsedRealtime() + 20_000
+            var retry: View? = null
+            while (retry == null) {
+                androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().runOnMainSync {
+                    retry = host.findViewById(R.id.web_retry)
                 }
-                assertTrue(fallback!!.intent.getBooleanExtra("compose", false))
+                check(android.os.SystemClock.elapsedRealtime() < deadline) { "Expected bounded load error" }
+                if (retry == null) Thread.sleep(100)
             }
-            WebUiSession(lifecycle.tv).use { ui ->
-                ui.waitFor("FervoData.connected && !!document.getElementById('nav-channels')")
-                ui.report("package-error", JSONObject().put("fault", "missing local top document -> HTTP 403")
-                    .put("recovery", "Compose fallback, then a fresh successful WebView launch"))
-            }
-        } finally { instrumentation.runOnMainSync { fallback?.finish() } }
+            scenario.onActivity { assertFalse(it.isFinishing); retry!!.performClick() }
+        }
     }
 
     @Test fun remotePreviewDigitsRecallAndRecentKeepSession() {
@@ -243,7 +235,6 @@ class WebLiveUiTest {
     }
 
     @Test fun previewFullNeighbourBackKeepsRefAndScroll() {
-        org.junit.Assume.assumeTrue("Requires the isolated web-ui profile", BuildConfig.ENABLE_WEB_UI)
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext
         assertEquals("phone-forced-tv", InstrumentationRegistry.getArguments().getString("expectedMode"))

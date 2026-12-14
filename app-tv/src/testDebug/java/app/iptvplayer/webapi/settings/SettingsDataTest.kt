@@ -13,16 +13,10 @@ import android.webkit.WebMessage
 import android.webkit.WebMessagePort
 import android.webkit.WebView
 import androidx.activity.ComponentActivity
-import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.junit4.createAndroidComposeRule
-import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollTo
+import app.iptvplayer.inLanguage
 import app.iptvplayer.R
 import app.iptvplayer.core.Repository
 import app.iptvplayer.core.player.PlayerMemory
-import app.iptvplayer.ui.AppTheme
-import app.iptvplayer.ui.SettingsScreen
 import app.iptvplayer.web.DesignActivity
 import app.iptvplayer.webapi.WebApi
 import kotlinx.coroutines.runBlocking
@@ -42,7 +36,6 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], qualifiers = "en-land-television")
 class SettingsDataTest {
-    @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
     private val context: Context = RuntimeEnvironment.getApplication()
     @Before fun before() = clear()
     @After fun after() = clear()
@@ -55,7 +48,7 @@ class SettingsDataTest {
     private suspend fun call(api: WebApi, op: String, args: JSONObject = JSONObject()) = JSONObject(api.reply(
         JSONObject().put("v", 1).put("id", "1").put("op", op).put("args", args).toString())!!)
 
-    @Test fun webMessageWriteIsReadByComposeAndSurvivesNewRepositoryAndActivity() {
+    @Test fun webMessageWriteSurvivesNewRepositoryAndActivity() {
         Robolectric.buildActivity(DesignActivity::class.java).setup().use { host ->
             val web = web(host.get())
             val client = shadowOf(web).webViewClient!!
@@ -81,22 +74,14 @@ class SettingsDataTest {
             assertTrue(transform[Matrix.MSCALE_X] > 1f)
             host.recreate()
         }
-        val repo = Repository(compose.activity)
+        val repo = Repository(context)
         assertEquals(40, repo.settings.playerVolume)
-        compose.setContent {
-            AppTheme {
-                SettingsScreen(repo.settings, "", "", "", false, { repo.settings = it }, {}, {},
-                    "", false, false, null, {}, {}, {}, {}, {}, PlayerMemory(compose.activity), {})
-            }
-        }
-        compose.onNodeWithText(compose.activity.getString(R.string.settings_player)).performScrollTo().performClick()
-        compose.onNodeWithText("40%").performScrollTo().assertIsDisplayed()
         runBlocking {
             val state = call(api(), "settings.get").getJSONObject("value").getJSONObject("values")
             assertEquals(40, state.getInt("playerVolume"))
             assertEquals("fjord", state.getString("theme"))
             assertTrue(state.getBoolean("cover"))
-            // A later Compose write keeps unrelated preferences and is visible in the next web document.
+            // A later repository write keeps unrelated preferences and is visible in the next web document.
             repo.settings = repo.settings.copy(previewSound = true)
             assertTrue(call(api(), "settings.get").getJSONObject("value").getJSONObject("values").getBoolean("previewSound"))
         }
@@ -131,6 +116,53 @@ class SettingsDataTest {
         assertEquals("INVALID", call(api, "settings.get", JSONObject().put("document", "../sources.json")).getString("error"))
         assertTrue(call(api, "settings.get", JSONObject().put("document", "licenses")).getJSONObject("value").getString("text").isNotBlank())
         assertEquals("INVALID", call(api, "settings.action", JSONObject().put("action", "https://foreign.invalid")).getString("error"))
+    }
+
+    @Test fun fileActionsAreExplicitAndRemovedRouteIsRejected() = runBlocking {
+        val actions = mutableListOf<String>()
+        val api = WebApi(Repository(context), extensions = {
+            SettingsOperations(context, Repository(context), settingsFile = { actions.add(it) }).operations
+        })
+        for (action in listOf("source-file", "save-file", "load-file")) {
+            assertTrue(call(api, "settings.action", JSONObject().put("action", action)).getBoolean("value"))
+        }
+        assertEquals(listOf("source-file", "save-file", "load-file"), actions)
+        assertEquals("INVALID", call(api, "settings.action", JSONObject().put("action", "classic")).getString("error"))
+    }
+
+    @Test fun nativeFileActionsDoNotOverlapAndCancelUnlocksTheNextAction() {
+        Robolectric.buildActivity(DesignActivity::class.java).setup().use { host ->
+            val activity = host.get()
+            val files = DesignActivity::class.java.getDeclaredField("settingsFile").apply { isAccessible = true }
+                .get(activity) as app.iptvplayer.web.SettingsFile
+            files.action("save-file")
+            assertThrows(IllegalStateException::class.java) { files.action("load-file") }
+            org.robolectric.shadows.ShadowAlertDialog.getLatestAlertDialog().cancel()
+            shadowOf(android.os.Looper.getMainLooper()).idle()
+            files.action("load-file")
+            val launch = shadowOf(activity).nextStartedActivityForResult
+            assertEquals(Intent.ACTION_OPEN_DOCUMENT, launch.intent.action)
+            activity.activityResultRegistry.dispatchResult(launch.requestCode, Activity.RESULT_CANCELED, null)
+            files.action("save-file")
+            org.robolectric.shadows.ShadowAlertDialog.getLatestAlertDialog().cancel()
+            shadowOf(android.os.Looper.getMainLooper()).idle()
+        }
+    }
+
+    @Test @Config(sdk = [25, 34])
+    fun errorUsesTheLanguageChosenAfterHostCreation() = runBlocking {
+        app.iptvplayer.applyLanguage(context, "")
+        Robolectric.buildActivity(DesignActivity::class.java).setup().use { host ->
+            val activity = host.get()
+            val api = WebApi(Repository(context), extensions = { SettingsOperations(activity, Repository(context)).operations })
+            assertFalse(call(api, "settings.set", JSONObject().put("values", JSONObject().put("language", "ru"))).has("error"))
+            val web = web(activity)
+            @Suppress("DEPRECATION")
+            shadowOf(web).webViewClient!!.onReceivedError(web, -2, "synthetic", web.url)
+            val retry = activity.findViewById<android.widget.Button>(R.id.web_retry)
+            assertEquals(context.inLanguage("ru").getString(R.string.retry), retry.text.toString())
+        }
+        app.iptvplayer.applyLanguage(context, "")
     }
 
     @Test fun cancellingSystemFileChoiceCompletesCallbackAndRestoresWebFocus() {

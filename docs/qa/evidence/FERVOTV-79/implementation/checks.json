@@ -1,7 +1,7 @@
 {
   "date": "2026-12-14",
-  "status": "PARTIAL_DEVICE_AND_MINIMUM_NOT_ACCEPTED",
-  "composeRemoved": false,
+  "status": "WEB_ONLY_CODE_PREPARED_MINIMUM_AND_RELEASE_NOT_ACCEPTED",
+  "composeRemoved": true,
   "checkerSelfTest": {
     "status": "PASS",
     "self_checks": 76
@@ -32,7 +32,12 @@
     "phoneForcedTvMedia": "NOT_RUN",
     "coldResume": "NOT_RUN"
   },
-  "minimumApi21_22": "NOT_CHECKED_NO_PREPARED_RUNTIME",
+  "minimumApi21_22": {
+    "status": "NOT_ACCEPTED",
+    "implementation": "LegacyBridge; AndroidX WebKit 1.10.0 WEB_MESSAGE_LISTENER; exact origin/main frame/current URL/document generation; no JavascriptInterface",
+    "fallback": "Native update-WebView diagnostic with Retry/Exit when unsupported",
+    "remaining": "Real API21–22 provider, transport/events/reload/media and failure live acceptance"
+  },
   "ownerGoNoGoObservation": "OPEN",
   "finalAggregateBuild": {
     "exitCode": 124,
@@ -56,5 +61,77 @@
     "all-platform measurements",
     "physical Android TV/LG/Samsung"
   ],
-  "note": "Host DOM and compilation results are not Android device acceptance. Earlier failures and cleanup errors are retained."
+  "note": "Earlier build/device records below belong to preparation before Compose removal. Current transition checks are in webOnlyTransition and the existing Android acceptance report.",
+  "webOnlyTransition": {
+    "status": "CODE_PREPARED_LIVE_AND_GO_NO_GO_OPEN",
+    "checks": {
+      "debug": {
+        "run": "run-6l7nb9ai",
+        "exit": 0,
+        "seconds": 92.368,
+        "cleanup_errors": [],
+        "live_descendants": []
+      },
+      "release": {
+        "run": "run-i4wkt0bp",
+        "exit": 0,
+        "seconds": 236.705,
+        "cleanup_errors": [],
+        "live_descendants": []
+      },
+      "androidTestTypes": {
+        "run": "run-vcim61g5",
+        "exit": 0,
+        "seconds": 130.249,
+        "cleanup_errors": [],
+        "live_descendants": []
+      },
+      "composeInsight": {
+        "run": "run-vf78rxl1",
+        "exit": 0,
+        "seconds": 33.512,
+        "cleanup_errors": [],
+        "live_descendants": []
+      },
+      "jsAndChecker": {
+        "run": "run-5f280mz0",
+        "exit": 0,
+        "seconds": 3.184,
+        "cleanup_errors": [],
+        "live_descendants": []
+      },
+      "fileAction": {
+        "run": "run-zahlec_w",
+        "exit": 0,
+        "seconds": 104.798,
+        "cleanup_errors": [],
+        "live_descendants": []
+      },
+      "languageSdk34": {
+        "run": "run-vhrig9b2",
+        "exit": 0,
+        "seconds": 139.699,
+        "cleanup_errors": [],
+        "live_descendants": []
+      }
+    },
+    "composeSourceMatches": 0,
+    "composeRuntimeDependencies": "NONE",
+    "declaredMinSdk": 21,
+    "packagedSite": "PRESENT_IN_DEBUG_AND_RELEASE; current app.js",
+    "kotlinHostCases": {
+      "earlierPass": 17,
+      "fileActionPass": 1,
+      "languagePass": 1,
+      "languageSDKsExecuted": [
+        34
+      ],
+      "languageSDK25": "NOT_EXECUTED_BY_EXACT_FILTER"
+    },
+    "jsCasesPassed": 4,
+    "checkerSelfAssertions": 76,
+    "device": "NOT_RUN; existing ADB incident in web-ui-android-acceptance.md",
+    "SETParity": "OPEN: formerly native-only advanced settings have no Web action",
+    "mergeOrRelease": "BLOCKED until minimum/live/Go-No-Go/parity decision"
+  }
 }

@@ -35,7 +35,6 @@ internal class WebUiSession(val tv: Boolean, liveUrl: String = "http://127.0.0.1
 
     init {
         requireUiTestPackage(context.packageName)
-        check(BuildConfig.ENABLE_WEB_UI) { "Use tools/web-ui-acceptance/profile.gradle" }
         runBlocking { repo.channelPage(ChannelFilter(), 0, 1) }
         repo.settings = repo.settings.copy(homeVisible = true, preview = preview, autoNext = false)
         uniformLive(liveUrl)

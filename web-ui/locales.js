@@ -5,6 +5,8 @@
 }(this, function () {
   'use strict';
   return {
+    "save_settings_file": ["Save settings to file", "Сохранить настройки в файл"],
+    "load_settings_file": ["Load settings from file", "Загрузить настройки из файла"],
     "home": ["Home", "Главная"],
     "channels": ["Channels", "Каналы"],
     "guide": ["Guide", "Программа"],
@@ -175,7 +177,6 @@
     "playlist": ["Playlist", "Плейлист"],
     "channels_from_connected_sources": ["Channels from connected sources", "Каналы подключённых источников"],
     "built_in_examples": ["Built-in examples", "Встроенные примеры"],
-    "manage_sources_in_the_app": ["Manage sources in the app", "Управление источниками в приложении"],
     "view_demo": ["View demo", "Посмотреть демо"],
     "demo_catalog": ["Demo catalog", "Демо-каталог"],
     "active": ["Active", "Активен"],
@@ -345,7 +346,6 @@
     "delete": ["Delete", "Удалить"],
     "add_m3u_playlist": ["Add M3U playlist", "Добавить плейлист M3U"],
     "add_xtream": ["Add Xtream", "Добавить Xtream"],
-    "classic_interface_local_file": ["Classic interface / local file", "Обычный интерфейс / локальный файл"],
     "short_label": ["Short label", "Короткая метка"],
     "username": ["Username", "Логин"],
     "password": ["Password", "Пароль"],
@@ -370,7 +370,6 @@
     "default_volume": ["Default volume", "Громкость по умолчанию"],
     "could_not_save_the_setting_try_again": ["Could not save the setting. Try again.", "Не удалось сохранить настройку. Повторите попытку."],
     "remember_category_and_channel": ["Remember category and channel", "Запоминать категорию и канал"],
-    "live_tv_setting_shared_with_the_classic_interface": ["Live TV setting shared with the classic interface", "Настройка эфира, общая с обычным интерфейсом"],
     "continue_watching_automatically": ["Continue watching automatically", "Автоматически продолжать просмотр"],
     "channel_preview_367": ["Channel preview", "Превью канала"],
     "video_beside_the_channel_list": ["Video beside the channel list", "Видео рядом со списком каналов"],
@@ -389,7 +388,6 @@
     "open_repository": ["Open repository", "Открыть репозиторий"],
     "what_s_new": ["What’s new", "Что нового"],
     "licenses": ["Licenses", "Лицензии"],
-    "other_settings_settings_file": ["Other settings / settings file", "Другие настройки / файл настроек"],
     "could_not_open_the_document": ["Could not open the document.", "Не удалось открыть документ."],
     "action_unavailable": ["Action unavailable.", "Действие недоступно."],
     "storage_is_unavailable_on_this_device_you_can_view_the_demo": ["Storage is unavailable on this device. You can view the demo.", "Хранилище недоступно на этом устройстве. Доступен просмотр демо."],
@@ -399,7 +397,6 @@
     "english": ["English", "English"],
     "source_type": ["Source type", "Тип источника"],
     "playlist_server_address": ["M3U playlist / Xtream server address", "Адрес M3U-плейлиста / сервера Xtream"],
-    "open_classic": ["Open classic interface", "Открыть обычный интерфейс"],
     "navigation": ["Fervo TV sections", "Разделы Fervo TV"],
     "count_channels": [{"one": "{n} channel", "other": "{n} channels"}, {"one": "{n} канал", "few": "{n} канала", "many": "{n} каналов", "other": "{n} канала"}],
     "count_seasons": [{"one": "{n} season", "other": "{n} seasons"}, {"one": "{n} сезон", "few": "{n} сезона", "many": "{n} сезонов", "other": "{n} сезона"}],

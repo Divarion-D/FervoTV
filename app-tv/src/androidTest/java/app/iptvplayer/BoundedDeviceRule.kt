@@ -15,7 +15,7 @@ import org.junit.rules.TestRule
 import org.junit.runner.Description
 import org.junit.runners.model.Statement
 
-/** Outside Compose's rule: its Activity closes (and releases the player) before fixture reset. */
+/** The Activity closes (and releases the player) before fixture reset. */
 class BoundedDeviceRule(private val homeVisibleOnPhone: Boolean = false) : TestRule {
     var tv: Boolean = false
         private set
@@ -26,7 +26,7 @@ class BoundedDeviceRule(private val homeVisibleOnPhone: Boolean = false) : TestR
             val context = instrumentation.targetContext
             requireUiTestPackage(context.packageName)
             check(instrumentation.context.packageName == "${context.packageName}.test") { "Unexpected instrumentation package" }
-            // A sleeping phone exposes no Compose roots even after Activity launch.
+            // A sleeping phone exposes no UI even after Activity launch.
             android.os.ParcelFileDescriptor.AutoCloseInputStream(
                 instrumentation.uiAutomation.executeShellCommand("input keyevent KEYCODE_WAKEUP"),
             ).use { it.readBytes() }
@@ -46,7 +46,7 @@ class BoundedDeviceRule(private val homeVisibleOnPhone: Boolean = false) : TestR
                 instrumentation.setInTouchMode(!tv)
                 val monitor = ActivityLifecycleMonitorRegistry.getInstance()
                 val configureWindow = ActivityLifecycleCallback { activity, stage ->
-                    if (activity is MainActivity && stage == Stage.CREATED) {
+                    if (activity is app.iptvplayer.web.DesignActivity && stage == Stage.CREATED) {
                         activity.window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
                         if (expected == "phone-forced-tv") activity.requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
                     }

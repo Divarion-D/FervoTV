@@ -170,7 +170,6 @@ class WebPlayerControlsUiTest {
     }
 
     @Test fun panelTracksSeekRetryAndTwoEpisodes() {
-        check(BuildConfig.ENABLE_WEB_UI) { "Build the isolated web-ui profile" }
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext
         val repo = Repository(context)
