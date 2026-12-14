@@ -231,21 +231,3 @@ for (const transport of ['port', 'legacy']) test('Android language refresh over 
   assert.equal(saved, 'ru');
   assert.equal(root.FervoI18n.selection(), 'ru');
 });
-
-test('switching language updates open player badges without reopening media', () => {
-  const {root, node, load, events} = browserFixture();
-  let opens = 0;
-  root.FervoPlayback = {create: () => ({open() { opens++; }, snapshot: () =>
-    ({state: 'paused', position: 0, duration: 20, paused: true, muted: false, subtitle: -1})})};
-  load('demo-data.js'); load('app.js');
-  events['document-click']({target: {id: 'play', hasAttribute: key => key === 'data-action',
-    getAttribute: key => ({'data-action': 'live', 'data-id': root.FervoData.catalogs.channels[0].id})[key]}});
-  const video = node('media');
-  assert.match(node('player-label').innerHTML, /В эфире.*Демо/);
-  root.FervoI18n.use('en');
-  assert.match(node('player-label').innerHTML, /On air.*Demo/);
-  root.FervoI18n.use('ru');
-  assert.match(node('player-label').innerHTML, /В эфире.*Демо/);
-  assert.equal(node('media'), video);
-  assert.equal(opens, 1);
-});

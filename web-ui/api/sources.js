@@ -92,8 +92,7 @@
             button('source-add-m3u', 'source-add', t("add_m3u_playlist"), 'M3U') +
             button('source-add-xtream', 'source-add', t("add_xtream"), 'XTREAM') +
             '</div></div><div class="setting-row"><div class="source-actions">' +
-            ui.control('source-file', 'source-file', t('from_file'), 'button') +
-            ui.control('open-demo', 'demo', t("view_demo"), 'button') + '</div></div>';
+            ui.control('source-file', 'source-file', t('from_file'), 'button') + '</div></div>';
         },
         isBusy: function () { return busy; },
         isLoadingCatalog: function () { return loadingCatalog; },

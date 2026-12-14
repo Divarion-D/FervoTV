@@ -1,6 +1,6 @@
 # UI Interaction Tests Implementation Plan
 
-Исторический план реализации стенда. Для текущих команд и критериев используйте [ADB-чеклист](../../../ADB_TEST_CHECKLIST.md) и [QA-UI-001](../../spec/90-roadmap.md#qa-ui-001).
+Исторический план реализации стенда. Для текущих команд и критериев используйте [ADB-чеклист](../../ANDROID-TESTING.md) и [QA-UI-001](../../spec/90-roadmap.md#qa-ui-001).
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 

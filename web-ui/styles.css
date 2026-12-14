@@ -277,7 +277,7 @@ h1 {
 .favorite-button.is-selected, .player-options button[aria-pressed="true"] { color: #ffbe7e; color: var(--accent-text); border-color: #a26431; }
 .favorite-button.is-selected svg { fill: currentColor; }
 .live-tags { display: flex; align-items: center; }
-.live-tag, .demo-tag {
+.live-tag {
   display: inline-flex;
   align-items: center;
   min-height: 26px;
@@ -291,7 +291,6 @@ h1 {
 }
 .live-tag { margin-right: 7px; color: #ffcb9c; }
 .live-tag > span { width: 7px; height: 7px; margin-right: 7px; border-radius: 50%; background: #ffa640; background: var(--focus); }
-.demo-tag { color: #f2e5d9; background: #37302a; background: var(--surface); }
 
 .filter-strip {
   display: flex;
@@ -1357,7 +1356,7 @@ button { touch-action: manipulation; }
 .settings-explainer { flex: 0 0 290px; min-width: 0; margin-left: 28px; padding: 24px; border: 1px solid #473b32; border-color: var(--line); border-radius: 26px; background: #2b2521; background: var(--surface); box-shadow: var(--lift); }
 .settings-explainer h2 { font-size: 22px; letter-spacing: -.035em; line-height: 1.25; }
 .settings-explainer p { margin-top: 12px; font-size: 14px; line-height: 1.65; color: #c1b1a3; color: var(--muted); }
-.settings-explainer .demo-tag, .settings-explainer .button { margin-top: 19px; }
+.settings-explainer .button { margin-top: 19px; }
 .settings-explainer .button { width: 100%; font-size: 14px; padding: 0 10px; }
 .settings-explainer .settings-note { padding-top: 12px; border-top: 1px solid #473b32; border-top-color: var(--line); }
 .settings-aside-icon { margin-bottom: 22px; }

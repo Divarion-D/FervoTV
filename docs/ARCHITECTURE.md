@@ -784,7 +784,7 @@ Back (пульт, кнопка, жест) ──▶ BackHandler
 
 ## Тесты
 
-`make test-fast` запускает debug-тесты ядра, `make test-ui-host` — Compose/Robolectric без устройства, а `make test-ui-build` собирает отдельный instrumentation APK. [Условия запусков](TESTING.md) · [ADB-чеклист](../ADB_TEST_CHECKLIST.md). Тесты базы, JsonReader и XmlPullParser идут под Robolectric:
+`make test-fast` запускает debug-тесты ядра, `make test-ui-host` — Compose/Robolectric без устройства, а `make test-ui-build` собирает отдельный instrumentation APK. [Условия запусков](TESTING.md) · [ADB-чеклист](ANDROID-TESTING.md). Тесты базы, JsonReader и XmlPullParser идут под Robolectric:
 Room, `android.util.JsonReader` и `android.util.Xml` требуют Android-классов, а Robolectric даёт настоящий SQLite (с FTS4) прямо в JVM —
 без устройства и эмулятора, на CI тем же `testDebugUnitTest`. Куча тестовой JVM ограничена 256 МБ (`core/build.gradle.kts`).
 - `M3uParserTest` — атрибуты, запятая в кавычках и в имени, `#EXTGRP`, CRLF/BOM/неизвестные теги, голый список URL,

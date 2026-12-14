@@ -1,10 +1,10 @@
-# Ограниченные проверки для агентов
+# Проверки проекта
 
 Агент выполняет только раздел «Проверки → Обязательно» своей задачи. Полные `make test`,
 `make check`, `make ci-release`, все instrumentation-тесты и локальные эмуляторы не являются
 проверками по умолчанию. Отсутствие устройства или завершённого результата означает BLOCKED /
 «не проверено», а не PASS. Начать тест и оставить его работающим перед завершением задачи нельзя.
-Подготовка, параметры ADB и сценарии по требованиям — в [ADB-чеклисте](../ADB_TEST_CHECKLIST.md).
+Подготовка, параметры ADB и сценарии по требованиям — в [ADB-чеклисте](ANDROID-TESTING.md).
 
 ## Память и время
 
@@ -94,3 +94,64 @@ gradle.beforeProject { p ->
 `dumpsys package` именно тестового пакета. В обычной сборке init-script не применяется.
 В кадрах используются native FINGER-события в bounds scrollable-списка; после них набор видимых
 строк должен измениться. Cache API новых Android не требуется: узлы обновляются refresh().
+
+
+## Браузерный API-стенд
+
+Из чистого checkout: Node.js 22+ и браузер с H.264/AAC. Для ручного запуска
+npm не нужен: `node tools/web-ui-test/server.cjs`. Сервер слушает только loopback,
+не подключается к IPTV и не обрабатывает введённый адрес как внешнюю ссылку.
+Откройте `http://127.0.0.1:8766/__test/reset?profile=empty&mode=mobile`;
+для TV используйте `mode=tv`, для готового каталога — `profile=seeded`.
+Reset сбрасывает только текущую cookie-сессию. Перезапуск сервера сбрасывает все сеансы.
+
+Адреса в форме — исключительно готовые фикстуры:
+
+| Адрес | Результат |
+|---|---|
+| `https://fixture.test/playlist.m3u` | Источник, 3 канала, EPG, фильм и сериал с двумя эпизодами |
+| `https://fixture.test/retry.m3u` | Первый импорт падает; очистить адрес и нажать Retry — успешно |
+| `https://fixture.test/xtream` | Та же фикстура с типом Xtream; реальные логин/пароль не нужны |
+| Любой другой адрес | `UNSUPPORTED_SOURCE`, внешнего запроса нет |
+
+После импорта: эфир → кадр → Назад (фокус на канале), фильм → +10 → Назад →
+Продолжить. Добавьте `&fault=player` к обычному `/?mode=tv` или `/?mode=mobile`:
+первое представление плеера получает ошибку медиа, кнопка Retry восстанавливает MP4.
+Поиск, избранное, настройки и позиция сохраняются на сервере в рамках сессии,
+включая reload. Исходные данные и медиа живут только в тестовых каталогах.
+`capabilities` явно сообщает отсутствие settings.action/source.update, DRM,
+внешних запросов и аппаратной проверки. Звук/субтитры в локальном клипе не переключаются.
+События player.state/tracks/error передаются через общий v1 client и DOM-video адаптер LG.
+
+Точечный автоматический сценарий требует Playwright. Пакеты уже закреплены в LG tools:
+
+```sh
+npm ci --ignore-scripts --prefix platforms/webos/tools
+platforms/webos/tools/node_modules/.bin/playwright install chromium
+NODE_PATH="$PWD/platforms/webos/tools/node_modules" CHROMIUM_EXECUTABLE=/absolute/path/to/chrome \
+  node --test tools/web-ui-test/server.test.cjs web-ui/tests/api/contract.test.js web-ui/tests/player-controls.test.js
+```
+
+`CHROMIUM_EXECUTABLE` можно опустить при установленном Playwright browser с H.264.
+Браузер запускается headless, не требует Android/ADB/webOS SDK и не открывает окна.
+Chromium без proprietary codecs не проходит проверку декодированных кадров.
+Синтаксис отдельного файла: `node --check path/to/file.js`. Полный `npm test` агент не запускает.
+
+## Платформенные предусловия
+
+| Цель | Сборка и точечные проверки | Что результат не подтверждает |
+|---|---|---|
+| Android host | JDK17/SDK35; `make test-ui-host TEST_FILTER=app.iptvplayer.webapi.WebApiContractTest` | Аппаратное видео/пульт |
+| Android phone touch | Готовая пара `.uitest` + явный serial; сценарии [ANDROID-TESTING.md](ANDROID-TESTING.md) | Физический TV |
+| Phone forced-TV | Тот же телефон, debug/uiTest override; программные клавиши | TV-прошивку, HDMI/HDR и TV-кадры |
+| Android TV emulator | Отдельный запущенный человеком AVD, его serial и scoped device method | Декодер/OEM-пульт TV |
+| Android TV hardware | Физический TV, serial, модель/прошивка, локальная медиафикстура | Другие модели/кодеки |
+| LG host | `node platforms/webos/tools/build.cjs`; `NODE_PATH="$PWD/platforms/webos/tools/node_modules" node --test platforms/webos/tests/player/adapter.test.js` | LG runtime/Chromium38, аппаратный HLS/пульт |
+| LG physical TV | IPK и Developer Mode, FERVOTV-76 | Пока не проверено; host не закрывает аппаратную приёмку |
+| Samsung Tizen | Рабочей WGT-сборки/проверки нет; [блокер MPT-003](MULTIPLATFORM_TIZEN.md) | Пока не проверено |
+
+Детали data/CORS/IndexedDB регрессий LG: [WEBOS-DATA.md](WEBOS-DATA.md).
+Инвентарь удалённых проверок и сохранённых evidence: [FERVOTV-82](qa/FERVOTV-82.md).
+Исторические Compose→Web→Compose/perf сравнения не являются командами для текущего checkout.
+Активный cold VOD resume остаётся в `tools/web-ui-upgrade/run_cold_resume.py`,
+`WebColdResumeUiTest.kt`, `check_profile.py`; сборочный профиль — `tools/web-ui-upgrade/profile.gradle`.

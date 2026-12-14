@@ -150,7 +150,7 @@ FERVOTV-43, 03.12.2026: **12 принятых ID из 39 на дату FERVOTV-4
   Эти host-методы не принимают всю TV-строку: открыты значки/логотипы и EPG, пустые места без EPG,
   прогресс/остаток через +60 с, сочетание меток с видами строк/плиток на устройстве и читаемость physical TV.
   Доступный адресный повтор: `make test-ui-host TEST_FILTER='app.iptvplayer.SourceScopeUiTest.livePlaybackUsesSelectedRowsHeadersAndKeepsOrigin'`.
-  Полная оставшаяся матрица — [в чеклисте](../../ADB_TEST_CHECKLIST.md#live-005).
+  Полная оставшаяся матрица — [в чеклисте](../ANDROID-TESTING.md#live-005).
 - **LIVE-018 — ⛔.** Общие источники реализованы; сохраняется собственный блокер межисточникового Recall.
   [Repository.zap/zapped](../../core/src/main/java/app/iptvplayer/core/Repository.kt) хранит пары раздельно
   по sourceId, [LiveScreen.find](https://github.com/Divarion-D/FervoTV/blob/8223097c6b00a3918732c91abed3b543ca3927f4/app-tv/src/main/java/app/iptvplayer/ui/LiveScreen.kt) для Zap.Previous
@@ -164,7 +164,7 @@ FERVOTV-43, 03.12.2026: **12 принятых ID из 39 на дату FERVOTV-4
   `run-9ylsh78h` подтверждает холодный старт последнего канала, не возврат к предыдущему источнику.
   Открыты реализация и адресный PASS A→B→A→B между источниками/категориями, native MediaPrevious в этом
   цикле и аппаратный пульт. После исправления нужен отдельный instrumentation-сценарий;
-  экранный Previous должен по-прежнему выбирать соседний канал. [Чеклист](../../ADB_TEST_CHECKLIST.md#live-018).
+  экранный Previous должен по-прежнему выбирать соседний канал. [Чеклист](../ANDROID-TESTING.md#live-018).
 
 Для этой синхронизации проверяются только diff, ссылки, согласованность статусов и арифметика.
 Полный suite и повторные device-прогоны пропущены; новых результатов приёмки здесь нет.

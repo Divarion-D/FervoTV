@@ -23,7 +23,7 @@
         Promise.resolve().then(function () { return api.player && api.player.dispose(); }).then(close, close);
       });
     }).catch(function () {
-      if (status) status.textContent = t("storage_is_unavailable_on_this_device_you_can_view_the_demo");
+      if (status) status.textContent = t("storage_is_unavailable_on_this_device");
     });
   });
 }(window));

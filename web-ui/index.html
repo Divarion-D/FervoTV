@@ -28,11 +28,10 @@
       </div>
       <button class="button button-accent" id="import-playlist" data-i18n="load_playlist">Load playlist</button>
       <p id="setup-status" role="status"></p>
-      <button type="button" class="button" id="demo-mode" data-i18n="view_demo">View demo</button>
       <button type="button" class="button" id="source-file" data-i18n="from_file">From file</button>
     </form>
   </section>
-  <div id="shell" class="shell">
+  <div id="shell" class="shell" hidden>
     <aside class="rail">
       <div id="brand" class="brand"></div>
       <nav id="navigation" data-i18n-label="navigation" aria-label="Fervo TV sections"></nav>
@@ -45,8 +44,8 @@
   <noscript>Enable JavaScript to watch Fervo TV. Включите JavaScript для просмотра Fervo TV.</noscript>
   <script src="locales.js"></script>
   <script src="i18n.js"></script>
-  <script src="demo-data.js?v=home-2"></script>
-  <script src="playback.js?v=home-2"></script>
+  <script src="data.js"></script>
+  <script src="playback.js"></script>
   <script src="api/contract.js"></script>
   <script src="api/client.js"></script>
   <script src="api/library.js"></script>

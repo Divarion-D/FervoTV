@@ -119,7 +119,7 @@ const vm = require('node:vm');
 const apiClient = require('../../api/client.js');
 function startup(sources) {
   const nodes = {}, events = {}, sent = [];
-  for (const id of ['shell', 'setup', 'playlist-form', 'playlist-url', 'setup-status', 'import-playlist', 'demo-mode', 'source-file', 'startup-type', 'startup-user', 'startup-password', 'startup-account', 'startup-language']) {
+  for (const id of ['shell', 'setup', 'playlist-form', 'playlist-url', 'setup-status', 'import-playlist', 'source-file', 'startup-type', 'startup-user', 'startup-password', 'startup-account', 'startup-language']) {
     nodes[id] = {value: '', focus() {}, setAttribute() {}};
   }
   const demo = {catalogs: {channels: [{id: 'demo'}], movies: [], series: []}};
@@ -145,20 +145,6 @@ function startup(sources) {
   events.message({data: 'fervo-design-v1', ports: [port]});
   return {nodes, window, demo, sent, reply};
 }
-
-test('startup connects the actual transport and a late catalogue cannot replace demo mode', async () => {
-  const f = startup();
-  f.reply('source.state', {configured: true, pending: false});
-  await tick();
-  assert.deepEqual(f.sent.map(r => r.op), ['source.state', 'settings.get', 'catalog.list', 'catalog.categories']);
-  assert.notEqual(f.sent[0].id, f.sent[1].id);
-  f.nodes['demo-mode'].onclick();
-  f.reply('catalog.list', page([row('private')])); f.reply('catalog.categories', page([]));
-  await tick();
-  assert.equal(f.window.FervoData, f.demo);
-  assert.equal(f.demo.catalogs.channels[0].id, 'demo');
-  assert.equal(f.demo.live, undefined);
-});
 
 test('startup installs real rows and functions without demo channels', async () => {
   const f = startup();
@@ -603,7 +589,11 @@ test('registered catalog change handler clears shared guide history once and Bac
       querySelector() { return node('meta'); }, querySelectorAll() { return []; },
       addEventListener(name, fn) { clicks[name] = fn; }}
   });
-  vm.runInContext(fs.readFileSync(require.resolve('../../demo-data.js'), 'utf8'), context);
+  vm.runInContext(fs.readFileSync(require.resolve('../../data.js'), 'utf8'), context);
+  window.FervoData.catalogs.channels.push({id: 'ch', title: 'Fixture channel', number: 1, programmes: []});
+  window.FervoData.day = () => ({start: 0, end: 86400000});
+  window.FervoData.schedule = () => [];
+  window.FervoData.onAir = () => ({current: null, next: null});
   const data = window.FervoData;
   let changed;
   data.live = {items: data.catalogs.channels,

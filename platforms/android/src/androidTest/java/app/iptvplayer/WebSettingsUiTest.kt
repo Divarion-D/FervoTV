@@ -73,16 +73,12 @@ class WebSettingsUiTest {
                 scenario.onActivity { activity = it }
                 waitFor(activity, "!!document.getElementById('nav-settings') && FervoData.settings.values.playerVolume === 40")
                 phase("Activity-restart")
-                instrumentation.runOnMainSync {
-                    find(activity.window.decorView)!!.evaluateJavascript("document.getElementById('nav-channels').click(); document.getElementById('nav-settings').click(); document.getElementById('settings-tab-sources').click(); document.getElementById('open-demo').click()", null)
-                }
-                waitFor(activity, "!FervoData.connected && !!document.getElementById('nav-settings')", reloading = true)
-                phase("demo-reload")
-                js(activity, "document.getElementById('nav-channels').click(); document.getElementById('nav-settings').click(); document.getElementById('settings-tab-sources').click(); document.getElementById('setting-source-m3u').click(); document.getElementById('playlist-file').click(); document.getElementById('playlist-browse').focus()")
+                js(activity, "document.getElementById('nav-channels').click(); document.getElementById('nav-settings').click(); document.getElementById('settings-tab-sources').click(); document.getElementById('source-file').focus()")
                 instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_ENTER)
-                val choice = DesignActivity::class.java.getDeclaredField("fileChoice").apply { isAccessible = true }
+                val settingsFile = DesignActivity::class.java.getDeclaredField("settingsFile").apply { isAccessible = true }.get(activity)
+                val choice = settingsFile.javaClass.getDeclaredField("busy").apply { isAccessible = true }
                 val deadline = System.currentTimeMillis() + 10000
-                while (choice.get(activity) == null) {
+                while (!choice.getBoolean(settingsFile)) {
                     check(System.currentTimeMillis() < deadline) { "File chooser did not open" }
                     Thread.sleep(100)
                 }
@@ -106,14 +102,14 @@ class WebSettingsUiTest {
                     var cancelled = false
                     instrumentation.runOnMainSync {
                         val web = find(activity.window.decorView)!!
-                        cancelled = choice.get(activity) == null && web.hasWindowFocus() && web.hasFocus()
+                        cancelled = !choice.getBoolean(settingsFile) && web.hasWindowFocus() && web.hasFocus()
                     }
                     if (cancelled) break
                     check(System.currentTimeMillis() < cancelledBy) { "File chooser cancellation or WebView focus is still pending" }
                     Thread.sleep(100)
                 }
-                waitFor(activity, "document.activeElement.id === 'playlist-browse'")
-                assertNull(choice.get(activity))
+                waitFor(activity, "document.activeElement.id === 'source-file'")
+                assertFalse(choice.getBoolean(settingsFile))
                 assertEquals(40, Repository(context).settings.playerVolume)
                 phase("cancel-file-focus")
             }
