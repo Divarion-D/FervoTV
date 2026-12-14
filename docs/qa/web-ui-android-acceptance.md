@@ -161,3 +161,32 @@ live_descendants=[]; собственных фоновых команд не о�
 прогонов, магазинов и повторной сверки Projects нет. Старый общий
 `run-ekg_7mzv` завершился exit124/720.942s; его частичный .uitest APK не использовать.
 Новые операции идут раздельно, без повышения лимитов и оставленных процессов.
+
+## Доработка по обоим AI-ревью после 61fc761
+
+Три кодовых замечания исправлены; приёмка minimum/live/Go-No-Go не повышена.
+- Native live фокусирует видимый `#player` с tabindex=-1; стрелки/Enter и возврат из панелей используют этот контейнер. Обычный demo-video сохраняет прежний фокус.
+- После восстановления channels `home()` существует, но `home().history` ещё undefined. До ответа отображается пустой массив; запрос начинается, поздний отказ не открывает закрытую панель, повторное открытие получает данные.
+- Автопереход заменяет фрейм текущего плеера и убирает диалоги над ним. Закрытые browser entries ссылаются на обновлённый frame; Back пропускает их, Forward возвращает новую серию. Та же семантика сохранена без History API.
+
+В существующем player-controls.test.js переиспользован platform API fixture:
+6 уникальных адресных browser-кейсов PASS (4 основных, fallback Back, demo digits),
+JS syntax PASS, checker76 PASS. До исправления четыре проверки воспроизвели дефекты
+(run-2tlkh8td). В промежуточном run-fg3fn5r2 ошибочными были тестовый selector
+`.screen-show` и ожидание видимости пустого div; исправлены на карточку с эпизодами
+и видимый диалог с attached-контейнером. Адресные итоговые проверки:
+
+| Проверка | Результат | .gradle/scoped-check/ |
+|---|---|---|
+| mobile/TV autoplay с audio dialog, Back/Forward; native focus/keys; restored history + late failure | exit0 / 9.413s | run-i6ds4xi3 |
+| Back после autoplay без History API | exit0 / 3.291s | run-4yxt_yvt |
+| Demo: уникальный номер/неоднозначный номер | exit0 / 3.203s | run-8xy_5myt |
+| assembleDebug с тестовой конфигурацией | exit0 / 92.002s | run-i_r7v4_5 |
+| assembleRelease с тестовой конфигурацией | exit0 / 116.252s | run-ee1ymxq2 |
+| dependencyInsight androidx.compose / releaseRuntimeClasspath: NONE | exit0 / 29.042s | run-7xjdux3m |
+
+Source scan Android imports/plugins/route flags: 0. Все завершённые проверки имеют
+cleanup_errors=[]/live_descendants=[]. Это headless DOM/keyboard и mock platform API,
+а не реальный Android provider или аппаратный TV. Установленный release не менялся,
+device/F76/полный suite не запускались. QA-UI-001 и MPT-009/014 остаются частичными;
+прежние HUMAN minimum/update/SET/наблюдение действуют, разрешения на main/release нет.

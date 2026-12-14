@@ -1434,7 +1434,7 @@
 
   function modalContent(layer) {
     if (layer.type === 'player-list') {
-      var rows = layer.recent && discovery ? discovery.home().history.filter(function (entry) {
+      var rows = layer.recent && discovery ? (discovery.home().history || []).filter(function (entry) {
         return entry.kind === 'channels' && entry.available !== false;
       }).map(function (entry) { return entry.item; }) : data.live ? data.live.items : catalogs.channels;
       return {label: layer.recent ? t("watch_history") : t("all_channels"),
@@ -1607,7 +1607,7 @@
   function defaultFocus() {
     var layer = topLayer();
     if (!layer) return mainFocus();
-    if (layer.type === 'player') return el(playerMedia && playerMedia.channel ? 'media' : 'player-toggle');
+    if (layer.type === 'player') return el(playerMedia && playerMedia.channel ? (data.live ? 'player' : 'media') : 'player-toggle');
     if (layer.type === 'player-list') return overlay.querySelector('.dialog-option') || el('dialog-close');
     if (layer.type === 'programme') return el('programme-watch') || el('dialog-close');
     return overlay.querySelector('.is-selected') || el('dialog-close');
@@ -1781,7 +1781,9 @@
       history.back();
     } else {
       remember();
-      applyFrame(cursor - 1, true);
+      var index = cursor - 1;
+      while (index > 0 && trail[index] === frame()) index--;
+      applyFrame(index, true);
     }
   }
 
@@ -1806,10 +1808,14 @@
   }
 
   function replacePlaying(layer) {
-    var stack = frame().layers;
-    stack[stack.length - 1] = layer;
-    showPlayer(layer);
-    focusById(layer.kind === 'live' ? 'media' : 'player-toggle', false);
+    var index = cursor;
+    while (index > 0 && trail[index - 1].layers.indexOf(playerLayer) >= 0) index--;
+    var playing = trail[index], position = playing.layers.indexOf(playerLayer);
+    if (position < 0) return;
+    playing.layers.splice(position, playing.layers.length - position, layer);
+    // Browser entries cannot be removed: closed dialogs share the updated player frame.
+    for (var next = index + 1; next <= cursor; next++) trail[next] = playing;
+    applyFrame(cursor, false, true);
   }
 
   function cancelNext() {
@@ -1838,7 +1844,7 @@
 
   function openPlayerList(recent) {
     var layer = {type: 'player-list', recent: recent};
-    openLayer(layer, 'media');
+    openLayer(layer, data.live ? 'player' : 'media');
     if (recent && discovery) discovery.ensureHome(true).then(function () {
       if (topLayer() === layer) { renderOverlay(layer); focusNode(defaultFocus(), true); }
     }).catch(liveError);
@@ -1861,13 +1867,14 @@
     if (playerMedia.channel && key === 'LastChannel' && recallLive) {
       replacePlaying({type: 'player', kind: 'live', id: recallLive}); return true;
     }
-    if (playerMedia.channel && document.activeElement.id === 'media') {
+    var playerFocused = document.activeElement === player || document.activeElement === video;
+    if (playerMedia.channel && playerFocused) {
       if (key === 'Enter') { focusById('player-toggle', false); return true; }
       if (key === 'ArrowLeft' || key === 'ArrowRight') { openPlayerList(key === 'ArrowRight'); return true; }
     }
     var forward = /^(ChannelUp|PageUp|MediaTrackNext)$/.test(key);
     var previous = /^(ChannelDown|PageDown|MediaTrackPrevious)$/.test(key);
-    if (playerMedia.channel && (forward || previous || (document.activeElement.id === 'media' && (key === 'ArrowUp' || key === 'ArrowDown')))) {
+    if (playerMedia.channel && (forward || previous || (playerFocused && (key === 'ArrowUp' || key === 'ArrowDown')))) {
       stepChannel(forward || key === 'ArrowUp' ? 1 : -1);
       return true;
     }
@@ -2015,7 +2022,7 @@
       case 'home-refresh': discovery.ensureHome(true); updatePage(from, true); break;
       case 'history-more': discovery.history(true); updatePage(from, true); break;
       case 'history-remove':
-        var watched = discovery.home().history.filter(function (entry) {
+        var watched = (discovery.home().history || []).filter(function (entry) {
           return (entry.playback ? entry.playback.ref : entry.item.ref) === button.getAttribute('data-ref');
         })[0];
         if (watched) discovery.remove(watched).catch(liveError);
@@ -2568,9 +2575,9 @@
     var cached = state.navigation && state.navigation.mode === navigationMode && historyFrames[key];
     var routes = cached ? cached.routes : readNavigation(state.navigation);
     if (routes && activeHistory && state.fervo === activeHistory.fervo &&
-        state.index > 0 && state.index !== activeHistory.index && restoredFrame &&
-        (!cached || cached.trail[cached.cursor] === frame() ||
-          (cached.restored && !cached.trail[cached.cursor].modified)) &&
+        state.index > 0 && state.index !== activeHistory.index &&
+        ((cached && cached.trail[cached.cursor] === frame()) ||
+          (restoredFrame && (!cached || (cached.restored && !cached.trail[cached.cursor].modified)))) &&
         JSON.stringify(routes) === JSON.stringify(activeHistory.navigation.routes)) {
       // Discarded layers duplicate a page; a history boundary may produce no next popstate.
       var direction = state.index < activeHistory.index ? -1 : 1;

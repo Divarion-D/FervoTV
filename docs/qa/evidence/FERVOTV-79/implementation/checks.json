@@ -61,7 +61,7 @@
     "all-platform measurements",
     "physical Android TV/LG/Samsung"
   ],
-  "note": "Earlier build/device records below belong to preparation before Compose removal. Current transition checks are in webOnlyTransition and the existing Android acceptance report.",
+  "note": "Preparation and initial removal checks remain historical. reviewRework records the current three review fixes; minimum/live/release acceptance is still open.",
   "webOnlyTransition": {
     "status": "CODE_PREPARED_LIVE_AND_GO_NO_GO_OPEN",
     "checks": {
@@ -133,5 +133,65 @@
     "device": "NOT_RUN; existing ADB incident in web-ui-android-acceptance.md",
     "SETParity": "OPEN: formerly native-only advanced settings have no Web action",
     "mergeOrRelease": "BLOCKED until minimum/live/Go-No-Go/parity decision"
+  },
+  "reviewRework": {
+    "base": "main@dbb1603",
+    "parent": "61fc761",
+    "findings": [
+      "visible native player focus and arrow handling",
+      "history before initial read",
+      "replace player frame under modal; Back/Forward and History API fallback"
+    ],
+    "status": "CODE_FINDINGS_FIXED_HOST_ONLY",
+    "uniqueBrowserCasesPassed": 6,
+    "checkerAssertions": 76,
+    "androidComposeSourceMatches": 0,
+    "checks": {
+      "debug": {
+        "run": "run-i_r7v4_5",
+        "exit": 0,
+        "seconds": 92.002,
+        "cleanup_errors": [],
+        "live_descendants": []
+      },
+      "release": {
+        "run": "run-ee1ymxq2",
+        "exit": 0,
+        "seconds": 116.252,
+        "cleanup_errors": [],
+        "live_descendants": []
+      },
+      "composeInsight": {
+        "run": "run-7xjdux3m",
+        "exit": 0,
+        "seconds": 29.042,
+        "cleanup_errors": [],
+        "live_descendants": []
+      },
+      "reviewCases": {
+        "run": "run-i6ds4xi3",
+        "exit": 0,
+        "seconds": 9.413,
+        "cleanup_errors": [],
+        "live_descendants": []
+      },
+      "fallbackHistory": {
+        "run": "run-4yxt_yvt",
+        "exit": 0,
+        "seconds": 3.291,
+        "cleanup_errors": [],
+        "live_descendants": []
+      },
+      "demoNumeric": {
+        "run": "run-8xy_5myt",
+        "exit": 0,
+        "seconds": 3.203,
+        "cleanup_errors": [],
+        "live_descendants": []
+      }
+    },
+    "preFix": "run-2tlkh8td: 4 reproduced failures",
+    "intermediate": "run-fg3fn5r2: selector/empty-div visibility assertions corrected; demo numeric passed",
+    "acceptance": "minimum/live/Go-No-Go/SET remain OPEN; no main/release permission"
   }
 }

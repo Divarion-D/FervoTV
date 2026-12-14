@@ -131,7 +131,7 @@ test('LG adapter shares platform commands, events, seek, native tracks and indep
   await f.api.dispose();
 });
 
-for (const mode of ['mobile', 'tv']) test('existing panel → platform API → tracks, Retry and next episode (' + mode + ')', {timeout: 30000}, async t => {
+async function panelSite(t, mode) {
   const {chromium} = require('playwright');
   const browser = await chromium.launch({headless: true, executablePath: process.env.CHROMIUM_EXECUTABLE || '/usr/bin/google-chrome'});
   t.after(() => browser.close());
@@ -146,9 +146,15 @@ for (const mode of ['mobile', 'tv']) test('existing panel → platform API → t
   const page = await context.newPage(); page.setDefaultTimeout(5000);
   const errors = []; page.on('pageerror', e => errors.push(e.message));
   await page.goto('http://fervo.test/index.html?host=android&mode=' + mode);
-  await page.evaluate(() => {
+  const connect = () => page.evaluate(() => {
     const channel = new MessageChannel();
-    const host = window.host = {calls: [], positions: {}, sequence: 0, state: {ref: null, generation: 0}};
+    const channels = [1, 2].map(n => ({ref: 'ch-' + n, kind: 'live', number: n, title: 'Channel ' + n, sourceId: 's'}));
+    const host = window.host = {calls: [], positions: {}, historyItems: [], pendingHistory: [], sequence: 0, state: {ref: null, generation: 0}};
+    host.finishHistory = error => {
+      host.holdHistory = false;
+      for (const {id, args} of host.pendingHistory.splice(0)) channel.port1.postMessage(JSON.stringify({v: 1, id,
+        ...(error ? {error: 'UNAVAILABLE'} : {value: {items: args.unfinished ? [] : host.historyItems, nextOffset: null}})}));
+    };
     host.send = (event, state) => channel.port1.postMessage(JSON.stringify({v: 1, subscription: 'panel',
       sequence: ++host.sequence, event, value: state || host.state}));
     function save() {
@@ -161,7 +167,11 @@ for (const mode of ['mobile', 'tv']) test('existing panel → platform API → t
       if (op === 'source.state') value = {configured: true, cached: true, pending: false, items: [], selected: null};
       else if (op === 'settings.get') value = {values: {autoNext: true}, writable: []};
       else if (op === 'catalog.categories') value = page([]);
-      else if (op === 'catalog.list') value = page(args.kind === 'series' ? [{ref: 'show', kind: 'series', title: 'Panel Series', sourceId: 's'}] : []);
+      else if (op === 'history.list') {
+        if (host.holdHistory) { host.pendingHistory.push({id, args}); return; }
+        value = page(args.unfinished ? [] : host.historyItems);
+      }
+      else if (op === 'catalog.list') value = page(args.kind === 'live' ? channels : args.kind === 'series' ? [{ref: 'show', kind: 'series', title: 'Panel Series', sourceId: 's'}] : []);
       else if (op === 'catalog.episodes') value = page([1, 2].map(n => ({ref: 'ep-' + n, kind: 'episode', title: 'Episode ' + n,
         season: 1, episode: n, progress: {positionMs: 0, durationMs: 120000, watched: false}})));
       else if (op === 'player.open') {
@@ -191,6 +201,12 @@ for (const mode of ['mobile', 'tv']) test('existing panel → platform API → t
     };
     window.postMessage('fervo-design-v1', '*', [channel.port2]);
   });
+  await connect();
+  return {page, errors, connect};
+}
+
+for (const mode of ['mobile', 'tv']) test('existing panel → platform API → tracks, Retry and next episode (' + mode + ')', {timeout: 30000}, async t => {
+  const {page, errors} = await panelSite(t, mode);
   await page.locator('#nav-series').click(); await page.locator('#card-series-show').click();
   await page.locator('#episode-ep-1').click();
   await page.locator('#player-audio').waitFor({state: 'visible'});
@@ -232,6 +248,91 @@ for (const mode of ['mobile', 'tv']) test('existing panel → platform API → t
   await page.locator('#episode-ep-1').click(); await page.waitForFunction(() => host.state.ref === 'ep-1');
   await page.evaluate(() => document.dispatchEvent(new KeyboardEvent('keydown', {key: 'MediaTrackNext', bubbles: true, cancelable: true})));
   await page.waitForFunction(() => host.state.ref === 'ep-2');
+  await page.locator('#player-back').click(); await page.waitForFunction(() => host.state.ref === null);
+  await page.locator('#episode-ep-1').click(); await page.waitForFunction(() => host.state.ref === 'ep-1');
+  await page.locator('#player-audio').click(); await page.locator('#track-option-1').waitFor({state: 'visible'});
+  await page.evaluate(() => {
+    host.state = {...host.state, ended: true, positionMs: 120000, paused: false}; host.send('player.state');
+  });
+  await page.waitForFunction(() => host.state.ref === 'ep-2');
+  assert.equal(await page.locator('#overlay').isVisible(), false, 'auto advance closes the audio dialog');
+  assert.equal(await page.locator('#player').getAttribute('aria-hidden'), 'false');
+  const callsBeforeBack = await page.evaluate(() => host.calls.length);
+  await page.locator('#player-back').click(); await page.waitForFunction(() => host.state.ref === null);
+  assert.equal(await page.locator('#episode-ep-1').isVisible(), true);
+  assert.deepEqual(await page.evaluate(n => host.calls.slice(n).filter(c => c.op === 'player.open'), callsBeforeBack), [],
+    'Back goes straight to the series card without reopening the completed episode');
+  await page.goForward(); await page.waitForFunction(() => host.state.ref === 'ep-2');
+  assert.equal(await page.locator('#overlay').isVisible(), false);
+  await page.locator('#player-back').click(); await page.waitForFunction(() => host.state.ref === null);
+  assert.deepEqual(errors, []);
+});
+
+test('F79 review: native live keys focus the visible player and restore it after panels', {timeout: 30000}, async t => {
+  const {page, errors} = await panelSite(t, 'tv');
+  await page.locator('#nav-channels').click(); await page.locator('#ch-ch-1').click();
+  await page.waitForFunction(() => host.state.ref === 'ch-1');
+  assert.equal(await page.locator('#media').evaluate(node => getComputedStyle(node).visibility), 'hidden');
+  assert.equal(await page.evaluate(() => document.activeElement.id), 'player');
+  await page.keyboard.press('ArrowUp'); await page.waitForFunction(() => host.state.ref === 'ch-2');
+  await page.keyboard.press('ArrowDown'); await page.waitForFunction(() => host.state.ref === 'ch-1');
+  for (const [key, pane] of [['ArrowLeft', 'channels'], ['ArrowRight', 'recent']]) {
+    await page.keyboard.press(key); await page.locator('[data-player-panel="' + pane + '"]').waitFor({state: 'attached'});
+    assert.equal(await page.locator('#dialog-close').isVisible(), true);
+    await page.keyboard.press('Escape');
+    await page.waitForFunction(() => document.activeElement.id === 'player');
+  }
+  await page.keyboard.press('Enter');
+  assert.equal(await page.evaluate(() => document.activeElement.id), 'player-toggle');
+  assert.deepEqual(errors, []);
+});
+
+test('F79 review: restored live screen opens recent history before its first reply and recovers after failure', {timeout: 30000}, async t => {
+  const {page, errors, connect} = await panelSite(t, 'mobile');
+  await page.locator('#nav-channels').click(); await page.reload(); await connect();
+  await page.locator('.screen-live').waitFor();
+  assert.equal(await page.evaluate(() => FervoData.discovery.home().history === undefined), true);
+  await page.evaluate(() => {
+    host.holdHistory = true;
+    host.historyItems = [{ref: 'ch-1', kind: 'live', title: 'Channel 1', number: 1, sourceId: 's', watchedAt: Date.now()}];
+  });
+  await page.locator('#ch-ch-1').click(); await page.waitForFunction(() => host.state.ref === 'ch-1');
+  const touch = await page.context().newCDPSession(page);
+  async function recent() {
+    await touch.send('Input.dispatchTouchEvent', {type: 'touchStart', touchPoints: [{x: 340, y: 400}]});
+    await touch.send('Input.dispatchTouchEvent', {type: 'touchMove', touchPoints: [{x: 120, y: 400}]});
+    await touch.send('Input.dispatchTouchEvent', {type: 'touchEnd', touchPoints: []});
+  }
+  await recent(); await page.locator('[data-player-panel="recent"]').waitFor({state: 'attached'});
+  assert.equal(await page.locator('#dialog-close').isVisible(), true);
+  await page.waitForFunction(() => host.pendingHistory.length === 2);
+  assert.equal(await page.locator('[data-player-panel="recent"] button').count(), 0);
+  await page.keyboard.press('Escape'); await page.waitForFunction(() => document.getElementById('overlay').hidden);
+  await page.evaluate(() => host.finishHistory(true));
+  await page.waitForFunction(() => FervoData.discovery.home().historyError === true && !FervoData.discovery.home().pending);
+  assert.equal(await page.locator('#overlay').isVisible(), false, 'late failure must not reopen a closed panel');
+  await recent(); await page.locator('#player-channel-ch-1').waitFor();
+  await page.locator('#player-channel-ch-1').click();
+  await page.waitForFunction(() => document.getElementById('overlay').hidden);
+  assert.equal(await page.evaluate(() => host.state.ref), 'ch-1');
+  assert.deepEqual(errors, []);
+});
+
+test('F79 review: autoplay closes the player on Back when browser history is unavailable', {timeout: 30000}, async t => {
+  const {page, errors} = await panelSite(t, 'tv');
+  await page.evaluate(() => { history.pushState = () => { throw new Error('fixture: unavailable browser history'); }; });
+  await page.locator('#nav-series').click(); await page.locator('#card-series-show').click();
+  await page.locator('#episode-ep-1').click(); await page.waitForFunction(() => host.state.ref === 'ep-1');
+  await page.locator('#player-audio').click(); await page.locator('#track-option-1').waitFor({state: 'visible'});
+  await page.evaluate(() => {
+    host.state = {...host.state, ended: true, positionMs: 120000, paused: false}; host.send('player.state');
+  });
+  await page.waitForFunction(() => host.state.ref === 'ep-2');
+  assert.equal(await page.locator('#overlay').isVisible(), false);
+  const callsBeforeBack = await page.evaluate(() => host.calls.length);
+  await page.locator('#player-back').click(); await page.waitForFunction(() => host.state.ref === null);
+  assert.equal(await page.locator('#episode-ep-1').isVisible(), true);
+  assert.deepEqual(await page.evaluate(n => host.calls.slice(n).filter(c => c.op === 'player.open'), callsBeforeBack), []);
   assert.deepEqual(errors, []);
 });
 
