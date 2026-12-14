@@ -1,0 +1,13 @@
+// Dedicated F79 synthetic package; never replaces an existing .uitest or release.
+beforeSettings { it.caches.cleanup = org.gradle.api.cache.Cleanup.DISABLED }
+gradle.beforeProject { p ->
+    p.plugins.withId('com.android.application') {
+        p.extensions.getByName('androidComponents').finalizeDsl { android ->
+            android.signingConfigs.getByName('debug').storeFile = new File(System.getenv('FERVO_TEST_KEYSTORE'))
+            android.buildTypes.getByName('release').signingConfig = android.signingConfigs.getByName('debug')
+            android.buildTypes.getByName('uiTest').applicationIdSuffix = '.uitest.f79'
+            android.buildTypes.getByName('uiTest').buildConfigField('boolean', 'ENABLE_WEB_UI', 'true')
+            android.sourceSets.getByName('uiTest').assets.srcDir(p.rootProject.file('web-ui'))
+        }
+    }
+}

@@ -10,6 +10,7 @@ import android.os.SystemClock
 import android.view.ViewGroup
 import android.view.TextureView
 import android.view.View
+import android.view.KeyEvent
 import android.widget.FrameLayout
 import android.graphics.Color
 import android.graphics.Matrix
@@ -42,6 +43,28 @@ import org.json.JSONObject
 
 /** Host for the complete packaged website. Only the local top document receives a port. */
 class DesignActivity : ComponentActivity() {
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        val key = when (event.keyCode) {
+            KeyEvent.KEYCODE_CHANNEL_UP -> "ChannelUp"
+            KeyEvent.KEYCODE_CHANNEL_DOWN -> "ChannelDown"
+            KeyEvent.KEYCODE_PAGE_UP -> "PageUp"
+            KeyEvent.KEYCODE_PAGE_DOWN -> "PageDown"
+            KeyEvent.KEYCODE_MEDIA_NEXT -> "MediaTrackNext"
+            KeyEvent.KEYCODE_MEDIA_PREVIOUS -> "MediaTrackPrevious"
+            KeyEvent.KEYCODE_LAST_CHANNEL -> "LastChannel"
+            else -> null
+        }
+        val paging = key in setOf("ChannelUp", "ChannelDown", "PageUp", "PageDown")
+        if (key != null && !leaving && !webReleased && ::web.isInitialized &&
+            (bounds?.optDouble("height", 0.0) == 1.0 || (paging && isTv()))) {
+            if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) withWeb {
+                web.evaluateJavascript("window.fervoPlayerKey && window.fervoPlayerKey(${JSONObject.quote(key)})", null)
+            }
+            return true
+        }
+        return super.dispatchKeyEvent(event)
+    }
+
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
         if (::web.isInitialized && !webReleased) web.evaluateJavascript("window.fervoRefreshLanguage && window.fervoRefreshLanguage()", null)

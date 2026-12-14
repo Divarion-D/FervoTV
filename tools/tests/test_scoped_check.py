@@ -13,6 +13,40 @@ RUNNER = Path(__file__).resolve().parents[1] / 'run-scoped-check.py'
 
 
 class ScopedCheckTest(unittest.TestCase):
+    def test_f79_profile_is_device_only_and_rejects_arbitrary_packages(self):
+        for kind, profile in [('host', 'f79'), ('device', 'io.github.divarion_d.fervotv')]:
+            with self.subTest(kind=kind, profile=profile):
+                result = subprocess.run([sys.executable, str(RUNNER), '--kind', kind,
+                                         '--deadline', '5', '--filter', 'fake', '--profile', profile,
+                                         '--', sys.executable, '-c', 'pass'], cwd=self.cwd,
+                                        capture_output=True, text=True, timeout=5)
+                self.assertEqual(2, result.returncode, result.stdout + result.stderr)
+                self.assertFalse((self.cwd / '.gradle').exists())
+
+    def test_device_refuses_release_apk_before_installing_or_stopping_any_package(self):
+        adb = self.cwd / 'adb'
+        adb.write_text('#!/usr/bin/env python3\nimport sys\nfrom pathlib import Path\n'
+                       f'with Path({str(self.cwd / "calls")!r}).open("a") as f: f.write(" ".join(sys.argv[1:])+"\\n")\n'
+                       'if sys.argv[-1]=="get-state": print("device")\n')
+        adb.chmod(0o700)
+        aapt = self.cwd / 'sdk/build-tools/35.0.0/aapt'
+        aapt.parent.mkdir(parents=True)
+        aapt.write_text('#!/usr/bin/env python3\nprint("package: name=\'io.github.divarion_d.fervotv\' versionCode=\'6\'")\n')
+        aapt.chmod(0o700)
+        for path in ('uiTest/app-tv-uiTest.apk', 'androidTest/uiTest/app-tv-uiTest-androidTest.apk'):
+            apk = self.cwd / 'app-tv/build/outputs/apk' / path
+            apk.parent.mkdir(parents=True, exist_ok=True)
+            apk.write_bytes(b'wrong-profile-fixture')
+        env = dict(os.environ, ADB=str(adb), ANDROID_HOME=str(self.cwd / 'sdk'), ANDROID_SERIAL='fake-f79-guard')
+        result = subprocess.run([sys.executable, str(RUNNER), '--kind', 'device', '--deadline', '5',
+                                 '--profile', 'f79', '--filter', 'app.iptvplayer.WebLiveUiTest#fake'],
+                                cwd=self.cwd, env=env, capture_output=True, text=True, timeout=10)
+        self.assertEqual(1, result.returncode, result.stdout + result.stderr)
+        self.assertIn('unexpected APK package; refusing install', result.stdout)
+        calls = (self.cwd / 'calls').read_text()
+        self.assertNotIn('install', calls)
+        self.assertNotIn('force-stop', calls)
+
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
         self.cwd = Path(self.temp.name)

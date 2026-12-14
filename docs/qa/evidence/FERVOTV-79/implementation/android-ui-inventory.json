@@ -1,0 +1,66 @@
+{
+  "composeRemovalImplemented": false,
+  "expectedComposePresent": true,
+  "sourceSets": {
+    "main": {
+      "filesWithComposeImports": 34,
+      "composeImportLines": 1454
+    },
+    "testDebug": {
+      "filesWithComposeImports": 23,
+      "composeImportLines": 210
+    },
+    "androidTest": {
+      "filesWithComposeImports": 12,
+      "composeImportLines": 156
+    },
+    "sharedUiTest": {
+      "filesWithComposeImports": 0,
+      "composeImportLines": 0
+    }
+  },
+  "migrationFlagFiles": {
+    "app-tv/src/main/java/app/iptvplayer/MainActivity.kt": {
+      "\"compose\"": 4
+    },
+    "app-tv/src/main/java/app/iptvplayer/web/DesignActivity.kt": {
+      "ENABLE_WEB_UI": 1,
+      "returnToCompose": 12,
+      "\"compose\"": 2
+    },
+    "app-tv/src/testDebug/java/app/iptvplayer/ActivityGuideClockTest.kt": {
+      "\"compose\"": 1
+    },
+    "app-tv/src/testDebug/java/app/iptvplayer/ChangelogUiTest.kt": {
+      "\"compose\"": 1
+    },
+    "app-tv/src/testDebug/java/app/iptvplayer/WebRouteFallbackTest.kt": {
+      "ENABLE_WEB_UI": 13,
+      "\"compose\"": 3
+    },
+    "app-tv/src/testDebug/java/app/iptvplayer/webapi/WebApiContractTest.kt": {
+      "ENABLE_WEB_UI": 1
+    },
+    "app-tv/src/androidTest/java/app/iptvplayer/WebLiveUiTest.kt": {
+      "ENABLE_WEB_UI": 1,
+      "\"compose\"": 1
+    },
+    "app-tv/src/androidTest/java/app/iptvplayer/WebPlayerControlsUiTest.kt": {
+      "ENABLE_WEB_UI": 1
+    },
+    "app-tv/src/androidTest/java/app/iptvplayer/WebSettingsUiTest.kt": {
+      "ENABLE_WEB_UI": 1
+    },
+    "app-tv/src/androidTest/java/app/iptvplayer/WebUiSession.kt": {
+      "ENABLE_WEB_UI": 1
+    }
+  },
+  "gradleComposeReferences": {
+    "build.gradle.kts": 1,
+    "app-tv/build.gradle.kts": 15
+  },
+  "coreMain": {
+    "filesWithComposeImports": 0,
+    "composeImportLines": 0
+  }
+}

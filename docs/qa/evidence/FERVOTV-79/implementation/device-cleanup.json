@@ -1,0 +1,21 @@
+{
+  "scope": "io.github.divarion_d.fervotv.uitest.f79",
+  "afterTransportLoss": true,
+  "reports": {},
+  "actions": [
+    {
+      "forceStop": "io.github.divarion_d.fervotv.uitest.f79.test"
+    },
+    {
+      "forceStop": "io.github.divarion_d.fervotv.uitest.f79"
+    },
+    {
+      "uninstall": "io.github.divarion_d.fervotv.uitest.f79.test"
+    },
+    {
+      "uninstall": "io.github.divarion_d.fervotv.uitest.f79"
+    }
+  ],
+  "errors": [],
+  "status": "PASS"
+}

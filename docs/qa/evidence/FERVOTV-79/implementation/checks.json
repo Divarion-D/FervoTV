@@ -1,0 +1,60 @@
+{
+  "date": "2026-12-14",
+  "status": "PARTIAL_DEVICE_AND_MINIMUM_NOT_ACCEPTED",
+  "composeRemoved": false,
+  "checkerSelfTest": {
+    "status": "PASS",
+    "self_checks": 76
+  },
+  "historicalProfileSnapshots": {
+    "status": "PASS",
+    "phases": [
+      "before",
+      "upgraded",
+      "web-edited",
+      "compose",
+      "restarted"
+    ],
+    "errors": []
+  },
+  "packageGuardJunit": {
+    "tests": 1,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "device": {
+    "completedJUnitResults": 0,
+    "startedCaseResult": "UNKNOWN_ADB_TRANSPORT_LOST",
+    "retryAfterTimeout": false,
+    "postReconnectCleanup": "PASS",
+    "phoneTouchMedia": "NOT_ACCEPTED",
+    "phoneForcedTvMedia": "NOT_RUN",
+    "coldResume": "NOT_RUN"
+  },
+  "minimumApi21_22": "NOT_CHECKED_NO_PREPARED_RUNTIME",
+  "ownerGoNoGoObservation": "OPEN",
+  "finalAggregateBuild": {
+    "exitCode": 124,
+    "seconds": 720.942,
+    "completedTargets": [
+      "assembleDebug",
+      "assembleRelease"
+    ],
+    "remaining": [
+      "final f79 UI APK pair refresh",
+      "releaseRuntimeClasspath Compose dependencyInsight"
+    ],
+    "cleanupErrors": [],
+    "liveDescendants": [],
+    "retryAfterTimeout": false
+  },
+  "currentUiOutput": "INCOMPLETE_APK_AFTER_TIMEOUT_AAPT_REJECTS",
+  "notRun": [
+    "full suite",
+    "store publication",
+    "all-platform measurements",
+    "physical Android TV/LG/Samsung"
+  ],
+  "note": "Host DOM and compilation results are not Android device acceptance. Earlier failures and cleanup errors are retained."
+}

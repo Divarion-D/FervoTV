@@ -159,7 +159,7 @@ for (const mode of ['mobile', 'tv']) test('existing panel → platform API → t
       const {id, op, args} = JSON.parse(data); host.calls.push({op, args});
       let value; const page = items => ({items, nextOffset: null});
       if (op === 'source.state') value = {configured: true, cached: true, pending: false, items: [], selected: null};
-      else if (op === 'settings.get') value = {values: {}, writable: []};
+      else if (op === 'settings.get') value = {values: {autoNext: true}, writable: []};
       else if (op === 'catalog.categories') value = page([]);
       else if (op === 'catalog.list') value = page(args.kind === 'series' ? [{ref: 'show', kind: 'series', title: 'Panel Series', sourceId: 's'}] : []);
       else if (op === 'catalog.episodes') value = page([1, 2].map(n => ({ref: 'ep-' + n, kind: 'episode', title: 'Episode ' + n,
@@ -216,7 +216,42 @@ for (const mode of ['mobile', 'tv']) test('existing panel → platform API → t
   await page.locator('#player-back').click(); await page.waitForFunction(() => host.state.ref === null);
   assert.deepEqual(await page.evaluate(() => [host.positions['ep-1'].positionMs, host.positions['ep-2'].positionMs]), [10000, 20000]);
   await page.locator('#episode-ep-1').click(); await page.waitForFunction(() => host.state.ref === 'ep-1' && host.state.positionMs === 10000);
+  await page.evaluate(() => {
+    host.state = {...host.state, positionMs: 115000, paused: false}; host.send('player.state');
+  });
+  await page.locator('#auto-next-cancel').waitFor({state: 'visible'});
+  if (mode === 'tv') await page.keyboard.press('Escape');
+  else await page.locator('#auto-next-cancel').click();
+  assert.equal(await page.locator('#auto-next').isVisible(), false);
+  assert.equal(await page.evaluate(() => host.state.ref), 'ep-1');
+  await page.evaluate(() => {
+    host.state = {...host.state, ended: true, positionMs: 120000}; host.send('player.state');
+  });
+  await page.waitForFunction(() => host.state.ref === null);
+  assert.equal(await page.locator('#player').isVisible(), false);
+  await page.locator('#episode-ep-1').click(); await page.waitForFunction(() => host.state.ref === 'ep-1');
+  await page.evaluate(() => document.dispatchEvent(new KeyboardEvent('keydown', {key: 'MediaTrackNext', bubbles: true, cancelable: true})));
+  await page.waitForFunction(() => host.state.ref === 'ep-2');
   assert.deepEqual(errors, []);
+});
+
+test('numeric live tuning selects a unique loaded number and refuses ambiguous providers', {timeout: 30000}, async t => {
+  const {chromium} = require('playwright');
+  const browser = await chromium.launch({headless: true, executablePath: process.env.CHROMIUM_EXECUTABLE || '/usr/bin/google-chrome'});
+  t.after(() => browser.close());
+  const page = await browser.newPage({viewport: {width: 1280, height: 720}});
+  page.setDefaultTimeout(5000);
+  await page.goto(require('node:url').pathToFileURL(path.resolve(__dirname, '../index.html')).href + '?mode=tv');
+  await page.locator('#nav-channels').click();
+  const rows = await page.evaluate(() => FervoData.catalogs.channels.slice(0, 3).map(row => ({id: row.id, title: row.title})));
+  await page.locator('#ch-' + rows[0].id).click();
+  await page.keyboard.press('3'); await page.keyboard.press('Enter');
+  await page.waitForFunction(title => document.querySelector('#transport-line strong').textContent === title, rows[2].title);
+  await page.evaluate(() => { FervoData.catalogs.channels[1].number = 3; });
+  await page.keyboard.press('1'); await page.keyboard.press('Enter');
+  await page.waitForFunction(title => document.querySelector('#transport-line strong').textContent === title, rows[0].title);
+  await page.keyboard.press('3'); await page.keyboard.press('Enter');
+  assert.equal(await page.locator('#transport-line strong').textContent(), rows[0].title);
 });
 
 test('LG close reports a save failure and the next open recovers without reloading the document', async () => {

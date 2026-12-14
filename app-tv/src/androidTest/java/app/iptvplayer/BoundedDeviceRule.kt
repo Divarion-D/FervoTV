@@ -25,7 +25,7 @@ class BoundedDeviceRule(private val homeVisibleOnPhone: Boolean = false) : TestR
             val instrumentation = InstrumentationRegistry.getInstrumentation()
             val context = instrumentation.targetContext
             requireUiTestPackage(context.packageName)
-            check(instrumentation.context.packageName == "$UI_TEST_PACKAGE.test") { "Unexpected instrumentation package" }
+            check(instrumentation.context.packageName == "${context.packageName}.test") { "Unexpected instrumentation package" }
             // A sleeping phone exposes no Compose roots even after Activity launch.
             android.os.ParcelFileDescriptor.AutoCloseInputStream(
                 instrumentation.uiAutomation.executeShellCommand("input keyevent KEYCODE_WAKEUP"),

@@ -1,0 +1,62 @@
+{
+  "date": "2026-12-13",
+  "ownerReportedRelease": {
+    "revision": "f7ce0bf",
+    "version": "1.0.3",
+    "webUiBuildProperty": true,
+    "apkSha256": "ef1bfcd65aed58bc9d55aaab064c28a371a89b504c6beb2fa5851d31106e971c",
+    "model": "TECNO CH6i",
+    "api": 33,
+    "firmware": "CH6i-H6921A-T-RU-240619V2327",
+    "webView": "158.0.8127.92",
+    "upgradeWithoutClearData": true,
+    "signatureAndInstalledBytesMatch": true,
+    "foregroundDesignActivityAndWebViewNode": true,
+    "scope": "Test release / launch only; not media acceptance, performance thresholds or observation"
+  },
+  "buildLogRead": {
+    "head": "f7ce0bf2f59813a5dabb4c180f8f741a4345f489",
+    "command": [
+      "./gradlew",
+      "--no-daemon",
+      "--max-workers=1",
+      "-Pkotlin.compiler.execution.strategy=in-process",
+      "--console=plain",
+      "--offline",
+      "-PfervoWebUi=true",
+      ":app-tv:assembleRelease"
+    ],
+    "filter": "release WebView",
+    "kind": "build",
+    "deadline": 720,
+    "exit_code": 0,
+    "elapsed_seconds": 659.582,
+    "live_descendants": [],
+    "cleanup_errors": []
+  },
+  "installLogRead": {
+    "success": true,
+    "launchStatus": "ok",
+    "sha256MatchesOwnerReport": true
+  },
+  "minimumApi": {
+    "contract": 21,
+    "webMessagePortHostMinimum": 23,
+    "physicalApi21Or22DeviceAvailable": false,
+    "preparedSdkImages": false,
+    "preparedAvds": false,
+    "cachedRobolectricArtifacts": [
+      "7.1.0_r7-robolectric-r1-i7",
+      "14-robolectric-10818077-i7",
+      "15-robolectric-12650502-i7"
+    ],
+    "installedAndroidxWebkit": false,
+    "nativeRuntimeAcceptance": "NOT_CHECKED",
+    "composeFallbackPreserved": true
+  },
+  "remainingOwnerDecision": [
+    "Android Go/No-Go and observation period/result",
+    "Unresolved input/performance thresholds and accepted evidence"
+  ],
+  "composeRemoved": false
+}

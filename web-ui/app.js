@@ -26,10 +26,12 @@
   var previewId = null;
   var suppressPreview = false;
   var lastLive = null;
+  var recallLive = null, channelDigits = '', channelDigitTimer;
   var playback = null;
   var video = null;
   var playerLayer = null;
   var playerMedia = null;
+  var cancelledNext = null, endingRef = null;
   var episodeRequest = 0;
   var transportFocus = 'player-toggle';
   var noticeTimer;
@@ -1180,13 +1182,14 @@
   }
 
   function videoMarkup() {
-    return '<video id="media" preload="auto" playsinline webkit-playsinline aria-label="' + t("demo_video") + '"></video>' +
+    return '<video id="media" tabindex="0" preload="auto" playsinline webkit-playsinline aria-label="' + t("demo_video") + '"></video>' +
       '<div class="player-top"><div class="player-heading">' +
       iconButton('player-back', 'back', 'back', t("back")) +
       '<div class="player-text"><div id="player-label" class="player-label"></div>' +
       '<h1 id="player-title"></h1><p id="player-subtitle"></p></div></div>' +
       iconButton('player-full', 'full', 'full', t("fullscreen")) + '</div>' +
       '<div class="player-status" id="player-status" role="status" hidden></div>' +
+      '<div class="player-status" id="auto-next" role="dialog" aria-label="' + t("next_episode") + '" hidden></div>' +
       '<div class="player-bottom"><div id="transport-line"></div><div class="transport" id="transport"></div></div>';
   }
 
@@ -1299,6 +1302,25 @@
       el('player-position').textContent = mediaTime(state.position);
       el('player-duration').textContent = mediaTime(state.duration);
     }
+    var prompt = el('auto-next'), ref = playerMedia.ref || playerMedia.key;
+    var offerNext = playerMedia.next && settings.autoNext === true && cancelledNext !== ref &&
+      state.state === 'playing' && state.duration >= 60 && state.duration - state.position <= 10;
+    if (offerNext && prompt.hidden) {
+      prompt.innerHTML = '<strong>' + t("next_episode") + '</strong><div>' +
+        control('auto-next-now', 'auto-next-now', t("next_episode"), 'button button-accent') +
+        control('auto-next-cancel', 'auto-next-cancel', t("cancel"), 'button') + '</div>';
+      prompt.hidden = false;
+      if (tv) focusById('auto-next-cancel', false);
+    } else if (!offerNext && !prompt.hidden) {
+      var restorePromptFocus = prompt.contains(document.activeElement);
+      prompt.hidden = true;
+      if (restorePromptFocus) focusById('player-toggle', false);
+    }
+    if (state.state === 'ended' && playerLayer.kind === 'episode' && endingRef !== ref) {
+      endingRef = ref;
+      if (playerMedia.next && settings.autoNext === true && cancelledNext !== ref) playEpisode(playerMedia.next, 'player-toggle', true);
+      else back();
+    }
   }
 
   function showPlayer(layer) {
@@ -1346,7 +1368,14 @@
     if (!playerLayer) video.muted = settings.muted === true;
     playerLayer = layer;
     playerMedia = media;
-    if (playerMedia.channel) lastLive = layer.id;
+    video.setAttribute('aria-label', media.title);
+    cancelledNext = null; endingRef = null;
+    el('auto-next').hidden = true;
+    if (playerMedia.channel) {
+      if (lastLive && lastLive !== layer.id) recallLive = lastLive;
+      lastLive = layer.id;
+    }
+    channelDigits = ''; clearTimeout(channelDigitTimer);
     player.hidden = false;
     el('player-full').hidden = !(document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen);
     playerControls(playerMedia);
@@ -1410,6 +1439,19 @@
   }
 
   function modalContent(layer) {
+    if (layer.type === 'player-list') {
+      var rows = layer.recent && discovery ? discovery.home().history.filter(function (entry) {
+        return entry.kind === 'channels' && entry.available !== false;
+      }).map(function (entry) { return entry.item; }) : data.live ? data.live.items : catalogs.channels;
+      return {label: layer.recent ? t("watch_history") : t("all_channels"),
+        body: '<div data-player-panel="' + (layer.recent ? 'recent' : 'channels') + '">' + rows.map(function (row) {
+          return control('player-channel-' + row.id, 'player-channel', esc(row.title), 'dialog-option', attr('data-id', row.id));
+        }).join('') + '</div>'};
+    }
+    if (layer.type === 'channel-actions') {
+      var channel = data.item('channels', layer.id);
+      return {label: channel.title, body: '<div data-channel-actions>' + favoriteButton('channels', channel, 'channel-action-favorite') + '</div>'};
+    }
     if (layer.type === 'language') return {label: t('interface_language'), body: ['', 'ru', 'en'].map(function (tag, index) {
       return dialogOption('language-option-' + index, 'pick-language', tag, t(['system_language', 'russian', 'english'][index]), i18n.selection() === tag);
     }).join('')};
@@ -1571,7 +1613,8 @@
   function defaultFocus() {
     var layer = topLayer();
     if (!layer) return mainFocus();
-    if (layer.type === 'player') return el('player-toggle');
+    if (layer.type === 'player') return el(playerMedia && playerMedia.channel ? 'media' : 'player-toggle');
+    if (layer.type === 'player-list') return overlay.querySelector('.dialog-option') || el('dialog-close');
     if (layer.type === 'programme') return el('programme-watch') || el('dialog-close');
     return overlay.querySelector('.is-selected') || el('dialog-close');
   }
@@ -1718,6 +1761,10 @@
   }
 
   function handleBack() {
+    if (el('auto-next') && !el('auto-next').hidden) {
+      cancelNext();
+      return true;
+    }
     if (data.guide && guide && !topLayer() && document.activeElement.hasAttribute('data-programme')) {
       return focusGuideRow(frame().page.channel);
     }
@@ -1768,8 +1815,75 @@
     var stack = frame().layers;
     stack[stack.length - 1] = layer;
     showPlayer(layer);
-    focusById('player-toggle', false);
+    focusById(layer.kind === 'live' ? 'media' : 'player-toggle', false);
   }
+
+  function cancelNext() {
+    cancelledNext = playerMedia.ref || playerMedia.key;
+    el('auto-next').hidden = true;
+    if (tv) focusById('player-toggle', false);
+  }
+
+  function stepChannel(direction) {
+    var page = frame().page;
+    var channels = data.live ? (page.screen === 'channels' ? data.live.items :
+      ((page.screen === 'search' || page.screen === 'favorites') ? data.live.collections[page.screen].items : catalogs.channels)) : catalogs.channels;
+    if (!channels.length) { tell(t("no_channels_available")); return; }
+    var index = channels.map(function (row) { return row.id; }).indexOf(playerMedia.channel.id);
+    replacePlaying({ type: 'player', kind: 'live', id: channels[(index + direction + channels.length) % channels.length].id });
+  }
+
+  function chooseChannelNumber() {
+    // shortcut: digits tune the loaded channel page, add number lookup before accepting paged numeric tuning.
+    var number = Number(channelDigits);
+    channelDigits = ''; clearTimeout(channelDigitTimer);
+    if (!playerLayer || !playerMedia.channel) return;
+    var channels = catalogs.channels.filter(function (row) { return row.number === number; });
+    if (channels.length === 1) replacePlaying({type: 'player', kind: 'live', id: channels[0].id});
+  }
+
+  function openPlayerList(recent) {
+    var layer = {type: 'player-list', recent: recent};
+    openLayer(layer, 'media');
+    if (recent && discovery) discovery.ensureHome(true).then(function () {
+      if (topLayer() === layer) { renderOverlay(layer); focusNode(defaultFocus(), true); }
+    }).catch(liveError);
+  }
+
+  window.fervoPlayerKey = function (key) {
+    if (tv && !topLayer() && frame().page.screen === 'channels' && /^(Channel|Page)(Up|Down)$/.test(key)) {
+      var rows = Array.prototype.slice.call(main.querySelectorAll('.channel-open'));
+      var index = rows.indexOf(document.activeElement), direction = /Down$/.test(key) ? 10 : -10;
+      focusNode(rows[clamp(Math.max(0, index) + direction, 0, rows.length - 1)], true);
+      return true;
+    }
+    if (!playerLayer || topLayer() !== playerLayer) return false;
+    if (playerMedia.channel && /^[0-9]$/.test(key)) {
+      channelDigits = (channelDigits + key).slice(-4); tell(channelDigits);
+      clearTimeout(channelDigitTimer); channelDigitTimer = setTimeout(chooseChannelNumber, 1500);
+      return true;
+    }
+    if (key === 'Enter' && channelDigits) { chooseChannelNumber(); return true; }
+    if (playerMedia.channel && key === 'LastChannel' && recallLive) {
+      replacePlaying({type: 'player', kind: 'live', id: recallLive}); return true;
+    }
+    if (playerMedia.channel && document.activeElement.id === 'media') {
+      if (key === 'Enter') { focusById('player-toggle', false); return true; }
+      if (key === 'ArrowLeft' || key === 'ArrowRight') { openPlayerList(key === 'ArrowRight'); return true; }
+    }
+    var forward = /^(ChannelUp|PageUp|MediaTrackNext)$/.test(key);
+    var previous = /^(ChannelDown|PageDown|MediaTrackPrevious)$/.test(key);
+    if (playerMedia.channel && (forward || previous || (document.activeElement.id === 'media' && (key === 'ArrowUp' || key === 'ArrowDown')))) {
+      stepChannel(forward || key === 'ArrowUp' ? 1 : -1);
+      return true;
+    }
+    if (key === 'MediaTrackNext' && playerMedia.next) {
+      ++episodeRequest;
+      playEpisode(playerMedia.next, 'player-toggle', true);
+      return true;
+    }
+    return false;
+  };
 
   function nearestProgramme(entries, point) {
     var nearest = null;
@@ -2030,13 +2144,15 @@
       case 'pick-audio': playback.setAudio(Number(value)); back(); break;
       case 'pick-subtitles': playback.setSubtitle(Number(value)); back(); break;
       case 'next-episode': playEpisode(playerMedia.next, from, true); break;
+      case 'auto-next-cancel': cancelNext(); break;
+      case 'auto-next-now': playEpisode(playerMedia.next, from, true); break;
+      case 'player-channel':
+        var previousFrame = trail[cursor - 1];
+        previousFrame.layers[previousFrame.layers.length - 1] = {type: 'player', kind: 'live', id: id};
+        back();
+        break;
       case 'channel-step':
-        var channels = data.live ? (page.screen === 'channels' ? data.live.items :
-          ((page.screen === 'search' || page.screen === 'favorites') ? data.live.collections[page.screen].items : catalogs.channels)) : catalogs.channels;
-        if (!channels.length) { tell(t("no_channels_available")); break; }
-        var index = channels.map(function (row) { return row.id; }).indexOf(playerMedia.channel.id);
-        var next = channels[(index + Number(value) + channels.length) % channels.length];
-        replacePlaying({ type: 'player', kind: 'live', id: next.id });
+        stepChannel(Number(value));
         break;
     }
   }
@@ -2124,7 +2240,8 @@
       if (direction === 'ArrowLeft') focusById('nav-channels', false);
       if (direction === 'ArrowRight') focusById('preview-play', true);
       if (direction === 'ArrowUp' || direction === 'ArrowDown') {
-        var items = candidates(list);
+        var column = node.classList.contains('favorite-button') ? 'favorite-button' : 'channel-open';
+        var items = candidates(list).filter(function (button) { return button.classList.contains(column) || button.id === 'live-more'; });
         var index = items.indexOf(node);
         var next = items[index + (direction === 'ArrowDown' ? 1 : -1)];
         if (next) focusNode(next, true);
@@ -2218,6 +2335,7 @@
       if (handleBack()) event.preventDefault();
       return;
     }
+    if (!event.altKey && !event.ctrlKey && !event.metaKey && window.fervoPlayerKey(key)) { event.preventDefault(); return; }
     if (layer && key === 'Tab') {
       var tabbable = candidates(scope());
       var index = tabbable.indexOf(document.activeElement);
@@ -2408,6 +2526,43 @@
     node.hidden = true;
   }, true);
 
+  var gesture = null, longPress = null, suppressClick = null;
+  document.addEventListener('touchstart', function (event) {
+    if (tv || event.touches.length !== 1) return;
+    var point = event.touches[0], row = event.target.closest('.channel-open');
+    gesture = {x: point.clientX, y: point.clientY, player: playerLayer && topLayer() === playerLayer && playerMedia.channel &&
+      !event.target.closest('button,input')};
+    if (row && !topLayer()) longPress = setTimeout(function () {
+      suppressClick = row;
+      openLayer({type: 'channel-actions', id: row.getAttribute('data-id')}, row.id);
+    }, 600);
+  }, {passive: true});
+  document.addEventListener('touchmove', function (event) {
+    if (!gesture || event.touches.length !== 1) return;
+    var point = event.touches[0];
+    if (Math.abs(point.clientX - gesture.x) + Math.abs(point.clientY - gesture.y) > 15) clearTimeout(longPress);
+    if (gesture.player) event.preventDefault();
+  }, {passive: false});
+  document.addEventListener('touchend', function (event) {
+    clearTimeout(longPress);
+    var start = gesture; gesture = null;
+    if (!start || !start.player || !playerLayer || !event.changedTouches.length) return;
+    var point = event.changedTouches[0], dx = point.clientX - start.x, dy = point.clientY - start.y;
+    if (Math.max(Math.abs(dx), Math.abs(dy)) < 48) return;
+    event.preventDefault();
+    if (Math.abs(dy) > Math.abs(dx)) stepChannel(dy < 0 ? 1 : -1);
+    else {
+      openPlayerList(dx < 0);
+    }
+  }, {passive: false});
+  document.addEventListener('touchcancel', function () { clearTimeout(longPress); gesture = null; });
+  document.addEventListener('click', function (event) {
+    var row = suppressClick; suppressClick = null;
+    if (row && row.contains(event.target)) { event.preventDefault(); event.stopImmediatePropagation(); }
+  }, true);
+  document.addEventListener('contextmenu', function (event) {
+    if (!tv && event.target.closest('.channel-open')) event.preventDefault();
+  });
   document.addEventListener('keydown', keydown);
   window.addEventListener('popstate', function (event) {
     waitingBack = false;

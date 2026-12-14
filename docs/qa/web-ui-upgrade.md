@@ -160,3 +160,20 @@ Harness всё ещё требует Compose для `seedCompose`, `editWebAndRe
 проверить новые чтения после правок/перезапуска, заменить classic-return на новый
 launcher и совместимый способ восстановления. Старые снимки оставить историей.
 MPT-001 остаётся **частично**; удаление Compose и его upgrade ещё не проверены.
+
+## FERVOTV-79: продолжение реализации, 14.12.2026
+
+Добавлены WebColdResumeUiTest и run_cold_resume.py для того же свежего
+изолированного `.uitest.upgrade74`: реальный VOD seek, Back/save, force-stop,
+новый PID и проверка sourceId/избранного/громкости/позиции до продолжения.
+Старая трёхфазная проверка update/Compose и её пять исторических снимков сохранены.
+Новый checker холодного продолжения включён в `--self-test`: теперь 76 assert
+PASS, старые снимки по-прежнему PASS. Это адресная проверка checker, не новый
+Android device PASS.
+
+Оба cold APK собраны, но device-фазы не запускались: более ранняя отдельная
+F79-попытка на `.uitest.f79` потеряла ADB transport, cleanup сначала завершился
+ошибками, затем собственные пакеты удалены отдельной проверенной cleanup.
+История и остаток — [Android acceptance](web-ui-android-acceptance.md),
+[checks](evidence/FERVOTV-79/implementation/checks.json).
+Пользовательский release не менялся. MPT-001 и общая фаза остаются **частично**.
