@@ -16,14 +16,22 @@
       language.value = i18n.selection();
     }).catch(function () { /* Keep the last confirmed language while unavailable. */ });
   };
+  i18n.languages().forEach(function (item) {
+    var option = document.createElement('option'); option.value = item[0]; option.textContent = item[1];
+    if (!item[0]) option.setAttribute('data-i18n', 'system_language');
+    language.appendChild(option);
+  });
   language.value = i18n.selection();
   language.onchange = function () {
-    var previous = i18n.selection();
+    var previous = i18n.selection(), focused = document.activeElement === language;
     language.disabled = true;
     platformSettings.write({language: language.value}).catch(function () {
       language.value = previous;
       i18n.text(status, 'could_not_save_the_setting_try_again');
-    }).then(function () { language.disabled = false; });
+    }).then(function () {
+      language.disabled = false;
+      if (focused && document.activeElement === document.body) language.focus();
+    });
   };
   var pendingSourceId, liveFilter = null;
   var retry = false, checking = false, started = false, port, apiClient, realData, sequence = 5000000000, pending = {};

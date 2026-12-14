@@ -19,7 +19,7 @@
       return values;
     }
     function choices() { return {
-      language: {name: t('interface_language'), options: [['', t('system_language')], ['ru', t('russian')], ['en', t('english')]]},
+      language: {name: t('interface_language'), options: i18n.languages()},
       epgDays: {name: t("guide_days"), options: Array.from({length: 14}, function (_, i) { return [i + 1, i18n.number(i + 1)]; })},
       epgShift: {name: t("guide_offset"), options: Array.from({length: 113}, function (_, i) { var n = (i - 56) * 15; return [n, i18n.number(n) + t("min")]; })},
       playlistRefresh: {name: t("auto_refresh_playlist"), options: [['ON_START', t("at_startup")], ['HOURS_6', t("every_6_hours")],

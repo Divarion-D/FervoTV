@@ -206,6 +206,8 @@ test('entry script dependencies are packaged safely and fixed resources reject s
   for (const name of allowlist.data) copy(path.join(platform, 'data'), name);
   for (const name of ['tools/build.cjs', 'tools/resources.json', 'player/adapter.js']) copy(platform, name);
   copy(repo, 'LICENSE');
+  copy(repo, 'tools/build-web-locales.cjs');
+  for (const name of fs.readdirSync(path.join(repo, 'web-ui/locales'))) copy(path.join(repo, 'web-ui'), 'locales/' + name);
   fs.symlinkSync(path.join(platform, 'tools/node_modules'), path.join(fixtureTools, 'node_modules'), 'dir');
   const sentinel = path.join(temporary, 'private-sentinel.js');
   fs.writeFileSync(sentinel, 'window.privateSentinel = true;');

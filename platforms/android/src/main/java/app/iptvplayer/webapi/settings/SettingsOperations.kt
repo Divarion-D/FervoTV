@@ -5,7 +5,7 @@ import android.content.Intent
 import android.content.ActivityNotFoundException
 import android.net.Uri
 import app.iptvplayer.BuildConfig
-import app.iptvplayer.LANGUAGES
+import app.iptvplayer.supportedLanguages
 import app.iptvplayer.applyLanguage
 import app.iptvplayer.platformLanguage
 import app.iptvplayer.systemLanguageTag
@@ -27,6 +27,7 @@ class SettingsOperations(
 ) {
     private val appearance = context.getSharedPreferences("web-settings", Context.MODE_PRIVATE)
     private val memory = PlayerMemory(context)
+    private val languages by lazy { supportedLanguages(context) }
     private val resets = mapOf(
         "reset-engine" to (PlayerMemory.Kind.ENGINE to false),
         "reset-live-engine" to (PlayerMemory.Kind.ENGINE to true),
@@ -67,7 +68,7 @@ class SettingsOperations(
                     in numbers -> require(value is Number && value.toDouble().isFinite() &&
                         value.toDouble() == value.toInt().toDouble() && value.toInt() in numbers.getValue(key))
                     "theme" -> require(value is String && value in themes)
-                    "language" -> require(value is String && value in LANGUAGES)
+                    "language" -> require(value is String && value in languages)
                     "playlistRefresh" -> require(value is String && PlaylistRefresh.entries.any { it.name == value })
                     else -> throw IllegalArgumentException()
                 }
@@ -131,7 +132,7 @@ class SettingsOperations(
                 .put("reset-audio-delay", counts.audioDelay).put("reset-audio-track", counts.audioTrack)
                 .put("reset-subtitle-track", counts.subtitleTrack))
             .put("values", JSONObject()
-            .put("language", (platformLanguage(context) ?: s.language).takeIf { it in LANGUAGES } ?: "")
+            .put("language", (platformLanguage(context) ?: s.language).takeIf { it in languages } ?: "")
             .put("theme", appearance.getString("theme", "graphite").takeIf { it in themes } ?: "graphite")
             .put("shadows", appearance.getBoolean("shadows", true)).put("cover", cover).put("muted", s.playerVolume == 0)
             .put("preview", s.preview).put("previewSound", s.previewSound).put("rememberLive", s.rememberLive)

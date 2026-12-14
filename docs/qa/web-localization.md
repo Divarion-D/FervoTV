@@ -125,3 +125,54 @@ LG-публикация, полный прогон тестов и измере�
 **touch 1/1 PASS, phone-forced-tv 1/1 PASS**; ссылки evidence выше обновлены.
 Это проверка логики нормализации; аппаратная RTL-приёмка и старый webOS по-прежнему
 не объявляются пройденными.
+
+## FERVOTV-87: JSON-словари
+
+14.12.2026. **Частично:** перенос и browser-сценарий проверены;
+повторная приёмка Android WebView на устройстве не выполнена.
+Общий статус UI-022 остаётся частичным.
+
+- `web-ui/locales/en.json` и `ru.json` — исходники. Все 400 ключей каждого
+  языка, строки, формы и параметры совпадают с исходным словарём до переноса.
+- `locales/languages.json` задаёт коды и названия; мастер и настройки читают
+  один список. Android settings API и webOS принимают те же коды, `""` остаётся
+  системным языком. Формат настроек и резервных копий сохранён.
+- `tools/build-web-locales.cjs` формирует `locales.js` и Android locale-config.
+  Android запускает генератор до сборки; webOS и автономный browser-host
+  собирают тот же JS из JSON. Во время запуска словарям не нужна внешняя сеть.
+  [Инструкция по добавлению языка](../web-ui-localization.md).
+- `node --test web-ui/tests/i18n.test.js` — **12/12 PASS**: ключи/параметры,
+  plural-формы, fallback, сохранение выбора, старый Intl/RTL, дополнительная
+  тестовая локаль из JSON и её сохранение через webOS API.
+- `node --check` изменённых JS/CJS — **PASS**.
+- `NODE_PATH="$PWD/platforms/webos/tools/node_modules" CHROMIUM_EXECUTABLE=/usr/bin/google-chrome node --test tools/web-ui-test/localization.test.cjs`
+  — **1/1 PASS**, headless Chrome, сенсорная browser-компоновка, локальный API
+  FERVOTV-82. Проверены мастер EN → новый документ с EN → настройки RU →
+  новый документ с RU; маршрут, введённый поиск, фокус; смена языка при
+  воспроизведении с декодированными кадрами без замены video/ref/generation.
+  Внешние запросы запрещены, их нет. Найденная потеря фокуса при временном
+  `disabled` выбора языка мастера исправлена: после записи фокус возвращается,
+  если пользователь ещё не перешёл на другой элемент.
+- Упаковка webOS штатным `node platforms/webos/tools/build.cjs` — **PASS**;
+  производный `locales.js` проверен в извлечённом IPK, скрипты проходят ES5-парсер.
+- `make test-ui-build` — **PASS**: собраны изолированные uiTest и AndroidTest APK.
+  В APK проверено полное совпадение `assets/locales.js`, `locales/languages.json`,
+  `locales/en.json`, `locales/ru.json` с исходниками/производным JS.
+  Использованы JDK17, имеющийся Gradle-кэш и локальная копия debug-keystore;
+  приложение на телефон не устанавливалось. Начальный запуск с пустым кэшем
+  остановлен, отдельная попытка не получила host-lock, ещё одна выявила ошибку
+  локального init-script; после исправления финальная сборка прошла за 3м54с,
+  без живых потомков и ошибок очистки.
+
+Вывод проверок: [unit](evidence/web-localization-json/i18n.txt),
+[browser](evidence/web-localization-json/browser.txt),
+[синтаксис](evidence/web-localization-json/syntax.txt),
+[сохранность переводов](evidence/web-localization-json/preservation.txt),
+[упаковка](evidence/web-localization-json/packaging.txt).
+
+**Остаток:** `adb devices` не показывает устройств, поэтому актуальный
+`WebLocalizationUiTest#wizardEnglishSettingsRussianAndRestart` не запускался.
+Подключение телефона и повтор этого сценария записаны локально в HUMAN.md.
+Старый evidence FERVOTV-78 выше не считается проверкой FERVOTV-87.
+Полный прогон, измерения вёрстки, физические TV и повторная сверка Projects
+пропущены по TASK.md. Аппаратные RTL/Android до 13/webOS и итог фазы не закрыты.

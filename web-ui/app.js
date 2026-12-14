@@ -663,7 +663,7 @@
     if (category === 'quick') return shadows + muted + cover + (settingsApi ? settingsApi.rows(category) : '');
     if (category === 'interface') {
       return shadows + (settingsApi ? settingsApi.rows(category) :
-        control('setting-language', 'choose-language', settingText(t('interface_language'), t(i18n.selection() === 'ru' ? 'russian' : i18n.selection() === 'en' ? 'english' : 'system_language')), 'setting-row setting-control', ' aria-haspopup="dialog"')) +
+        control('setting-language', 'choose-language', settingText(t('interface_language'), i18n.languages().filter(function (item) { return item[0] === i18n.selection(); })[0][1]), 'setting-row setting-control', ' aria-haspopup="dialog"')) +
         control('setting-theme', 'choose-theme', settingText(t("theme"), themes[settings.theme].name) +
           icon('right'), 'setting-row setting-control', ' aria-haspopup="dialog"') +
         settingValue(t("layout"), tv ? t("tv") : t("phone"), t("adapts_to_the_screen_and_input_method"));
@@ -1343,8 +1343,8 @@
       var channel = data.item('channels', layer.id);
       return {label: channel.title, body: '<div data-channel-actions>' + favoriteButton('channels', channel, 'channel-action-favorite') + '</div>'};
     }
-    if (layer.type === 'language') return {label: t('interface_language'), body: ['', 'ru', 'en'].map(function (tag, index) {
-      return dialogOption('language-option-' + index, 'pick-language', tag, t(['system_language', 'russian', 'english'][index]), i18n.selection() === tag);
+    if (layer.type === 'language') return {label: t('interface_language'), body: i18n.languages().map(function (item, index) {
+      return dialogOption('language-option-' + index, 'pick-language', item[0], esc(item[1]), i18n.selection() === item[0]);
     }).join('')};
     if (settingsApi) { var settingsModal = settingsApi.modal(layer); if (settingsModal) return settingsModal; }
     if (sources && layer.type === 'source-remove') return sources.modal(layer);

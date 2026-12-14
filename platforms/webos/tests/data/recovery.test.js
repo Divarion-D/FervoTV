@@ -11,7 +11,7 @@ const {createHash} = require('node:crypto');
 const {chromium} = require('../../tools/node_modules/playwright');
 const acorn = require('../../tools/node_modules/acorn');
 const repo = path.resolve(__dirname, '../../../..');
-const scripts = ['web-ui/api/contract.js', ...['store', 'transport', 'parsers', 'api'].map(name => `platforms/webos/data/${name}.js`)];
+const scripts = ['web-ui/locales.js', 'web-ui/i18n.js', 'web-ui/api/contract.js', ...['store', 'transport', 'parsers', 'api'].map(name => `platforms/webos/data/${name}.js`)];
 const sentinel = 'synthetic-private-70';
 const epgSecret = 'private-epg/70';
 const rawEpgSecret = 'pr%69vate%2fEpG%3a70+value';

@@ -4,6 +4,8 @@ const fs = require('node:fs');
 const path = require('node:path');
 const {randomUUID} = require('node:crypto');
 const contract = require('../../web-ui/api/contract.js');
+const locales = require('../build-web-locales.cjs');
+const languages = ['', ...locales.resources().languages.map(item => item.code)];
 const root = path.resolve(__dirname, '../..');
 const playerOperations = contract.operations.filter(op => op.startsWith('player.'));
 const supported = ['hello', 'capabilities', 'request.cancel', 'source.state', 'source.list', 'source.select',
@@ -57,7 +59,7 @@ function operate(s, op, args = {}) {
     for (const [key, value] of Object.entries(args.values)) {
       if (!Object.hasOwn(defaults, key)) fail('UNSUPPORTED');
       if (typeof value !== typeof defaults[key] || typeof value === 'number' && !Number.isFinite(value)) fail('INVALID');
-      if (key === 'language' && !['', 'ru', 'en'].includes(value) || key === 'theme' && !['graphite', 'fjord', 'pine', 'plum'].includes(value)) fail('INVALID');
+      if (key === 'language' && !languages.includes(value) || key === 'theme' && !['graphite', 'fjord', 'pine', 'plum'].includes(value)) fail('INVALID');
     }
     Object.assign(s.settings, args.values); return operate(s, 'settings.get');
   }
@@ -135,6 +137,7 @@ function createServer() {
       const file = path.join(root, special[url.pathname] || 'web-ui/' + name);
       if (fs.realpathSync(file) !== file) { res.writeHead(404).end(); return; }
       let body = fs.readFileSync(file);
+      if (name === 'locales.js') body = Buffer.from(locales.bundle());
       if (name === 'index.html') body = Buffer.from(body.toString().replace('  <script src="startup.js"></script>', '  <script src="/__test/player.js"></script>\n  <script src="/__test/transport.js"></script>\n  <script src="startup.js"></script>'));
       const mime = {'.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.woff': 'font/woff', '.mp4': 'video/mp4', '.txt': 'text/plain'};
       res.setHeader('Content-Type', (mime[path.extname(file)] || 'application/octet-stream') + (['.html', '.js', '.css', '.txt'].includes(path.extname(file)) ? '; charset=utf-8' : ''));

@@ -13,6 +13,7 @@ const repo = path.resolve(platform, '../..');
 const output = path.join(platform, 'build');
 const stage = path.join(output, 'app');
 const shared = path.join(repo, 'web-ui');
+const locales = require('../../../tools/build-web-locales.cjs');
 const allowlist = require('./resources.json');
 const hash = body => createHash('sha256').update(body).digest('hex');
 
@@ -80,7 +81,7 @@ for (const tag of entry.matchAll(/<script\b[^>]*>/gi)) {
 const sharedFiles = [...new Set(allowlist.shared.concat(entryScripts))];
 for (const name of sharedFiles) {
   const original = resource(shared, name);
-  let body = original;
+  let body = name === 'locales.js' ? Buffer.from(locales.bundle(shared)) : original;
   if (name === 'index.html') {
     const anchor = '  <script src="startup.js"></script>';
     assert.equal(original.toString().split(anchor).length, 2, 'Shared entry insertion point changed');
@@ -90,7 +91,7 @@ for (const name of sharedFiles) {
   }
   write(name, body);
   resources.push({ file: name, sourceSha256: hash(original), packagedSha256: hash(body),
-    change: name === 'index.html' ? 'insert webOS hooks before unchanged startup' : 'byte-identical' });
+    change: name === 'index.html' ? 'insert webOS hooks before unchanged startup' : name === 'locales.js' ? 'generated from locale JSON' : 'byte-identical' });
 }
 for (const name of allowlist.app) {
   write(name === 'bootstrap.js' ? 'webos/bootstrap.js' : name, resource(path.join(platform, 'app'), name));
