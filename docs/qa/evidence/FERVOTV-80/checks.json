@@ -519,5 +519,20 @@
     "GitHub Projects status re-query",
     "LG packaging/runtime acceptance"
   ],
-  "logs": ".gradle/fervotv80/ (ignored local outputs)"
+  "logs": ".gradle/fervotv80/ (ignored local outputs)",
+  "reworkA2": {
+    "basedOn": "247adac43b25a45d9fe80b8d6b9abfd7a8a72882",
+    "file": ".github/workflows/ci.yml",
+    "addedReportPaths": [
+      "platforms/android/build/reports/",
+      "platforms/android/build/test-results/"
+    ],
+    "checks": [
+      "git diff --check",
+      "git grep: old physical paths and CI report consumers reviewed",
+      "make -n release"
+    ],
+    "previousResults": "Original build/APK/tests remain evidence for 247adac; no build or runtime inputs changed, so no rerun.",
+    "specification": "Component map, requirement IDs and product acceptance unchanged; only CI diagnostic artifact collection corrected."
+  }
 }

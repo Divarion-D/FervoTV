@@ -38,6 +38,8 @@ jobs:
           path: |
             */build/reports/
             */build/test-results/
+            platforms/android/build/reports/
+            platforms/android/build/test-results/
 
       - name: Debug APK
         uses: actions/upload-artifact@v7
