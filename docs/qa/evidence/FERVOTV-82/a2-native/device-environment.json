@@ -1,0 +1,10 @@
+{
+  "model": "TECNO CH6i",
+  "manufacturer": "TECNO",
+  "api": "33",
+  "release": "13",
+  "deviceType": "physical Android phone, touch mode; no forced-TV",
+  "webviewPackage": "com.google.android.webview",
+  "webviewVersion": "158.0.8127.92",
+  "serial": "kept in local task/log, redacted in exported commands"
+}

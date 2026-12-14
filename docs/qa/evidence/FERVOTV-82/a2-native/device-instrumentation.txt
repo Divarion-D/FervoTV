@@ -1,0 +1,53 @@
++ /home/divarion_d/Android/Sdk/platform-tools/adb -s <ANDROID_SERIAL> install -r -t platforms/android/build/outputs/apk/uiTest/app-tv-uiTest.apk
+Performing Streamed Install
+Success
++ /home/divarion_d/Android/Sdk/platform-tools/adb -s <ANDROID_SERIAL> install -r -t platforms/android/build/outputs/apk/androidTest/uiTest/app-tv-uiTest-androidTest.apk
+Performing Streamed Install
+Success
++ /home/divarion_d/Android/Sdk/platform-tools/adb -s <ANDROID_SERIAL> shell am instrument -w -r -e class app.iptvplayer.WebSettingsUiTest#webWriteRestartAndCancelFileChoice -e expectedMode phone io.github.divarion_d.fervotv.uitest.test/androidx.test.runner.AndroidJUnitRunner
+INSTRUMENTATION_STATUS: class=app.iptvplayer.WebSettingsUiTest
+INSTRUMENTATION_STATUS: current=1
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=1
+INSTRUMENTATION_STATUS: stream=
+app.iptvplayer.WebSettingsUiTest:
+INSTRUMENTATION_STATUS: test=webWriteRestartAndCancelFileChoice
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: stream=SETTINGS_PHONE: web-write PASS
+
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: stream=SETTINGS_PHONE: Activity-restart PASS
+
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: stream=SETTINGS_PHONE: file-picker-open-1 (com.google.android.documentsui) PASS
+
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: stream=SETTINGS_PHONE: cancel-native-callback-focus-1 PASS
+
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: stream=SETTINGS_PHONE: file-picker-open-2 (com.google.android.documentsui) PASS
+
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: stream=SETTINGS_PHONE: cancel-native-callback-focus-2 PASS
+
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: stream=SETTINGS_PHONE: next-file-action-after-cancel PASS
+
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=app.iptvplayer.WebSettingsUiTest
+INSTRUMENTATION_STATUS: current=1
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=1
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=webWriteRestartAndCancelFileChoice
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_RESULT: stream=
+
+Time: 14,188
+
+OK (1 test)
+
+
+INSTRUMENTATION_CODE: -1
++ /home/divarion_d/Android/Sdk/platform-tools/adb -s <ANDROID_SERIAL> shell am force-stop io.github.divarion_d.fervotv.uitest.test
++ /home/divarion_d/Android/Sdk/platform-tools/adb -s <ANDROID_SERIAL> shell am force-stop io.github.divarion_d.fervotv.uitest

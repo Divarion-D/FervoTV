@@ -1,0 +1,42 @@
+[
+  {
+    "runner": "run-f67aywxc",
+    "exitCode": 1,
+    "elapsedSeconds": 147.856,
+    "cleanupErrors": [],
+    "liveDescendants": [],
+    "result": "Initial e2b9cab host assertion web.hasFocus fails with the Robolectric stub WebView provider."
+  },
+  {
+    "runner": "run-9ebw6w_z",
+    "exitCode": 1,
+    "elapsedSeconds": 79.008,
+    "cleanupErrors": [],
+    "liveDescendants": [],
+    "result": "Attaching the window/draining looper alone does not provide Chromium native focus."
+  },
+  {
+    "runner": "run-cijxtyor",
+    "exitCode": 1,
+    "elapsedSeconds": 54.364,
+    "cleanupErrors": [],
+    "liveDescendants": [],
+    "result": "Focusable flags/container alone do not implement WebView provider requestFocus."
+  },
+  {
+    "runner": "run-rei5aica",
+    "exitCode": 1,
+    "elapsedSeconds": 53.107,
+    "cleanupErrors": [],
+    "liveDescendants": [],
+    "result": "Ready handshake confirmed JS callback; native focus state is still unsupported by stub provider."
+  },
+  {
+    "runner": "run-m8jwama_",
+    "exitCode": 0,
+    "elapsedSeconds": 53.715,
+    "cleanupErrors": [],
+    "liveDescendants": [],
+    "result": "PASS: host verifies requestFocus invocation + JS callback; actual native focus tested on TECNO."
+  }
+]

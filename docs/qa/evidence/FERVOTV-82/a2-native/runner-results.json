@@ -1,0 +1,119 @@
+{
+  "preflight": {
+    "head": "e2b9cab74863d39673608e4715943bc9c7d40de8",
+    "command": [
+      "flock",
+      "-w",
+      "30",
+      "/tmp/fervotv-p0p3-device-a3b7d06a5c4db585d82abfab338df75f94c6288f40151e82899e6f8fc50dcbdf.lock",
+      "python3",
+      ".gradle/a2-validation/preflight.py"
+    ],
+    "filter": "A2-device-preflight",
+    "kind": "host",
+    "device_package": null,
+    "deadline": 100,
+    "exit_code": 0,
+    "elapsed_seconds": 0.493,
+    "live_descendants": [],
+    "cleanup_errors": []
+  },
+  "host": {
+    "head": "e2b9cab74863d39673608e4715943bc9c7d40de8",
+    "command": [
+      "./gradlew",
+      "--init-script",
+      ".gradle/a2-validation/checks.gradle",
+      "--no-daemon",
+      "--max-workers=1",
+      "-Pkotlin.compiler.execution.strategy=in-process",
+      "-Duser.home=/mnt/FILES/Programming/Video-and-Downloaders/IPTV_PLAYER-TASKS/FERVOTV-82/.gradle/a2-validation/home",
+      "--console=plain",
+      ":app-tv:testDebugUnitTest",
+      "--tests",
+      "app.iptvplayer.webapi.settings.SettingsDataTest.nativeFileActionsDoNotOverlapAndCancelUnlocksTheNextAction*",
+      "--rerun"
+    ],
+    "filter": "app.iptvplayer.webapi.settings.SettingsDataTest.nativeFileActionsDoNotOverlapAndCancelUnlocksTheNextAction*",
+    "kind": "host",
+    "device_package": null,
+    "deadline": 720,
+    "exit_code": 0,
+    "elapsed_seconds": 53.715,
+    "live_descendants": [],
+    "cleanup_errors": []
+  },
+  "build": {
+    "head": "e2b9cab74863d39673608e4715943bc9c7d40de8",
+    "command": [
+      "./gradlew",
+      "--init-script",
+      ".gradle/a2-validation/checks.gradle",
+      "--no-daemon",
+      "--max-workers=1",
+      "-Pkotlin.compiler.execution.strategy=in-process",
+      "-Duser.home=/mnt/FILES/Programming/Video-and-Downloaders/IPTV_PLAYER-TASKS/FERVOTV-82/.gradle/a2-validation/home",
+      "--console=plain",
+      ":app-tv:assembleUiTest",
+      ":app-tv:assembleUiTestAndroidTest"
+    ],
+    "filter": "A2-isolated-apk-pair",
+    "kind": "build",
+    "device_package": null,
+    "deadline": 720,
+    "exit_code": 0,
+    "elapsed_seconds": 88.626,
+    "live_descendants": [],
+    "cleanup_errors": []
+  },
+  "installPreflight": {
+    "head": "e2b9cab74863d39673608e4715943bc9c7d40de8",
+    "command": [
+      "flock",
+      "-w",
+      "30",
+      "/tmp/fervotv-p0p3-device-a3b7d06a5c4db585d82abfab338df75f94c6288f40151e82899e6f8fc50dcbdf.lock",
+      "bash",
+      ".gradle/a2-validation/install-preflight.sh"
+    ],
+    "filter": "A2-install-preflight",
+    "kind": "host",
+    "device_package": null,
+    "deadline": 180,
+    "exit_code": 0,
+    "elapsed_seconds": 3.281,
+    "live_descendants": [],
+    "cleanup_errors": []
+  },
+  "device": {
+    "head": "e2b9cab74863d39673608e4715943bc9c7d40de8",
+    "command": [],
+    "filter": "app.iptvplayer.WebSettingsUiTest#webWriteRestartAndCancelFileChoice",
+    "kind": "device",
+    "device_package": "io.github.divarion_d.fervotv.uitest",
+    "deadline": 300,
+    "exit_code": 0,
+    "elapsed_seconds": 20.832,
+    "live_descendants": [],
+    "cleanup_errors": []
+  },
+  "postflight": {
+    "head": "e2b9cab74863d39673608e4715943bc9c7d40de8",
+    "command": [
+      "flock",
+      "-w",
+      "30",
+      "/tmp/fervotv-p0p3-device-a3b7d06a5c4db585d82abfab338df75f94c6288f40151e82899e6f8fc50dcbdf.lock",
+      "bash",
+      ".gradle/a2-validation/postflight.sh"
+    ],
+    "filter": "A2-cleanup-verification",
+    "kind": "host",
+    "device_package": null,
+    "deadline": 180,
+    "exit_code": 0,
+    "elapsed_seconds": 3.531,
+    "live_descendants": [],
+    "cleanup_errors": []
+  }
+}

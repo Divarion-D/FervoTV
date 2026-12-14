@@ -1,0 +1,9 @@
+{
+  "preferencesRestored": true,
+  "registryRestored": true,
+  "adbReverseUnchanged": true,
+  "testProcessesStopped": {
+    "io.github.divarion_d.fervotv.uitest": true,
+    "io.github.divarion_d.fervotv.uitest.test": true
+  }
+}

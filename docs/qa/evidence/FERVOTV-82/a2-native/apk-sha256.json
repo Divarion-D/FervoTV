@@ -1,0 +1,20 @@
+{
+  "installedTargetCertificateSha256": "682cad6e71f2639b8beac89833f9170b36568ec1419b34166064c2279171a6bb",
+  "installedRunnerCertificateSha256": "682cad6e71f2639b8beac89833f9170b36568ec1419b34166064c2279171a6bb",
+  "apks": [
+    {
+      "file": "platforms/android/build/outputs/apk/uiTest/app-tv-uiTest.apk",
+      "sha256": "785e574678c9d631d7100132d026c1c0b552408af2c8c09d1b658785d003bb49",
+      "bytes": 10607445,
+      "certificateSha256": "682cad6e71f2639b8beac89833f9170b36568ec1419b34166064c2279171a6bb"
+    },
+    {
+      "file": "platforms/android/build/outputs/apk/androidTest/uiTest/app-tv-uiTest-androidTest.apk",
+      "sha256": "e9113d4e7538f4dd96adfd9a9a3fa6c066c9f39084795e25a54a402c6f2596ce",
+      "bytes": 2199354,
+      "certificateSha256": "682cad6e71f2639b8beac89833f9170b36568ec1419b34166064c2279171a6bb"
+    }
+  ],
+  "installedTargetApkSha256": "785e574678c9d631d7100132d026c1c0b552408af2c8c09d1b658785d003bb49",
+  "installedRunnerApkSha256": "e9113d4e7538f4dd96adfd9a9a3fa6c066c9f39084795e25a54a402c6f2596ce"
+}

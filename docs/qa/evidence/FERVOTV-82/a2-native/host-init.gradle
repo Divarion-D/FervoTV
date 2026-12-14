@@ -1,0 +1,11 @@
+beforeSettings { settings -> settings.caches.cleanup = org.gradle.api.cache.Cleanup.DISABLED }
+gradle.beforeProject { p ->
+    p.tasks.withType(Test).configureEach {
+        systemProperty 'user.home', new File(p.rootDir, '.gradle/a2-validation/home').path
+        systemProperty 'robolectric.offline', 'true'
+        systemProperty 'robolectric.dependency.dir', new File(p.rootDir, '.gradle/a2-validation/robolectric-jars').path
+    }
+    p.plugins.withId('com.android.application') {
+        p.extensions.getByName('android').signingConfigs.getByName('debug').storeFile = new File(p.rootDir, '.gradle/a2-validation/debug.keystore')
+    }
+}

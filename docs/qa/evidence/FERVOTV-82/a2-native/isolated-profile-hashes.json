@@ -1,0 +1,22 @@
+{
+  "before": {
+    "preferences": {
+      "shared_prefs/AwOriginVisitLoggerPrefs.xml": "508880cf3958b49138db2dc668998e0a8b695a0ba0b04a5e6f45ce9dad15b8d8",
+      "shared_prefs/WebViewChromiumPrefs.xml": "9abcf80bc3c884633d309b7e4ff236ef9a3678d86daa418d0ab198f91fed0870",
+      "shared_prefs/settings.xml": "907d4fc0b1f967ee38ed8bdfb38b5ae1d07be7620d380fe8d6b4cde9eb02e1d4"
+    },
+    "registry": [
+      "23e7663359453445ac2e8925a3fad75ef2aa8e14756b987b284ef4e27f82c8bc  files/sources.json"
+    ]
+  },
+  "after": {
+    "preferences": {
+      "shared_prefs/AwOriginVisitLoggerPrefs.xml": "508880cf3958b49138db2dc668998e0a8b695a0ba0b04a5e6f45ce9dad15b8d8",
+      "shared_prefs/WebViewChromiumPrefs.xml": "9abcf80bc3c884633d309b7e4ff236ef9a3678d86daa418d0ab198f91fed0870",
+      "shared_prefs/settings.xml": "907d4fc0b1f967ee38ed8bdfb38b5ae1d07be7620d380fe8d6b4cde9eb02e1d4"
+    },
+    "registry": [
+      "23e7663359453445ac2e8925a3fad75ef2aa8e14756b987b284ef4e27f82c8bc  files/sources.json"
+    ]
+  }
+}

@@ -73,46 +73,50 @@ class WebSettingsUiTest {
                 scenario.onActivity { activity = it }
                 waitFor(activity, "!!document.getElementById('nav-settings') && FervoData.settings.values.playerVolume === 40")
                 phase("Activity-restart")
-                js(activity, "document.getElementById('nav-channels').click(); document.getElementById('nav-settings').click(); document.getElementById('settings-tab-sources').click(); document.getElementById('settings-source-file').focus()")
-                instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_ENTER)
-                val settingsFile = DesignActivity::class.java.getDeclaredField("settingsFile").apply { isAccessible = true }.get(activity)
-                val choice = settingsFile.javaClass.getDeclaredField("busy").apply { isAccessible = true }
-                val deadline = System.currentTimeMillis() + 10000
-                while (!choice.getBoolean(settingsFile)) {
-                    check(System.currentTimeMillis() < deadline) { "File chooser did not open" }
-                    Thread.sleep(100)
-                }
-                while (true) {
-                    val root = instrumentation.uiAutomation.rootInActiveWindow
-                    val activePackage = root?.packageName?.toString()
-                    root?.recycle()
-                    var hostFocused = true
-                    instrumentation.runOnMainSync { hostFocused = find(activity.window.decorView)!!.hasWindowFocus() }
-                    if (activePackage != null && activePackage != context.packageName &&
-                        activePackage != instrumentation.context.packageName && !hostFocused) {
-                        phase("file-picker-open ($activePackage)")
-                        break
+                js(activity, "document.getElementById('nav-channels').click(); document.getElementById('nav-settings').click(); document.getElementById('settings-tab-sources').click(); window.__a2FileChoiceCount=0; var choiceDone=window.fervoFileChoiceDone; window.fervoFileChoiceDone=function(){window.__a2FileChoiceCount++; return choiceDone.apply(this, arguments);}")
+                repeat(2) { attempt ->
+                    js(activity, "document.getElementById('settings-source-file').focus()")
+                    instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_ENTER)
+                    val settingsFile = DesignActivity::class.java.getDeclaredField("settingsFile").apply { isAccessible = true }.get(activity)
+                    val choice = settingsFile.javaClass.getDeclaredField("busy").apply { isAccessible = true }
+                    val deadline = System.currentTimeMillis() + 10000
+                    while (!choice.getBoolean(settingsFile)) {
+                        check(System.currentTimeMillis() < deadline) { "File chooser did not open" }
+                        Thread.sleep(100)
                     }
-                    check(System.currentTimeMillis() < deadline) { "System file picker did not become active: $activePackage" }
-                    Thread.sleep(100)
-                }
-                js(activity, "document.activeElement.blur()")
-                assertTrue(instrumentation.uiAutomation.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK))
-                val cancelledBy = System.currentTimeMillis() + 10000
-                while (true) {
-                    var cancelled = false
-                    instrumentation.runOnMainSync {
-                        val web = find(activity.window.decorView)!!
-                        cancelled = !choice.getBoolean(settingsFile) && web.hasWindowFocus() && web.hasFocus()
+                    while (true) {
+                        val root = instrumentation.uiAutomation.rootInActiveWindow
+                        val activePackage = root?.packageName?.toString()
+                        root?.recycle()
+                        var hostFocused = true
+                        instrumentation.runOnMainSync { hostFocused = find(activity.window.decorView)!!.hasWindowFocus() }
+                        if (activePackage != null && activePackage != context.packageName &&
+                            activePackage != instrumentation.context.packageName && !hostFocused) {
+                            phase("file-picker-open-${attempt + 1} ($activePackage)")
+                            break
+                        }
+                        check(System.currentTimeMillis() < deadline) { "System file picker did not become active: $activePackage" }
+                        Thread.sleep(100)
                     }
-                    if (cancelled) break
-                    check(System.currentTimeMillis() < cancelledBy) { "File chooser cancellation or WebView focus is still pending" }
-                    Thread.sleep(100)
+                    js(activity, "document.activeElement.blur()")
+                    assertTrue(instrumentation.uiAutomation.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK))
+                    val cancelledBy = System.currentTimeMillis() + 10000
+                    while (true) {
+                        var cancelled = false
+                        instrumentation.runOnMainSync {
+                            val web = find(activity.window.decorView)!!
+                            cancelled = !choice.getBoolean(settingsFile) && web.hasWindowFocus() && web.hasFocus()
+                        }
+                        if (cancelled) break
+                        check(System.currentTimeMillis() < cancelledBy) { "File chooser cancellation or WebView focus is still pending" }
+                        Thread.sleep(100)
+                    }
+                    waitFor(activity, "document.activeElement.id === 'settings-source-file' && window.__a2FileChoiceCount === ${attempt + 1}")
+                    assertFalse(choice.getBoolean(settingsFile))
+                    assertEquals(40, Repository(context).settings.playerVolume)
+                    phase("cancel-native-callback-focus-${attempt + 1}")
                 }
-                waitFor(activity, "document.activeElement.id === 'settings-source-file'")
-                assertFalse(choice.getBoolean(settingsFile))
-                assertEquals(40, Repository(context).settings.playerVolume)
-                phase("cancel-file-focus")
+                phase("next-file-action-after-cancel")
             }
         } finally {
             appearance.edit().clear().apply {

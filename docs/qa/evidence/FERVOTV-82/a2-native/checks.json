@@ -1,0 +1,85 @@
+{
+  "task": "FERVOTV-82",
+  "criterion": "A2",
+  "status": "PASS",
+  "authorization": "Owner explicitly authorized the two targeted methods and the TECNO serial; local TASK.md checks updated. No repeated approval needed.",
+  "branch": "feature/FERVOTV-82",
+  "testedAncestor": "e2b9cab74863d39673608e4715943bc9c7d40de8",
+  "mainAtAuthorization": "b62ca09; e2b9cab is an ancestor, no root branch switch/rebase/merge performed",
+  "host": {
+    "filter": "app.iptvplayer.webapi.settings.SettingsDataTest.nativeFileActionsDoNotOverlapAndCancelUnlocksTheNextAction*",
+    "tests": 1,
+    "failures": 0,
+    "skipped": 0,
+    "junit": "host-junit.xml",
+    "scope": "Real Android ActivityResultRegistry cancellation, busy reset, native requestFocus invocation counter on host provider, JS callback, next native file action. Native focus state validated on device, not claimed for Robolectric stub.",
+    "fixtureFix": "Browser-ready handshake via existing WebMessagePort; per-method ShadowWebView records provider requestFocus instead of unsupported host native focus state. Production callback code unchanged."
+  },
+  "device": {
+    "filter": "app.iptvplayer.WebSettingsUiTest#webWriteRestartAndCancelFileChoice",
+    "tests": 1,
+    "failures": 0,
+    "skipped": 0,
+    "phases": [
+      "web-write",
+      "Activity-restart",
+      "file-picker-open-1 (com.google.android.documentsui)",
+      "cancel-native-callback-focus-1",
+      "file-picker-open-2 (com.google.android.documentsui)",
+      "cancel-native-callback-focus-2",
+      "next-file-action-after-cancel"
+    ],
+    "realOpenDocumentCancellations": 2,
+    "nativeCallbacksVerified": [
+      1,
+      2
+    ],
+    "nativeAndDomFocusVerified": true,
+    "nextActionVerified": true,
+    "instrumentation": "device-instrumentation.txt",
+    "environment": "device-environment.json",
+    "package": "io.github.divarion_d.fervotv.uitest"
+  },
+  "artifacts": "apk-sha256.json: installed APK SHA-256 equal built APKs; existing and new certificates match",
+  "cleanup": "cleanup.json: preferences/registry restored, reverse unchanged, own test packages stopped; all scoped runners report no live descendants/cleanup errors",
+  "sourceHashes": {
+    "platforms/android/src/testDebug/java/app/iptvplayer/webapi/settings/SettingsDataTest.kt": "bc4d9512f98bfde0ddb4095d3014733d84dc6a10c1c5d385e5846d3a3d9449d8",
+    "platforms/android/src/androidTest/java/app/iptvplayer/WebSettingsUiTest.kt": "f705c86de4b6c27d558c073aa704b50a208f7ab4383bfac0cff1e8469d9d40a9"
+  },
+  "humanClosure": {
+    "status": "BLOCKED_BY_BRIDGE_SETTING",
+    "command": "node /mnt/FILES/Programming/TaskConveyor/engine/conveyor-cli.js act human-done FERVOTV-82 --note <both tests and cleanup PASS>",
+    "exitCode": 1,
+    "reason": "Действия выключены: нужен тумблер арбитра в настройках конвейера (⚙). Без него мост только читает: действие за человеком кнопкой на карточке.",
+    "permissionItem": "Owner authorization and functional validation are complete; no additional test approval is needed. Conveyor HUMAN metadata closure remains operationally pending. Settings were not changed."
+  },
+  "skipped": [
+    "full suites",
+    "all unrelated tests",
+    "new media servers/stands",
+    "real IPTV providers",
+    "hardware performance measurements",
+    "physical Android TV/LG/Samsung acceptance",
+    "store release",
+    "deployment",
+    "user/release profile clearing"
+  ],
+  "limits": "A2 functional cancellation/focus contract verified on one physical TECNO CH6i phone, not TV/hardware matrix acceptance.",
+  "documentationLinks": {
+    "status": "PASS",
+    "checked": 36
+  },
+  "evidenceSha256": {
+    "apk-sha256.json": "e9a6d9814bd0ba79e628d99ccca0eebb9d3188b3f29e22cb04ff8681f7e50095",
+    "cleanup.json": "cfa24ef7d178b53c0c0150228f477d16a79653f4027c0b4b3a9cb51382705ba7",
+    "commands.md": "85e2c156e3abe6420c6a4fd2b0bcefc26a2bb1f7e9c7f5ae5a384a4e3ce9af30",
+    "device-environment.json": "b118e0ca9c2a06e909eb43b765731048e44bce4a8c4d687d6588c06b8d6791b6",
+    "device-instrumentation.txt": "94d28eba6c960477d7a1d0bf8f3023c5a61e239f130b493f4b62540cd838a329",
+    "host-attempts.json": "632d1cf4a6dabc2dcb360ae35cd492aa1e48ee9acc91315ee8a671ab52193f31",
+    "host-init.gradle": "fd16a65e52b41e46f30eddfc29bc6cdc80d515983dc64f0b0c6b754a7981316d",
+    "host-initial-failure.xml": "a53612fc51176d805be14922896699e86b39f466234701437100792498cd321f",
+    "host-junit.xml": "9cb41293266422eda197b144ef334a98fba090d80e32afcaa0fa3f4e1d36425b",
+    "isolated-profile-hashes.json": "fa0bbc813bdd5f874e848f3328d0bfa8da8b418cf73337488de597fc4dc91fe9",
+    "runner-results.json": "65407718c518cc870be68affc3b55c9f1636ea36276f9963c8500148ceef5853"
+  }
+}

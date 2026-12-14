@@ -4,6 +4,7 @@ import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.graphics.Rect
 import android.graphics.Matrix
 import android.view.TextureView
 import android.widget.FrameLayout
@@ -32,6 +33,10 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.Implementation
+import org.robolectric.annotation.Implements
+import org.robolectric.shadow.api.Shadow
+import org.robolectric.shadows.ShadowWebView
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], qualifiers = "en-land-television")
@@ -166,9 +171,16 @@ class SettingsDataTest {
         }
     }
 
-    @Test fun nativeFileActionsDoNotOverlapAndCancelUnlocksTheNextAction() {
+    @Test @Config(shadows = [FocusTrackingWebView::class])
+    fun nativeFileActionsDoNotOverlapAndCancelUnlocksTheNextAction() {
         Robolectric.buildActivity(DesignActivity::class.java).setup().use { host ->
             val activity = host.get()
+            val web = web(activity)
+            val client = shadowOf(web).webViewClient!!
+            client.onPageStarted(web, web.url!!, null)
+            client.onPageFinished(web, web.url!!)
+            shadowOf(web).createdPorts.last()[1].postMessage(WebMessage("fervo-design-ready-v1"))
+            shadowOf(android.os.Looper.getMainLooper()).idle()
             val files = DesignActivity::class.java.getDeclaredField("settingsFile").apply { isAccessible = true }
                 .get(activity) as app.iptvplayer.web.SettingsFile
             files.action("save-file")
@@ -179,19 +191,28 @@ class SettingsDataTest {
             val launch = shadowOf(activity).nextStartedActivityForResult
             assertEquals(Intent.ACTION_OPEN_DOCUMENT, launch.intent.action)
             activity.activityResultRegistry.dispatchResult(launch.requestCode, Activity.RESULT_CANCELED, null)
-            val web = web(activity)
-            web.clearFocus()
             web.evaluateJavascript("window.__cancelSentinel = true", null)
             files.action("source-file")
             val sourceLaunch = shadowOf(activity).nextStartedActivityForResult
             assertEquals(Intent.ACTION_OPEN_DOCUMENT, sourceLaunch.intent.action)
+            val focusShadow = Shadow.extract<FocusTrackingWebView>(web)
+            val focusRequests = focusShadow.focusRequests
             activity.activityResultRegistry.dispatchResult(sourceLaunch.requestCode, Activity.RESULT_CANCELED, null)
-            assertTrue(web.hasFocus())
+            shadowOf(android.os.Looper.getMainLooper()).idle()
             assertEquals("window.fervoFileChoiceDone && window.fervoFileChoiceDone()", shadowOf(web).lastEvaluatedJavascript)
+            assertEquals(focusRequests + 1, focusShadow.focusRequests)
             files.action("save-file")
             org.robolectric.shadows.ShadowAlertDialog.getLatestAlertDialog().cancel()
             shadowOf(android.os.Looper.getMainLooper()).idle()
         }
+    }
+
+    // Native WebView focus is exercised on-device; the host provider only records the request.
+    @Implements(WebView::class)
+    class FocusTrackingWebView : ShadowWebView() {
+        var focusRequests = 0
+        @Implementation
+        protected fun requestFocus(direction: Int, rectangle: Rect?): Boolean { focusRequests++; return false }
     }
 
     @Test @Config(sdk = [25, 34])

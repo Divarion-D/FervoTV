@@ -1,7 +1,7 @@
 # FERVOTV-82: браузерный API и очистка деморежима
 
 Реализация: **закрыто**. Приёмка платформ и фаз: **частично / не проверено**. Рабочий UI использует платформенный API и пустую стартовую
-модель. Остаток проверки **A2: не проверено** (см. ниже). Браузерный стенд автономен; аппаратная приёмка платформ этим отчётом не закрывается.
+модель. Функциональная проверка **A2: закрыто (PASS)**, см. native evidence ниже. Браузерный стенд автономен; аппаратная приёмка платформ этим отчётом не закрывается.
 Спецификация: [карта архитектуры](../spec/01-architecture.md#запуск-и-упаковка-web-ui-fervotv-82).
 ID требований и прежние статусы сохранены, roadmap изменён только для ссылок на инструкции.
 
@@ -52,26 +52,50 @@ ID требований и статусы аппаратной/фазовой п
 WebView и вызывает `window.fervoFileChoiceDone()` с прежними lifecycle-проверками.
 Сценарий успешного импорта и форматы пользовательских данных не менялись.
 
-Подготовлены две проверки: существующий host-метод
-`SettingsDataTest.nativeFileActionsDoNotOverlapAndCancelUnlocksTheNextAction`
-дополнен доставкой `RESULT_CANCELED` для настоящего ActivityResultRegistry источника,
-проверкой native-фокуса/JS-callback и следующего действия; device-сценарий
-`WebSettingsUiTest#webWriteRestartAndCancelFileChoice` перед отменой внешнего окна
-снимает DOM-фокус, чтобы сохранённый браузером фокус не маскировал отсутствие callback.
+На этапе `e2b9cab` native-проверка оставалась **не проверено** из-за прежнего
+ограничения TASK.md. Исторический Node/release-срез сохранён без переписывания:
+[evidence этапа A2](evidence/FERVOTV-82/rework-A2/checks.json).
 
-Статус проверки **A2: не проверено**. Текущий раздел «Проверки» TASK.md не включает
-ни host-, ни device-метод; пользователь требует запускать только его список.
-В `.task-conveyor/task/HUMAN.md` оставлен пункт арбитру о расширении разрешённых
-точечных проверок. Native-сценарии не запускались, их компиляция/выполнение не заявляются;
-проверка release компилирует производственные Kotlin-файлы. Node/browser-прогон
-не считается доказательством реального Android OpenDocument/cancel.
+После прямого разрешения владельца раздел «Проверки» локального TASK.md дополнен
+двумя адресными методами. Текущий статус **A2: закрыто (PASS)**:
 
-Разрешённый Node/browser-набор: **41/41 PASS**. Release с производственными
-Kotlin-файлами собран, инвентарь 20 runtime-файлов APK совпал с web-ui.
-Для неизменного LG повторно сверены хеши IPK и общих исходников; host-вход
-использует сохранённое evidence A1. Подробности и границы текущего хода:
-[evidence A2](evidence/FERVOTV-82/rework-A2/checks.json).
-Статусы требований и аппаратной/фазовой приёмки не повышены.
+| Проверка | Фактический результат |
+|---|---|
+| `SettingsDataTest.nativeFileActionsDoNotOverlapAndCancelUnlocksTheNextAction` | **1/1 PASS**, 0 skipped; Android ActivityResultRegistry, RESULT_CANCELED, native requestFocus, JS callback, разблокировка следующего действия |
+| `WebSettingsUiTest#webWriteRestartAndCancelFileChoice` | **1/1 PASS**, TECNO CH6i, физический телефон, touch, Android 13 / API 33, Google WebView 158.0.8127.92 |
+| Настоящий Android OpenDocument | Дважды открыт `com.google.android.documentsui`, оба раза отменён системным Back |
+| Native и DOM callback/focus | Счётчик настоящих callback проверен как 1, затем 2; после каждой отмены подтверждены WebView.hasWindowFocus/hasFocus и `document.activeElement.id === settings-source-file` после предварительного blur |
+| Следующее действие | Второе открытие и отмена пикера после первого возврата; значение playerVolume=40 сохранилось |
+| SHA / подпись | SHA-256 установленных target/test APK совпали с собранными; сертификат прежней и новой `.uitest` пары одинаков |
+| Cleanup | Все scoped runner exit 0 без потомков/cleanup errors; остановлены только `.uitest`/`.uitest.test`; preferences и registry `.uitest` восстановлены, ADB reverse без изменений |
+
+Первый адресный host-прогон выявил некорректное ожидание `WebView.hasFocus()` от
+Robolectric-провайдера без Chromium. Исправлена только host-фикстура: штатный
+WebMessagePort ready-handshake и per-method shadow, считающий вызов requestFocus.
+Сам запрос фокуса и JS callback проверяются на host; настоящий native/DOM-фокус
+подтверждён отдельно на TECNO. Промежуточные диагностические повторы выполняли
+только этот метод. Device-тест не вызывает callback вручную: wrapper считает
+вызовы от native-кода и делегирует исходному обработчику. Production-код e2b9cab
+повторно не менялся; он уже входит в `main@b62ca09`.
+
+[Итоговые evidence A2](evidence/FERVOTV-82/a2-native/checks.json),
+[JUnit](evidence/FERVOTV-82/a2-native/host-junit.xml),
+[device transcript](evidence/FERVOTV-82/a2-native/device-instrumentation.txt),
+[команды и окружение](evidence/FERVOTV-82/a2-native/commands.md),
+[SHA APK](evidence/FERVOTV-82/a2-native/apk-sha256.json),
+[cleanup](evidence/FERVOTV-82/a2-native/cleanup.json).
+В публичном transcript serial заменён на `<ANDROID_SERIAL>`; полный локальный
+лог находится в `.gradle/a2-validation/`. Полный suite, остальные тесты, новые
+медиастенды, реальные IPTV и пользовательский release не использовались.
+
+Остаток только операционный: после подтверждения обоих тестов выполнен
+`conveyor-cli.js act human-done FERVOTV-82 --note …`, но мост вернул exit 1:
+«Действия выключены: нужен тумблер арбитра». Настройки не менялись; пункт о
+разрешении/проверке фактически выполнен, закрытие HUMAN в конвейере требует
+доступного действия моста или кнопки на карточке. Повторное согласование тестов
+не требуется. Ограничение записано локально в HUMAN.md и в итоговом checks.json.
+Это не снижает подтверждённый функциональный результат A2 и не повышает
+статусы аппаратной/фазовой приёмки Android TV/LG/Samsung.
 
 ## Инвентарь проверок после FERVOTV-79/80
 
