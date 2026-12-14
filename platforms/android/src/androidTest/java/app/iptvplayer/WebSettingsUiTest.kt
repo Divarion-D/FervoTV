@@ -73,7 +73,7 @@ class WebSettingsUiTest {
                 scenario.onActivity { activity = it }
                 waitFor(activity, "!!document.getElementById('nav-settings') && FervoData.settings.values.playerVolume === 40")
                 phase("Activity-restart")
-                js(activity, "document.getElementById('nav-channels').click(); document.getElementById('nav-settings').click(); document.getElementById('settings-tab-sources').click(); document.getElementById('source-file').focus()")
+                js(activity, "document.getElementById('nav-channels').click(); document.getElementById('nav-settings').click(); document.getElementById('settings-tab-sources').click(); document.getElementById('settings-source-file').focus()")
                 instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_ENTER)
                 val settingsFile = DesignActivity::class.java.getDeclaredField("settingsFile").apply { isAccessible = true }.get(activity)
                 val choice = settingsFile.javaClass.getDeclaredField("busy").apply { isAccessible = true }
@@ -108,7 +108,7 @@ class WebSettingsUiTest {
                     check(System.currentTimeMillis() < cancelledBy) { "File chooser cancellation or WebView focus is still pending" }
                     Thread.sleep(100)
                 }
-                waitFor(activity, "document.activeElement.id === 'source-file'")
+                waitFor(activity, "document.activeElement.id === 'settings-source-file'")
                 assertFalse(choice.getBoolean(settingsFile))
                 assertEquals(40, Repository(context).settings.playerVolume)
                 phase("cancel-file-focus")

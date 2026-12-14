@@ -92,7 +92,7 @@
             button('source-add-m3u', 'source-add', t("add_m3u_playlist"), 'M3U') +
             button('source-add-xtream', 'source-add', t("add_xtream"), 'XTREAM') +
             '</div></div><div class="setting-row"><div class="source-actions">' +
-            ui.control('source-file', 'source-file', t('from_file'), 'button') + '</div></div>';
+            ui.control('settings-source-file', 'source-file', t('from_file'), 'button') + '</div></div>';
         },
         isBusy: function () { return busy; },
         isLoadingCatalog: function () { return loadingCatalog; },
@@ -144,6 +144,7 @@
         action: function (action, value, from) {
           if (action.indexOf('source-') !== 0) return false;
           if (busy) return true;
+          if (action === 'source-file') return false;
           var entry = state.items.filter(function (item) { return item.sourceId === value; })[0];
           if (action === 'source-add') { message = ''; editor(value, null, from); }
           else if (action === 'source-edit' && entry) { message = ''; editor(entry.type, entry, from); }

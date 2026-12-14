@@ -360,9 +360,9 @@ test('cancelling native source file choice restores the initiating button', asyn
   const {page, calls} = await site(t, 'tv');
   await page.locator('#nav-settings').click();
   await page.locator('#settings-tab-sources').click();
-  await page.locator('#source-file').click();
+  await page.locator('#settings-source-file').click();
   await page.evaluate(() => { document.activeElement.blur(); window.fervoFileChoiceDone(); });
-  await page.waitForFunction(() => document.activeElement.id === 'source-file');
+  await page.waitForFunction(() => document.activeElement.id === 'settings-source-file');
   assert.equal(calls.filter(c => c.op === 'settings.action').at(-1).args.action, 'source-file');
 });
 

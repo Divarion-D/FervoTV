@@ -93,7 +93,26 @@ for (const mode of ['mobile', 'tv']) test('browser ' + mode + ': empty → impor
   await page.locator('#nav-favorites').click(); await page.locator('#result-movies-film').waitFor();
   await page.locator('#nav-search').click(); await page.locator('#search-input').fill('фильм');
   await page.locator('#result-movies-film').waitFor();
-  await page.locator('#nav-settings').click(); await page.locator('#settings-tab-interface').click();
+  await page.locator('#nav-settings').click(); await page.locator('#settings-tab-sources').click();
+  assert.equal(await page.locator('#source-file').count(), 1, 'startup keeps its own hidden file button');
+  assert.equal(await page.locator('#source-file').isVisible(), false);
+  let fileChoice;
+  const nativeFileChoice = async route => {
+    const request = route.request().postDataJSON();
+    if (request.op !== 'settings.action' || request.args.action !== 'source-file') return route.continue();
+    fileChoice = request;
+    await route.fulfill({json: {v: 1, id: request.id, value: true}});
+  };
+  // Simulate only the native file action; the browser fixture API still declares it unsupported.
+  await page.route(origin + '/__test/api', nativeFileChoice);
+  const opened = page.waitForResponse(response => response.url() === origin + '/__test/api' &&
+    response.request().postDataJSON().op === 'settings.action');
+  await page.locator('#settings-source-file').click(); await opened;
+  assert.equal(fileChoice.args.action, 'source-file');
+  await page.evaluate(() => { document.activeElement.blur(); window.fervoFileChoiceDone(); });
+  await page.waitForFunction(() => document.activeElement.id === 'settings-source-file');
+  await page.unroute(origin + '/__test/api', nativeFileChoice);
+  await page.locator('#settings-home').click(); await page.locator('#settings-tab-interface').click();
   await page.locator('#setting-language').click(); await page.locator('#settings-option-2').click();
   await page.waitForFunction(() => document.documentElement.lang === 'en');
   await page.locator('#nav-movies').click(); await page.locator('#card-movies-film').click(); await page.locator('#detail-play').click();

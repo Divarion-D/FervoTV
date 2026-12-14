@@ -1,0 +1,60 @@
+{
+  "task": "FERVOTV-82",
+  "review": "A1",
+  "reviewedCommit": "891ef8494acd4c5fc3016805fb24fff347226ec3",
+  "fix": [
+    "Separate startup source-file and settings settings-source-file DOM ids.",
+    "Allow source-file past the source-* dispatcher to the existing app.js handler; keep the busy guard.",
+    "Update browser and Android selectors; assert native action request and cancellation focus in mobile/TV API browser scenarios."
+  ],
+  "node": {
+    "command": "NODE_PATH=/home/divarion_d/node_modules CHROMIUM_EXECUTABLE=/usr/bin/google-chrome timeout --kill-after=20s 180s node --test tools/web-ui-test/server.test.cjs web-ui/tests/api/contract.test.js web-ui/tests/player-controls.test.js",
+    "exitCode": 0,
+    "tests": 41,
+    "passed": 41,
+    "failed": 0,
+    "skipped": 0,
+    "evidence": "node-tests.txt",
+    "newScenario": "Hidden startup button remains unique; settings action sends settings.action/source-file; simulated native cancellation restores focus to visible settings-source-file, mobile and TV.",
+    "scope": "Headless browser on Linux, fixture API; native file action response simulated in test only."
+  },
+  "syntax": {
+    "status": "PASS",
+    "count": 3,
+    "evidence": "syntax.json"
+  },
+  "android": {
+    "status": "PASS",
+    "command": "JAVA_HOME=<JDK17> ANDROID_HOME=<SDK35> GRADLE_USER_HOME=<writable cached Gradle home> python3 tools/run-scoped-check.py --deadline 720 --filter release-inventory-rework-A1 -- ./gradlew --init-script .gradle/f82-init.gradle --no-daemon --max-workers=1 -Pkotlin.compiler.execution.strategy=in-process --console=plain :app-tv:assembleRelease",
+    "exitCode": 0,
+    "elapsedSeconds": 85.28,
+    "cleanup": {
+      "liveDescendants": [],
+      "errors": []
+    },
+    "inventory": "android-inventory.json"
+  },
+  "lg": {
+    "status": "PASS",
+    "command": "node platforms/webos/tools/build.cjs",
+    "exitCode": 0,
+    "inventory": "lg-inventory.json",
+    "entry": "lg-entry.json"
+  },
+  "links": {
+    "status": "PASS",
+    "scope": "Changed QA/specification Markdown links and selectors; packaging configuration and CI/Make paths unchanged.",
+    "localPathsChecked": 23
+  },
+  "skipped": [
+    "full test suites",
+    "real IPTV providers",
+    "hardware measurements",
+    "physical Android TV/LG/Samsung acceptance",
+    "Android system file picker/device instrumentation",
+    "standalone browser/settings-data and other suites outside TASK.md",
+    "store release",
+    "GitHub Projects re-audit"
+  ],
+  "specification": "No requirement IDs or phase/hardware acceptance statuses changed; restore existing focus behaviour. Architecture and QA report synchronized."
+}
