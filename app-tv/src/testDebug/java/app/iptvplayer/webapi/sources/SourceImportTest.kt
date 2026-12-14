@@ -278,6 +278,40 @@ class SourceImportTest {
                 assertEquals(requestsBeforeBadAddress, requests.size)
             }
             assertEquals(registryBeforeBadAddress, Repository(context, db).sources.value)
+            // Edit public source options without reading/re-entering connection credentials.
+            for ((target, patch) in listOf(
+                x.id to JSONObject().put("hls", "true"), a to JSONObject().put("hls", true),
+                x.id to JSONObject().put("userAgent", "good").put("referer", "bad\r\nHeader"),
+                x.id to JSONObject().put("server", "https://foreign.invalid"),
+                x.id to JSONObject().put("userAgent", JSONObject.NULL))) {
+                try {
+                    call("update", JSONObject().put("sourceId", target).put("title", "Must not persist").put("options", patch))
+                    fail("Invalid options must be atomic")
+                } catch (_: IllegalArgumentException) { }
+                assertEquals(registryBeforeBadAddress, repo.sources.value)
+                assertEquals(requestsBeforeBadAddress, requests.size)
+            }
+            val originalOptions = repo.sourceFor(x.id) as Source.Xtream
+            call("update", JSONObject().put("sourceId", x.id).put("options", JSONObject()
+                .put("hls", true).put("userAgent", "SENTINEL-agent").put("referer", "https://private.invalid")))
+            val changedOptions = originalOptions.copy(hls = true, userAgent = "SENTINEL-agent", referer = "https://private.invalid")
+            assertEquals(changedOptions, Repository(context, db).sourceFor(x.id))
+            assertTrue(state().getBoolean("editableOptions"))
+            val wireRows = state().getJSONArray("items")
+            val wireSource = (0 until wireRows.length()).map { wireRows.getJSONObject(it) }.single { it.getString("sourceId") == x.id }
+            assertTrue(wireSource.getBoolean("hls"))
+            assertFalse(state().toString().contains("SENTINEL"))
+            assertFalse(state().toString().contains("private.invalid"))
+            call("update", JSONObject().put("sourceId", x.id).put("options", JSONObject().put("userAgent", "")))
+            assertEquals(changedOptions.copy(userAgent = null), repo.sourceFor(x.id))
+            call("update", JSONObject().put("sourceId", x.id).put("options", JSONObject().put("hls", false).put("referer", "")))
+            assertEquals(originalOptions, Repository(context, db).sourceFor(x.id))
+            val m3u = repo.sourceFor(a) as Source.M3u
+            call("update", JSONObject().put("sourceId", a).put("options", JSONObject().put("userAgent", "test-agent")))
+            assertEquals(m3u.copy(userAgent = "test-agent"), Repository(context, db).sourceFor(a))
+            assertEquals(otherBefore, other())
+            assertEquals(b, state().getString("selected"))
+            assertEquals(b, state().getString("primaryId"))
             try {
                 call("remove", JSONObject().put("sourceId", a))
                 fail("Removal needs confirmation")

@@ -93,9 +93,9 @@ update поверх release без очистки, подпись/байты/for
 совпали. Запуск повторно не доказывался; наблюдение, медиаприёмка и performance
 этим не подтверждены. Новый APK пользователю не устанавливался.
 
-Остаток SET: DNS/прокси, сбросы PlayerMemory, закрепление и отдельные source settings
-не экспонировались Web API и после удаления Compose недоступны через UI; значения
-Repository сохранены. Полный паритет требует разбора до Go/No-Go.
+SET разобран по прежнему коду ниже: PlayerMemory и реальные параметры источника
+восстановлены. DNS/прокси и закрепление до удаления Compose не были реализованы;
+их прежнее включение в HUMAN как потерянных функций было ошибкой.
 Изолированное обновление без clear-data с сохранностью settings/favorites/VOD и
 ручной Retry проверены на API33 (результаты ниже). Остаток приёмки: minimum
 provider и согласованное Android Go/No-Go по наблюдению/допускам. Phone forced-TV не является аппаратной TV-приёмкой.
@@ -248,3 +248,50 @@ MPT-001 — подтверждён этот синтетический API33 upd
 частичной. MPT-009/011/014 и QA-UI-001 не повышены до полной приёмки: minimum
 API21–22, расширенный SET-паритет, наблюдение/допуски и Android Go/No-Go открыты.
 Полный suite, F76/F86 повтор, perf, магазины и hardware TV не запускались.
+
+## Восстановление SET по сверке прежнего кода
+
+14.12.2026, продолжение после `0842ea8`. **Технический остаток прежнего SET
+восстановлен; общая приёмка остаётся частичной.** Сопоставлены `main@dbb1603` и
+`61fc761^`: blob SettingsScreen одинаковый `a95f342a5ec77dab978bb0a58b6d801a13341026`.
+
+| ID / сценарий | Реальный прежний контракт | Изменение F79 |
+|---|---|---|
+| SET-007, закрепление | В спецификации план P6/⬜; в SettingsScreen, Settings/Repository и профиле реализации не было | Не вводится новая функция. Прежняя квалификация HUMAN как потери при удалении Compose исправлена |
+| SET-008, DNS/прокси | План P6/⬜; UI, полей Settings и собственного DNS/proxy-хранилища не было | Не меняются сеть, секреты и профиль; статус ⬜ сохранён |
+| SET-009, сбросы PlayerMemory | SettingsScreen:556–568,660–666: восемь действий, счётчики, подтверждение, отдельные live-only ENGINE/FORMAT | settings.get.playerMemory, settings.action с confirmed=true, счётчики/диалог в группе плеера; только выбранный Kind/liveOnly |
+| SET-010, параметры источника | SourcesScreen:282–297,327–336: User-Agent, Referer, Xtream HLS; полная будущая матрица override не была реализована | source.update.options по sourceId без подключения, HLS и явная очистка/замена заголовков в существующей форме; статус общей матрицы ⬜ сохранён |
+
+Все действия SET-009 доступны: reset-engine, reset-live-engine, reset-live-format,
+reset-scale, reset-volume, reset-audio-delay, reset-audio-track, reset-subtitle-track.
+Форматный счётчик теперь считает только live, как и действие. Нет подтверждения,
+неверные типы и лишние поля — INVALID без сброса. UI блокирует дубли, отмена не
+отправляет запрос, отказ сохраняет счётчики, успешный Back обновляет страницу и
+возвращает фокус. Кнопки имеют разные доступные имена с видом сброса.
+
+Source options разрешают только hls (boolean/Xtream), userAgent/referer (строки,
+без control characters); пустая строка удаляет заголовок, пропуск сохраняет.
+options и connection взаимоисключающие. Изменения проходят прежний
+Repository.updateSource/loadSource; sourceId/selection/primary и чужой кэш
+сохраняются, credentials и заголовки не выдаются обратно в JS. Платформы без
+editableOptions/playerMemory сохраняют прежний UI. Схемы БД, миграции, ключи
+PlayerMemory и хранилища профиля не менялись; liveFormat — только новый счётчик.
+
+Адресные результаты в существующем [checks.json](evidence/FERVOTV-79/implementation/checks.json), setParity:
+- Native API: 3/3 PASS, run-qfxv0tr4, exit0/73.893s — все восемь сбросов и live/VOD-граница, invalid patch/mute, options/clear/HLS, атомарность, новый Repository и приватность wire.
+- Browser: 8 уникальных адресных кейсов PASS — phone/TV reset/cancel/error/focus, phone/TV source options, два прежних settings persist, webOS writable subset и preview-setting regression. run-h3b5v883 дал 5 PASS и 2 сбоя счётчика; исправленные reset и fixture — run-mvkj98pf, 3 PASS/3.032s.
+- JS syntax PASS; checker self-test 76 PASS (run-guh_0kvm, exit0/2.585s).
+- assembleDebug/assembleRelease с проектной тестовой конфигурацией и dependencyInsight releaseRuntimeClasspath: exit0/297.500s, run-r18t3b1u. Compose-зависимостей NONE; Android imports/flags scan=0. Первичная debug-сборка — run-i7gec20a, exit0/184.936s.
+
+Первичные ошибки сохранены: run-h30a0e1a — отсутствовал ожидаемый Playwright browser
+revision, использован установленный headless_shell без загрузки; run-h3b5v883 —
+счётчик после Back не обновлялся (исправлен refresh); run-z511w_fz — тест освобождал
+предыдущий host callback вместо нового (bounded ожидание pending callback);
+run-39sghzk8 — синтаксическая ошибка добавленного теста, исправлена до JUnit PASS.
+Все supervisors завершены с cleanup_errors=[]/live_descendants=[].
+
+Новых device/стенда/runner нет. F76/F86 и phone live/update `0842ea8` не повторялись:
+launcher, lifecycle, bridge и player media-код этого evidence не менялись.
+Сохраняются minSdk21 и два условия владельца: доступ/приёмка API21–22 provider
+и Android Go/No-Go по выпуску/наблюдению/порогам. До них main/release запрещены;
+ID/частичные статусы и полные будущие SET-критерии сохранены. Полный suite не запускался.

@@ -40,7 +40,7 @@ class SettingsDataTest {
     @Before fun before() = clear()
     @After fun after() = clear()
     private fun clear() {
-        for (name in listOf("settings", "web-settings")) context.getSharedPreferences(name, 0).edit().clear().commit()
+        for (name in listOf("settings", "web-settings", "player_memory")) context.getSharedPreferences(name, 0).edit().clear().commit()
     }
     private fun web(activity: DesignActivity) = DesignActivity::class.java.getDeclaredField("web")
         .apply { isAccessible = true }.get(activity) as WebView
@@ -128,6 +128,42 @@ class SettingsDataTest {
         }
         assertEquals(listOf("source-file", "save-file", "load-file"), actions)
         assertEquals("INVALID", call(api, "settings.action", JSONObject().put("action", "classic")).getString("error"))
+    }
+
+
+    @Test fun playerMemoryResetsRequireConfirmationAndKeepUnrelatedProfile() = runBlocking {
+        val repo = Repository(context)
+        repo.settings = repo.settings.copy(playerVolume = 70, playerAudioDelayMs = 125)
+        val memory = PlayerMemory(context)
+        val api = api()
+        fun seed() { for (kind in PlayerMemory.Kind.entries) for (live in listOf(true, false)) memory.put("synthetic-private-key", live, kind, "choice") }
+        seed()
+        val before = call(api, "settings.get").getJSONObject("value")
+        assertFalse(before.toString().contains("synthetic-private-key"))
+        assertEquals(2, before.getJSONObject("playerMemory").getInt("reset-engine"))
+        assertEquals(1, before.getJSONObject("playerMemory").getInt("reset-live-format"))
+        for (args in listOf(JSONObject().put("action", "reset-scale"),
+            JSONObject().put("action", "reset-scale").put("confirmed", "true"),
+            JSONObject().put("action", "reset-scale").put("confirmed", true).put("extra", true),
+            JSONObject().put("action", "reset-all").put("confirmed", true))) {
+            assertEquals("INVALID", call(api, "settings.action", args).getString("error"))
+            assertNotNull(memory.get("synthetic-private-key", true, PlayerMemory.Kind.SCALE))
+        }
+        val actions = listOf("reset-engine", "reset-live-engine", "reset-live-format", "reset-scale", "reset-volume", "reset-audio-delay", "reset-audio-track", "reset-subtitle-track")
+        val kinds = listOf(PlayerMemory.Kind.ENGINE, PlayerMemory.Kind.ENGINE, PlayerMemory.Kind.FORMAT,
+            PlayerMemory.Kind.SCALE, PlayerMemory.Kind.VOLUME, PlayerMemory.Kind.AUDIO_DELAY, PlayerMemory.Kind.AUDIO_TRACK, PlayerMemory.Kind.SUBTITLE_TRACK)
+        for ((index, action) in actions.withIndex()) {
+            seed()
+            val result = call(api, "settings.action", JSONObject().put("action", action).put("confirmed", true)).getJSONObject("value")
+            assertEquals(0, result.getJSONObject("playerMemory").getInt(action))
+            val liveOnly = action in listOf("reset-live-engine", "reset-live-format")
+            for (kind in PlayerMemory.Kind.entries) for (live in listOf(true, false)) {
+                val cleared = kind == kinds[index] && (live || !liveOnly)
+                assertEquals(if (cleared) null else "choice", PlayerMemory(context).get("synthetic-private-key", live, kind))
+            }
+            assertEquals(70, Repository(context).settings.playerVolume)
+            assertEquals(125, Repository(context).settings.playerAudioDelayMs)
+        }
     }
 
     @Test fun nativeFileActionsDoNotOverlapAndCancelUnlocksTheNextAction() {

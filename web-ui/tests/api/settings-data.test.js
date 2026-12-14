@@ -50,8 +50,8 @@ async function site(t, mode, host = true, options = {}) {
   const context = await browser.newContext({locale: 'ru-RU', viewport: mode === 'tv' ? {width: 1280, height: 720} : {width: 390, height: 844}});
   t.after(() => context.close());
   let values = options.webos ? {theme: 'graphite', shadows: true, cover: false, muted: false} : {...defaults, ...options.values};
-  let fail = false, calls = [], release;
-  const snapshot = () => options.webos ? {values: {...values}, writable: ['theme', 'shadows', 'cover', 'muted']} : {values: {...values}, about};
+  let fail = false, calls = [], release, memory = {...options.memory};
+  const snapshot = () => options.webos ? {values: {...values}, writable: ['theme', 'shadows', 'cover', 'muted']} : {values: {...values}, about, ...(options.memory ? {playerMemory: {...memory}} : {})};
   await context.route('**/*', async route => {
     const url = new URL(route.request().url());
     assert.equal(url.origin, 'http://fervo.test');
@@ -62,7 +62,8 @@ async function site(t, mode, host = true, options = {}) {
   });
   await context.exposeBinding('hostCall', (_, op, args) => {
     calls.push({op, args});
-    if (op === 'source.state') return {configured: true, cached: true, items: [], selected: null};
+    if (op === 'source.state') return options.sourceState || {configured: true, cached: true, items: [], selected: null};
+    if (op === 'source.update' && options.sourceUpdate) return options.sourceUpdate(args);
     if (op === 'catalog.list' || op === 'catalog.categories') return {items: op === 'catalog.list' ? options.channels || [] : [], nextOffset: null};
     if (op === 'epg.window') return options.epg ? options.epg(args) : [];
     if (op === 'player.open' || op === 'player.present' || op === 'player.state') return {ref: 'one', generation: 1, positionMs: 0, durationMs: 0};
@@ -81,7 +82,14 @@ async function site(t, mode, host = true, options = {}) {
         try { resolve(finish()); } catch (e) { reject(e); }
       }; }) : finish();
     }
-    if (op === 'settings.action') return true;
+    if (op === 'settings.action') {
+      if (!options.memory || !Object.hasOwn(memory, args.action)) return true;
+      assert.equal(args.confirmed, true);
+      const finish = () => { if (fail) throw new Error('UNAVAILABLE'); memory[args.action] = 0; return snapshot(); };
+      return options.holdWrites ? new Promise((resolve, reject) => { release = () => {
+        try { resolve(finish()); } catch (e) { reject(e); }
+      }; }) : finish();
+    }
     throw new Error('UNSUPPORTED');
   });
   await context.addInitScript(({host}) => {
@@ -108,7 +116,12 @@ async function site(t, mode, host = true, options = {}) {
   t.after(() => assert.deepEqual(errors, []));
   await page.goto('http://fervo.test/index.html?mode=' + mode + (host ? '&host=android' : ''));
   if (!options.failRead) await page.locator('#nav-settings').waitFor();
-  return {page, calls, state: () => values, fail: () => { fail = true; }, release: () => release()};
+  return {page, calls, state: () => values, fail: () => { fail = true; }, release: async () => {
+    const deadline = Date.now() + 5000;
+    while (!release && Date.now() < deadline) await new Promise(resolve => setTimeout(resolve, 10));
+    assert.ok(release, 'Expected a pending host write');
+    const finish = release; release = null; finish();
+  }};
 }
 
 const channels = ['one', 'two'].map((ref, i) => ({ref, sourceId: 's', title: 'Channel ' + ref, number: i + 1}));
@@ -137,7 +150,7 @@ for (const failed of [false, true]) test(`pending write disables all setting inp
   }
   assert.equal(await f.page.locator('#main').getAttribute('aria-busy'), 'true');
   if (failed) f.fail();
-  f.release();
+  await f.release();
   await f.page.waitForFunction(() => !document.querySelector('#setting-previewSound').disabled);
   assert.equal(await f.page.locator('#setting-previewSound').getAttribute('aria-checked'), String(!failed));
   await f.page.waitForFunction(() => document.activeElement.id === 'setting-previewSound');
@@ -355,4 +368,60 @@ test('demo stays local and cancelling native file choice returns to the initiati
   await page.evaluate(() => { document.activeElement.blur(); window.fervoFileChoiceDone(); });
   await page.waitForFunction(() => document.activeElement.id === 'playlist-browse');
   assert.deepEqual(calls, []);
+});
+
+
+for (const mode of ['mobile', 'tv']) test(`${mode}: F79 player memory reset confirms, blocks duplicates and preserves failed counts`, async t => {
+  const f = await site(t, mode, true, {memory: {'reset-engine': 3, 'reset-live-format': 2}, holdWrites: true});
+  const page = f.page;
+  await page.locator('#nav-settings').click();
+  await page.locator('#settings-tab-playback').click();
+  assert.notEqual(await page.locator('#settings-reset-live-format').getAttribute('aria-label'), await page.locator('#settings-reset-engine').getAttribute('aria-label'));
+  await page.locator('#settings-reset-live-format').click();
+  await page.locator('#settings-reset-cancel').click();
+  assert.equal(f.calls.filter(c => c.op === 'settings.action').length, 0);
+  await page.locator('#settings-reset-live-format').click();
+  await page.locator('#settings-reset-confirm').click();
+  await page.waitForFunction(() => document.getElementById('settings-reset-confirm').disabled);
+  assert.deepEqual(f.calls.filter(c => c.op === 'settings.action').map(c => c.args), [{action: 'reset-live-format', confirmed: true}]);
+  await f.release();
+  await page.locator('#settings-reset-confirm').waitFor({state: 'detached'});
+  assert.equal(await page.evaluate(() => document.activeElement.id), 'settings-reset-live-format');
+  assert.match(await page.locator('#settings-reset-live-format').locator('..').textContent(), /0/);
+  f.fail();
+  await page.locator('#settings-reset-engine').click();
+  await page.locator('#settings-reset-confirm').click();
+  await page.waitForFunction(() => document.getElementById('settings-reset-confirm').disabled);
+  await f.release();
+  await page.waitForFunction(() => !document.getElementById('settings-reset-confirm').disabled);
+  await page.locator('#settings-reset-cancel').click();
+  assert.match(await page.locator('#settings-reset-engine').locator('..').textContent(), /3/);
+  await page.reload();
+  await page.locator('#settings-reset-engine').waitFor();
+  assert.match(await page.locator('#settings-reset-engine').locator('..').textContent(), /3/);
+});
+
+for (const mode of ['mobile', 'tv']) test(`${mode}: F79 source HLS and header options edit without connection disclosure`, async t => {
+  const entry = {sourceId: 's', title: 'Synthetic', label: 'S', type: 'XTREAM', hls: true};
+  const f = await site(t, mode, true, {sourceState: {configured: true, cached: true, editableOptions: true, items: [entry], selected: 's'},
+    sourceUpdate: args => { if (args.options) Object.assign(entry, {hls: args.options.hls}); return {sourceId: 's'}; }});
+  const page = f.page;
+  await page.locator('#nav-settings').click();
+  await page.locator('#settings-tab-sources').click();
+  await page.locator('#source-edit-s').click();
+  assert.equal(await page.locator('#playlist-url').inputValue(), '');
+  assert.equal(await page.locator('#source-password').inputValue(), '');
+  assert.equal(await page.locator('#source-hls').isChecked(), true);
+  await page.locator('#source-hls').uncheck();
+  await page.locator('#source-userAgent').fill('Synthetic-Agent');
+  await page.locator('#source-clearReferer').check();
+  await page.locator('#playlist-save').click();
+  await page.locator('#source-edit-s').waitFor();
+  assert.deepEqual(f.calls.filter(c => c.op === 'source.update').map(c => c.args), [{sourceId: 's', options: {userAgent: 'Synthetic-Agent', referer: '', hls: false}}]);
+  await page.locator('#source-edit-s').click();
+  assert.equal(await page.locator('#source-hls').isChecked(), false);
+  await page.locator('#source-clearUserAgent').check();
+  await page.locator('#playlist-save').click();
+  await page.locator('#source-edit-s').waitFor();
+  assert.deepEqual(f.calls.filter(c => c.op === 'source.update')[1].args, {sourceId: 's', options: {userAgent: '', hls: false}});
 });

@@ -5,6 +5,19 @@
 }(this, function () {
   'use strict';
   return {
+    "reset_saved_choices": ["Reset saved choices", "Сбросить запомненное"],
+    "reset_choices_confirm": ["Reset only these saved player choices? Other settings and playback progress will remain.", "Сбросить только эти выборы плеера? Остальные настройки и позиции просмотра сохранятся."],
+    "reset_engine": ["Player engines (all items)", "Движки плеера (все элементы)"],
+    "reset_live_engine": ["Player engines (live TV only)", "Движки плеера (только эфир)"],
+    "reset_live_format": ["Stream formats (live TV only)", "Форматы потока (только эфир)"],
+    "reset_scale": ["Picture scales", "Масштаб изображения"],
+    "reset_volume": ["Per-item volume", "Громкость отдельных элементов"],
+    "reset_audio_delay": ["Audio delays", "Задержки звука"],
+    "reset_audio_track": ["Audio tracks", "Аудиодорожки"],
+    "reset_subtitle_track": ["Subtitle tracks", "Дорожки субтитров"],
+    "xtream_hls": ["Use HLS for Xtream live TV", "HLS для эфира Xtream"],
+    "clear_user_agent": ["Clear saved User-Agent", "Очистить сохранённый User-Agent"],
+    "clear_referer": ["Clear saved Referer", "Очистить сохранённый Referer"],
     "save_settings_file": ["Save settings to file", "Сохранить настройки в файл"],
     "load_settings_file": ["Load settings from file", "Загрузить настройки из файла"],
     "home": ["Home", "Главная"],

@@ -5,7 +5,7 @@
 
 ## Контракт и хранение
 
-- `settings.get {}` → `{values, about, systemLanguage}`; `settings.set {values: patch}` → актуальный снимок.
+- `settings.get {}` → `{values, about, systemLanguage, playerMemory}`; `settings.set {values: patch}` → актуальный снимок.
   Изменяется только явный список ключей, весь patch проверяется до записи. Неверные типы,
   диапазоны, неизвестные поля и некратный 15 минутам сдвиг отклоняются с `INVALID`.
 - Общие ключи `preview`, `previewSound`, `rememberLive`, `guideEmpty`, `autoLogos`,
@@ -231,3 +231,16 @@ Android host 3/3 в этом ходе не повторялись: код при
 Статус спецификации остаётся **частично**, ID и статусы SET сохранены.
 Финализация эпики, полный suite и проверка объединённого APK на устройстве
 не выполнялись; прежнее phone-evidence выше относится к указанной там ветке/снимку.
+
+
+## FERVOTV-79: прежние сбросы PlayerMemory
+`playerMemory` содержит только восемь счётчиков по разрешённым action, без ключей
+элементов и значений. `settings.action {action: "reset-…", confirmed: true}`
+возвращает актуальный снимок settings.get. Допустимы reset-engine,
+reset-live-engine, reset-live-format, reset-scale, reset-volume, reset-audio-delay,
+reset-audio-track, reset-subtitle-track. Нет подтверждения/неверный тип/лишние поля —
+INVALID до записи. Сброс касается только выбранного Kind и liveOnly, как раньше
+в Compose. UI подтверждает действие, блокирует дубли и обновляет счётчик после ACK.
+На платформах без playerMemory кнопки не появляются. SET-009 сохранён;
+SET-007/008 не были реализованы до удаления Compose. Сопоставление и результаты —
+[существующий Android acceptance](web-ui-android-acceptance.md#восстановление-set-по-сверке-прежнего-кода).

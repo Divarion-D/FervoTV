@@ -12,6 +12,7 @@ import app.iptvplayer.systemLanguageTag
 import app.iptvplayer.core.Defaults
 import app.iptvplayer.core.Repository
 import app.iptvplayer.core.model.PlaylistRefresh
+import app.iptvplayer.core.player.PlayerMemory
 import app.iptvplayer.webapi.WebApiOperation
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -25,6 +26,17 @@ class SettingsOperations(
     private val settingsFile: (String) -> Unit = {},
 ) {
     private val appearance = context.getSharedPreferences("web-settings", Context.MODE_PRIVATE)
+    private val memory = PlayerMemory(context)
+    private val resets = mapOf(
+        "reset-engine" to (PlayerMemory.Kind.ENGINE to false),
+        "reset-live-engine" to (PlayerMemory.Kind.ENGINE to true),
+        "reset-live-format" to (PlayerMemory.Kind.FORMAT to true),
+        "reset-scale" to (PlayerMemory.Kind.SCALE to false),
+        "reset-volume" to (PlayerMemory.Kind.VOLUME to false),
+        "reset-audio-delay" to (PlayerMemory.Kind.AUDIO_DELAY to false),
+        "reset-audio-track" to (PlayerMemory.Kind.AUDIO_TRACK to false),
+        "reset-subtitle-track" to (PlayerMemory.Kind.SUBTITLE_TRACK to false),
+    )
     val cover get() = appearance.getBoolean("cover", false)
     private val themes = setOf("graphite", "fjord", "pine", "plum")
     private val booleans = setOf("shadows", "muted", "cover", "preview", "previewSound", "rememberLive", "guideEmpty", "autoLogos", "autoNext")
@@ -89,23 +101,35 @@ class SettingsOperations(
             read()
         },
         "settings.action" to { args ->
-            require(args.length() == 1)
-            withContext(Dispatchers.Main.immediate) {
-                when (args.get("action")) {
-                    "source-file", "save-file", "load-file" -> settingsFile(args.getString("action"))
-                    "repository" -> try {
-                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(Defaults.GITHUB_URL)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                    } catch (_: ActivityNotFoundException) { /* The URL remains visible on the page. */ }
-                    else -> throw IllegalArgumentException()
+            val reset = resets[args.optString("action")]
+            if (reset != null) {
+                require(args.length() == 2 && args.opt("confirmed") == true)
+                memory.reset(reset.first, reset.second)
+                read()
+            } else {
+                require(args.length() == 1)
+                withContext(Dispatchers.Main.immediate) {
+                    when (args.get("action")) {
+                        "source-file", "save-file", "load-file" -> settingsFile(args.getString("action"))
+                        "repository" -> try {
+                            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(Defaults.GITHUB_URL)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                        } catch (_: ActivityNotFoundException) { /* The URL remains visible on the page. */ }
+                        else -> throw IllegalArgumentException()
+                    }
                 }
+                true
             }
-            true
         },
     )
 
     private fun read(): JSONObject {
         val s = repo.settings
+        val counts = memory.counts()
         return JSONObject().put("systemLanguage", systemLanguageTag())
+            .put("playerMemory", JSONObject().put("reset-engine", counts.engine).put("reset-live-engine", counts.liveEngine)
+                .put("reset-live-format", counts.liveFormat).put("reset-scale", counts.scale).put("reset-volume", counts.volume)
+                .put("reset-audio-delay", counts.audioDelay).put("reset-audio-track", counts.audioTrack)
+                .put("reset-subtitle-track", counts.subtitleTrack))
             .put("values", JSONObject()
             .put("language", (platformLanguage(context) ?: s.language).takeIf { it in LANGUAGES } ?: "")
             .put("theme", appearance.getString("theme", "graphite").takeIf { it in themes } ?: "graphite")

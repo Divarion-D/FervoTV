@@ -7,11 +7,13 @@
   var i18n = typeof module === 'object' && module.exports ? require('../i18n.js') : window.FervoI18n;
   var t = i18n.t;
   function create(api) {
-    var values = {}, about = null, writable = [], busy = false, ui;
+    var values = {}, about = null, memory = {}, writable = [], busy = false, ui;
+    var resets = ['engine', 'live-engine', 'live-format', 'scale', 'volume', 'audio-delay', 'audio-track', 'subtitle-track'];
     function accept(state) {
       Object.keys(values).forEach(function (key) { delete values[key]; });
       Object.keys(state.values).forEach(function (key) { values[key] = state.values[key]; });
       about = state.about || null;
+      memory = state.playerMemory || {};
       writable = Array.isArray(state.writable) ? state.writable : Object.keys(state.values);
       if (typeof values.language === 'string') i18n.use(values.language, state.systemLanguage);
       return values;
@@ -31,7 +33,7 @@
       return ui.control('setting-' + key, 'settings-choice', ui.settingText(c.name, option ? option[1] : String(values[key])),
         'setting-row setting-control', ui.attr('data-value', key) + ' aria-haspopup="dialog"');
     }
-    function button(action, name) { return ui.control('settings-' + action, 'settings-action', name, 'button', ui.attr('data-value', action)); }
+    function button(action, name, label) { return ui.control('settings-' + action, 'settings-action', name, 'button', ui.attr('data-value', action) + ui.attr('aria-label', label || name)); }
     function canWrite(key) { return writable.indexOf(key) >= 0; }
     function toggle(key, name, description) { return canWrite(key) ? ui.settingToggle(key, name, description, values[key]) : ''; }
     function writing(value) { busy = value; if (ui) ui.stateChanged(); }
@@ -67,6 +69,7 @@
           if (action === 'setting-toggle' || action === 'settings-choice') key = button.getAttribute('data-value');
           else if (action === 'choose-theme' || action === 'pick-theme') key = 'theme';
           else if (action === 'settings-pick') key = ui.topLayer() && ui.topLayer().key;
+          else if (action === 'settings-action' || action === 'settings-reset-confirm') { button.disabled = busy; return; }
           else return;
           button.disabled = busy || !canWrite(key);
         });
@@ -77,7 +80,11 @@
         if (category === 'playback') return select('playerVolume') +
           toggle('autoNext', t("next_episode"), t("continue_watching_automatically")) +
           toggle('preview', t("channel_preview_367"), t("video_beside_the_channel_list")) +
-          toggle('previewSound', t("preview_sound"), t("shared_live_tv_setting"));
+          toggle('previewSound', t("preview_sound"), t("shared_live_tv_setting")) +
+          resets.filter(function (name) { return typeof memory['reset-' + name] === 'number'; }).map(function (name) {
+            return '<div class="setting-row">' + ui.settingText(t('reset_' + name.replace(/-/g, '_')), i18n.number(memory['reset-' + name])) +
+              button('reset-' + name, t('reset_saved_choices'), t('reset_saved_choices') + ': ' + t('reset_' + name.replace(/-/g, '_'))) + '</div>';
+          }).join('');
         if (category === 'guide') return select('epgDays') + select('epgShift') +
           toggle('guideEmpty', t("channels_without_programmes"), t("show_in_the_tv_guide"));
         if (category === 'sources') return select('playlistRefresh') +
@@ -91,6 +98,9 @@
         return '';
       },
       modal: function (layer) {
+        if (layer.type === 'settings-reset') return {label: t('reset_saved_choices'), body: '<p>' + ui.esc(t('reset_' + layer.reset.replace('reset-', '').replace(/-/g, '_'))) + '</p>' +
+          '<p>' + t('reset_choices_confirm') + '</p>' + ui.control('settings-reset-confirm', 'settings-reset-confirm', t('reset_saved_choices'), 'button') +
+          ui.control('settings-reset-cancel', 'back', t('cancel'), 'button')};
         if (layer.type === 'settings-document') return {label: t(layer.document === 'changelog' ? 'what_s_new' : 'licenses'), body: '<p>' + t('original_document_language') + '</p><pre style="white-space:pre-wrap;overflow-wrap:anywhere">' + ui.esc(layer.text) + '</pre>'};
         if (layer.type !== 'settings-choice') return null;
         var c = choices()[layer.key];
@@ -99,14 +109,26 @@
         }).join('')};
       },
       action: function (action, value, from) {
-        if (action === 'setting-toggle') save(value, value === 'shadows' ? values[value] === false : values[value] !== true, from);
+        if (action === 'settings-reset-confirm') {
+          var resetLayer = ui.topLayer(), resetPage = ui.page();
+          if (busy || !resetLayer || resetLayer.type !== 'settings-reset') return true;
+          writing(true);
+          api.call('settings.action', {action: resetLayer.reset, confirmed: true}).then(accept).then(function () {
+            ui.changed('playerMemory');
+            writing(false);
+            if (ui.topLayer() === resetLayer) ui.back();
+            else if (ui.page() === resetPage && !ui.topLayer()) ui.updatePage(from, true);
+          }).catch(function () { writing(false); ui.tell(t('action_unavailable')); });
+        } else if (action === 'setting-toggle') save(value, value === 'shadows' ? values[value] === false : values[value] !== true, from);
         else if (action === 'pick-theme') save('theme', value, from, true);
         else if (action === 'settings-choice' && choices()[value]) ui.openLayer({type: 'settings-choice', key: value}, from);
         else if (action === 'settings-pick') {
           var layer = ui.topLayer(), option = layer && choices()[layer.key] && choices()[layer.key].options[Number(value)];
           if (option) save(layer.key, option[0], from, true);
         } else if (action === 'settings-action') {
-          if (value === 'changelog' || value === 'licenses') {
+          if (busy) return true;
+          if (Object.prototype.hasOwnProperty.call(memory, value)) ui.openLayer({type: 'settings-reset', reset: value}, from);
+          else if (value === 'changelog' || value === 'licenses') {
             var page = ui.page();
             api.call('settings.get', {document: value}).then(function (result) {
               if (ui.page() === page && !ui.topLayer()) ui.openLayer({type: 'settings-document', document: value, text: result.text}, from);

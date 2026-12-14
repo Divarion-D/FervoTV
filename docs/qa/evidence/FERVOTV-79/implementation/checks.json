@@ -62,7 +62,7 @@
     "all-platform measurements",
     "physical Android TV/LG/Samsung"
   ],
-  "note": "Earlier checks/ADB failure stay historical. Current API33 functional subset is in connectedAcceptance. Minimum API21–22, full SET parity and release Go/No-Go remain open.",
+  "note": "Earlier removal/review/ADB checks remain historical. connectedAcceptance records API33 functional acceptance at 0842ea8. setParity records restored legacy SET behavior and correction of the DNS/pinning premise. Minimum API21–22 and owner release Go/No-Go remain open.",
   "webOnlyTransition": {
     "status": "CODE_PREPARED_LIVE_AND_GO_NO_GO_OPEN",
     "checks": {
@@ -421,5 +421,132 @@
       "exit143": "Intentional SIGTERM after scenarios, no timeout"
     },
     "scope": "Only TASK checks; separate instrumentation Class#method commands, serial lock, deadline300; existing media fixtures. Private local cold harness configuration adds baseline install and install -r -t before resume; no public runner expansion. No minimum/performance/observation/hardware TV acceptance."
+  },
+  "setParity": {
+    "date": "2026-12-14",
+    "baseHead": "0842ea8ffe92748fb56bb50bbababb9edbabd0c8",
+    "status": "LEGACY_SET_TECHNICAL_REMAINDER_RESTORED_PHASE_PARTIAL",
+    "audit": {
+      "base": "main@dbb1603 and 61fc761^",
+      "settingsScreenBlobBoth": "a95f342a5ec77dab978bb0a58b6d801a13341026",
+      "SET-007": "P6 planned/unimplemented before removal; no Settings/Repository/UI/persisted implementation",
+      "SET-008": "P6 planned/unimplemented before removal; no configurable DNS/proxy UI/model/store",
+      "SET-009": "All eight old confirmed PlayerMemory resets/counts restored; live FORMAT count corrected",
+      "SET-010": "Actual old SourcesScreen User-Agent/Referer/Xtream HLS restored; full planned overrides remain unimplemented; requirement not narrowed"
+    },
+    "storage": "No schema/migration/preference key changes; PlayerMemory.Counts.liveFormat is display-only; Repository sourceId/selection/primary preserved; source options and credentials remain input-only",
+    "checks": {
+      "native": {
+        "run": "run-qfxv0tr4",
+        "exit_code": 0,
+        "elapsed_seconds": 73.893,
+        "cleanup_errors": [],
+        "live_descendants": []
+      },
+      "nativeCases": [
+        {
+          "class": "app.iptvplayer.webapi.settings.SettingsDataTest",
+          "name": "playerMemoryResetsRequireConfirmationAndKeepUnrelatedProfile",
+          "failures": 0,
+          "errors": 0
+        },
+        {
+          "class": "app.iptvplayer.webapi.settings.SettingsDataTest",
+          "name": "invalidPatchIsAtomicAndMuteRestoresAudibleVolumeWithoutExposingPrivatePreferences",
+          "failures": 0,
+          "errors": 0
+        },
+        {
+          "class": "app.iptvplayer.webapi.sources.SourceImportTest",
+          "name": "editAndRestartKeepOtherSourceAndSelectionWithCacheAndRetry",
+          "failures": 0,
+          "errors": 0
+        }
+      ],
+      "sourceAndBaseUi": {
+        "run": "run-h3b5v883",
+        "exit_code": 1,
+        "elapsed_seconds": 6.353,
+        "cleanup_errors": [],
+        "live_descendants": [],
+        "passed": 5,
+        "failed": 2,
+        "remaining": "reset counter failures corrected in later runs"
+      },
+      "resetUiFinal": {
+        "run": "run-mvkj98pf",
+        "exit_code": 0,
+        "elapsed_seconds": 3.032,
+        "cleanup_errors": [],
+        "live_descendants": [],
+        "passed": 3,
+        "failed": 0
+      },
+      "uniqueBrowserCasesPassed": 8,
+      "checker76": {
+        "run": "run-guh_0kvm",
+        "exit_code": 0,
+        "elapsed_seconds": 2.585,
+        "cleanup_errors": [],
+        "live_descendants": []
+      },
+      "debugReleaseAndComposeInsight": {
+        "run": "run-r18t3b1u",
+        "exit_code": 0,
+        "elapsed_seconds": 297.5,
+        "cleanup_errors": [],
+        "live_descendants": []
+      },
+      "composeDependencyMatches": 0,
+      "composeSourceImportAndFlagMatches": 0,
+      "jsSyntax": "PASS: api/settings.js, api/sources.js, locales.js, tests/api/settings-data.test.js"
+    },
+    "initialFailures": {
+      "missingExpectedBrowserRevision": {
+        "run": "run-h30a0e1a",
+        "exit_code": 1,
+        "elapsed_seconds": 0.934,
+        "cleanup_errors": [],
+        "live_descendants": []
+      },
+      "staleCounterAfterBack": {
+        "run": "run-h3b5v883",
+        "exit_code": 1,
+        "elapsed_seconds": 6.353,
+        "cleanup_errors": [],
+        "live_descendants": []
+      },
+      "testPendingCallbackRace": {
+        "run": "run-z511w_fz",
+        "exit_code": 1,
+        "elapsed_seconds": 8.774,
+        "cleanup_errors": [],
+        "live_descendants": []
+      },
+      "addedTestSyntaxError": {
+        "run": "run-39sghzk8",
+        "exit_code": 1,
+        "elapsed_seconds": 50.02,
+        "cleanup_errors": [],
+        "live_descendants": []
+      }
+    },
+    "notRepeated": [
+      "F76/F86",
+      "0842ea8 phone live/update",
+      "device scenarios",
+      "full suite",
+      "store publication",
+      "all-platform performance",
+      "GitHub Projects reread"
+    ],
+    "standOrRunnerExpanded": false,
+    "userReleaseModified": false,
+    "minSdk": 21,
+    "ownerConditionsRemaining": [
+      "minimum API21–22 provider access and live acceptance",
+      "Android release Go/No-Go with observation and thresholds"
+    ],
+    "mainOrReleaseAllowed": false
   }
 }
