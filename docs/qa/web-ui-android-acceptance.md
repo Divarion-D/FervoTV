@@ -295,3 +295,30 @@ launcher, lifecycle, bridge и player media-код этого evidence не ме
 Сохраняются minSdk21 и два условия владельца: доступ/приёмка API21–22 provider
 и Android Go/No-Go по выпуску/наблюдению/порогам. До них main/release запрещены;
 ID/частичные статусы и полные будущие SET-критерии сохранены. Полный suite не запускался.
+
+
+## Повторная доступность minimum после слияния в main
+
+14.12.2026 17:35 UTC: `cd7f1d5` уже входит в `main@b62ca09` (проверено по
+Git ancestry). Это факт слияния кода, не приёмка minimum и не Android Go/No-Go.
+Read-only проверка доступности `run-vq682uc5`: exit0/0.234s, deadline60,
+cleanup_errors=[]/live_descendants=[]. Этот exit0 относится только к инвентаризации.
+
+ADB видит одно готовое устройство — TECNO CH6i/API33. В проверенном SDK
+`/home/divarion_d/Android/Sdk` отсутствуют emulator binary и установленные system
+images; в `/home/divarion_d/.android/avd` и task-local `.gradle/test-home/.android/avd`
+нет настроенных AVD. Доступный minimum-стенд/готовый образ не найден;
+фактический provider на API21–22 поэтому также не проверен.
+
+**Результат: BLOCKED, minimum runtime не проверен.** Request/reply/events,
+origin/main-frame/URL/document guards, reload/stale replies, media и ошибочный
+старт/Retry/Exit не запускались. Никаких сборок, установок, нового стенда/эмулятора,
+нагрузок API33, повторов F76/F86/live/update/SET или полного suite не было.
+Код и пользовательский release не менялись, minSdk21 сохранён.
+
+Вопрос доступа владельцу: предоставить существующий API21–22 стенд либо готовый
+образ, фактический WebView provider/version и способ доступа к нему. До доступа
+техническая minimum-приёмка заблокирована. Отдельное решение владельца Android
+Go/No-Go по наблюдению, input/performance и порогам остаётся открытым.
+ID и частичные статусы сохранены. Evidence — существующий
+[checks.minimumApi21_22.availabilityRecheck](evidence/FERVOTV-79/implementation/checks.json).

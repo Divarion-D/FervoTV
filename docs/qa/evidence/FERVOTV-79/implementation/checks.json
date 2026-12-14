@@ -37,7 +37,42 @@
     "status": "NOT_ACCEPTED",
     "implementation": "LegacyBridge; AndroidX WebKit 1.10.0 WEB_MESSAGE_LISTENER; exact origin/main frame/current URL/document generation; no JavascriptInterface",
     "fallback": "Native update-WebView diagnostic with Retry/Exit when unsupported",
-    "remaining": "Real API21–22 provider, transport/events/reload/media and failure live acceptance"
+    "remaining": "Real API21–22 provider, transport/events/reload/media and failure live acceptance",
+    "availabilityRecheck": {
+      "atUtc": "2026-12-14 17:35 UTC",
+      "main": "b62ca093ddf29dac534e506e0fe88ca14d43f12e",
+      "mergedSetCommit": "cd7f1d5169b8a338e5e8433bffa815f3236855e8",
+      "status": "BLOCKED_NO_MINIMUM_DEVICE_OR_READY_IMAGE",
+      "devices": [
+        {
+          "state": "device",
+          "model": "TECNO CH6i",
+          "api": "33"
+        }
+      ],
+      "sdkRoot": "/home/divarion_d/Android/Sdk",
+      "emulatorBinaryExists": false,
+      "installedSystemImages": [],
+      "avdRoots": [
+        "/home/divarion_d/.android/avd",
+        "/mnt/FILES/Programming/Video-and-Downloaders/IPTV_PLAYER-TASKS/FERVOTV-79/.gradle/test-home/.android/avd"
+      ],
+      "configuredAvds": [],
+      "supervisor": {
+        "run": "run-vq682uc5",
+        "exit_code": 0,
+        "elapsed_seconds": 0.234,
+        "cleanup_errors": [],
+        "live_descendants": []
+      },
+      "runtimeAcceptance": "NOT_RUN: request/reply/events; origin/main-frame/URL/document guards; reload/stale replies; media; startup error/Retry/Exit",
+      "actionNeeded": "Owner: provide access to an existing API21–22 device or a ready image, with actual WebView provider/version and access details. No stand installation requested.",
+      "api33LoadsRepeated": false,
+      "codeChanged": false,
+      "releaseModified": false,
+      "minSdk": 21,
+      "ownerGoNoGo": "OPEN; agent cannot decide"
+    }
   },
   "ownerGoNoGoObservation": "OPEN",
   "finalAggregateBuild": {
