@@ -34,13 +34,12 @@ fun applyLanguage(ctx: Context, tag: String) {
 fun platformLanguage(ctx: Context): String? {
     if (Build.VERSION.SDK_INT < 33) return null
     val tag = ctx.getSystemService(LocaleManager::class.java).applicationLocales.get(0)?.toLanguageTag().orEmpty()
-    val languages = supportedLanguages(ctx)
-    return when {
-        tag in languages -> tag
-        tag.substringBefore('-') in languages -> tag.substringBefore('-')
-        else -> ""
-    }
+    return languageFromRegistry(tag, supportedLanguages(ctx))
 }
+
+internal fun languageFromRegistry(tag: String, languages: List<String>): String =
+    languages.firstOrNull { it.equals(tag, ignoreCase = true) }
+        ?: languages.firstOrNull { it.equals(tag.substringBefore('-'), ignoreCase = true) }.orEmpty()
 
 private fun firstLocale(c: Configuration): Locale =
     if (Build.VERSION.SDK_INT >= 24) c.locales[0] else @Suppress("DEPRECATION") c.locale

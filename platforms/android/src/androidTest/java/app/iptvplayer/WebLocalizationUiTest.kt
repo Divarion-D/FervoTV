@@ -24,6 +24,19 @@ import org.junit.Test
 class WebLocalizationUiTest {
     @get:Rule val fixture = BoundedDeviceRule()
 
+    @Test fun regionalLanguageKeepsRegistrySpelling() {
+        val languages = listOf("", "pt", "pt-br", "zh-hant", "ru", "en")
+        val canonical = java.util.Locale.forLanguageTag("pt-br").toLanguageTag()
+        assertEquals("pt-BR", canonical)
+        assertEquals("pt-br", languageFromRegistry(canonical, languages))
+        assertEquals("zh-hant", languageFromRegistry("zh-Hant", languages))
+        assertEquals("pt", languageFromRegistry("PT-PT", languages))
+        assertEquals("ru", languageFromRegistry("ru-RU", languages))
+        assertEquals("en", languageFromRegistry("en", languages))
+        assertEquals("", languageFromRegistry("", languages))
+        assertEquals("", languageFromRegistry("fr-FR", languages))
+    }
+
     @Test fun wizardEnglishSettingsRussianAndRestart() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext

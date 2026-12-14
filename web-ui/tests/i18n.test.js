@@ -11,32 +11,33 @@ const {bundle} = require('../../tools/build-web-locales.cjs');
 const settings = require('../api/settings.js');
 const web = path.resolve(__dirname, '..');
 
-test('adding a JSON and registry entry connects a language, including fallback and platform validation', async () => {
+for (const [code, system] of [['de', 'de-DE'], ['pt-br', 'pt-BR']]) test('adding JSON locale ' + code + ' preserves its registry code, fallback and platform validation', async () => {
   const directory = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'fervo-locales-'));
   try {
     fs.cpSync(path.join(web, 'locales'), path.join(directory, 'locales'), {recursive: true});
-    fs.writeFileSync(path.join(directory, 'locales/languages.json'), JSON.stringify(resources.languages.concat({code: 'de', name: 'Deutsch'})));
-    fs.writeFileSync(path.join(directory, 'locales/de.json'), JSON.stringify({home: 'Startseite', playlist_added: 'Liste „{name}“ hinzugefügt'}));
-    const root = {navigator: {language: 'de-DE'}, document: {documentElement: {}, querySelectorAll: () => []}};
+    fs.writeFileSync(path.join(directory, 'locales/languages.json'), JSON.stringify(resources.languages.concat({code, name: 'Test language'})));
+    fs.writeFileSync(path.join(directory, 'locales', code + '.json'), JSON.stringify({home: 'Test home', playlist_added: 'Test {name}'}));
+    const root = {navigator: {language: system}, document: {documentElement: {}, querySelectorAll: () => []}};
     root.window = root;
     vm.runInNewContext(bundle(directory), root);
     vm.runInNewContext(fs.readFileSync(path.join(web, 'i18n.js'), 'utf8'), root);
     const extra = root.FervoI18n;
-    assert.equal(extra.t('home'), 'Startseite');
-    assert.equal(extra.t('playlist_added', {name: 'IPTV'}), 'Liste „IPTV“ hinzugefügt');
+    assert.equal(extra.t('home'), 'Test home');
+    assert.equal(extra.t('playlist_added', {name: 'IPTV'}), 'Test IPTV');
     assert.equal(extra.t('settings'), 'Settings');
     assert.equal(extra.count('channels', 2), '2 channels');
     assert.equal(extra.t('missing_key'), 'missing_key');
-    assert.equal(extra.languages().at(-1)[1], 'Deutsch');
-    extra.use('de');
-    assert.equal(root.document.documentElement.lang, 'de');
+    assert.equal(extra.languages().at(-1)[1], 'Test language');
+    extra.use(code);
+    assert.equal(extra.selection(), code);
+    assert.equal(root.document.documentElement.lang, code);
     root.FervoWebOSData = {error: code => new Error(code)};
     vm.runInNewContext(fs.readFileSync(path.resolve(web, '../platforms/webos/data/api.js'), 'utf8'), root);
     let saved;
     const api = root.FervoWebOSData.create({transaction: () => Promise.resolve(), get: async () => saved,
       put: async (_, value) => { saved = structuredClone(value); }});
-    assert.equal((await api.call('settings.set', {values: {language: 'de'}})).values.language, 'de');
-    assert.equal((await api.call('settings.get', {})).values.language, 'de');
+    assert.equal((await api.call('settings.set', {values: {language: code}})).values.language, code);
+    assert.equal((await api.call('settings.get', {})).values.language, code);
   } finally { fs.rmSync(directory, {recursive: true, force: true}); }
 });
 
