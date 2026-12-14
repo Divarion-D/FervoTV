@@ -179,6 +179,15 @@ class SettingsDataTest {
             val launch = shadowOf(activity).nextStartedActivityForResult
             assertEquals(Intent.ACTION_OPEN_DOCUMENT, launch.intent.action)
             activity.activityResultRegistry.dispatchResult(launch.requestCode, Activity.RESULT_CANCELED, null)
+            val web = web(activity)
+            web.clearFocus()
+            web.evaluateJavascript("window.__cancelSentinel = true", null)
+            files.action("source-file")
+            val sourceLaunch = shadowOf(activity).nextStartedActivityForResult
+            assertEquals(Intent.ACTION_OPEN_DOCUMENT, sourceLaunch.intent.action)
+            activity.activityResultRegistry.dispatchResult(sourceLaunch.requestCode, Activity.RESULT_CANCELED, null)
+            assertTrue(web.hasFocus())
+            assertEquals("window.fervoFileChoiceDone && window.fervoFileChoiceDone()", shadowOf(web).lastEvaluatedJavascript)
             files.action("save-file")
             org.robolectric.shadows.ShadowAlertDialog.getLatestAlertDialog().cancel()
             shadowOf(android.os.Looper.getMainLooper()).idle()

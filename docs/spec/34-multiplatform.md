@@ -45,7 +45,7 @@ Evidence/матрицы/ограничения: [аудит](../MULTIPLATFORM_AU
 - **Критерии приёмки:** Release bundle/UI/workers/polyfills AST+runtime/coroutines/serialization/Unicode/Long на baseline, без обязательных ESM/dynamic import/Wasm; размер известен; при No-Go утверждён TS fallback.
 - **Фаза:** P0; техническая дорожка M0–M4.
 - **Статус:** 🟡
-- **Сведения:** Конечные JS-файлы IPK проходят ES5 AST, инвентарь и распаковку. [Пакет и ограничения](../../platforms/webos/tools/README.md). Запуск Chromium 38/старых WebKit, polyfills и итоговая legacy-вёрстка не проверены; AST не означает runtime PASS.
+- **Сведения:** Конечные JS-файлы IPK проходят ES5 AST, инвентарь и распаковку. [Пакет и ограничения](../WEBOS.md). Запуск Chromium 38/старых WebKit, polyfills и итоговая legacy-вёрстка не проверены; AST не означает runtime PASS.
 - **Задачи:** MP-002, MP-011, MP-050 в [реестре](../MULTIPLATFORM_TASKS.md).
 
 ### MPT-005 Сохранять прямую сеть и честные ограничения
@@ -55,7 +55,7 @@ Evidence/матрицы/ограничения: [аудит](../MULTIPLATFORM_AU
 - **Критерии приёмки:** Echo trace CORS/headers/redirect/auth/HTTP/TLS/timeout/cancel/gzip packaged app; невозможные UA/Referer сообщаются; local service только официальный.
 - **Фаза:** P0; техническая дорожка M0–M4.
 - **Статус:** 🟡
-- **Сведения:** Android использует native сеть Repository; webOS — прямые streaming fetch/CORS с явным отказом неподдерживаемых заголовков. [Сетевые проверки и ограничения](../../platforms/webos/data/README.md). CORS/TLS/redirect/headers на физических LG/Samsung не проверены.
+- **Сведения:** Android использует native сеть Repository; webOS — прямые streaming fetch/CORS с явным отказом неподдерживаемых заголовков. [Сетевые проверки и ограничения](../WEBOS-DATA.md). CORS/TLS/redirect/headers на физических LG/Samsung не проверены.
 - **Задачи:** MP-003, MP-023, MP-024, MP-025, MP-064 в [реестре](../MULTIPLATFORM_TASKS.md).
 
 ### MPT-006 Импортировать большие источники с bounded памятью
@@ -65,7 +65,7 @@ Evidence/матрицы/ограничения: [аудит](../MULTIPLATFORM_AU
 - **Критерии приёмки:** Compressed/expanded размеры отдельно; bounded parse/gzip/batch/backpressure/cancel/rollback; Android <8MiB growth/256MiB tests не ослаблены; TV budgets измерены; unsafe import отказ до OOM.
 - **Фаза:** P0; техническая дорожка M0–M4.
 - **Статус:** 🟡
-- **Сведения:** [webOS импорт](../../platforms/webos/data/README.md) ограничивает запись/ответ, ждёт IDB batches и сохраняет старое поколение при сбое. Большие целевые каталоги, compressed/expanded бюджеты и память TV не измерены; прежняя Android-приёмка не переносится на DOM/IPK.
+- **Сведения:** [webOS импорт](../WEBOS-DATA.md) ограничивает запись/ответ, ждёт IDB batches и сохраняет старое поколение при сбое. Большие целевые каталоги, compressed/expanded бюджеты и память TV не измерены; прежняя Android-приёмка не переносится на DOM/IPK.
 - **Задачи:** MP-004, MP-020, MP-021, MP-022, MP-064 в [реестре](../MULTIPLATFORM_TASKS.md).
 
 ### MPT-007 Хранить каталоги, EPG и правки безопасно
@@ -75,7 +75,7 @@ Evidence/матрицы/ограничения: [аудит](../MULTIPLATFORM_AU
 - **Критерии приёмки:** Quota/crash/versionchange не стирают active generation/favorites/history; IDs/search совпадают corpus; SQLite не предполагается без official API.
 - **Фаза:** P0; техническая дорожка M0–M4.
 - **Статус:** 🟡
-- **Сведения:** Room остаётся Android-хранилищем; [webOS IDB](../../platforms/webos/data/README.md) разделяет staging, active generation и пользовательские данные. Host rollback/quota-fault/migration проверки частичные; реальные квоты/падение процесса на LG и Android–TV–Android перенос не приняты.
+- **Сведения:** Room остаётся Android-хранилищем; [webOS IDB](../WEBOS-DATA.md) разделяет staging, active generation и пользовательские данные. Host rollback/quota-fault/migration проверки частичные; реальные квоты/падение процесса на LG и Android–TV–Android перенос не приняты.
 - **Задачи:** MP-005, MP-026, MP-027, MP-028, MP-029, MP-063 в [реестре](../MULTIPLATFORM_TASKS.md).
 
 ### MPT-008 Управлять playback через capabilities
@@ -105,7 +105,7 @@ Evidence/матрицы/ограничения: [аудит](../MULTIPLATFORM_AU
 - **Критерии приёмки:** Play без sideload updater/permission; актуальный target,ABI/16KB; LG ACG/QA,Samsung author/privileges/Partner/groups; privacy/legal demo/reviewer instructions.
 - **Фаза:** P0; техническая дорожка M0–M4.
 - **Статус:** 🟡
-- **Сведения:** Есть локальные независимые APK/IPK tooling и [проверенный инвентарь IPK](../../platforms/webos/tools/README.md). WGT, signing/store QA, кабинеты/публикация, ACG/privileges и политики платформ остаются не проверены; действия владельца отдельно.
+- **Сведения:** Есть локальные независимые APK/IPK tooling и [проверенный инвентарь IPK](../WEBOS.md). WGT, signing/store QA, кабинеты/публикация, ACG/privileges и политики платформ остаются не проверены; действия владельца отдельно.
 - **Задачи:** MP-008, MP-009, MP-046, MP-047, MP-048, MP-049, MP-054, MP-055, MP-056 в [реестре](../MULTIPLATFORM_TASKS.md).
 
 ### MPT-011 Собирать и тестировать воспроизводимо
@@ -125,7 +125,7 @@ Evidence/матрицы/ограничения: [аудит](../MULTIPLATFORM_AU
 - **Критерии приёмки:** No-secret copy без sentinel даже в M3U/ckey/XMLTV; Android-TV-Android roundtrip/prevalidate/recovery; текущий ZIP не encrypted; XSS/DTD/size/bomb/CSP/redirect tests.
 - **Фаза:** P5; техническая дорожка M0–M4.
 - **Статус:** 🟡
-- **Сведения:** [API источников](../qa/web-sources-api.md) выдаёт безопасные DTO, [webOS data](../../platforms/webos/data/README.md) изолирует аккаунты/историю и отказывает DTD/неподдерживаемой сети. [Upgrade](../qa/web-ui-upgrade.md) сохраняет синтетический профиль Android. Общий Android–TV–Android backup/security corpus не принят.
+- **Сведения:** [API источников](../qa/web-sources-api.md) выдаёт безопасные DTO, [webOS data](../WEBOS-DATA.md) изолирует аккаунты/историю и отказывает DTD/неподдерживаемой сети. [Upgrade](../qa/web-ui-upgrade.md) сохраняет синтетический профиль Android. Общий Android–TV–Android backup/security corpus не принят.
 - **Задачи:** MP-018, MP-030, MP-052 в [реестре](../MULTIPLATFORM_TASKS.md).
 
 ### MPT-013 Работать без рекламного провайдера

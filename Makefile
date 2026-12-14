@@ -1,5 +1,5 @@
 # Fervo TV — сборка, тесты и выпуск. `make` или `make help` — список целей.
-# Обёртка над ./gradlew. Ключ подписи release — из signing/ (в git не попадает) или переменных FERVO_* (см. README).
+# Обёртка над ./gradlew. Ключ подписи release — из signing/ (в git не попадает) или переменных FERVO_* (см. docs/BUILD.md).
 
 JAVA_HOME    ?= $(HOME)/.local/share/jdk-17
 ANDROID_HOME ?= $(HOME)/Android/Sdk
@@ -91,7 +91,7 @@ debug: local.properties ## Универсальный debug APK для TV и т�
 
 release: local.properties ## Подписанный универсальный release APK → dist/
 	$(HOST) $(GRADLE) :app-tv:assembleRelease
-	@test -f $(APK_RELEASE) || { echo "Нет подписанного APK: настройте ключ (README → «Ключ подписи»)"; exit 1; }
+	@test -f $(APK_RELEASE) || { echo "Нет подписанного APK: настройте ключ (docs/BUILD.md → «Ключ подписи»)"; exit 1; }
 	@mkdir -p $(DIST)
 	cp $(APK_RELEASE) $(DIST)/FervoTV-$(VERSION).apk
 	@ls -lh $(DIST)/*.apk

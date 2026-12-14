@@ -131,7 +131,7 @@ Fervo TV — плеер для собственных IPTV-источников 
 | [Roadmap](90-roadmap.md) | Статусы и критерии фаз |
 | [История проверок](91-verification.md) | Подтверждения и границы приёмки |
 | [Связи с задачами](92-task-traceability.md) | Issues, подзадачи и рабочий план |
-| [ADB-чеклист](../../ADB_TEST_CHECKLIST.md) | Выполнимые и будущие инструментальные сценарии |
+| [ADB-чеклист](../ANDROID-TESTING.md) | Выполнимые и будущие инструментальные сценарии |
 | [`CLEANROOM.md`](https://github.com/Divarion-D/FervoTV/blob/3e64295d1d7b4877bb97e4777a7712f56dbe0444/docs/spec/CLEANROOM.md) | Правила «белой комнаты» для всех, кто пишет спецификацию и код |
 | [`CLEANROOM_LOG.md`](https://github.com/Divarion-D/FervoTV/blob/3e64295d1d7b4877bb97e4777a7712f56dbe0444/docs/spec/CLEANROOM_LOG.md) | Журнал: кто что читал и менял в спецификации |
 

@@ -1,0 +1,23 @@
+{
+  "status": "PASS",
+  "command": "node --check <each changed JS/CJS>",
+  "files": [
+    "tools/web-ui-test/server.cjs",
+    "tools/web-ui-test/server.test.cjs",
+    "tools/web-ui-test/transport.js",
+    "web-ui/data.js",
+    "platforms/webos/data/bootstrap.js",
+    "platforms/webos/tests/data/recovery.test.js",
+    "platforms/webos/tests/player/adapter.test.js",
+    "tools/tests/source-import.test.js",
+    "web-ui/api/sources.js",
+    "web-ui/app.js",
+    "web-ui/locales.js",
+    "web-ui/startup.js",
+    "web-ui/tests/api/live.test.js",
+    "web-ui/tests/api/settings-data.test.js",
+    "web-ui/tests/api/startup-retry.test.cjs",
+    "web-ui/tests/i18n.test.js",
+    "web-ui/tests/player-controls.test.js"
+  ]
+}

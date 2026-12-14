@@ -259,7 +259,7 @@ class WebLiveUiTest {
         val context = instrumentation.targetContext
         assertEquals("phone-forced-tv", InstrumentationRegistry.getArguments().getString("expectedMode"))
         assertFalse(context.packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_LEANBACK))
-        val media = context.assets.open("assets/live.mp4").use { it.readBytes() }
+        val media = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().context.assets.open("fixtures/live.mp4").use { it.readBytes() }
         val logo = ByteArrayOutputStream().use { out ->
             val image = Bitmap.createBitmap(8, 8, Bitmap.Config.ARGB_8888)
             image.eraseColor(android.graphics.Color.GREEN)

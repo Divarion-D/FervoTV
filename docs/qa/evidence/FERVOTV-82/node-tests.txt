@@ -1,0 +1,51 @@
+✔ v1 client, fixture import failure/Retry, pagination, favorites, settings, position and reset isolation (12.092233ms)
+✔ same origin, runtime allowlist, Range, private sessions and server-only transport injection (232.866125ms)
+mobile: decoded local MP4, import/media Retry, focus and persisted VOD resume PASS
+✔ browser mobile: empty → import → live/Back focus → VOD seek/resume → Retry (12555.029619ms)
+tv: decoded local MP4, import/media Retry, focus and persisted VOD resume PASS
+✔ browser tv: empty → import → live/Back focus → VOD seek/resume → Retry (12933.611065ms)
+✔ Kotlin and JS declare exactly the same v1 operations (8.017629ms)
+✔ facade keeps identical titles from two sources separate and sends only ref to player (4.363107ms)
+✔ old replies cannot finish a v1 request; errors are explicit (2.592485ms)
+✔ reloading a nonzero offset replaces its range and a shorter final page removes the stale tail (2.706532ms)
+✔ a failed first-page refresh keeps displayed pages for subsequent pagination (2.309358ms)
+✔ pages loaded during a first-page refresh survive its successful replacement (1.414305ms)
+✔ moved refs survive tail-first refresh and truncation of their former positions (4.833401ms)
+✔ sequential pages extend the published array without rebuilding its prefix (1.453974ms)
+✔ an evicted ref refreshes its page among 2049 rows before a new action without opening a different channel (16.353445ms)
+✔ a first nonzero page and disjoint ranges give the renderer a dense array (2.367185ms)
+✔ invalid loadPage arguments do not issue a request or change the current catalogue (1.301236ms)
+✔ kind is checked before property-key coercion and always fails through a Promise (1.789967ms)
+✔ a late ordinary response cannot replace a newer source, query or fresh read of the same selection (1.442868ms)
+✔ a late UNKNOWN_REF reread cannot restore a previous source (3.723244ms)
+✔ UNKNOWN_REF arriving after a new selection never starts an old-source reread (1.018528ms)
+✔ a failed reread preserves the original UNKNOWN_REF after source removal (1.288664ms)
+✔ cancel correlates both responses, including an already completed target (1.183837ms)
+✔ payload bounds, transport failure, timeout and disposal settle promises (37.324421ms)
+✔ optional player events stay separate from replies and listeners detach (0.64552ms)
+✔ panel commands use seconds only at UI, real tracks and generation guarded API requests (32.619242ms)
+✔ late events, wrong subscription, duplicate sequence and old generation cannot replace the episode (6.155938ms)
+✔ playback error, Retry and command failure update the existing status; stale failures are ignored (5.420396ms)
+✔ LG adapter shares platform commands, events, seek, native tracks and independent episode saves (18.008554ms)
+✔ existing panel → platform API → tracks, Retry and next episode (mobile) (7063.036434ms)
+✔ existing panel → platform API → tracks, Retry and next episode (tv) (6469.437613ms)
+✔ F79 review: native live keys focus the visible player and restore it after panels (4105.556918ms)
+✔ F79 review: restored live screen opens recent history before its first reply and recovers after failure (3433.648981ms)
+✔ F79 review: autoplay closes the player on Back when browser history is unavailable (4441.618347ms)
+✔ numeric live tuning selects a unique loaded number and refuses ambiguous providers (2436.89081ms)
+✔ LG close reports a save failure and the next open recovers without reloading the document (6.630021ms)
+✔ LG paused polls preserve history time and failed saves can be retried at the same position (5.718273ms)
+✔ LG repeat after ended starts at zero while an ordinary Retry preserves position (4.433516ms)
+✔ LG seek rejects a gap or an unprepared resource and clamps only valid boundaries (4.51013ms)
+✔ LG acknowledged cancellation prevents a queued player command and an open awaiting media (22.981205ms)
+✔ LG pagehide closes the port and store even when disposal rejects or throws (24.808613ms)
+✔ LG new viewing saves the same position again after external history removal (11.315797ms)
+✔ LG acknowledged open cancellation wins over media and position read errors (39.665454ms)
+ℹ tests 41
+ℹ suites 0
+ℹ pass 41
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 28335.746529

@@ -1,0 +1,60 @@
+{
+  "task": "FERVOTV-82",
+  "implementation": "closed; conveyor review required, no phase/hardware acceptance promoted",
+  "node": {
+    "command": "NODE_PATH=/home/divarion_d/node_modules CHROMIUM_EXECUTABLE=/usr/bin/google-chrome node --test tools/web-ui-test/server.test.cjs web-ui/tests/api/contract.test.js web-ui/tests/player-controls.test.js",
+    "exitCode": 0,
+    "tests": 41,
+    "passed": 41,
+    "failed": 0,
+    "skipped": 0,
+    "evidence": "node-tests.txt",
+    "browser": "headless Google Chrome on Linux; mobile 390x844 and TV 1280x720, same local server implementation/origin"
+  },
+  "syntax": {
+    "status": "PASS",
+    "evidence": "syntax.json"
+  },
+  "android": {
+    "status": "PASS",
+    "command": "JAVA_HOME=<JDK17> ANDROID_HOME=<SDK35> GRADLE_USER_HOME=<writable cached Gradle home> python3 tools/run-scoped-check.py --deadline 720 --filter release-inventory -- ./gradlew --init-script .gradle/f82-init.gradle --no-daemon --max-workers=1 -Pkotlin.compiler.execution.strategy=in-process --console=plain :app-tv:assembleRelease",
+    "initScript": "beforeSettings { settings -> settings.caches.cleanup = org.gradle.api.cache.Cleanup.DISABLED }",
+    "exitCode": 0,
+    "elapsedSeconds": 621.88,
+    "cleanup": {
+      "liveDescendants": [],
+      "errors": []
+    },
+    "inventory": "android-inventory.json",
+    "signing": "unsigned release; release keys not required for file inventory"
+  },
+  "lg": {
+    "status": "PASS",
+    "command": "npm ci --ignore-scripts --prefix platforms/webos/tools; node platforms/webos/tools/build.cjs",
+    "exitCode": 0,
+    "inventory": "lg-inventory.json",
+    "entry": "lg-entry.json",
+    "finalArtifact": "IPK extracted and compared by build.cjs; all final JavaScript parsed as ES5"
+  },
+  "links": {
+    "status": "PASS",
+    "localLinksChecked": 2132,
+    "missing": 0,
+    "scope": "Changed Markdown paths; CI/Gradle/Make references inspected. Removed launchers have no Make/Gradle/CI callers."
+  },
+  "skipped": [
+    "full test suites",
+    "real IPTV providers",
+    "hardware measurements",
+    "physical Android TV/LG/Samsung acceptance",
+    "store release",
+    "GitHub Projects re-audit",
+    "Android instrumentation and other individual suites outside TASK.md checks"
+  ],
+  "limitations": [
+    "Browser viewport is not a physical TV or phone forced-TV acceptance.",
+    "No Tizen/WGT implementation exists; MPT-003 remains unverified.",
+    "Unsigned APK inventory and host LG entry do not verify device install/signing, Media3/native LG HLS/codec or frame budgets.",
+    "Historical prototype scroll/clip and Compose performance are retired; their evidence remains unchanged."
+  ]
+}

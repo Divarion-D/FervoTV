@@ -3,13 +3,13 @@
   var i18n = window.FervoI18n, t = i18n.t;
 
   var data = window.FervoData;
-  var sources = data.connected && window.fervoSources;
+  var sources = window.fervoSources;
   if (sources) sources.bind({esc: esc, attr: attr, control: control, settingText: settingText,
     header: header, openPage: openPage, openLayer: openLayer, updatePage: updatePage, back: back,
     isEditing: function (draft) { return frame().page.playlist === draft; }});
   var library = data.library;
   var discovery = data.discovery;
-  var settingsApi = data.connected && data.settings;
+  var settingsApi = data.settings;
   var catalogs = data.catalogs;
   var minute = data.minute;
   var shell = document.getElementById('shell');
@@ -72,7 +72,7 @@
     { id: 'sources', label: t("sources"), icon: 'layers', meta: t("4_items"),
       description: t("library_playlists_and_connections"), keywords: t("add_playlist_m3u_m3u8_link_file_xtream_xmltv_catalog_channels_movies_series") },
     { id: 'about', label: t("about"), icon: 'info', meta: 'Fervo TV',
-      description: t("demo_and_data_on_this_device"), keywords: t("version_favorites_watching_storage") }
+      description: t("app_version_changelog_and_licenses"), keywords: t("version_favorites_watching_storage") }
   ];
     labels = { channels: t("channels"), movies: t("movies"), series: t("series") };
     if (settingsApi) {
@@ -191,7 +191,7 @@
 
   function loadStore(key) {
     try {
-      var value = JSON.parse(localStorage.getItem((data.connected ? 'fervo-tv.playlist.' : 'fervo-tv.') + key));
+      var value = JSON.parse(localStorage.getItem('fervo-tv.playlist.' + key));
       return value && typeof value === 'object' && !Array.isArray(value) ? value : {};
     } catch (error) {
       return {};
@@ -199,17 +199,17 @@
   }
 
   function writeStore(key, value) {
-    try { localStorage.setItem((data.connected ? 'fervo-tv.playlist.' : 'fervo-tv.') + key, JSON.stringify(value)); }
+    try { localStorage.setItem('fervo-tv.playlist.' + key, JSON.stringify(value)); }
     catch (error) { return false; }
     return true;
   }
 
-  var favorites = data.connected ? (data.favorites || (data.favorites = {})) : loadStore('favorites');
-  if (data.connected) catalogs.channels.forEach(function (row) {
+  var favorites = (data.favorites || (data.favorites = {}));
+  catalogs.channels.forEach(function (row) {
     if (row.favorite) favorites[contentKey('channels', row.id)] = true;
   });
-  var positions = library ? library.positions : loadStore('positions');
-  var settings = settingsApi ? settingsApi.values : data.connected ? {} : loadStore('settings');
+  var positions = library ? library.positions : {};
+  var settings = settingsApi ? settingsApi.values : {};
   if (settingsApi) {
     settingsApi.bind({esc: esc, attr: attr, control: control, settingText: settingText,
       settingToggle: settingToggle, settingValue: settingValue, dialogOption: dialogOption,
@@ -222,13 +222,6 @@
     settingSections.forEach(function (section) { section.meta = ''; });
     settingSections[5].description = t("app_version_changelog_and_licenses");
   }
-  var positionStore = {
-    get: function (key) { return positions[key]; },
-    set: function (key, value) {
-      positions[key] = value;
-      writeStore('positions', positions);
-    }
-  };
 
   function contentKey(kind, id, season, number) {
     if (library && kind === 'episode') return kind + ':' + id;
@@ -236,13 +229,13 @@
   }
 
   function positionPercent(key) {
-    var saved = positionStore.get(key);
+    var saved = positions[key];
     if (saved && saved.complete) return 100;
     return saved && saved.duration > 0 ? clamp(Math.round(100 * saved.position / saved.duration), 0, 100) : 0;
   }
 
   function hasResume(key) {
-    var saved = positionStore.get(key);
+    var saved = positions[key];
     return !!(saved && !saved.complete && saved.position >= 0.5);
   }
 
@@ -435,7 +428,7 @@
     var show = data.onAir(channel, now).current;
     pane.innerHTML = '<div class="preview-frame">' + art(channel, channel.still, 'wide', t("frame_unavailable")) +
       '<div class="preview-shade"></div><div class="preview-top"><div class="live-tags">' +
-      liveTag() + (data.live ? '' : '<span class="demo-tag">' + t("demo") + '</span>') + '</div>' +
+      liveTag() + '</div>' +
       favoriteButton('channels', channel, 'preview-favorite') + '</div>' +
       '<div class="preview-heading">' + logo(channel) + '<div><p>' + esc(channel.title) + '</p>' +
       '<h2 id="preview-title">' + (show ? esc(show.title) : t("no_programme")) + '</h2></div></div></div>' +
@@ -663,11 +656,6 @@
       ' role="switch"' + attr('aria-checked', selected) + attr('aria-label', name) + attr('data-value', id));
   }
 
-  function settingSource(id, name, description) {
-    return control('setting-source-' + id, 'setting-source', settingText(name, description) +
-      icon('right'), 'setting-row setting-control', attr('data-value', name) + ' aria-haspopup="dialog"');
-  }
-
   function settingsRows(category) {
     var shadows = settingToggle('shadows', t("interface_shadows"), t("soft_depth_for_buttons_cards_and_fields"), settings.shadows !== false);
     var muted = settingToggle('muted', t("start_muted"), t("for_new_playback_sessions"), settings.muted === true);
@@ -681,25 +669,8 @@
         settingValue(t("layout"), tv ? t("tv") : t("phone"), t("adapts_to_the_screen_and_input_method"));
     }
     if (category === 'playback') return muted + cover + (settingsApi ? settingsApi.rows(category) : '');
-    if (category === 'guide') {
-      if (settingsApi && settingsApi.rows(category)) return settingsApi.rows(category);
-      return settingValue(t("time_zone"), t("system"), t("programme_times_match_the_device_local_time")) +
-        settingValue(t("available_days"), t("7_days"), t("today_three_days_before_and_three_days_after")) +
-        settingValue(t("schedule"), data.guide ? t("sources") : t("demo"), data.guide ? t("connected_channel_programmes") : t("always_includes_current_programmes"));
-    }
-    if (category === 'sources' && sources) return sources.rows() + (settingsApi ? settingsApi.rows(category) : '');
-    if (category === 'sources') {
-      return settingValue(t("demo_catalog"), t("active"), t("local_fervo_tv_channels_movies_and_series")) +
-        control('setting-source-m3u', 'add-playlist', settingText(t("add_playlist"), t("m3u_or_m3u8_from_a_link_or_file")) +
-          icon('plus'), 'setting-row setting-control playlist-add') +
-        settingSource('xtream', 'Xtream', t("channel_movie_and_series_catalogs")) +
-        settingSource('xmltv', 'XMLTV', t("channel_schedule"));
-    }
-    if (settingsApi) return settingsApi.rows('about');
-    return settingValue(t("version"), t("html_prototype"), t("fervo_tv_for_phones_and_tvs")) +
-      settingValue(t("library"), t("local"), channelCount(catalogs.channels.length) +
-        t("movies_184") + i18n.number(catalogs.movies.length) + t("series_185") + i18n.number(catalogs.series.length)) +
-      settingValue(t("your_data"), t("on_this_device"), t("favorites_settings_and_playback_positions_are_saved_automatically"));
+    if (category === 'sources') return sources.rows() + settingsApi.rows(category);
+    return settingsApi.rows(category);
   }
 
   function settingsCards(query) {
@@ -719,7 +690,7 @@
   function settingsContext() {
     var count = Object.keys(favorites).filter(function (key) { return favorites[key]; }).length;
     return '<aside class="settings-context"><div class="settings-library"><span class="settings-library-icon">' +
-      icon('layers') + '</span><strong>' + t("your_library") + '</strong><span>' + (data.connected ? t("playlist") : t("demo_catalog")) + '</span>' +
+      icon('layers') + '</span><strong>' + t("your_library") + '</strong><span>' + t("playlist") + '</span>' +
       '<p><span>' + channelCount(catalogs.channels.length) + '</span><span>' + t("movies_192") +
       i18n.number(catalogs.movies.length) + '</span><span>' + t("series_193") + i18n.number(catalogs.series.length) + '</span></p></div>' +
       '<div class="settings-shortcuts"><h2>' + t("quick_access") + '</h2>' +
@@ -759,25 +730,13 @@
         control('settings-open-guide', 'navigate', icon('calendar') + t("open_guide"),
           'button button-accent', attr('data-value', 'guide'));
     }
-    if (category === 'sources' && data.connected) return '<h2>' + t("connected_playlist") + '</h2>';
-    if (category === 'sources') {
-      var saved = loadStore('playlists');
-      var names = Object.keys(saved).filter(function (key) { return saved[key] && saved[key].name; });
-      return '<span class="settings-aside-icon">' + icon('playlist') + '</span><h2>' + t("my_playlists") + '</h2>' +
-        (names.length ? names.map(function (key) {
-          var entry = saved[key];
-          return '<p class="saved-playlist">' + icon(entry.file ? 'file' : 'link') +
-            '<strong>' + esc(entry.name) + '</strong></p>';
-        }).join('') : '<p>' + t("added_playlists_will_appear_here") + '</p>') +
-        '<p class="settings-note">' + t("in_the_demo_live_tv_uses_the_local_fervo_tv_catalog") + '</p>';
-    }
+    if (category === 'sources') return '<h2>' + t("connected_playlist") + '</h2>';
     return '<span class="settings-aside-icon">' + icon('screen') + '</span><h2>Fervo TV</h2>' +
       '<p>' + t("live_tv_movies_and_series_on_a_big_screen_and_in_your_hand") + '</p>' +
-      (settingsApi ? '<p>' + t("shared_settings_are_saved_in_the_app_theme_and_shadows_apply_to_the_html_interface") + '</p>' : '<span class="demo-tag">' + t("demo_version") + '</span>');
+      '<p>' + t("shared_settings_are_saved_in_the_app_theme_and_shadows_apply_to_the_html_interface") + '</p>';
   }
 
   function playlistField(key, label, placeholder, value, glyph) {
-    // The first-run form stays in the DOM while the demo is open.
     var id = key === 'url' ? 'playlist-draft-url' : 'playlist-' + key;
     return '<label class="playlist-field" for="' + id + '">' + label + '</label>' +
       '<div class="search-field">' + icon(glyph) + '<input id="' + id + '" type="text"' +
@@ -787,88 +746,26 @@
   }
 
   function playlistPage(draft) {
-    var file = draft.method === 'file';
     return '<section class="screen screen-settings screen-playlist"><div class="settings-breadcrumb">' +
       control('playlist-back', 'back', icon('back') + t("sources"), 'button button-back') + '</div>' +
-      header(sources && draft.sourceId ? t("edit_source") : t("add_playlist"), dateClock()) + '<div class="settings-detail-layout">' +
+      header(draft.sourceId ? t("edit_source") : t("add_playlist"), dateClock()) + '<div class="settings-detail-layout">' +
       '<form class="playlist-form" id="playlist-draft-form">' +
-      (sources ? '<p>' + esc(draft.type) + (draft.sourceId ? (draft.type === 'XTREAM' ? t("enter_the_username_and_password_again_for_another_server") : t("empty_connection_fields_keep_their_previous_values")) : '') + '</p>' :
-      '<div class="filter-strip" role="group" aria-label="' + t("import_method") + '">' +
-      chip('playlist-link', 'playlist-method', 'link', t("from_link"), !file, 'link') +
-      chip('playlist-file', 'playlist-method', 'file', t("from_file"), file, 'file') + '</div>') +
+      '<p>' + esc(draft.type) + (draft.sourceId ? (draft.type === 'XTREAM' ? t("enter_the_username_and_password_again_for_another_server") : t("empty_connection_fields_keep_their_previous_values")) : '') + '</p>' +
       playlistField('name', t("name"), t("for_example_home_tv"), draft.name, 'playlist') +
-      (file ? '<span class="playlist-field">' + t("m3u_or_m3u8_file") + '</span>' +
-        '<input type="file" id="playlist-picker" accept=".m3u,.m3u8" hidden>' +
-        control('playlist-browse', 'playlist-browse', icon('file') + '<span>' +
-          esc(draft.file ? draft.file.name : t("choose_file")) + '</span>', 'button playlist-browse') :
-        playlistField('url', sources && draft.type === 'XTREAM' ? t("server_address") : t("playlist_link"), 'https://example.com/playlist.m3u', draft.url, 'link')) +
-      (sources ? sources.fields(draft) : playlistField('epg', t("xmltv_guide") + '<small>' + t("optional") + '</small>', 'https://example.com/guide.xml', draft.epg, 'calendar')) +
-      '<p id="playlist-error" role="alert">' + (sources ? esc(sources.message()) : '') + '</p><div class="playlist-actions">' +
-      '<button class="button button-accent" id="playlist-save" type="submit"' + (sources && sources.isBusy() ? ' disabled' : '') + '>' +
-      icon('plus') + (sources ? t("save") : t("add")) + '</button>' +
+      playlistField('url', draft.type === 'XTREAM' ? t("server_address") : t("playlist_link"), 'https://example.com/playlist.m3u', draft.url, 'link') +
+      sources.fields(draft) +
+      '<p id="playlist-error" role="alert">' + esc(sources.message()) + '</p><div class="playlist-actions">' +
+      '<button class="button button-accent" id="playlist-save" type="submit"' + (sources.isBusy() ? ' disabled' : '') + '>' +
+      icon('plus') + t("save") + '</button>' +
       control('playlist-cancel', 'back', t("cancel"), 'button') + '</div></form>' +
       '<aside class="settings-explainer playlist-sample"><div class="playlist-art" aria-hidden="true">' +
       icon('playlist') + '</div><h2 id="playlist-title">' + esc(draft.name.trim() || t("new_playlist")) + '</h2>' +
-      '<p>' + (sources && draft.type === 'XTREAM' ? t("xtream_server") : file ? t("file_on_this_device") : t("m3u_or_m3u8_link")) + '</p>' +
-      '<p class="settings-note">' + (sources ? t("the_connection_is_stored_in_the_app_other_source_catalogs_are_preserved") :
-        t("the_playlist_is_saved_in_this_browser_the_demo_does_not_import_its_channels")) + '</p>' +
+      '<p>' + (draft.type === 'XTREAM' ? t("xtream_server") : t("m3u_or_m3u8_link")) + '</p>' +
+      '<p class="settings-note">' + t("the_connection_is_stored_in_the_app_other_source_catalogs_are_preserved") + '</p>' +
       '</aside></div></section>';
   }
 
-  function playlistError(id, message) {
-    var error = el('playlist-error');
-    var field = el(id);
-    var row = field.tagName === 'INPUT' ? field.parentNode : field;
-    row.parentNode.insertBefore(error, row.nextSibling);
-    error.textContent = message;
-    focusById(id, true);
-    ensureVisible(error);
-  }
-
-  function savePlaylist(draft) {
-    if (sources) return sources.save(draft);
-    var entry = { name: draft.name.trim(), epg: draft.epg.trim() };
-    var key = 'playlist:' + normalize(entry.name);
-    function validLink(url) {
-      try { return /^https?:\/\/[^\s]+$/i.test(url) && !!new URL(url).hostname; }
-      catch (error) { return false; }
-    }
-    function storeEntry() {
-      var saved = loadStore('playlists');
-      if (saved[key]) return playlistError('playlist-name', t("a_playlist_with_this_name_already_exists"));
-      saved[key] = entry;
-      if (!writeStore('playlists', saved)) return playlistError('playlist-save', t("could_not_save_the_playlist_check_available_browser_storage"));
-      back();
-      tell(t('playlist_added', {name: entry.name}));
-    }
-    if (!entry.name) return playlistError('playlist-name', t("enter_a_playlist_name"));
-    if (draft.method === 'link') {
-      entry.url = draft.url.trim();
-      if (!validLink(entry.url)) return playlistError('playlist-draft-url', t("enter_an_http_or_https_playlist_link"));
-    } else if (!draft.file || !/\.m3u8?$/i.test(draft.file.name)) {
-      return playlistError('playlist-browse', t("choose_an_m3u_or_m3u8_file"));
-    }
-    if (draft.method === 'file' && draft.file.size > 2 * 1024 * 1024) {
-      return playlistError('playlist-browse', t("choose_a_file_up_to_2_mb_for_the_demo"));
-    }
-    if (entry.epg && !validLink(entry.epg)) return playlistError('playlist-epg', t("check_the_guide_link"));
-    if (entry.url) return storeEntry();
-    var form = el('playlist-draft-form');
-    var reader = new FileReader();
-    entry.file = draft.file.name;
-    form.setAttribute('aria-busy', 'true');
-    reader.onloadend = function () {
-      if (form !== el('playlist-draft-form')) return;
-      form.removeAttribute('aria-busy');
-      if (entry.name !== draft.name.trim() || entry.epg !== draft.epg.trim()) return;
-      if (reader.error || !/^\s*(#EXTM3U\b|https?:\/\/)/i.test(reader.result)) {
-        return playlistError('playlist-browse', t("could_not_read_the_m3u_playlist_check_the_file"));
-      }
-      entry.content = reader.result;
-      storeEntry();
-    };
-    reader.readAsText(draft.file);
-  }
+  function savePlaylist(draft) { return sources.save(draft); }
 
   function settingsPage(page) {
     if (page.playlist) return playlistPage(page.playlist);
@@ -1119,7 +1016,7 @@
       if (page.screen === 'search' || page.screen === 'favorites') discovery.ensure(page.screen, page.query);
     }
     if (data.live && !catalogLoading && data.catalogAvailable !== false && (page.screen === 'search' || page.screen === 'favorites')) data.live.collect(page.screen, page.query).catch(liveError);
-    main.innerHTML = data.connected && (catalogLoading || data.catalogAvailable === false) && page.screen !== 'settings' ?
+    main.innerHTML = (catalogLoading || data.catalogAvailable === false) && page.screen !== 'settings' ?
       empty(catalogLoading ? t("refreshing_catalog") : t("catalog_unavailable"), catalogLoading ?
         t("wait_for_loading_to_finish") : t("could_not_read_channels_retry_reading_in_source_settings"), 'retry') +
       control('catalog-sources', 'settings-tab', t("sources"), 'button', attr('data-value', 'sources')) : renderers[page.screen](page);
@@ -1176,7 +1073,7 @@
   }
 
   function videoMarkup() {
-    return '<video id="media" tabindex="0" preload="auto" playsinline webkit-playsinline aria-label="' + t("demo_video") + '"></video>' +
+    return '<video id="media" tabindex="0" preload="auto" playsinline webkit-playsinline aria-label="' + t("player") + '"></video>' +
       '<div class="player-top"><div class="player-heading">' +
       iconButton('player-back', 'back', 'back', t("back")) +
       '<div class="player-text"><div id="player-label" class="player-label"></div>' +
@@ -1221,7 +1118,7 @@
   function updatePlayerLabels() {
     if (!playerMedia) return;
     var media = playerMedia;
-    el('player-label').innerHTML = (media.channel ? liveTag() : '') + (data.live ? '' : '<span class="demo-tag">' + t("demo") + '</span>');
+    el('player-label').innerHTML = (media.channel ? liveTag() : '');
     var title = el('player-title');
     var subtitle = el('player-subtitle');
     if (media.channel) {
@@ -1357,7 +1254,7 @@
             if (discovery && frame().page.screen === 'home') return discovery.ensureHome(true);
           }).then(function () { if (!playerLayer) updatePage(frame().focus, true); }, liveError);
         };
-      } else playback = window.FervoPlayback.create(video, positionStore, updatePlayer);
+      }
     }
     if (!playerLayer) video.muted = settings.muted === true;
     playerLayer = layer;
@@ -1491,12 +1388,6 @@
         }).join('')
       };
     }
-    if (layer.type === 'source') {
-      return {
-        label: layer.name,
-        body: '<p class="programme-description">' + t("this_is_a_demo_section_the_catalog_and_guide_are_loaded_from_local_files") + '</p>'
-      };
-    }
     var audio = layer.type === 'audio';
     var list = audio ? playerMedia.source.audio : playerMedia.source.subtitles;
     var state = playback.snapshot();
@@ -1597,7 +1488,7 @@
     if (page.screen === 'movie') return el('detail-play');
     if (page.screen === 'show') return el('season-' + page.season) || el('detail-favorite');
     if (page.screen === 'search') return el('search-input');
-    if (page.playlist) return sources ? el('playlist-name') : el('playlist-' + page.playlist.method);
+    if (page.playlist) return el('playlist-name');
     if (page.screen === 'settings') return page.settingsTab ?
       (main.querySelector('.settings-sheet button') || el('settings-open-guide') || el('settings-home')) :
       (main.querySelector('.settings-card') || el('settings-search'));
@@ -1619,7 +1510,7 @@
   var nativeHistory = false;
   var waitingBack = false;
   var refreshOnBack = false;
-  var navigationMode = data.connected ? 'playlist' : 'demo';
+  var navigationMode = 'playlist';
   var historyFrames = {};
   var activeHistory = null;
   var restoredFrame = false;
@@ -1968,19 +1859,15 @@
   }
 
   function toggleFavorite(kind, id, initiator) {
-    var key = contentKey(kind, id);
     var enabled = !isFavorite(kind, id);
-    if (data.connected) {
-      data.setFavorite(id, enabled, frame().page.screen).then(function () { applyFavorite(kind, id, initiator, enabled); },
-        function () { tell(t("could_not_save_favorites")); });
-    } else applyFavorite(kind, id, initiator, enabled);
+    data.setFavorite(id, enabled, frame().page.screen).then(function () { applyFavorite(kind, id, initiator, enabled); },
+      function () { tell(t("could_not_save_favorites")); });
   }
 
   function applyFavorite(kind, id, initiator, enabled) {
     var key = contentKey(kind, id);
     if (enabled) favorites[key] = true;
     else delete favorites[key];
-    if (!data.connected) writeStore('favorites', favorites);
     var page = frame().page;
     if (page.screen === 'favorites' || (page.screen === 'channels' && page.filter === 'favorites')) {
       updatePage(initiator, true);
@@ -2034,29 +1921,7 @@
         break;
       case 'choose-language': openLayer({type: 'language'}, from); break;
       case 'pick-language': i18n.use(value); back(); break;
-      case 'setting-toggle':
-        settings[value] = value === 'shadows' ? settings[value] === false : settings[value] !== true;
-        writeStore('settings', settings);
-        setMode();
-        updatePage(from, true);
-        break;
-      case 'setting-source': openLayer({ type: 'source', name: value }, from); break;
-      case 'add-playlist':
-        openPage('settings', { playlist: { method: 'link', name: '', url: '', epg: '' } }, from);
-        break;
-      case 'playlist-method':
-        page.playlist.method = value;
-        updatePage(from, true);
-        break;
-      case 'playlist-browse': fileFocus = from; el('playlist-picker').click(); break;
       case 'choose-theme': openLayer({ type: 'theme' }, from); break;
-      case 'pick-theme':
-        settings.theme = value;
-        writeStore('settings', settings);
-        setMode();
-        refreshOnBack = true;
-        back();
-        break;
       case 'collection-more': data.live.collect(page.screen, page.query, true).catch(liveError); break;
       case 'live-categories-more': data.live.moreCategories().catch(liveError); break;
       case 'library-more': library.more(page.screen).catch(liveError); break;
@@ -2126,8 +1991,7 @@
         page.channel = entry.channelId;
         openLayer({ type: 'programme', id: programmeId, entry: entry }, from);
         break;
-      case 'demo': sessionStorage.setItem('fervo.openDemo', '1'); location.reload(); break;
-      case 'source-file': if (sources) sources.pickFile().catch(function () { tell(t('action_unavailable')); }); break;
+      case 'source-file': fileFocus = from; if (sources) sources.pickFile().catch(function () { tell(t('action_unavailable')); }); break;
       case 'live':
         openLayer({ type: 'player', kind: 'live', id: id }, from); break;
       case 'movie': openLayer({ type: 'player', kind: 'movie', id: id }, from); break;
@@ -2486,12 +2350,6 @@
     if (event.target.id !== 'playlist-draft-form') return;
     event.preventDefault();
     if (!waitingBack && !event.target.hasAttribute('aria-busy')) savePlaylist(frame().page.playlist);
-  });
-
-  document.addEventListener('change', function (event) {
-    if (event.target.id !== 'playlist-picker' || !event.target.files.length) return;
-    frame().page.playlist.file = event.target.files[0];
-    updatePage('playlist-browse', true);
   });
 
   document.addEventListener('input', function (event) {
@@ -2883,7 +2741,7 @@
       el('player-back').title = t('back');
       el('player-full').setAttribute('aria-label', t('fullscreen'));
       el('player-full').title = t('fullscreen');
-      video.setAttribute('aria-label', t('demo_video'));
+      video.setAttribute('aria-label', t('player'));
       el('player-status').removeAttribute('data-state');
       updatePlayer(playback.snapshot());
       updatePlayerLabels();

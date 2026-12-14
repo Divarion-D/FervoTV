@@ -148,7 +148,7 @@ async function panelSite(t, mode) {
   await page.goto('http://fervo.test/index.html?host=android&mode=' + mode);
   const connect = () => page.evaluate(() => {
     const channel = new MessageChannel();
-    const channels = [1, 2].map(n => ({ref: 'ch-' + n, kind: 'live', number: n, title: 'Channel ' + n, sourceId: 's'}));
+    const channels = [1, 2, 3].map(n => ({ref: 'ch-' + n, kind: 'live', number: n, title: 'Channel ' + n, sourceId: 's'}));
     const host = window.host = {calls: [], positions: {}, historyItems: [], pendingHistory: [], sequence: 0, state: {ref: null, generation: 0}};
     host.finishHistory = error => {
       host.holdHistory = false;
@@ -337,12 +337,7 @@ test('F79 review: autoplay closes the player on Back when browser history is una
 });
 
 test('numeric live tuning selects a unique loaded number and refuses ambiguous providers', {timeout: 30000}, async t => {
-  const {chromium} = require('playwright');
-  const browser = await chromium.launch({headless: true, executablePath: process.env.CHROMIUM_EXECUTABLE || '/usr/bin/google-chrome'});
-  t.after(() => browser.close());
-  const page = await browser.newPage({viewport: {width: 1280, height: 720}});
-  page.setDefaultTimeout(5000);
-  await page.goto(require('node:url').pathToFileURL(path.resolve(__dirname, '../index.html')).href + '?mode=tv');
+  const {page} = await panelSite(t, 'tv');
   await page.locator('#nav-channels').click();
   const rows = await page.evaluate(() => FervoData.catalogs.channels.slice(0, 3).map(row => ({id: row.id, title: row.title})));
   await page.locator('#ch-' + rows[0].id).click();

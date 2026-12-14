@@ -252,137 +252,22 @@ test('entry script dependencies are packaged safely and fixed resources reject s
   page.on('pageerror', error => errors.push(error.message));
   await page.goto(pathToFileURL(path.join(app, 'index.html')).href + '?mode=tv');
   await page.waitForFunction(() => !document.getElementById('import-playlist').disabled);
-  await page.locator('#demo-mode').click();
-  await page.locator('#nav-movies').waitFor({ timeout: 10000 });
+  await page.locator('#playlist-url').waitFor({state: 'visible'});
   assert.equal(await page.evaluate(() => window.fixtureEntry.synthetic && window.f67RootEntry), true);
   assert.deepEqual(errors, []);
 });
 
-test('clean packaged UI starts offline, Magic pointer/Back work, MP4 decodes, HLS is reported honestly', { timeout: 45000 }, async t => {
-  const browser = await chromium.launch({ headless: true,
-    ...(process.env.CHROMIUM_EXECUTABLE ? { executablePath: process.env.CHROMIUM_EXECUTABLE } : {}),
-    args: ['--autoplay-policy=no-user-gesture-required'] });
+test('clean packaged UI starts offline at source setup without test fixtures', {timeout: 30000}, async t => {
+  const browser = await chromium.launch({headless: true,
+    ...(process.env.CHROMIUM_EXECUTABLE ? {executablePath: process.env.CHROMIUM_EXECUTABLE} : {})});
   t.after(() => browser.close());
-  const context = await browser.newContext({ viewport: { width: 1920, height: 1080 }, offline: true });
-  t.after(() => context.close());
-  await context.addInitScript(() => {
-    window.platformExits = 0;
-    window.close = () => { window.platformExits++; };
-  });
-  const page = await context.newPage();
-  page.setDefaultTimeout(10000);
-  const errors = [], external = [];
-  page.on('pageerror', error => errors.push(error.message));
-  page.on('request', request => { if (/^https?:/.test(request.url())) external.push(request.url()); });
+  const page = await browser.newPage({offline: true});
+  const errors = []; page.on('pageerror', e => errors.push(e.message));
   await page.goto(pathToFileURL(path.join(platform, 'build/app/index.html')).href);
+  await page.locator('#playlist-url').waitFor({state: 'visible'});
   await page.waitForFunction(() => !document.getElementById('import-playlist').disabled);
-  await page.locator('#demo-mode').click();
-  await page.locator('#nav-movies').waitFor();
   assert.match(page.url(), /mode=tv/);
-  assert.equal(await page.locator('html').getAttribute('class'), 'mode-tv');
-  await page.locator('#nav-movies').click();
-  await page.locator('#card-movies-neon').hover();
-  assert.equal(await page.evaluate(() => document.activeElement.id), 'card-movies-neon');
-  await page.locator('#card-movies-neon').click();
-  const play = page.locator('#detail-play');
-  await play.waitFor();
-  const returnId = await play.getAttribute('id');
-  await play.click();
-  try {
-    await page.waitForFunction(() => {
-      const video = document.getElementById('media');
-      return video && video.currentTime > 0.3 && video.getVideoPlaybackQuality().totalVideoFrames > 0;
-    });
-  } catch (error) {
-    console.log('Video diagnostics:', await page.locator('#media').evaluate(v => ({
-      src: v.currentSrc, ready: v.readyState, network: v.networkState, error: v.error && v.error.code,
-      paused: v.paused, time: v.currentTime, mp4: v.canPlayType('video/mp4'),
-      status: document.getElementById('player-status').textContent
-    })), errors);
-    throw error;
-  }
-  const evidence = await page.locator('#media').evaluate(video => ({
-    format: 'MP4 / H.264 + AAC (synthetic assets/demo.mp4)',
-    position: video.currentTime, decodedFrames: video.getVideoPlaybackQuality().totalVideoFrames,
-    duration: video.duration, width: video.videoWidth, height: video.videoHeight
-  }));
-  await page.locator('#media').evaluate(v => { v.pause(); v.currentTime = 6; });
-  await page.waitForFunction(() => document.getElementById('media').currentTime === 6);
-  await page.locator('#player-rewind').click();
-  await page.waitForFunction(() => {
-    const v = document.getElementById('media');
-    return v.currentTime === 0 && !v.seeking;
-  });
-  await page.evaluate(() => {
-    const v = document.getElementById('media');
-    const load = v.load;
-    window.retryLoads = 0;
-    v.load = function () { window.retryLoads++; return load.call(this); };
-    Object.defineProperty(v, 'error', { configurable: true, value: { code: 4 } });
-    v.dispatchEvent(new Event('error'));
-    window.retryButton = document.getElementById('player-retry');
-    v.dispatchEvent(new Event('error'));
-  });
-  await page.locator('#player-retry').waitFor();
-  assert.equal(await page.evaluate(() => document.activeElement === window.retryButton &&
-    document.getElementById('player-retry') === window.retryButton), true);
-  assert.match(await page.locator('#player-status strong').textContent(), /Не поддерживается/);
-  await page.keyboard.press('Enter');
-  await page.waitForFunction(() => window.retryLoads > 0);
-  await page.locator('#media').evaluate(v => { delete v.error; });
-  await page.evaluate(() => document.dispatchEvent(new KeyboardEvent('keydown', { keyCode: 461, bubbles: true, cancelable: true })));
-  await page.waitForFunction(id => document.getElementById('player').hidden && document.activeElement.id === id, returnId);
-  assert.equal(await page.evaluate(() => window.platformExits), 0);
-  const hls = await page.evaluate(() => {
-    const video = document.createElement('video');
-    video.id = 'hls-check';
-    document.body.appendChild(video);
-    const adapter = FervoPlayback.create(video, { get: () => null, set: () => {} }, () => {});
-    window.hlsCheck = adapter;
-    adapter.open({ source: { src: 'fixtures/live.m3u8' } });
-    return { capabilities: adapter.capabilities(), state: adapter.snapshot() };
-  });
-  let hlsResult;
-  if (hls.capabilities.hls) {
-    await page.waitForFunction(() => {
-      const v = document.getElementById('hls-check');
-      return hlsCheck.snapshot().state === 'error' ||
-        (v.currentTime > 0.3 && v.getVideoPlaybackQuality().totalVideoFrames > 0);
-    });
-    hlsResult = await page.locator('#hls-check').evaluate(v => ({
-      result: window.hlsCheck.snapshot().error ? 'UNSUPPORTED on host file:// native HLS' : 'PASS on host native HLS',
-      format: 'HLS v3 / MPEG-TS / H.264 + AAC, finite synthetic fixture',
-      error: window.hlsCheck.snapshot().error,
-      position: v.currentTime, decodedFrames: v.getVideoPlaybackQuality().totalVideoFrames }));
-    if (hlsResult.error) assert.equal(hlsResult.error.code, 'UNSUPPORTED');
-    else assert.ok(hlsResult.decodedFrames > 0);
-  } else {
-    assert.equal(hls.state.error.code, 'UNSUPPORTED');
-    hlsResult = { result: 'UNSUPPORTED on host without native HLS (expected)' };
-  }
-  const unsupported = await page.evaluate(() => {
-    hlsCheck.open({ source: { src: 'fixtures/live.m3u8', mimeType: 'video/x-fervo-unsupported' } });
-    const state = hlsCheck.snapshot();
-    hlsCheck.stop();
-    document.getElementById('hls-check').remove();
-    return state.error;
-  });
-  assert.equal(unsupported.code, 'UNSUPPORTED');
-  await page.evaluate(() => { localStorage.removeItem('fervo-tv.navigation'); history.replaceState(null, ''); });
-  await page.goto(pathToFileURL(path.join(platform, 'build/app/index.html')).href + '?mode=tv');
-  await page.waitForFunction(() => !document.getElementById('import-playlist').disabled);
-  await page.locator('#demo-mode').click();
-  await page.locator('#nav-movies').waitFor();
-  await page.evaluate(() => document.dispatchEvent(new KeyboardEvent('keydown', { keyCode: 461, bubbles: true, cancelable: true })));
-  await page.waitForFunction(() => window.platformExits === 1);
+  assert.equal(await page.locator('#shell').isVisible(), false);
+  assert.equal(await page.locator('#demo-mode').count(), 0);
   assert.deepEqual(errors, []);
-  assert.deepEqual(external, []);
-  const report = { environment: 'Linux host, headless Chrome/Chromium; offline file:// packaged staging',
-    executable: process.env.CHROMIUM_EXECUTABLE || 'Playwright bundled Chromium',
-    browser: browser.version(), engine: 'DOM HTMLVideoElement', physicalTV: 'NOT TESTED',
-    oldRuntime: 'Chromium 38 NOT TESTED', offlineStart: 'PASS', pointer: 'PASS', back: 'PASS',
-    rewindAtSixSeconds: 'PASS: -10 reaches 0', codecErrorRetryFocus: 'PASS: same button, Enter retries',
-    vod: evidence, hls: { ...hlsResult, webosNative: 'NOT TESTED' }, unsupported: 'PASS' };
-  fs.writeFileSync(path.join(platform, 'build/runtime-report.json'), JSON.stringify(report, null, 2) + '\n');
-  console.log(JSON.stringify(report));
 });

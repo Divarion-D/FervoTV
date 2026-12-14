@@ -356,18 +356,14 @@ test('read failure stays on retry form; it never falls back to demo settings', a
   assert.equal(await page.locator('#nav-settings').count(), 0);
 });
 
-test('demo stays local and cancelling native file choice returns to the initiating button', async t => {
-  const {page, calls} = await site(t, 'tv', false);
-  assert.equal(await page.locator('html').getAttribute('data-theme'), 'plum');
+test('cancelling native source file choice restores the initiating button', async t => {
+  const {page, calls} = await site(t, 'tv');
   await page.locator('#nav-settings').click();
   await page.locator('#settings-tab-sources').click();
-  await page.locator('#setting-source-m3u').click();
-  await page.locator('#playlist-file').click();
-  const picker = page.waitForEvent('filechooser');
-  await page.locator('#playlist-browse').click(); await picker;
+  await page.locator('#settings-source-file').click();
   await page.evaluate(() => { document.activeElement.blur(); window.fervoFileChoiceDone(); });
-  await page.waitForFunction(() => document.activeElement.id === 'playlist-browse');
-  assert.deepEqual(calls, []);
+  await page.waitForFunction(() => document.activeElement.id === 'settings-source-file');
+  assert.equal(calls.filter(c => c.op === 'settings.action').at(-1).args.action, 'source-file');
 });
 
 

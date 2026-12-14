@@ -96,8 +96,8 @@ before(async () => {
         '<select id="startup-type"><option value="M3U">M3U</option></select><div id="startup-account">' +
         '<input id="startup-user"><input id="startup-password"></div><input id="playlist-url">' +
         '<button id="import-playlist">Import</button></form><p id="setup-status"></p>' +
-        '<button id="demo-mode">Demo</button><button id="classic-mode">Classic</button></div>' +
-        scripts.concat(['web-ui/api/client.js', 'web-ui/api/live.js', 'web-ui/api/sources.js', 'web-ui/api/guide.js', 'web-ui/api/settings.js', 'web-ui/demo-data.js',
+        '</div>' +
+        scripts.concat(['web-ui/api/client.js', 'web-ui/api/live.js', 'web-ui/api/sources.js', 'web-ui/api/guide.js', 'web-ui/api/settings.js', 'web-ui/data.js',
           'platforms/webos/data/bootstrap.js', 'web-ui/startup.js']).map(name => `<script src="/${name}"></script>`).join('')); return;
     }
     if (file === 'app.js') { res.end('window.FervoAppStarted = true;'); return; }
@@ -106,7 +106,7 @@ before(async () => {
       res.end(scripts.map(name => `<script src="/${name}"></script>`).join('')); return;
     }
     if (scripts.includes(file) || ['platforms/webos/data/bootstrap.js', 'web-ui/api/client.js', 'web-ui/api/live.js',
-      'web-ui/api/sources.js', 'web-ui/api/guide.js', 'web-ui/api/settings.js', 'web-ui/demo-data.js', 'web-ui/startup.js'].includes(file)) {
+      'web-ui/api/sources.js', 'web-ui/api/guide.js', 'web-ui/api/settings.js', 'web-ui/data.js', 'web-ui/startup.js'].includes(file)) {
       res.setHeader('Content-Type', 'text/javascript; charset=utf-8'); res.end(fs.readFileSync(path.join(repo, file))); return;
     }
     res.writeHead(404); res.end();

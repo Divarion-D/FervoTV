@@ -1,7 +1,6 @@
 (function () {
   'use strict';
   var i18n = window.FervoI18n;
-  var host = /[?&]host=android(?:&|$)/.test(location.search);
   var shell = document.getElementById('shell');
   var setup = document.getElementById('setup');
   var form = document.getElementById('playlist-form');
@@ -20,7 +19,6 @@
   language.value = i18n.selection();
   language.onchange = function () {
     var previous = i18n.selection();
-    if (!host) { i18n.use(language.value); return; }
     language.disabled = true;
     platformSettings.write({language: language.value}).catch(function () {
       language.value = previous;
@@ -88,16 +86,18 @@
     script.src = 'app.js';
     document.body.appendChild(script);
   }
-  if (!host) { launch(); return; }
   shell.hidden = true;
   setup.hidden = false;
   submit.disabled = true;
   language.disabled = true;
   i18n.text(status, "connecting_to_the_app");
-  document.getElementById('demo-mode').onclick = function () { launch(); };
   document.getElementById('source-file').onclick = function () { call('settings.action', {action: 'source-file'}).catch(function () { i18n.text(status, 'action_unavailable'); }); };
   type.onchange = function () { document.getElementById('startup-account').hidden = type.value !== 'XTREAM'; };
-  var timeout = setTimeout(function () { i18n.text(status, "no_connection_to_the_app_you_can_view_the_demo"); }, 8000);
+  var timeout = setTimeout(function () {
+    checking = true; submit.disabled = false; url.required = false; submit.formNoValidate = true;
+    i18n.text(submit, "retry_reading");
+    i18n.text(status, "could_not_read_the_state_or_catalog_press_retry_reading");
+  }, 8000);
   function loadLive() {
     if (!realData) {
       realData = {};
@@ -116,11 +116,6 @@
   }
   function showForm(state) {
     if (started) return;
-    if (sessionStorage.getItem('fervo.openDemo') === '1') {
-      sessionStorage.removeItem('fervo.openDemo');
-      launch();
-      return;
-    }
     if (state.loading) {
       i18n.text(status, "playlist_is_still_loading");
       setTimeout(readState, 1000);
@@ -145,7 +140,7 @@
     submit.disabled = true;
     i18n.text(submit, "retry_reading");
     var stateRead = call('source.state');
-    var languageRead = language.disabled ? platformSettings.read().then(function () {
+    var languageRead = language.disabled && platformSettings ? platformSettings.read().then(function () {
       language.value = i18n.selection();
       language.disabled = false;
     }) : Promise.resolve();

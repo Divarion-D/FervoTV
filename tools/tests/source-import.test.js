@@ -256,7 +256,7 @@ test('source TV focus: arrows and OK select Xtream, edit, Back and cancel restor
   assert.equal(fixture.entries.length, 2);
 });
 
-test('cache opens when another source needs retry; demo never invokes source mutations', async t => {
+test('cache opens when another source needs retry', async t => {
   const fixture = registry();
   fixture.reply({op: 'source.add', args: {type: 'M3U', name: 'Cached'}});
   fixture.failNext();
@@ -265,14 +265,7 @@ test('cache opens when another source needs retry; demo never invokes source mut
   await settings(page);
   await page.getByRole('button', {name: 'Повторить импорт', exact: true}).waitFor();
   assert.equal(await page.locator('#setup').isVisible(), false);
-  const other = await site(t);
-  await other.page.locator('#demo-mode').click();
-  await settings(other.page);
-  await other.page.locator('#setting-source-m3u').click();
-  await other.page.locator('#playlist-name').fill('Demo only');
-  await other.page.locator('#playlist-draft-url').fill('https://fixture.invalid/demo.m3u');
-  await other.page.locator('#playlist-save').click();
-  assert.equal(other.fixture.requests.filter(r => r.op !== 'source.state').length, 0);
+
 });
 
 

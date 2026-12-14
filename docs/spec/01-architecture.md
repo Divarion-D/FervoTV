@@ -6,7 +6,7 @@
 
 ## 1. Модули
 
-Текущая карта после FERVOTV-79/80: два основных Gradle-модуля `:core` и `:app-tv`.
+Текущая карта после FERVOTV-79/80/82: два основных Gradle-модуля `:core` и `:app-tv`.
 Логическое имя `:app-tv` сохранено; `projectDir` в `settings.gradle.kts` указывает на
 `platforms/android`. Каталоги ниже содержат реализацию, пустых модулей нет.
 
@@ -20,9 +20,10 @@ platforms/
     src/main/          MainActivity → web/DesignActivity; webapi; manifest/ресурсы
     src/test*/         JVM/Robolectric и общие фикстуры
     src/androidTest/   instrumentation
-  webos/               LG PoC: adapter, data backend, app metadata/fixtures, IPK tools/tests
+  webos/               LG PoC: adapter, data backend, app metadata, IPK tools/tests
 poc/webview/           opt-in :webview-pilot; изолированный ранний эксперимент и его tests/
-tools/                 fixtures, scoped runner, browser/device/upgrade/perf harnesses и их тесты
+tools/                 fixtures, scoped runner, browser/device/cold-resume harnesses
+  web-ui-test/         loopback Node API v1 и браузерный транспорт; не входит в APK/IPK
 docs/                  спецификация, инструкции, QA-отчёты и привязанные evidence
 third_party/           FFmpeg AAR и инструкции воспроизводимой сборки
 ```
@@ -39,6 +40,34 @@ third_party/           FFmpeg AAR и инструкции воспроизвод
   редактируемой копии общего UI нет.
 - `engine-mpv`, KMP, Tizen и другие будущие модули не создаются до реализации.
   Проектируемые возможности ниже не равны текущей продуктовой приёмке.
+
+### Запуск и упаковка web-ui (FERVOTV-82)
+
+`data.js` содержит только пустую модель; startup ожидает адаптер API.
+Пустой профиль открывает мастер источника, недоступный адаптер — существующую
+ошибку с повтором чтения. Встроенного деморежима и медиа в рабочем комплекте нет.
+Android исключает `tests` через AAPT ignoreAssetsPattern; LG использует явный
+allowlist runtime-ресурсов. Шрифты, иконка и общие DOM-заглушки сохранены.
+Браузерный `tools/web-ui-test/server.cjs` отдаёт этот же UI и вставляет только
+в своей точке входа транспорт и DOM-video адаптер LG. Cookie-сессия тестового
+API изолирует настройки/избранное/позиции; произвольные адреса из формы не загружаются.
+Пользовательские провайдерские клиенты и форматы хранилищ платформ не менялись.
+Кнопки «Из файла» мастера и настроек имеют разные DOM-id; действие настроек
+доходит до API, а callback отмены возвращает фокус инициатору. Это проверено
+в браузерных mobile/TV сценариях с эмуляцией native-действия:
+[доработка A1](../qa/FERVOTV-82.md#доработка-a1-после-ai-ревью).
+В Android отмена source-file теперь вызывает тот же `restoreFileFocus`, что и
+HTML file chooser, через callback SettingsFile; успешный импорт не менялся.
+Статус проверки реального пикера **A2: не проверено**: host/device-сценарии
+подготовлены, но вне разрешённого списка TASK.md; ограничение передано арбитру.
+[Доработка и остаток A2](../qa/FERVOTV-82.md#доработка-a2-native-callback-отмены).
+
+Реализация FERVOTV-82: **закрыто**; платформенная приёмка остаётся **частично / не проверено**.
+Очистка runtime и браузерный стенд реализованы;
+границы проверок, инвентарь удалённых сценариев и evidence: [QA-отчёт](../qa/FERVOTV-82.md).
+ID и прежние статусы MPT-002/003/004/008/009/010/011, VOD-004/005/007 и UI-критериев
+сохранены: этот стенд не является приёмкой физического Android TV/LG/Samsung.
+Общая точка входа для инструкций: [docs/README.md](../README.md).
 
 ### Эксперименты и результаты
 

@@ -116,7 +116,7 @@ open class DesignActivity : ComponentActivity() {
     private var disconnect: (() -> Unit)? = null
     private var document = 0
     private var bridgeStarted = false
-    private val settingsFile = SettingsFile(this, { repo }) {
+    private val settingsFile = SettingsFile(this, { repo }, ::restoreFileFocus) {
         app.iptvplayer.applyLanguage(this, repo.settings.language)
         recreate()
     }
@@ -140,7 +140,7 @@ open class DesignActivity : ComponentActivity() {
     }
     private val index by lazy { "$ORIGIN/index.html?host=android&mode=" + if (isTv()) "tv" else "mobile" }
     private val files by lazy {
-        setOf("index.html", "styles.css", "locales.js", "i18n.js", "startup.js", "app.js", "playback.js", "demo-data.js", "api/contract.js", "api/client.js", "api/live.js", "api/sources.js", "api/library.js", "api/guide.js", "api/discovery.js", "api/settings.js") +
+        setOf("index.html", "styles.css", "locales.js", "i18n.js", "startup.js", "app.js", "playback.js", "data.js", "api/contract.js", "api/client.js", "api/live.js", "api/sources.js", "api/library.js", "api/guide.js", "api/discovery.js", "api/settings.js") +
             assets.list("assets").orEmpty().map { "assets/$it" }
     }
 

@@ -1,0 +1,20 @@
+{
+  "command": "node --check <changed JS/CJS>",
+  "files": [
+    {
+      "file": "web-ui/api/sources.js",
+      "sha256": "ba8d011c45d8fc582d1d3ab4bf6088adb436e8516d22415d48f5138ca6614516",
+      "exitCode": 0
+    },
+    {
+      "file": "web-ui/tests/api/settings-data.test.js",
+      "sha256": "d6b91aab82b574a4e12fbcb390c867d21105610095c8fd70a32f3e5679cb76a3",
+      "exitCode": 0
+    },
+    {
+      "file": "tools/web-ui-test/server.test.cjs",
+      "sha256": "c139c98242deff5806132993e31b6851fe95e88907e7fc861dbc9e9271f2c1b9",
+      "exitCode": 0
+    }
+  ]
+}

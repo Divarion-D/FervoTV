@@ -1,0 +1,8 @@
+{
+  "status": "PASS",
+  "environment": "Linux host, headless Google Chrome, file:// staged IPK app entry; final IPK bytes compared by build.cjs",
+  "browser": "159.0.8154.58",
+  "profile": "empty source wizard; settings API connected",
+  "errors": [],
+  "hardware": "NOT TESTED"
+}

@@ -34,6 +34,10 @@ android {
         getByName("androidTest").java.srcDir("src/sharedUiTest/java")
     }
 
+    androidResources {
+        ignoreAssetsPattern = "!.svn:!.git:!.ds_store:!*.scc:.*:CVS:thumbs.db:picasa.ini:*~:tests"
+    }
+
     buildFeatures {
         buildConfig = true
     }

@@ -35,7 +35,7 @@ import java.util.Locale
 
 /** Same BAK-011 file format and Downloads fallback, reached from WebView settings. */
 internal class SettingsFile(private val activity: ComponentActivity, private val repository: () -> Repository,
-                            private val restored: () -> Unit) {
+                            private val choiceDone: () -> Unit, private val restored: () -> Unit) {
     private val repo get() = repository()
     private val context get() = activity.inLanguage(repo.settings.language)
     private var withPassword = false
@@ -56,7 +56,10 @@ internal class SettingsFile(private val activity: ComponentActivity, private val
             } catch (e: CancellationException) { throw e }
             catch (e: Exception) { failure(e) }
             finally { busy = false }
-        } else busy = false
+        } else {
+            busy = false
+            choiceDone()
+        }
     }
     private val open = activity.registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) read { activity.contentResolver.openInputStream(uri) } else busy = false

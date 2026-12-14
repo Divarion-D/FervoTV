@@ -1,0 +1,297 @@
+{
+  "app": "app.fervo.tv",
+  "version": "0.1.0",
+  "cli": "3.2.6",
+  "ipk": "app.fervo.tv_0.1.0_all.ipk",
+  "ipkSha256": "e5306465bb7c016f50dfb5f374ef1ea2e2853f2e72ff22fea89c725b8355069b",
+  "bytes": 172518,
+  "contentVerification": "PASS: every extracted app file matches staging, no missing/extra files",
+  "allowlistVerification": "PASS: resources match tools/resources.json plus local entry scripts",
+  "entryScripts": [
+    "locales.js",
+    "i18n.js",
+    "data.js",
+    "playback.js",
+    "api/contract.js",
+    "api/client.js",
+    "api/library.js",
+    "api/live.js",
+    "api/guide.js",
+    "api/sources.js",
+    "api/discovery.js",
+    "api/settings.js",
+    "startup.js"
+  ],
+  "files": [
+    {
+      "file": "LICENSE",
+      "bytes": 1532,
+      "sha256": "4cf9f35cb3f48bb0819b68a091bd34e7cc9c29c4c56df229d3b7953532c9a3f2"
+    },
+    {
+      "file": "api/client.js",
+      "bytes": 8627,
+      "sha256": "7e664c22e7d19da1dc47b2d3e7e6467ac51d76365e67f9ca2301cd22ec9ca54c"
+    },
+    {
+      "file": "api/contract.js",
+      "bytes": 1035,
+      "sha256": "fe519ea3909a9a11961f4394d01bc73d899ad525a16083ddf9a5b483cfa7ca45"
+    },
+    {
+      "file": "api/discovery.js",
+      "bytes": 8493,
+      "sha256": "1821ef15b30c2cbe69743201d2cfacb083b871665008d241f0e4bca253132ecd"
+    },
+    {
+      "file": "api/guide.js",
+      "bytes": 6904,
+      "sha256": "edfec9f277d816f9c80c8df717deabbe65cb278c71ac67a33b708d057c641cc0"
+    },
+    {
+      "file": "api/library.js",
+      "bytes": 11879,
+      "sha256": "511b7d81b769ebe4d36f7e1ce11d29f496fa818d801d74a4f8066cbe27b832a1"
+    },
+    {
+      "file": "api/live.js",
+      "bytes": 26373,
+      "sha256": "652693d1d3485fb1d4d9d36c7bf083c70819067a7aef87020cd0a41e25fa9a3d"
+    },
+    {
+      "file": "api/settings.js",
+      "bytes": 10176,
+      "sha256": "1413bf89feb2a5a427604c031b2823f159b37f05c8b20082aea497dfda791157"
+    },
+    {
+      "file": "api/sources.js",
+      "bytes": 11149,
+      "sha256": "3248448ef4cafa966e70d65b8799cfe6f15fd967b11a0e1a2e9e4ca92a2c58d1"
+    },
+    {
+      "file": "app.js",
+      "bytes": 142609,
+      "sha256": "fdc1998b985c134444b2519f24fda1d208d89510b57ac16b873a6c561c10092b"
+    },
+    {
+      "file": "appinfo.json",
+      "bytes": 290,
+      "sha256": "825845eb98dd4fdef49182735c3fe93331b95290e90a2cfede5550149ea2eda2"
+    },
+    {
+      "file": "assets/Manrope-OFL.txt",
+      "bytes": 4387,
+      "sha256": "58172e0c0fac2cda8a37b348164bb55e44b0e69051e557e92b1d3f6910141f7b"
+    },
+    {
+      "file": "assets/favicon.svg",
+      "bytes": 399,
+      "sha256": "a1b23ff643b6ce053dc88eae1a9ea5243df4fce5ce73505e6f231a4bbb17d553"
+    },
+    {
+      "file": "assets/manrope-400.woff",
+      "bytes": 28176,
+      "sha256": "675fcd15545ce77bc2be36f3a41adf36f47b0bc9352f4a55b9c0833a50ff27f6"
+    },
+    {
+      "file": "assets/manrope-700.woff",
+      "bytes": 28180,
+      "sha256": "7e266177c8ffeb6b3604dac4a7acd8ffdede98579fc5800b47a561d6dde3b3bf"
+    },
+    {
+      "file": "data.js",
+      "bytes": 320,
+      "sha256": "4d82614c01ae60e980de2f9f065827a40abfeaca1e11aa838e736857ab6c88cc"
+    },
+    {
+      "file": "i18n.js",
+      "bytes": 3594,
+      "sha256": "72e06bd9787ee07e2251b8996f100c634fbefa896cac7b397beefe193fb61780"
+    },
+    {
+      "file": "icon.png",
+      "bytes": 4300,
+      "sha256": "830eb2d8c50ba3b2de2e5f78217c756b6e17f6ae12bfdba54d03eb2a66e361f5"
+    },
+    {
+      "file": "index.html",
+      "bytes": 3474,
+      "sha256": "01a6e16f7a285a19596b77aabd620cce580c9c70ba66b02f65b893b84d3a3ee6"
+    },
+    {
+      "file": "locales.js",
+      "bytes": 37245,
+      "sha256": "5982c83eb1013c8dc08d03bf1d5bad875df5ae90af1a22ae374bc5ccca1bcd57"
+    },
+    {
+      "file": "playback.js",
+      "bytes": 8966,
+      "sha256": "c38f5b0fdfcf591c0fe050e25aaa836326810093e60f53ffbcc58c1925909afb"
+    },
+    {
+      "file": "startup.js",
+      "bytes": 9211,
+      "sha256": "61ccb95068bc62a88a6c9fc68d9d435599e8fa3fedd4368f64e74ef078060041"
+    },
+    {
+      "file": "styles.css",
+      "bytes": 71833,
+      "sha256": "ea4b603c17f31fbc5c2bc707b0cfaf16ffba9b6a456346fafd34177a33babddd"
+    },
+    {
+      "file": "webos/adapter.js",
+      "bytes": 12910,
+      "sha256": "55a1be44771b7c1c8f32acc1b82836f49b8267a00a500cae3422a3879e426116"
+    },
+    {
+      "file": "webos/bootstrap.js",
+      "bytes": 1170,
+      "sha256": "d33332f300c18a04bf8a303936ac6b624ded5bcdb089b8405bb5a5f6bce5c5fe"
+    },
+    {
+      "file": "webos/data/api.js",
+      "bytes": 45176,
+      "sha256": "d6adba30105a3d8508d374244f05cf8639cc3fc2a77774cebb91866c49d2d007"
+    },
+    {
+      "file": "webos/data/bootstrap.js",
+      "bytes": 1512,
+      "sha256": "e9eb299a00a988c792dd5e4b7ad26522dc60e348afb8c61bcc7ecf3fe75cf6eb"
+    },
+    {
+      "file": "webos/data/parsers.js",
+      "bytes": 6462,
+      "sha256": "4e478fc400b378b08bb591c246270a8db14b432966a8ce1441e6ef75444cdcb6"
+    },
+    {
+      "file": "webos/data/store.js",
+      "bytes": 5621,
+      "sha256": "c4ff3aad0d922c29187d49641e2efef66a70d4b4a2a09ab7ea41d2f9f2a24aa0"
+    },
+    {
+      "file": "webos/data/transport.js",
+      "bytes": 3629,
+      "sha256": "98f3732662672176674ac43406398cdfe762c966ab20d222fdea47e661f2462a"
+    }
+  ],
+  "compatibility": {
+    "baseline": "webOS TV 3.x / Chromium 38 (PoC, hardware unverified)",
+    "javascript": [
+      {
+        "file": "api/client.js",
+        "bytes": 8627,
+        "es5": "PASS"
+      },
+      {
+        "file": "api/contract.js",
+        "bytes": 1035,
+        "es5": "PASS"
+      },
+      {
+        "file": "api/discovery.js",
+        "bytes": 8493,
+        "es5": "PASS"
+      },
+      {
+        "file": "api/guide.js",
+        "bytes": 6904,
+        "es5": "PASS"
+      },
+      {
+        "file": "api/library.js",
+        "bytes": 11879,
+        "es5": "PASS"
+      },
+      {
+        "file": "api/live.js",
+        "bytes": 26373,
+        "es5": "PASS"
+      },
+      {
+        "file": "api/settings.js",
+        "bytes": 10176,
+        "es5": "PASS"
+      },
+      {
+        "file": "api/sources.js",
+        "bytes": 11149,
+        "es5": "PASS"
+      },
+      {
+        "file": "app.js",
+        "bytes": 142609,
+        "es5": "PASS"
+      },
+      {
+        "file": "data.js",
+        "bytes": 320,
+        "es5": "PASS"
+      },
+      {
+        "file": "i18n.js",
+        "bytes": 3594,
+        "es5": "PASS"
+      },
+      {
+        "file": "locales.js",
+        "bytes": 37245,
+        "es5": "PASS"
+      },
+      {
+        "file": "playback.js",
+        "bytes": 8966,
+        "es5": "PASS"
+      },
+      {
+        "file": "startup.js",
+        "bytes": 9211,
+        "es5": "PASS"
+      },
+      {
+        "file": "webos/adapter.js",
+        "bytes": 12910,
+        "es5": "PASS"
+      },
+      {
+        "file": "webos/bootstrap.js",
+        "bytes": 1170,
+        "es5": "PASS"
+      },
+      {
+        "file": "webos/data/api.js",
+        "bytes": 45176,
+        "es5": "PASS"
+      },
+      {
+        "file": "webos/data/bootstrap.js",
+        "bytes": 1512,
+        "es5": "PASS"
+      },
+      {
+        "file": "webos/data/parsers.js",
+        "bytes": 6462,
+        "es5": "PASS"
+      },
+      {
+        "file": "webos/data/store.js",
+        "bytes": 5621,
+        "es5": "PASS"
+      },
+      {
+        "file": "webos/data/transport.js",
+        "bytes": 3629,
+        "es5": "PASS"
+      }
+    ],
+    "css": [
+      {
+        "file": "styles.css",
+        "syntax": "PASS",
+        "fallbackDeclarations": 251,
+        "note": "Static fallback inventory; no claim of layout/runtime acceptance on Chromium 38"
+      }
+    ],
+    "runtime": "not verified on Chromium 38 or physical webOS"
+  },
+  "hardware": "NOT TESTED"
+}
