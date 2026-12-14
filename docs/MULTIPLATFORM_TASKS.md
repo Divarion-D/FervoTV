@@ -1,5 +1,7 @@
 # Fervo TV: подготовленные задачи мультиплатформенности
 
+> Исторический план: ссылки на Android-код закреплены за срезом аудита `6bba66981067df726414d968b5ae59080a4b6bbe`. Текущее дерево — в [карте компонентов](spec/01-architecture.md).
+
 Дата: **30.11.2026**. **Для утверждения; Issues не опубликованы, Projects не изменены.** Основание — [аудит](MULTIPLATFORM_AUDIT.md), требования [MP](spec/34-multiplatform.md). M0–M4 — технические дорожки внутри сохранённых P0–P6, не замена продуктовых фаз. Все карточки ⬜: документный аудит не закрывает будущую реализацию или hardware PoC.
 
 ## Сверка с GitHub
@@ -317,7 +319,7 @@ graph TD
 - **Проблема / техническое обоснование:** Video plane/кодеки/DRM/model. Перенос проверяется по reference поведению, не названию технологии.
 - **Цель / ожидаемый результат:** Проверить HLS, TS и непрерывное preview; законченный отчёт или один проверяемый срез по критериям ниже.
 - **Область изменений / владение:** poc/multiplatform/video/**. **Связанные компоненты:** соответствующий domain/UI/платформенный adapter в указанных owned paths.
-- **Существующие файлы / evidence:** [app-tv/src/main/java/app/iptvplayer/ui/LiveScreen.kt](../app-tv/src/main/java/app/iptvplayer/ui/LiveScreen.kt).
+- **Существующие файлы / evidence:** [app-tv/src/main/java/app/iptvplayer/ui/LiveScreen.kt](https://github.com/Divarion-D/FervoTV/blob/6bba66981067df726414d968b5ae59080a4b6bbe/app-tv/src/main/java/app/iptvplayer/ui/LiveScreen.kt).
 - **Зависимости:** MP-003. **Требования спецификации:** MPT-008 (это IDs требований, не задач).
 - **Критерии приёмки:** HLS/direct TS/switches/tracks/overlay и preview-fullscreen на одном engine/open, capabilities по model.
 - **Проверки — обязательно:** Server request counter/timeline + реальные synthetic codecs. Для запуска записать SHA/среду/filter/deadline/exit/report и cleanup; для документации только evidence/links/согласованность.
@@ -330,7 +332,7 @@ graph TD
 - **Проблема / техническое обоснование:** Старый CSS/Smart Remote без цифр. Перенос проверяется по reference поведению, не названию технологии.
 - **Цель / ожидаемый результат:** Проверить лёгкий DOM UI и пульт; законченный отчёт или один проверяемый срез по критериям ниже.
 - **Область изменений / владение:** poc/multiplatform/ui/**. **Связанные компоненты:** соответствующий domain/UI/платформенный adapter в указанных owned paths.
-- **Существующие файлы / evidence:** [app-tv/src/main/java/app/iptvplayer/Input.kt](../app-tv/src/main/java/app/iptvplayer/Input.kt).
+- **Существующие файлы / evidence:** [app-tv/src/main/java/app/iptvplayer/Input.kt](https://github.com/Divarion-D/FervoTV/blob/6bba66981067df726414d968b5ae59080a4b6bbe/app-tv/src/main/java/app/iptvplayer/Input.kt).
 - **Зависимости:** MP-002. **Требования спецификации:** MPT-009 (это IDs требований, не задач).
 - **Критерии приёмки:** List/EPG/popup с focus restore, DPAD/Back/IME/CH/Magic pointer; bounded DOM; overlay вместе с MP-006.
 - **Проверки — обязательно:** Focus/virtualization assertions и physical vs injected input. Для запуска записать SHA/среду/filter/deadline/exit/report и cleanup; для документации только evidence/links/согласованность.
@@ -668,7 +670,7 @@ graph TD
 - **Проблема / техническое обоснование:** Не дублировать gaps #23-29. Перенос проверяется по reference поведению, не названию технологии.
 - **Цель / ожидаемый результат:** Сохранить Media3 под общим controller; законченный отчёт или один проверяемый срез по критериям ниже.
 - **Область изменений / владение:** core/src/main/java/app/iptvplayer/core/player Android bindings; app-tv/src/main/java/app/iptvplayer/ui/VideoPanels.kt. **Связанные компоненты:** соответствующий domain/UI/платформенный adapter в указанных owned paths.
-- **Существующие файлы / evidence:** [core/src/main/java/app/iptvplayer/core/player/ExoEngine.kt](../core/src/main/java/app/iptvplayer/core/player/ExoEngine.kt); [app-tv/src/main/java/app/iptvplayer/ui/VideoPanels.kt](../app-tv/src/main/java/app/iptvplayer/ui/VideoPanels.kt).
+- **Существующие файлы / evidence:** [core/src/main/java/app/iptvplayer/core/player/ExoEngine.kt](../core/src/main/java/app/iptvplayer/core/player/ExoEngine.kt); [app-tv/src/main/java/app/iptvplayer/ui/VideoPanels.kt](https://github.com/Divarion-D/FervoTV/blob/6bba66981067df726414d968b5ae59080a4b6bbe/app-tv/src/main/java/app/iptvplayer/ui/VideoPanels.kt).
 - **Зависимости:** MP-032. **Требования спецификации:** MPT-001, MPT-008 (это IDs требований, не задач).
 - **Критерии приёмки:** Surface отдельно, preview/fullscreen same session; FFmpeg/DRM/tracks/delays/session поведение сохранено.
 - **Проверки — обязательно:** Focused ExoRecovery/Headers/PlayerSession+LiveNavigation handoff. Для запуска записать SHA/среду/filter/deadline/exit/report и cleanup; для документации только evidence/links/согласованность.
@@ -720,7 +722,7 @@ graph TD
 - **Проблема / техническое обоснование:** Лицензии, не второй ручной источник переводов. Перенос проверяется по reference поведению, не названию технологии.
 - **Цель / ожидаемый результат:** Экспортировать дизайн-токены и сообщения; законченный отчёт или один проверяемый срез по критериям ниже.
 - **Область изменений / владение:** web/src/generated/design/**; tools/export-tv-resources.*. **Связанные компоненты:** соответствующий domain/UI/платформенный adapter в указанных owned paths.
-- **Существующие файлы / evidence:** [app-tv/src/main/java/app/iptvplayer/ui/Theme.kt](../app-tv/src/main/java/app/iptvplayer/ui/Theme.kt); [app-tv/src/main/res/values/strings.xml](../app-tv/src/main/res/values/strings.xml).
+- **Существующие файлы / evidence:** [app-tv/src/main/java/app/iptvplayer/ui/Theme.kt](https://github.com/Divarion-D/FervoTV/blob/6bba66981067df726414d968b5ae59080a4b6bbe/app-tv/src/main/java/app/iptvplayer/ui/Theme.kt); [app-tv/src/main/res/values/strings.xml](https://github.com/Divarion-D/FervoTV/blob/6bba66981067df726414d968b5ae59080a4b6bbe/app-tv/src/main/res/values/strings.xml).
 - **Зависимости:** MP-014. **Требования спецификации:** MPT-009 (это IDs требований, не задач).
 - **Критерии приёмки:** Colors/type/spacing/action messages из Android, plurals/placeholders/keys validated, PNG/SVG выбираются legacy probe.
 - **Проверки — обязательно:** Deterministic export self-check/localization formats. Для запуска записать SHA/среду/filter/deadline/exit/report и cleanup; для документации только evidence/links/согласованность.
@@ -733,7 +735,7 @@ graph TD
 - **Проблема / техническое обоснование:** Platform exit/старый CSS/IME. Перенос проверяется по reference поведению, не названию технологии.
 - **Цель / ожидаемый результат:** Сделать web shell и устойчивый фокус; законченный отчёт или один проверяемый срез по критериям ниже.
 - **Область изменений / владение:** web/src/shell/**; web/src/input/**. **Связанные компоненты:** соответствующий domain/UI/платформенный adapter в указанных owned paths.
-- **Существующие файлы / evidence:** [app-tv/src/main/java/app/iptvplayer/ui/Sections.kt](../app-tv/src/main/java/app/iptvplayer/ui/Sections.kt); [app-tv/src/main/java/app/iptvplayer/Input.kt](../app-tv/src/main/java/app/iptvplayer/Input.kt).
+- **Существующие файлы / evidence:** [app-tv/src/main/java/app/iptvplayer/ui/Sections.kt](https://github.com/Divarion-D/FervoTV/blob/6bba66981067df726414d968b5ae59080a4b6bbe/app-tv/src/main/java/app/iptvplayer/ui/Sections.kt); [app-tv/src/main/java/app/iptvplayer/Input.kt](https://github.com/Divarion-D/FervoTV/blob/6bba66981067df726414d968b5ae59080a4b6bbe/app-tv/src/main/java/app/iptvplayer/Input.kt).
 - **Зависимости:** MP-007, MP-019, MP-037. **Требования спецификации:** MPT-009 (это IDs требований, не задач).
 - **Критерии приёмки:** Routes/Back/IME/pointer/DPAD, stable key+occurrence focus restore, virtual item loading, no Menu dependency.
 - **Проверки — обязательно:** Route/back/repeat/unmount tests+minimal remote. Для запуска записать SHA/среду/filter/deadline/exit/report и cleanup; для документации только evidence/links/согласованность.
@@ -746,7 +748,7 @@ graph TD
 - **Проблема / техническое обоснование:** CORS не равен bad credentials. Перенос проверяется по reference поведению, не названию технологии.
 - **Цель / ожидаемый результат:** Сделать ввод источника и настройки web; законченный отчёт или один проверяемый срез по критериям ниже.
 - **Область изменений / владение:** web/src/screens/setup/**; web/src/screens/settings/**. **Связанные компоненты:** соответствующий domain/UI/платформенный adapter в указанных owned paths.
-- **Существующие файлы / evidence:** [app-tv/src/main/java/app/iptvplayer/ui/SetupScreen.kt](../app-tv/src/main/java/app/iptvplayer/ui/SetupScreen.kt); [app-tv/src/main/java/app/iptvplayer/ui/SettingsScreen.kt](../app-tv/src/main/java/app/iptvplayer/ui/SettingsScreen.kt).
+- **Существующие файлы / evidence:** [app-tv/src/main/java/app/iptvplayer/ui/SetupScreen.kt](https://github.com/Divarion-D/FervoTV/blob/6bba66981067df726414d968b5ae59080a4b6bbe/app-tv/src/main/java/app/iptvplayer/ui/SetupScreen.kt); [app-tv/src/main/java/app/iptvplayer/ui/SettingsScreen.kt](https://github.com/Divarion-D/FervoTV/blob/6bba66981067df726414d968b5ae59080a4b6bbe/app-tv/src/main/java/app/iptvplayer/ui/SettingsScreen.kt).
 - **Зависимости:** MP-024, MP-028, MP-030, MP-038, MP-064. **Требования спецификации:** MPT-005, MPT-007, MPT-009, MPT-012 (это IDs требований, не задач).
 - **Критерии приёмки:** M3U/Xtream auth/headers/passwordMissing/settings/backup/cancel/error без credentials в debug DOM.
 - **Проверки — обязательно:** Setup/error/restore/settings routes. Для запуска записать SHA/среду/filter/deadline/exit/report и cleanup; для документации только evidence/links/согласованность.
@@ -759,7 +761,7 @@ graph TD
 - **Проблема / техническое обоснование:** Duplicate keys/occurrence. Перенос проверяется по reference поведению, не названию технологии.
 - **Цель / ожидаемый результат:** Сделать Live web с virtual list и preview; законченный отчёт или один проверяемый срез по критериям ниже.
 - **Область изменений / владение:** web/src/screens/live/**. **Связанные компоненты:** соответствующий domain/UI/платформенный adapter в указанных owned paths.
-- **Существующие файлы / evidence:** [app-tv/src/main/java/app/iptvplayer/ui/LiveScreen.kt](../app-tv/src/main/java/app/iptvplayer/ui/LiveScreen.kt).
+- **Существующие файлы / evidence:** [app-tv/src/main/java/app/iptvplayer/ui/LiveScreen.kt](https://github.com/Divarion-D/FervoTV/blob/6bba66981067df726414d968b5ae59080a4b6bbe/app-tv/src/main/java/app/iptvplayer/ui/LiveScreen.kt).
 - **Зависимости:** MP-026, MP-028, MP-038, MP-032. **Требования спецификации:** MPT-008, MPT-009, MPT-014 (это IDs требований, не задач).
 - **Критерии приёмки:** Categories/favorites/filter/order/menu/digits/delayed preview/session reuse,100k без full DOM.
 - **Проверки — обязательно:** Live scenario corpus/bounded rows/focus refresh. Для запуска записать SHA/среду/filter/deadline/exit/report и cleanup; для документации только evidence/links/согласованность.
@@ -772,7 +774,7 @@ graph TD
 - **Проблема / техническое обоснование:** DST и две оси виртуализации. Перенос проверяется по reference поведению, не названию технологии.
 - **Цель / ожидаемый результат:** Сделать виртуальную EPG-сетку web; законченный отчёт или один проверяемый срез по критериям ниже.
 - **Область изменений / владение:** web/src/screens/guide/**. **Связанные компоненты:** соответствующий domain/UI/платформенный adapter в указанных owned paths.
-- **Существующие файлы / evidence:** [app-tv/src/main/java/app/iptvplayer/ui/GuideGrid.kt](../app-tv/src/main/java/app/iptvplayer/ui/GuideGrid.kt).
+- **Существующие файлы / evidence:** [app-tv/src/main/java/app/iptvplayer/ui/GuideGrid.kt](https://github.com/Divarion-D/FervoTV/blob/6bba66981067df726414d968b5ae59080a4b6bbe/app-tv/src/main/java/app/iptvplayer/ui/GuideGrid.kt).
 - **Зависимости:** MP-027, MP-038. **Требования спецификации:** MPT-007, MPT-009, MPT-014 (это IDs требований, не задач).
 - **Критерии приёмки:** Windowed rows/cells/current marker/focus/timezones без full EPG mount.
 - **Проверки — обязательно:** Guide corpus/DOM navigation/resize/empty gaps. Для запуска записать SHA/среду/filter/deadline/exit/report и cleanup; для документации только evidence/links/согласованность.
@@ -785,7 +787,7 @@ graph TD
 - **Проблема / техническое обоснование:** Decoded poster RAM; P6 TMDB не добавлять заранее. Перенос проверяется по reference поведению, не названию технологии.
 - **Цель / ожидаемый результат:** Сделать видеотеку и эпизоды web; законченный отчёт или один проверяемый срез по критериям ниже.
 - **Область изменений / владение:** web/src/screens/library/**. **Связанные компоненты:** соответствующий domain/UI/платформенный adapter в указанных owned paths.
-- **Существующие файлы / evidence:** [app-tv/src/main/java/app/iptvplayer/ui/LibraryScreen.kt](../app-tv/src/main/java/app/iptvplayer/ui/LibraryScreen.kt); [app-tv/src/main/java/app/iptvplayer/ui/VodPages.kt](../app-tv/src/main/java/app/iptvplayer/ui/VodPages.kt).
+- **Существующие файлы / evidence:** [app-tv/src/main/java/app/iptvplayer/ui/LibraryScreen.kt](https://github.com/Divarion-D/FervoTV/blob/6bba66981067df726414d968b5ae59080a4b6bbe/app-tv/src/main/java/app/iptvplayer/ui/LibraryScreen.kt); [app-tv/src/main/java/app/iptvplayer/ui/VodPages.kt](https://github.com/Divarion-D/FervoTV/blob/6bba66981067df726414d968b5ae59080a4b6bbe/app-tv/src/main/java/app/iptvplayer/ui/VodPages.kt).
 - **Зависимости:** MP-026, MP-028, MP-038, MP-032. **Требования спецификации:** MPT-007, MPT-009 (это IDs требований, не задач).
 - **Критерии приёмки:** Paged posters/details/episodes/resume/next/edit/order, bounded image cache.
 - **Проверки — обязательно:** VOD routes/focus/back/resume. Для запуска записать SHA/среду/filter/deadline/exit/report и cleanup; для документации только evidence/links/согласованность.
@@ -798,7 +800,7 @@ graph TD
 - **Проблема / техническое обоснование:** Room DTO отделены до этого. Перенос проверяется по reference поведению, не названию технологии.
 - **Цель / ожидаемый результат:** Сделать Home, поиск и историю web; законченный отчёт или один проверяемый срез по критериям ниже.
 - **Область изменений / владение:** web/src/screens/discovery/**. **Связанные компоненты:** соответствующий domain/UI/платформенный adapter в указанных owned paths.
-- **Существующие файлы / evidence:** [app-tv/src/main/java/app/iptvplayer/ui/HomeScreen.kt](../app-tv/src/main/java/app/iptvplayer/ui/HomeScreen.kt); [app-tv/src/main/java/app/iptvplayer/ui/SearchScreen.kt](../app-tv/src/main/java/app/iptvplayer/ui/SearchScreen.kt).
+- **Существующие файлы / evidence:** [app-tv/src/main/java/app/iptvplayer/ui/HomeScreen.kt](https://github.com/Divarion-D/FervoTV/blob/6bba66981067df726414d968b5ae59080a4b6bbe/app-tv/src/main/java/app/iptvplayer/ui/HomeScreen.kt); [app-tv/src/main/java/app/iptvplayer/ui/SearchScreen.kt](https://github.com/Divarion-D/FervoTV/blob/6bba66981067df726414d968b5ae59080a4b6bbe/app-tv/src/main/java/app/iptvplayer/ui/SearchScreen.kt).
 - **Зависимости:** MP-028, MP-029, MP-038. **Требования спецификации:** MPT-007, MPT-009 (это IDs требований, не задач).
 - **Критерии приёмки:** Common projections/search/history/unfinished одинаковы, не читается весь store в UI.
 - **Проверки — обязательно:** Home/Search/Watching routes/empty/offline. Для запуска записать SHA/среду/filter/deadline/exit/report и cleanup; для документации только evidence/links/согласованность.
@@ -811,7 +813,7 @@ graph TD
 - **Проблема / техническое обоснование:** Недоступные аудиоэффекты и valid-state API. Перенос проверяется по reference поведению, не названию технологии.
 - **Цель / ожидаемый результат:** Сделать controls по playback capabilities; законченный отчёт или один проверяемый срез по критериям ниже.
 - **Область изменений / владение:** web/src/screens/player/**. **Связанные компоненты:** соответствующий domain/UI/платформенный adapter в указанных owned paths.
-- **Существующие файлы / evidence:** [app-tv/src/main/java/app/iptvplayer/ui/PlayerTools.kt](../app-tv/src/main/java/app/iptvplayer/ui/PlayerTools.kt); [app-tv/src/main/java/app/iptvplayer/ui/SubtitleOverlay.kt](../app-tv/src/main/java/app/iptvplayer/ui/SubtitleOverlay.kt).
+- **Существующие файлы / evidence:** [app-tv/src/main/java/app/iptvplayer/ui/PlayerTools.kt](https://github.com/Divarion-D/FervoTV/blob/6bba66981067df726414d968b5ae59080a4b6bbe/app-tv/src/main/java/app/iptvplayer/ui/PlayerTools.kt); [app-tv/src/main/java/app/iptvplayer/ui/SubtitleOverlay.kt](https://github.com/Divarion-D/FervoTV/blob/6bba66981067df726414d968b5ae59080a4b6bbe/app-tv/src/main/java/app/iptvplayer/ui/SubtitleOverlay.kt).
 - **Зависимости:** MP-032, MP-038. **Требования спецификации:** MPT-008, MPT-009 (это IDs требований, не задач).
 - **Критерии приёмки:** Tracks/subtitles/speed/scale/seek/delay/timer только supported, unknown объясняется, escaped subtitle, overlay без restart.
 - **Проверки — обязательно:** Capability combos/Back/play/overlay/XSS subtitle. Для запуска записать SHA/среду/filter/deadline/exit/report и cleanup; для документации только evidence/links/согласованность.
@@ -824,7 +826,7 @@ graph TD
 - **Проблема / техническое обоснование:** Suspended timers не фоновые recording/reminders. Перенос проверяется по reference поведению, не названию технологии.
 - **Цель / ожидаемый результат:** Подключить TV lifecycle и дополнительные клавиши; законченный отчёт или один проверяемый срез по критериям ниже.
 - **Область изменений / владение:** platforms/webos/lifecycle/**; platforms/tizen/lifecycle/**. **Связанные компоненты:** соответствующий domain/UI/платформенный adapter в указанных owned paths.
-- **Существующие файлы / evidence:** [app-tv/src/main/java/app/iptvplayer/MainActivity.kt](../app-tv/src/main/java/app/iptvplayer/MainActivity.kt).
+- **Существующие файлы / evidence:** [app-tv/src/main/java/app/iptvplayer/MainActivity.kt](https://github.com/Divarion-D/FervoTV/blob/6bba66981067df726414d968b5ae59080a4b6bbe/app-tv/src/main/java/app/iptvplayer/MainActivity.kt).
 - **Зависимости:** MP-034, MP-035, MP-038. **Требования спецификации:** MPT-008, MPT-009 (это IDs требований, не задач).
 - **Критерии приёмки:** Home/standby/resume/exit сохраняют intent/focus, resources release; keys register по getSupportedKeys.
 - **Проверки — обязательно:** Fake lifecycle и один real standby/resume per platform. Для запуска записать SHA/среду/filter/deadline/exit/report и cleanup; для документации только evidence/links/согласованность.
@@ -837,7 +839,7 @@ graph TD
 - **Проблема / техническое обоснование:** Подпись/package continuity/SDK behavior, независимо KMP. Перенос проверяется по reference поведению, не названию технологии.
 - **Цель / ожидаемый результат:** Разделить Android Play и GitHub каналы; законченный отчёт или один проверяемый срез по критериям ниже.
 - **Область изменений / владение:** app-tv/build.gradle.kts; app-tv/src/play/**; build.gradle.kts; Makefile. **Связанные компоненты:** соответствующий domain/UI/платформенный adapter в указанных owned paths.
-- **Существующие файлы / evidence:** [app-tv/build.gradle.kts](../app-tv/build.gradle.kts); [app-tv/src/main/AndroidManifest.xml](../app-tv/src/main/AndroidManifest.xml); [Makefile](../Makefile).
+- **Существующие файлы / evidence:** [app-tv/build.gradle.kts](https://github.com/Divarion-D/FervoTV/blob/6bba66981067df726414d968b5ae59080a4b6bbe/app-tv/build.gradle.kts); [app-tv/src/main/AndroidManifest.xml](https://github.com/Divarion-D/FervoTV/blob/6bba66981067df726414d968b5ae59080a4b6bbe/app-tv/src/main/AndroidManifest.xml); [Makefile](../Makefile).
 - **Зависимости:** MP-012. **Требования спецификации:** MPT-001, MPT-010, MPT-011 (это IDs требований, не задач).
 - **Критерии приёмки:** Target36+compatible toolchain,min21; Play без install permission/updater/polling/UI; GitHub сохранён, existing bundle расширен.
 - **Проверки — обязательно:** Merged manifest/artifact audit, focused updater tests/channel builds/API21. Для запуска записать SHA/среду/filter/deadline/exit/report и cleanup; для документации только evidence/links/согласованность.
@@ -980,7 +982,7 @@ graph TD
 - **Проблема / техническое обоснование:** AdMob Russia/min24 и SDK telemetry. Перенос проверяется по reference поведению, не названию технологии.
 - **Цель / ожидаемый результат:** Подключить одобренную Android рекламу; законченный отчёт или один проверяемый срез по критериям ниже.
 - **Область изменений / владение:** app-tv/src ads adapter (точный путь после выбора). **Связанные компоненты:** соответствующий domain/UI/платформенный adapter в указанных owned paths.
-- **Существующие файлы / evidence:** [app-tv/build.gradle.kts](../app-tv/build.gradle.kts).
+- **Существующие файлы / evidence:** [app-tv/build.gradle.kts](https://github.com/Divarion-D/FervoTV/blob/6bba66981067df726414d968b5ae59080a4b6bbe/app-tv/build.gradle.kts).
 - **Зависимости:** MP-036, MP-046, MP-054. **Требования спецификации:** MPT-001, MPT-013 (это IDs требований, не задач).
 - **Критерии приёмки:** Approved SDK/country/payout/consent/minSdk/native audit, no-provider API21 работает, remote dismiss, playback не ждёт ads.
 - **Проверки — обязательно:** Fake/no-fill/offline/consent revoke/focus/API21 artifact. Для запуска записать SHA/среду/filter/deadline/exit/report и cleanup; для документации только evidence/links/согласованность.

@@ -6,31 +6,64 @@
 
 ## 1. Модули
 
-Один репозиторий, один Gradle-проект, два модуля: `core` и `app-tv`
-(см. `settings.gradle.kts`). `engine-mpv` ниже — проектируемое расширение, пока не реализованное:
+Текущая карта после FERVOTV-79/80: два основных Gradle-модуля `:core` и `:app-tv`.
+Логическое имя `:app-tv` сохранено; `projectDir` в `settings.gradle.kts` указывает на
+`platforms/android`. Каталоги ниже содержат реализацию, пустых модулей нет.
 
-```
-core/            Android-библиотека без UI: модели, источники, парсеры, синхронизация, БД, EPG,
-                 движки воспроизведения, слой команд ввода, настройки и Defaults
-app-tv/          универсальное приложение: TV-пульт, сенсор, обычный и leanback-лаунчеры
-engine-mpv/      в будущем: альтернативный движок на libmpv (PLR-017/018)
+```text
+core/                  Android-ядро: Repository, Room/схемы, источники, EPG, Media3, ввод
+  src/test/            JVM/Robolectric-проверки ядра
+web-ui/                общий DOM-интерфейс, API-клиент, локализация, assets
+  tests/               проверки интерфейса и API (включая startup-retry.test.cjs)
+platforms/
+  android/             :app-tv — универсальный Android-хост WebView + native player
+    src/main/          MainActivity → web/DesignActivity; webapi; manifest/ресурсы
+    src/test*/         JVM/Robolectric и общие фикстуры
+    src/androidTest/   instrumentation
+  webos/               LG PoC: adapter, data backend, app metadata/fixtures, IPK tools/tests
+poc/webview/           opt-in :webview-pilot; изолированный ранний эксперимент и его tests/
+tools/                 fixtures, scoped runner, browser/device/upgrade/perf harnesses и их тесты
+docs/                  спецификация, инструкции, QA-отчёты и привязанные evidence
+third_party/           FFmpeg AAR и инструкции воспроизводимой сборки
 ```
 
 Правила зависимостей:
-- `app-tv` зависит от `core`; один APK используется на TV, телефонах и планшетах.
-- `core` не зависит от Compose и от `app-*`. Всё, что нужно экранам, `core` отдаёт как `Flow`/`PagingData`
-  и suspend-функции.
-- При добавлении `engine-mpv` он должен зависеть от `core` (реализовать его интерфейс движка).
-  `core` о нём не знает; регистрацию движков при старте приложения нужно реализовать вместе с backend.
-- Чистая логика (парсеры, нормализация названий, сопоставление EPG, правила расписаний, расчёт
-  подложки логотипа по пикселям, шифрование копии) пишется без Android-классов, чтобы проверяться
-  JVM-тестами. Где Android-класс нужен (база, `XmlPullParser`, `KeyEvent`), он изолирован тонким
-  адаптером.
-- Небольшие общие Compose-элементы (логотип канала с подложкой) пока живут в каждом приложении. Если
-  дублирование вырастет, допустим модуль `ui-common`; заранее его не заводим.
+- `:app-tv` зависит от `:core`; applicationId `io.github.divarion_d.fervotv`, имена
+  пакетов и единая подпись сохранены. Один APK для TV, телефонов и планшетов,
+  обычный и Leanback-входы, `touchscreen required=false`.
+- `core` не зависит от интерфейса. Compose удалён в FERVOTV-79; Kotlin/Android-данные,
+  Room и Media3 остаются в ядре, DOM и состояние экранов — в `web-ui`.
+- Android `assets.srcDir(rootProject.file("web-ui"))` и webOS
+  `platforms/webos/tools/build.cjs` читают один исходный комплект `web-ui/`.
+  LG упаковывает allowlist плюс entry scripts и добавляет свои hooks; отдельной
+  редактируемой копии общего UI нет.
+- `engine-mpv`, KMP, Tizen и другие будущие модули не создаются до реализации.
+  Проектируемые возможности ниже не равны текущей продуктовой приёмке.
 
-`app-tv` — единственный APK: в нём есть обычный и leanback-лаунчеры, а
-`touchscreen required=false` сохраняет совместимость и с TV, и с сенсорными устройствами.
+### Эксперименты и результаты
+
+| Реализация | Назначение | Условие вывода |
+|---|---|---|
+| `poc/webview`, `-PwebviewPilot` | Изолированный Media3/WebMessagePort/browser video, старый API Pilot | После переноса pixel/video, handoff generation и cold VOD resume сценариев `check_phone.py` на рабочий хост с эквивалентным evidence; затем удалить модуль, команды и мосты вместе |
+| `platforms/webos` | LG backend/адаптер и IPK PoC на общем интерфейсе | После платформенной приёмки превращается в поддерживаемую оболочку; удаление требует отдельного решения по LG |
+
+Других реализованных PoC-модулей в отслеживаемом дереве нет. Два теста мостов пилота
+живут в `poc/webview/tests/bridge.test.cjs`; шесть проверок рабочего старта перенесены
+из смешанного tools-теста в `web-ui/tests/api/startup-retry.test.cjs`.
+Рабочий хост уже имеет `WebApiContractTest`, `WebLiveUiTest`, `WebPlayerControlsUiTest`;
+они не доказывают эквивалентность pixel/cold-resume проверке пилота.
+
+Повторяемые выходы — игнорируемые `build/`, `dist/`, `.gradle/` (например,
+`platforms/android/build`, `platforms/webos/build`, `tools/web-ui-perf/build`).
+Зафиксированные QA-срезы в `docs/qa/evidence`, `tools/web-design-check/evidence` и
+`tools/web-ui-perf/evidence` сохраняются со ссылками из отчётов. Локальные ключи,
+данные, внешние worktree и `.task-conveyor/` в перенос не входят.
+
+Структурный итог, исходное дерево, карта потребителей и проверки:
+[FERVOTV-80](../qa/component-layout.md). Статусы MPT/UI/PLR и фазовой приёмки
+этим переносом не повышаются; устройство/производительность здесь не проверяются.
+Исторические описания Compose и проектируемые механизмы в следующих разделах
+читаются с учётом этого текущего дерева и [приёмки FERVOTV-79](../qa/web-ui-android-acceptance.md).
 
 ## 2. Что переносится из текущего кода в `core`
 

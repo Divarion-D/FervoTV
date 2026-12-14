@@ -140,7 +140,7 @@ def xml_findings(source):
 
 
 def source_files(root):
-    for source_set in sorted(root.glob("*/src/*")):
+    for source_set in sorted([*root.glob("*/src/*"), *root.glob("platforms/*/src/*")]):
         if not source_set.is_dir() or source_set.name.startswith(("test", "androidTest", "testFixtures")):
             continue
         for folder in ("java", "kotlin"):

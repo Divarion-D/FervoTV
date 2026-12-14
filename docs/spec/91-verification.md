@@ -53,7 +53,7 @@ Android 5.0, слабая приставка и аппаратный пульт 
 
 ### Кадры SRC-006
 
-[P0ImportFrameUiTest](../../app-tv/src/androidTest/java/app/iptvplayer/P0ImportFrameUiTest.kt)
+[P0ImportFrameUiTest](https://github.com/Divarion-D/FervoTV/blob/8223097c6b00a3918732c91abed3b543ca3927f4/app-tv/src/androidTest/java/app/iptvplayer/P0ImportFrameUiTest.kt)
 проверяет обновление из настроек и реальные свайпы через MainActivity, Window.FrameMetrics и
 Choreographer. Каждый кадр свыше 100 мс или потерянный callback считается FAIL. Источник
 отдаёт 100 000 каналов. Отдельно ядро импортировало 100 000 записей в JVM 256 МБ за
@@ -137,10 +137,10 @@ FERVOTV-43, 03.12.2026: **12 принятых ID из 39 на дату FERVOTV-4
 Другие зависимости, статусы фаз и аппаратные/кадровые критерии не изменены.
 
 - **LIVE-005 — 🟡.** Зависимость от отсутствующей метки SRC-013–015/P4 снята.
-  [ChannelRow](../../app-tv/src/main/java/app/iptvplayer/ui/LiveParts.kt) выводит имя через
-  [sourceTitle/sourceLabels](../../app-tv/src/main/java/app/iptvplayer/ui/SourceSelector.kt) с реальным sourceId;
+  [ChannelRow](https://github.com/Divarion-D/FervoTV/blob/8223097c6b00a3918732c91abed3b543ca3927f4/app-tv/src/main/java/app/iptvplayer/ui/LiveParts.kt) выводит имя через
+  [sourceTitle/sourceLabels](https://github.com/Divarion-D/FervoTV/blob/8223097c6b00a3918732c91abed3b543ca3927f4/app-tv/src/main/java/app/iptvplayer/ui/SourceSelector.kt) с реальным sourceId;
   метка добавляется при двух и более выбранных источниках с каналами.
-  [SourceScopeUiTest](../../app-tv/src/testDebug/java/app/iptvplayer/SourceScopeUiTest.kt):
+  [SourceScopeUiTest](https://github.com/Divarion-D/FervoTV/blob/8223097c6b00a3918732c91abed3b543ca3927f4/app-tv/src/testDebug/java/app/iptvplayer/SourceScopeUiTest.kt):
   `livePlaybackUsesSelectedRowsHeadersAndKeepsOrigin` проверяет видимый элемент «Shared channel · B»
   и происхождение playback после смены scope; `allSectionsFollowAllOneWithoutHttp` — выбор All/One.
   Оба метода PASS в независимом `run-9ylsh78h`: весь класс 16/16, core integration 12/12,
@@ -153,10 +153,10 @@ FERVOTV-43, 03.12.2026: **12 принятых ID из 39 на дату FERVOTV-4
   Полная оставшаяся матрица — [в чеклисте](../../ADB_TEST_CHECKLIST.md#live-005).
 - **LIVE-018 — ⛔.** Общие источники реализованы; сохраняется собственный блокер межисточникового Recall.
   [Repository.zap/zapped](../../core/src/main/java/app/iptvplayer/core/Repository.kt) хранит пары раздельно
-  по sourceId, [LiveScreen.find](../../app-tv/src/main/java/app/iptvplayer/ui/LiveScreen.kt) для Zap.Previous
+  по sourceId, [LiveScreen.find](https://github.com/Divarion-D/FervoTV/blob/8223097c6b00a3918732c91abed3b543ca3927f4/app-tv/src/main/java/app/iptvplayer/ui/LiveScreen.kt) для Zap.Previous
   берёт вторую запись только текущего playbackSourceId. После A из первого → B из второго источника
   A в этой паре отсутствует: возврата на A нет, даже в All. Общей пары с происхождением пока нет.
-  [PlayerScreen](../../app-tv/src/main/java/app/iptvplayer/ui/PlayerScreen.kt) направляет Last/Recall и
+  [PlayerScreen](https://github.com/Divarion-D/FervoTV/blob/8223097c6b00a3918732c91abed3b543ca3927f4/app-tv/src/main/java/app/iptvplayer/ui/PlayerScreen.kt) направляет Last/Recall и
   MediaPrevious, включая MediaSession, в тот же Zap.Previous; наличие маршрута не доказывает межисточниковый PASS.
   F47 подтвердил только одноисточниковый цикл; доступный сценарий —
   `run_case phone-forced-tv 'NavigationUiTest#navigatesWithTheDeviceInputMode' --reverse 8765`.
@@ -180,7 +180,7 @@ FERVOTV-43, 03.12.2026: **12 принятых ID из 39 на дату FERVOTV-4
 через App. При очистке сначала освобождаются Composition, плеер и коллекторы,
 затем закрывается БД fixture.
 
-[ActivityGuideClockTest](../../app-tv/src/testDebug/java/app/iptvplayer/ActivityGuideClockTest.kt)
+[ActivityGuideClockTest](https://github.com/Divarion-D/FervoTV/blob/8223097c6b00a3918732c91abed3b543ca3927f4/app-tv/src/testDebug/java/app/iptvplayer/ActivityGuideClockTest.kt)
 на интегрированной базе F10: `run-2ai7w2d2`, 1 PASS, exit 0, 111.310 с, 0 skip.
 Проверены закрытие меню, Tomorrow → Now → Today и Current → Next при clock+1h.
 В других запусках этого шага прошли 2 core, 6 UI и вход в управление из Settings.
@@ -258,7 +258,7 @@ API 25, единственный режим 1280×720 @ 60 Гц, без заяв
 - Владелец 02.12.2026 отменил встроенный corner/now-playing, его настройки и глобальную
   аудиоплашку. Ранний corner PASS остаётся историей. Актуальная регрессия проверяет
   остановку видео и радио при уходе из Live.
-  [Критерии PLR-026](15-player.md#plr-026-системная-картинка-в-картинке) · [Device-сценарии](../../app-tv/src/androidTest/java/app/iptvplayer/RemoteAcceptanceUiTest.kt)
+  [Критерии PLR-026](15-player.md#plr-026-системная-картинка-в-картинке) · [Device-сценарии](https://github.com/Divarion-D/FervoTV/blob/8223097c6b00a3918732c91abed3b543ca3927f4/app-tv/src/androidTest/java/app/iptvplayer/RemoteAcceptanceUiTest.kt)
 - F37: tunneling выключен до безопасного fallback. PLR-017/018 — второго backend нет.
   PLR-014: Auto/Stereo и безопасная PCM-логика есть. «Многоканальный», переключатель
   passthrough и fallback при тишине/underrun требуют разработки перед F32.

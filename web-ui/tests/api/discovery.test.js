@@ -212,7 +212,7 @@ for (const mode of ['mobile', 'tv']) test('search → card → Back, reentry, fa
   t.after(() => browser.close());
   const context = await browser.newContext({locale: 'ru-RU', viewport: mode === 'tv' ? {width: 1280, height: 720} : {width: 390, height: 844}});
   const root = path.resolve(__dirname, '../..');
-  const hostFile = await fs.readFile(path.join(root, '../app-tv/src/main/java/app/iptvplayer/web/DesignActivity.kt'), 'utf8');
+  const hostFile = await fs.readFile(path.join(root, '../platforms/android/src/main/java/app/iptvplayer/web/DesignActivity.kt'), 'utf8');
   const allowed = new Set([.../private val files by lazy\s*\{\s*setOf\(([\s\S]*?)\)\s*\+/.exec(hostFile)[1].matchAll(/"([^"\n]+)"/g)].map(m => m[1]));
   await context.route('http://fervo.test/**', async route => {
     const asset = decodeURIComponent(new URL(route.request().url()).pathname).slice(1);

@@ -34,7 +34,7 @@ class ScopedCheckTest(unittest.TestCase):
         aapt.write_text('#!/usr/bin/env python3\nprint("package: name=\'io.github.divarion_d.fervotv\' versionCode=\'6\'")\n')
         aapt.chmod(0o700)
         for path in ('uiTest/app-tv-uiTest.apk', 'androidTest/uiTest/app-tv-uiTest-androidTest.apk'):
-            apk = self.cwd / 'app-tv/build/outputs/apk' / path
+            apk = self.cwd / 'platforms/android/build/outputs/apk' / path
             apk.parent.mkdir(parents=True, exist_ok=True)
             apk.write_bytes(b'wrong-profile-fixture')
         env = dict(os.environ, ADB=str(adb), ANDROID_HOME=str(self.cwd / 'sdk'), ANDROID_SERIAL='fake-f79-guard')

@@ -15,7 +15,7 @@ function fixture() {
 
 test('Kotlin and JS declare exactly the same v1 operations', () => {
   const kotlin = fs.readFileSync(path.join(__dirname,
-    '../../../app-tv/src/main/java/app/iptvplayer/webapi/WebApiContract.kt'), 'utf8');
+    '../../../platforms/android/src/main/java/app/iptvplayer/webapi/WebApiContract.kt'), 'utf8');
   const names = Array.from(kotlin.matchAll(/"([a-z]+(?:\.[A-Za-z]+)?)"/g), m => m[1]);
   assert.deepEqual(names.sort(), contract.operations.slice().sort());
   assert.match(kotlin, /const val VERSION = 1/);

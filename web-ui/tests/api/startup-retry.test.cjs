@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const {readFileSync} = require('node:fs');
 const {resolve} = require('node:path');
 const vm = require('node:vm');
-const root = resolve(__dirname, '../..');
+const root = resolve(__dirname, '../../..');
 const load = (path, context) => vm.runInNewContext(readFileSync(resolve(root, path), 'utf8'), context);
 const flush = () => new Promise(setImmediate);
 function clock() {
@@ -21,41 +21,16 @@ function clock() {
   };
 }
 
-test('pilot retries through a port received after the startup timeout', async () => {
-  const timers = clock(), events = {}, window = {addEventListener: (name, fn) => events[name] = fn};
-  load('poc/webview/src/main/assets/bridge.js', {window, ...timers});
-  const first = assert.rejects(window.Pilot.call('hello'), /BRIDGE_TIMEOUT/);
-  timers.fire(8000);
-  await first;
-  const port = {postMessage(raw) {
-    const request = JSON.parse(raw);
-    port.onmessage({data: JSON.stringify({v: 1, id: request.id, value: 'connected'})});
-  }};
-  events.message({data: 'fervo-pilot-v1', ports: [port]});
-  assert.equal(await window.Pilot.call('hello'), 'connected');
-});
-
-test('a rejected autoplay attempt can open the same channel again', async () => {
-  let plays = 0;
-  const video = {currentTime: 0, duration: 0, readyState: 0, paused: true, error: null,
-    setAttribute() {}, addEventListener() {},
-    play() { return ++plays === 1 ? Promise.reject(new Error('NotAllowedError')) : Promise.resolve(); }};
-  const window = {addEventListener() {}};
-  load('poc/webview/browser/bridge.js', {window, document: {createElement: () => video,
-    body: {insertBefore() {}}}, localStorage: {getItem: () => null, setItem() {}}});
-  await assert.rejects(window.Pilot.call('player.open', {ref: 'hls'}), /NotAllowedError/);
-  assert.equal((await window.Pilot.call('player.open', {ref: 'hls'})).ref, 'hls');
-  assert.equal(plays, 2);
-});
-
 function startup(reply) {
   const timers = clock(), events = {}, requests = [], nodes = {};
-  for (const id of ['shell', 'setup', 'playlist-form', 'playlist-url', 'setup-status', 'import-playlist', 'demo-mode', 'source-file', 'startup-type', 'startup-user', 'startup-password', 'startup-account']) {
-    nodes[id] = {value: '', disabled: false, focus() {}};
+  for (const id of ['shell', 'setup', 'playlist-form', 'playlist-url', 'setup-status', 'import-playlist', 'demo-mode', 'source-file', 'startup-type', 'startup-user', 'startup-password', 'startup-account', 'startup-language']) {
+    nodes[id] = {value: '', disabled: false, focus() {}, setAttribute() {}};
   }
-  const window = {FervoData: {catalogs: {}}, FervoApi: require('../../web-ui/api/client.js'),
-    FervoGuide: require('../../web-ui/api/guide.js'), FervoSettings: require('../../web-ui/api/settings.js'),
-    FervoLive: require('../../web-ui/api/live.js'), addEventListener: (name, fn) => events[name] = fn};
+  const i18n = require('../../i18n.js');
+  i18n.use('ru');
+  const window = {FervoI18n: i18n, FervoData: {catalogs: {}}, FervoApi: require('../../api/client.js'),
+    FervoGuide: require('../../api/guide.js'), FervoSettings: require('../../api/settings.js'),
+    FervoLive: require('../../api/live.js'), addEventListener: (name, fn) => events[name] = fn};
   load('web-ui/api/sources.js', Object.assign(window, {...timers}));
   load('web-ui/startup.js', {window, ...timers, location: {search: '?host=android'},
     sessionStorage: {getItem: () => null}, document: {getElementById: id => nodes[id],
@@ -65,7 +40,7 @@ function startup(reply) {
     const request = JSON.parse(raw);
     requests.push(request);
     if (request.op === 'settings.get') {
-      port.onmessage({data: JSON.stringify({v: 1, id: request.id, value: {values: {}, writable: []}})});
+      port.onmessage({data: JSON.stringify({v: 1, id: request.id, value: {values: {language: 'ru'}, writable: []}})});
       return;
     }
     const response = reply(request, requests.length);

@@ -226,8 +226,8 @@ try:
                 "isolated test package already running; refusing to stop another session"
             )
         apks = (
-            ("app-tv/build/outputs/apk/uiTest/app-tv-uiTest.apk", pkg),
-            ("app-tv/build/outputs/apk/androidTest/uiTest/app-tv-uiTest-androidTest.apk", pkg + ".test"),
+            ("platforms/android/build/outputs/apk/uiTest/app-tv-uiTest.apk", pkg),
+            ("platforms/android/build/outputs/apk/androidTest/uiTest/app-tv-uiTest-androidTest.apk", pkg + ".test"),
         )
         sdk = Path(os.environ.get("ANDROID_HOME", str(Path(adb[0]).resolve().parent.parent)))
         aapt = sdk / "build-tools" / "35.0.0" / "aapt"

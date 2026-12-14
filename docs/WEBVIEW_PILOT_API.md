@@ -1,5 +1,12 @@
 # Android WebView ↔ ядро Fervo TV. API пилота v1
 
+> Текущее дерево после FERVOTV-80: Android-хост — `platforms/android/` (Gradle `:app-tv`).
+> Исторические результаты и старые пути ниже сохранены; [как открыть ревизию](qa/component-layout.md#исторические-пути).
+> Рабочие startup-регрессии: `node --test web-ui/tests/api/startup-retry.test.cjs`;
+> мосты PoC: `node --test poc/webview/tests/bridge.test.cjs`.
+> Сам PoC и его opt-in команды в § «Проверка» сохранены до переноса pixel/cold-resume проверок;
+> [назначение и условие вывода](spec/01-architecture.md#эксперименты-и-результаты).
+
 ## Контракт данных приложения v1 — FERVOTV-63
 
 Это отдельный адаптер `:app-tv`, не расширение изолированного PoC ниже.
@@ -434,7 +441,7 @@ Evidence: `.gradle/fervotv60-rework2-phone.log`, `.gradle/fervotv60-rework2-phon
 
 ### Первые операции API сайта
 
-Транспорт — выделенный `WebMessagePort` для локального главного документа, версия 1. Запрос `{v:1,id:"1",op:"catalog.channels",args:{}}`, ответ `{v:1,id:"1",value:[…]}` или `{v:1,id:"1",error:"INVALID"|"UNAVAILABLE"}`. Вызовы сериализованы, кроме `source.state`: состояние читается без ожидания очереди импорта. Ссылки `channel-<rowId>` действуют для текущего снимка. Запись избранного идёт по ключу источника и канала в ядре. WebView загружает только разрешённые локальные файлы. Сеть и учётные данные плейлиста находятся у Repository; адрес пользователь вводит в форму, мост не возвращает его в ответы. [Android-оболочка](../app-tv/src/main/java/app/iptvplayer/web/DesignActivity.kt) · [запуск сайта](../web-ui/startup.js).
+Транспорт — выделенный `WebMessagePort` для локального главного документа, версия 1. Запрос `{v:1,id:"1",op:"catalog.channels",args:{}}`, ответ `{v:1,id:"1",value:[…]}` или `{v:1,id:"1",error:"INVALID"|"UNAVAILABLE"}`. Вызовы сериализованы, кроме `source.state`: состояние читается без ожидания очереди импорта. Ссылки `channel-<rowId>` действуют для текущего снимка. Запись избранного идёт по ключу источника и канала в ядре. WebView загружает только разрешённые локальные файлы. Сеть и учётные данные плейлиста находятся у Repository; адрес пользователь вводит в форму, мост не возвращает его в ответы. [Android-оболочка](../platforms/android/src/main/java/app/iptvplayer/web/DesignActivity.kt) · [запуск сайта](../web-ui/startup.js).
 
 | Операция | Данные | Результат |
 | --- | --- | --- |
@@ -449,7 +456,7 @@ Evidence: `.gradle/fervotv60-rework2-phone.log`, `.gradle/fervotv60-rework2-phon
 
 ```bash
 ./gradlew :app-tv:assembleDebug
-adb install -r app-tv/build/outputs/apk/debug/app-tv-debug.apk
+adb install -r platforms/android/build/outputs/apk/debug/app-tv-debug.apk
 adb shell am start -n io.github.divarion_d.fervotv.debug/app.iptvplayer.MainActivity
 ```
 

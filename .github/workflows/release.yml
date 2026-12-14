@@ -58,7 +58,7 @@ jobs:
           if [ "$GITHUB_REF_TYPE" = tag ]; then v="${GITHUB_REF_NAME#v}"; else v="${GITHUB_SHA::7}"; fi
           echo "VERSION=$v" >> "$GITHUB_ENV"
           mkdir dist
-          cp app-tv/build/outputs/apk/release/app-tv-release.apk "dist/FervoTV-$v.apk"
+          cp platforms/android/build/outputs/apk/release/app-tv-release.apk "dist/FervoTV-$v.apk"
           # Refuse to ship an unsigned APK (e.g. a secret is missing). Runners have several build-tools: take the newest.
           apksigner="$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)apksigner"
           "$apksigner" verify --print-certs "dist/FervoTV-$v.apk"

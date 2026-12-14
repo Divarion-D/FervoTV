@@ -21,7 +21,7 @@
 3. Соберите APK один раз на проверяемом исходнике. Основной applicationId — io.github.divarion_d.fervotv.
    Сценарии используют build type uiTest, пакеты io.github.divarion_d.fervotv.uitest и
    io.github.divarion_d.fervotv.uitest.test. Runner — androidx.test.runner.AndroidJUnitRunner.
-   [Конфигурация Gradle](app-tv/build.gradle.kts)
+   [Конфигурация Gradle](platforms/android/build.gradle.kts)
 
 ```bash
 export JAVA_HOME="${JAVA_HOME:-$HOME/.local/share/jdk-17}"
@@ -30,8 +30,8 @@ export ADB="$ANDROID_HOME/platform-tools/adb"
 make devices
 export ANDROID_SERIAL='SERIAL_ИЗ_ВЫВОДА'
 make test-ui-build
-sha256sum app-tv/build/outputs/apk/uiTest/app-tv-uiTest.apk \
-  app-tv/build/outputs/apk/androidTest/uiTest/app-tv-uiTest-androidTest.apk
+sha256sum platforms/android/build/outputs/apk/uiTest/app-tv-uiTest.apk \
+  platforms/android/build/outputs/apk/androidTest/uiTest/app-tv-uiTest-androidTest.apk
 
 run_case() {
   local mode="$1" filter="$2"

@@ -25,8 +25,8 @@ DIST      := dist
 MEDIA_BIND ?= 0.0.0.0
 MEDIA_PORT ?= 8765
 
-APK_RELEASE := app-tv/build/outputs/apk/release/app-tv-release.apk
-APK_DEBUG   := app-tv/build/outputs/apk/debug/app-tv-debug.apk
+APK_RELEASE := platforms/android/build/outputs/apk/release/app-tv-release.apk
+APK_DEBUG   := platforms/android/build/outputs/apk/debug/app-tv-debug.apk
 
 .DEFAULT_GOAL := help
 .PHONY: help version test test-fast test-ui test-ui-host test-ui-build test-ui-device test-media-fixtures lint check check-hardcoded-text media-fixtures media-serve ffmpeg-audio debug release bundle dist ci-release \
@@ -99,7 +99,7 @@ release: local.properties ## Подписанный универсальный r
 bundle: local.properties ## AAB для Google Play (app-tv) → dist/
 	$(HOST) $(GRADLE) :app-tv:bundleRelease
 	@mkdir -p $(DIST)
-	cp app-tv/build/outputs/bundle/release/app-tv-release.aab $(DIST)/FervoTV-$(VERSION).aab
+	cp platforms/android/build/outputs/bundle/release/app-tv-release.aab $(DIST)/FervoTV-$(VERSION).aab
 	@ls -lh $(DIST)/*.aab
 
 dist: release bundle verify ## APK + AAB + проверка подписи → dist/

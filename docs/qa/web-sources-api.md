@@ -279,7 +279,7 @@ NODE_PATH=/home/divarion_d/.npm/_npx/9833c18b2d85bc59/node_modules \
 CHROMIUM_EXECUTABLE=/home/divarion_d/.cache/ms-playwright/chromium-1194/chrome-linux/chrome \
 node --test tools/tests/source-import.test.js
 # W3-сценарии входят в тот же файл и выполняются без FERVO_W3_ROOT.
-node --test tools/tests/webview-rework.test.cjs
+node --test web-ui/tests/api/startup-retry.test.cjs
 make test-ui-host TEST_FILTER=app.iptvplayer.webapi.sources.SourceImportTest
 ```
 
