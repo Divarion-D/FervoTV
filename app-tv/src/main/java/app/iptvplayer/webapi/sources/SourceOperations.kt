@@ -37,6 +37,7 @@ class SourceOperations(private val repo: Repository) {
         val registry = repo.sources.value
         val pending = summaries.firstOrNull { it.savedAt == null || repo.refreshRequired(it.entry.id) }
         return JSONObject().put("loading", false).put("configured", summaries.isNotEmpty())
+            .put("editableOptions", true)
             .put("cached", summaries.any { it.savedAt != null }).put("pending", pending != null)
             .put("pendingSourceId", pending?.entry?.id ?: JSONObject.NULL)
             .put("primaryId", registry.primaryId ?: JSONObject.NULL)
@@ -49,7 +50,9 @@ class SourceOperations(private val repo: Repository) {
                         .put("channels", summary.channels ?: JSONObject.NULL)
                         .put("movies", summary.movies ?: JSONObject.NULL).put("series", summary.series ?: JSONObject.NULL)
                         .put("savedAt", summary.savedAt ?: JSONObject.NULL)
-                        .put("pending", summary.savedAt == null || repo.refreshRequired(entry.id)))
+                        .put("pending", summary.savedAt == null || repo.refreshRequired(entry.id)).apply {
+                            (entry.source as? Source.Xtream)?.let { put("hls", it.hls) }
+                        })
                 }
             })
     }
@@ -104,7 +107,12 @@ class SourceOperations(private val repo: Repository) {
             "update" -> {
                 val sourceId = id(args)
                 val entry = repo.sources.value.entries.first { it.id == sourceId }
-                val source = if (args.has("connection")) repo.recognize(connection(args.getJSONObject("connection"), entry.source)) else entry.source
+                require(!args.has("connection") || !args.has("options"))
+                val source = when {
+                    args.has("connection") -> repo.recognize(connection(args.getJSONObject("connection"), entry.source))
+                    args.has("options") -> options(entry.source, args.getJSONObject("options"))
+                    else -> entry.source
+                }
                 val updated = repo.updateSource(sourceId, text(args, "title", entry.name, 80), text(args, "label", entry.label, 32), source)
                 if (source != entry.source || repo.refreshRequired(sourceId)) load(sourceId)
                 return item(updated)
@@ -123,6 +131,23 @@ class SourceOperations(private val repo: Repository) {
     private fun item(entry: SourceEntry) = JSONObject().put("sourceId", entry.id)
         .put("title", display(entry.name, entry.source)).put("label", display(entry.label, entry.source)).put("type", entry.type.name)
 
+    private fun header(args: JSONObject, key: String, old: String?): String? {
+        if (!args.has(key)) return old
+        val value = args.opt(key) as? String ?: throw IllegalArgumentException()
+        require(value.length <= 1024 && value.none(Char::isISOControl))
+        return value.trim().ifEmpty { null }
+    }
+
+    private fun options(source: Source, patch: JSONObject): Source {
+        require(patch.length() > 0 && patch.keys().asSequence().all { it in setOf("userAgent", "referer", "hls") })
+        require(!patch.has("hls") || source is Source.Xtream && patch.opt("hls") is Boolean)
+        return when (source) {
+            is Source.M3u -> source.copy(userAgent = header(patch, "userAgent", source.userAgent), referer = header(patch, "referer", source.referer))
+            is Source.Xtream -> source.copy(userAgent = header(patch, "userAgent", source.userAgent), referer = header(patch, "referer", source.referer),
+                hls = if (patch.has("hls")) patch.getBoolean("hls") else source.hls)
+        }
+    }
+
     private fun id(args: JSONObject): String = text(args, "sourceId", max = 36).also { require(repo.sourceFor(it) != null) }
 
     private fun text(args: JSONObject, key: String, default: String? = null, max: Int): String {
@@ -137,14 +162,8 @@ class SourceOperations(private val repo: Repository) {
         require(uri.scheme in setOf("http", "https") && !uri.host.isNullOrBlank() &&
             (uri.port == -1 || uri.port in 1..65535) && address.none(Char::isWhitespace))
         asciiHost(uri)
-        fun header(key: String, old: String?): String? {
-            if (!args.has(key)) return old
-            val value = args.opt(key) as? String ?: throw IllegalArgumentException()
-            require(value.length <= 1024 && value.none(Char::isISOControl))
-            return value.trim().ifEmpty { null }
-        }
-        val agent = header("userAgent", when (previous) { is Source.M3u -> previous.userAgent; is Source.Xtream -> previous.userAgent; null -> null })
-        val referer = header("referer", when (previous) { is Source.M3u -> previous.referer; is Source.Xtream -> previous.referer; null -> null })
+        val agent = header(args, "userAgent", when (previous) { is Source.M3u -> previous.userAgent; is Source.Xtream -> previous.userAgent; null -> null })
+        val referer = header(args, "referer", when (previous) { is Source.M3u -> previous.referer; is Source.Xtream -> previous.referer; null -> null })
         return when (type) {
             "M3U" -> Source.M3u(address, agent, referer)
             "XTREAM" -> {

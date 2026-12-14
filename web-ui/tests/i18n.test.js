@@ -195,7 +195,7 @@ test('legacy Hebrew and Yiddish system tags retain canonical locales and RTL wit
   }
 });
 
-test('Android language refresh synchronizes the wizard selector and permits choosing the old language again', async () => {
+for (const transport of ['port', 'legacy']) test('Android language refresh over ' + transport + ' synchronizes the wizard and settings', async () => {
   const {root, node, load, events} = browserFixture();
   root.location.search = '?host=android';
   let saved = 'ru';
@@ -208,7 +208,16 @@ test('Android language refresh synchronizes the wizard selector and permits choo
     const value = request.op === 'source.state' ? {configured: false, pending: false} : {values: {language: saved}};
     queueMicrotask(() => port.onmessage({data: JSON.stringify({v: 1, id: request.id, value})}));
   }};
-  events.message({data: 'fervo-design-v1', ports: [port]});
+  if (transport === 'port') events.message({data: 'fervo-design-v1', ports: [port]});
+  else {
+    root.FervoNative = {postMessage(raw) {
+      const envelope = JSON.parse(raw);
+      assert.equal(envelope.document, 42);
+      port.postMessage(envelope.data);
+    }};
+    port.onmessage = event => root.FervoNative.onmessage(event);
+    root.fervoConnectNative(42);
+  }
   await new Promise(setImmediate);
   assert.equal(node('startup-language').value, 'ru');
   saved = 'en';

@@ -32,6 +32,7 @@ parser.add_argument(
     "--reverse", type=int, help="optional exclusive synthetic fixture TCP port"
 )
 parser.add_argument("--mode", choices=["phone", "tv", "phone-forced-tv"])
+parser.add_argument("--profile", choices=["default", "f79"], default="default")
 parser.add_argument("command", nargs=argparse.REMAINDER)
 args = parser.parse_args()
 command = args.command[1:] if args.command[:1] == ["--"] else args.command
@@ -47,7 +48,7 @@ if args.kind == "device":
     if not serial or serial.startswith("-") or any(c.isspace() for c in serial):
         parser.error("ANDROID_SERIAL must name one explicit device")
 else:
-    if not command or args.reverse is not None or args.mode is not None:
+    if not command or args.reverse is not None or args.mode is not None or args.profile != "default":
         parser.error("provide -- command; reverse/mode are device-only")
 if args.reverse is not None and not 1 <= args.reverse <= 65535:
     parser.error("reverse port must be 1..65535")
@@ -65,7 +66,7 @@ owned_groups = set()
 command_number = 0
 reverse_owned = False
 device_owned = False
-pkg = "io.github.divarion_d.fervotv.uitest"
+pkg = "io.github.divarion_d.fervotv.uitest" + (".f79" if args.profile == "f79" else "")
 adb = [
     os.environ.get(
         "ADB",
@@ -224,14 +225,21 @@ try:
             raise RuntimeError(
                 "isolated test package already running; refusing to stop another session"
             )
-        for apk in (
-            "app-tv/build/outputs/apk/uiTest/app-tv-uiTest.apk",
-            "app-tv/build/outputs/apk/androidTest/uiTest/app-tv-uiTest-androidTest.apk",
-        ):
+        apks = (
+            ("app-tv/build/outputs/apk/uiTest/app-tv-uiTest.apk", pkg),
+            ("app-tv/build/outputs/apk/androidTest/uiTest/app-tv-uiTest-androidTest.apk", pkg + ".test"),
+        )
+        sdk = Path(os.environ.get("ANDROID_HOME", str(Path(adb[0]).resolve().parent.parent)))
+        aapt = sdk / "build-tools" / "35.0.0" / "aapt"
+        for apk, expected_package in apks:
             if not Path(apk).is_file():
                 raise RuntimeError(
                     "missing prebuilt APK; run make test-ui-build separately: " + apk
                 )
+            metadata = run([str(aapt), "dump", "badging", apk], capture=True)
+            if not re.search(r"^package: name='" + re.escape(expected_package) + r"' ", metadata, re.MULTILINE):
+                raise RuntimeError("unexpected APK package; refusing install: " + apk)
+        for apk, _ in apks:
             run(adb + ["install", "-r", "-t", apk])
         if args.reverse:
             run(
@@ -310,6 +318,7 @@ finally:
         command=command,
         filter=args.filter,
         kind=args.kind,
+        device_package=pkg if args.kind == "device" else None,
         deadline=args.deadline,
         exit_code=code,
         elapsed_seconds=round(time.monotonic() - started, 3),

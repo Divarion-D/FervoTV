@@ -12,6 +12,74 @@
 performance-evidence F75 сохранены; probe/pair не повторяются. F81 после F59 — отдельный
 input-only этап, F79 сохраняет after-76/78/81. Пороги и physical TV — manual F76 владельца.
 
+Продолжение F79 после статического аудита: [реализация и Android-проверки](web-ui-android-acceptance.md).
+Сведения владельца о signed WebView-release закрывают прежнюю неопределённость
+факта выпуска/запуска; длительное наблюдение и минимальный API ими не приняты.
+14.12.2026 адресный функциональный поднабор TASK прошёл на TECNO CH6i/API33:
+оба launcher, эфир/Back, ошибка пакета/Retry, настройки и update/VOD resume
+в phone и phone-forced-TV. Evidence — в отчёте по ссылке выше и
+[checks.connectedAcceptance](evidence/FERVOTV-79/implementation/checks.json).
+MPT-001 — частично по общей матрице; MPT-009/011/014 и QA-UI-001 не повышены:
+performance, minimum API21–22, SET-паритет и Go/No-Go остаются открыты.
+
+## FERVOTV-79: условия удаления Compose — не подтверждены
+
+Историческая сверка коммита `c4db560` от 13.12.2026 на `dbb1603` выполнена **до удаления**. Итог того шага —
+**частично**: проверены исходные условия и состав переноса тестов; Android-код,
+зависимости и прежние тесты сохранены. Удаление Compose и переход обоих launcher
+входов на единственный WebView **не выполнены**.
+
+| Условие | Фактическое основание | Остаток перед удалением |
+|---|---|---|
+| Приёмка Android F76 | [Карточка #76](https://github.com/Divarion-D/FervoTV/issues/76) прочитана вместе с комментариями: closed/completed, closed_at `2026-12-13T18:02:55Z`, комментариев 0. Описание требует результат и решение по каждой платформе | Закрытие карточки не содержит модель/прошивку/WebView, touch/TV-input результаты, решение о первом включении и срок наблюдения. В проверенных материалах фактическая приёмка Android не подтверждена |
+| Выпуск с WebView и наблюдение | В `app-tv/build.gradle.kts` release `ENABLE_WEB_UI=false` по умолчанию; `fervoWebUi` позволяет явный override. [Итог F59](web-ui-finalization.md) не разрешает включение по одному merge | Код не доказывает, какой APK выпущен. Нужны идентичность включённого выпуска, период и результат наблюдения/решение владельца; таких сведений в проверенных материалах нет |
+| Обновление #74 / MPT-001 | [Пять сохранённых снимков](web-ui-upgrade.md) повторно проверены checker: PASS; self-test 68 PASS | Это прежний синтетический phone API33 сценарий с возвратом в Compose, не обновление до клиента без Compose и не приёмка всех старых API/OEM |
+| Паритет и производительность #75 / MPT-009/011/014 | Исходное evidence этой матрицы остаётся частичным. F86-V3 подтверждает narrow portrait readiness; последующий F86-R1 отдельно подтверждает профиль на момент чтения | Native DPAD/web input-пара, latency/EPG/total-memory, пороги и Go/No-Go не подтверждены. Readiness и read-only MATCH не заменяют эти результаты |
+| Минимальный Android и WebView / MPT-001/002/014 | `minSdk=21`; `DesignActivity.shouldLaunch` требует API ≥23, транспорт использует `createWebMessageChannel`/`postWebMessage`. API21–22 сейчас получают Compose | Сохранение min21 требует безопасного работающего транспорта и проверки на минимуме; повышение minSdk может решить только владелец. Матрица вышеописанной поддержки не повышается |
+
+LG/Samsung и аппаратный TV не являются самостоятельным блокером согласованной
+Android-приёмки на телефоне. Неподтверждёнными остаются именно условия Android
+из F79. Первичный restore FAIL F86 и неизвестная причина сохранены; закрытая
+read-only диагностика F86-R1 не повторялась. Решения переданы в локальный HUMAN.md.
+
+### Перенос NavigationUiTest и HomeResumeUiTest
+
+Это статическая сверка исходников, **не исполнение тестов и не готовые замены**.
+Все методы ниже остаются в прежних файлах до переноса и проверки контрактов.
+Пути относятся к `app-tv/src/androidTest/java/app/iptvplayer/`.
+
+| Прежние методы | Существующее пересечение DOM/WebView | Что ещё нужно перенести перед удалением |
+|---|---|---|
+| `NavigationUiTest.navigatesWithTheDeviceInputMode` | `WebLiveUiTest.previewFullNeighbourBackKeepsRefAndScroll`: live preview/full, DPAD_CENTER, сосед и Back, ref/scroll/focus | Полный маршрут touch Live → More → Back и все remote-переходы исходного метода |
+| `channelKeysWrapDuringLoadingAndControlsReturnFocus` | Тот же WebLive тест проверяет соседа и возврат из full | Все CHANNEL/PAGE/DPAD/MEDIA keycodes при loading, wrap, закрытие controls и возврат focus |
+| `previousControlWalksAdjacentChannelsInsteadOfRecalling` | WebLive проверяет следующий канал | Последовательные Previous 3 → 2 → 1 без recall |
+| `sideRailReturnsToTheSameChannel` | WebLive сохраняет ref/scroll/focus после full-player | Выход в rail и возврат через категорию на тот же канал |
+| `phonePortraitGesturesAndTouchTargets`, `phoneLandscapeGesturesAndTouchTargets` | Полной замены в рассмотренных WebLive/WebPlayerControls методах нет | Long press, свайпы каналов/панелей и цели ≥48 dp в обеих ориентациях |
+| `searchBackRestoresTheLiveList` | WebLive открывает DOM-поиск и проверяет результаты | Ввод через IME/пульт, Back из поиска и восстановление live-списка исходного сценария |
+| `HomeResumeUiTest.homeContinueStartsAtSavedPosition`, `filmCardContinuesAtSavedPosition`, `historyContinuesAtSavedPosition` | `WebPlayerControlsUiTest.panelTracksSeekRetryAndTwoEpisodes`: seek/save/reopen эпизода | Три самостоятельных входа Home/карточка фильма/история, сохранённый start и продвижение реального плеера |
+| `resumedVodSurvivesBackgroundAndRotation` | WebPlayerControls проверяет сохранение **явной паузы** при background/foreground | Активное VOD с auto-pause/resume и rotation с сохранением Activity/session/позиции |
+| `playbackErrorCanReturnToFilmCard` | WebPlayerControls вызывает `player.retry` | Реальная ошибка недоступного media URL, видимый Retry и Back к карточке фильма |
+| `cancellingNextEpisodeKeepsCurrentEpisode` | Полной замены в рассмотренном WebPlayerControls методе нет | Отмена auto-next через Back/Cancel, завершение текущего без записи следующего |
+| `nextEpisodeCrossesSeasonBoundary` | WebPlayerControls нажимает DOM Next между двумя эпизодами | Граница сезонов и `KEYCODE_MEDIA_NEXT` с правильным start=0 |
+
+Исходные файлы и upgrade-harness не удалялись. Весь набор прежних UI-тестов
+по-прежнему требует переноса; таблица фиксирует только два явно названных в F79
+файла. Наличие DOM-кнопки или API-проверки не считается заменой device-сценария.
+
+### Выполненные проверки F79 и граница результата
+
+[checks.json](evidence/FERVOTV-79/checks.json) содержит команды и результаты:
+checker self-test — 68 PASS; checker прежних пяти снимков — PASS/errors=[];
+статически сверены launcher/флаги/minSdk/transport и названные тесты.
+Новых JS/Python/Kotlin изменений нет. Сборки debug/release, dependencyInsight
+после удаления и живой upgrade/оба launcher/ошибка пакета/настройки/избранное/VOD
+**не выполнены**: удаление остановлено на предварительных условиях задачи.
+Полный набор тестов не запускался. Прежние PASS не переименованы в проверки F79.
+
+ID, структура и статусы MPT-001/002/009/011/014 и QA-UI-001 сохраняются: реализация
+Android не менялась, новых оснований повысить статус нет. Этот раздел и дополнение
+к upgrade синхронизируют фактический остаток перед ревью; общая фаза не закрыта.
+
 ## База и воспроизведение
 
 - Один универсальный Android `.uitest` APK: полный `web-ui/` и действующий Compose,
@@ -945,8 +1013,8 @@ FAIL/NOT_COMPARABLE, F79 after-F86, Go/No-Go, продуктовые порог�
 
 | Маршрут | Основание API/ресурсов в W1–W5 | Фактический остаток | Решение о включении |
 |---|---|---|---|
-| Android Compose | Существующие Repository/Room/Media3; тот же профиль в паре | Прежняя QA-UI-001/железная приёмка не переименована в web PASS | Сохранить доступным до Go/No-Go |
-| Android полный сайт | `DesignActivity` локальный top-document/WebMessagePort; `api/contract.js` v1; sources/live/EPG/library/discovery/settings/player связаны с ядром. [Источники](web-sources-api.md), [настройки](web-settings-api.md), [поиск/история](web-discovery-api.md), [плеер](web-player-controls.md) | Полная матрица функций и perf-gates не приняты; один phone-прогон не проверяет все операции API и все страницы | Только существующее opt-in/debug включение; общий переход не разрешён |
+| Android Compose | В ветке F79 удалён; прежние сравнения относятся к `8223097` и более ранним ревизиям | Исторические результаты не принимают новый APK | Выпуск/мерж заблокирован до minimum runtime и Android Go/No-Go |
+| Android полный сайт | `DesignActivity` локальный top-document/WebMessagePort; `api/contract.js` v1; sources/live/EPG/library/discovery/settings/player связаны с ядром. [Источники](web-sources-api.md), [настройки](web-settings-api.md), [поиск/история](web-discovery-api.md), [плеер](web-player-controls.md) | Полная матрица функций и perf-gates не приняты; один phone-прогон не проверяет все операции API и все страницы | В F79 сайт пакетируется для всех вариантов; реализация подготовлена к ревью, выпуск не принят |
 | LG общий сайт + IPK | [F67 packaging](../../platforms/webos/tools/evidence/checks.md): общий `web-ui/`, allowlist/entry scripts, ES5-проверка и распакованный IPK; [F70 data](../../platforms/webos/data/README.md): IndexedDB/transport/API; F71: player adapter и общий контроллер | Финализатор включил `webos/data/*` и bootstrap в инвентарь IPK; [проверки интеграции](web-ui-finalization.md). Реальная webOS storage/network/HTML5-video/пульт и память не измерены | Экспериментальный пакет; пользовательское включение/поддержка не подтверждены |
 | Samsung общий сайт + WGT | `web-ui/` — кандидат общего bundle. Android WebMessagePort и LG bootstrap не являются Samsung-адаптером | В базе нет `platforms/tizen`/WGT упаковки, Samsung data/storage/transport wiring, AVPlay adapter, привязки TVInputDevice/Return/Back, suspend/resume и store evidence | Не включать; отдельная работа FERVOTV-77 и аппаратная FERVOTV-76 |
 | Linux host Chromium | [F64 пакет/навигация](web-design-parity.md), F67 host HTML5 playback, JS/API-тесты W2–W5 | Современный host не проверяет старый WebKit/Chromium, Android WebView, LG/Samsung decoder, sandbox/привилегии и аппаратный пульт | Только инструментальное evidence; платформенная поддержка из него не следует |
@@ -966,8 +1034,8 @@ FAIL/NOT_COMPARABLE, F79 after-F86, Go/No-Go, продуктовые порог�
 
 | Android-маршрут | Runtime/устройство | API-привязка и целый сайт | Решение и остаток |
 |---|---|---|---|
-| API 21–22, прежний WebView | Сохранён minSdk21; `shouldLaunch` требует API ≥23 | Compose; WebView сайта не создаётся по этому guard | Сохранить Compose. Аппаратный прогон этой группы не выполнялся |
-| API ≥23, WebView без требуемого runtime/transport | Хост сайта имеет guard, timeout/error fallback | Не обещать запуск полного сайта по одному Android API | Возврат в Compose; проверить конкретную версию WebView отдельно |
+| API21–22 | minSdk21 сохранён; LegacyBridge через AndroidX WebKit `WEB_MESSAGE_LISTENER` | Exact origin, main-frame, URL и поколение документа; без `addJavascriptInterface` | Код подготовлен; реальный provider/устройство не проверены. Без feature — диагностика с Retry/Exit; обновление WebView обязательно |
+| API≥23, несовместимый WebView | Прежний MessagePort изолирован в PortBridge | Ошибка/тайм-аут → native Retry/Exit, без перехода в другую Activity | Не обещать весь сайт по одному Android API; проверить конкретный provider |
 | API ≥23, современный WebView | Реализация Android API есть | Кандидат полного сайта; фактическое phone-evidence указано выше | Общая поддержка всех API/OEM из одного телефона не следует |
 | Физический Android/Google TV | Здесь недоступен | Та же Android-ветка, отдельные decoder/remote/lifecycle условия | Не проверено; FERVOTV-76 |
 
@@ -1010,21 +1078,20 @@ FAIL/NOT_COMPARABLE, F79 after-F86, Go/No-Go, продуктовые порог�
 шаги владельца после конкретного пакета. В FERVOTV-75 они не создаются/не запрашиваются.
 
 ## Возврат и Go/No-Go
+В F79 по уточнению владельца подготовлено удаление Compose до live-приёмки.
+MainActivity сохраняет имя обоих launcher-входов и передаёт управление единственному
+WebView-хосту DesignActivity. Пакетный сайт включён во все варианты; `compose=true`,
+ENABLE_WEB_UI, fervoWebUi и classic action больше не переключают интерфейс.
+Ошибки загрузки/renderer/тайм-аут показывают Retry/Exit; корневой Back завершает Activity.
 
-В текущей базе `MainActivity` принимает `compose=true`, а
-`DesignActivity.returnToCompose()` открывает весь прежний клиент через этот Intent.
-Настройки сайта вызывают существующее `settings.action` для возврата, а не только
-отдельный Compose-экран. `MainActivity.onNewIntent` сохраняет compose-extra текущего
-task. Ошибка/отсутствие runtime сайта также ведёт в Compose.
-Парный прогон использует этот явный Compose-вход; автоматический fallback и
-настройка постоянного режима в нём не переигрываются.
-
-Release по умолчанию сохраняет `ENABLE_WEB_UI=false`; `-PfervoWebUi=false` явно
-отключает сайт в профиле сборки. Debug по умолчанию включает сайт; тестовый профиль
-F75 включает его только для `.uitest`. Постоянная пользовательская обратимость,
-upgrade/перезапуск и полный переход сайта — отдельная FERVOTV-74 и её
-`web-ui-upgrade.md` после объединения W6. Не считать текущий session Intent доказанной
-постоянной настройкой и не объявлять ещё не объединённый результат соседа готовым.
+Восстановление после выпуска — совместимый пакетный сайт/корректирующий APK с тем же
+applicationId, подписью и совместимой БД. In-app Compose fallback удалён. Исторический
+парный Compose/web collector и его команды требуют ревизии `8223097`.
+Ветка готовится к code review, но **Go/No-Go на выпуск/мерж не подтверждён**:
+нужны настоящий API21–22 provider, изолированное обновление без очистки профиля,
+перенесённые Android-сценарии и согласованное наблюдение/допуски. Signed test release
+`f7ce0bf` уже подтверждён владельцем и повторно не доказывается.
+[Реальный дифф, проверки и остаток F79](web-ui-android-acceptance.md).
 
 | Требование / gate | Фактический результат F75 | Статус и открытый остаток |
 |---|---|---|
@@ -1041,4 +1108,4 @@ upgrade/перезапуск и полный переход сайта — от�
 кадровый бюджет EPG и допустимая регрессия web к Compose, бюджет **всей** памяти,
 целевые модели/каталоги и Go/No-Go включения. Порог 100 ms из другого сценария
 импорта P0 не переносится автоматически на EPG. Пока нет решения/evidence,
-`OPEN_THRESHOLD` и частичный результат не разрешают сменить клиент по умолчанию.
+`OPEN_THRESHOLD` и частичный результат не разрешают выпускать/мержить новый клиент по умолчанию.

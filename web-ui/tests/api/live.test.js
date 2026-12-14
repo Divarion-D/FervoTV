@@ -119,7 +119,7 @@ const vm = require('node:vm');
 const apiClient = require('../../api/client.js');
 function startup(sources) {
   const nodes = {}, events = {}, sent = [];
-  for (const id of ['shell', 'setup', 'playlist-form', 'playlist-url', 'setup-status', 'import-playlist', 'demo-mode', 'classic-mode', 'startup-type', 'startup-user', 'startup-password', 'startup-account', 'startup-language']) {
+  for (const id of ['shell', 'setup', 'playlist-form', 'playlist-url', 'setup-status', 'import-playlist', 'demo-mode', 'source-file', 'startup-type', 'startup-user', 'startup-password', 'startup-account', 'startup-language']) {
     nodes[id] = {value: '', focus() {}, setAttribute() {}};
   }
   const demo = {catalogs: {channels: [{id: 'demo'}], movies: [], series: []}};

@@ -33,8 +33,228 @@ import org.junit.Test
 class WebLiveUiTest {
     @get:Rule val lifecycle = BoundedDeviceRule()
 
+    @Test fun navigatesWithTheDeviceInputMode() {
+        WebUiSession(lifecycle.tv).use { ui ->
+            for (category in listOf(android.content.Intent.CATEGORY_LAUNCHER, android.content.Intent.CATEGORY_LEANBACK_LAUNCHER)) {
+                ui.context.startActivity(android.content.Intent(android.content.Intent.ACTION_MAIN)
+                    .setClass(ui.context, MainActivity::class.java).addCategory(category)
+                    .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+                ui.waitFor("!!document.getElementById('nav-channels')")
+                ui.openChannel()
+                ui.playing(ui.channel(0))
+                ui.key(KeyEvent.KEYCODE_BACK)
+                ui.waitFor("document.getElementById('player').hidden && !!document.querySelector('.screen-live')")
+                if (!lifecycle.tv) {
+                    // The Web UI exposes settings directly instead of the former More screen.
+                    ui.activate("nav-settings")
+                    ui.waitFor("!!document.querySelector('.screen-settings')")
+                    ui.key(KeyEvent.KEYCODE_BACK)
+                    ui.waitFor("!!document.querySelector('.screen-live')")
+                } else {
+                    ui.js("document.getElementById('ch-'+FervoData.live.items[0].ref).focus()")
+                    ui.key(KeyEvent.KEYCODE_DPAD_DOWN)
+                    ui.waitFor("document.activeElement.id==='ch-'+FervoData.live.items[1].ref")
+                }
+            }
+            ui.report("live", JSONObject().put("launchers", org.json.JSONArray(listOf("LAUNCHER", "LEANBACK_LAUNCHER")))
+                .put("playback", "advancing native session").put("back", "live list"))
+        }
+    }
+
+    @Test fun missingPackagedDocumentShowsRetryWithoutStartingAnotherActivity() {
+        fun web(view: View): WebView? = if (view is WebView) view else (view as? ViewGroup)?.let { group ->
+            (0 until group.childCount).firstNotNullOfOrNull { web(group.getChildAt(it)) }
+        }
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        ActivityScenario.launch(DesignActivity::class.java).use { scenario ->
+            lateinit var host: DesignActivity
+            scenario.onActivity { activity ->
+                host = activity
+                web(activity.window.decorView)!!.loadUrl("https://appassets.androidplatform.net/f79-missing.html")
+            }
+            val deadline = android.os.SystemClock.elapsedRealtime() + 20_000
+            var retry: View? = null
+            while (retry == null) {
+                androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().runOnMainSync {
+                    retry = host.findViewById(R.id.web_retry)
+                }
+                check(android.os.SystemClock.elapsedRealtime() < deadline) { "Expected bounded load error" }
+                if (retry == null) Thread.sleep(100)
+            }
+            scenario.onActivity { assertFalse(it.isFinishing); retry!!.performClick() }
+            val recoveredBy = android.os.SystemClock.elapsedRealtime() + 20_000
+            var connected = false
+            while (!connected) {
+                val reply = CountDownLatch(1)
+                instrumentation.runOnMainSync {
+                    val restored = androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry.getInstance()
+                        .getActivitiesInStage(androidx.test.runner.lifecycle.Stage.RESUMED)
+                        .filterIsInstance<DesignActivity>().singleOrNull { it !== host }
+                    val view = restored?.let { web(it.window.decorView) }
+                    if (view == null) reply.countDown()
+                    else view.evaluateJavascript("!!(window.FervoData && FervoData.connected && document.getElementById('nav-channels'))") {
+                        if (it == "true") connected = true
+                        reply.countDown()
+                    }
+                }
+                reply.await(5, TimeUnit.SECONDS)
+                check(android.os.SystemClock.elapsedRealtime() < recoveredBy) { "Retry did not reconnect a fresh WebView" }
+                if (!connected) Thread.sleep(100)
+            }
+        }
+    }
+
+    @Test fun remotePreviewDigitsRecallAndRecentKeepSession() {
+        org.junit.Assume.assumeTrue(lifecycle.tv)
+        WebUiSession(true, preview = true).use { ui ->
+            ui.channels()
+            ui.js("document.getElementById('ch-'+FervoData.live.items[0].ref).focus()")
+            ui.key(KeyEvent.KEYCODE_CHANNEL_DOWN)
+            ui.waitFor("document.activeElement.id==='ch-'+FervoData.live.items[10].ref")
+            ui.key(KeyEvent.KEYCODE_CHANNEL_UP)
+            ui.waitFor("document.activeElement.id==='ch-'+FervoData.live.items[0].ref")
+            ui.playing(ui.channel(0))
+            val player = ui.session()
+            lateinit var exo: Any
+            lateinit var timeline: Any
+            InstrumentationRegistry.getInstrumentation().runOnMainSync {
+                val engine = player.javaClass.getDeclaredMethod("getEngine").apply { isAccessible = true }.invoke(player)
+                exo = engine.javaClass.getDeclaredField("exo").apply { isAccessible = true }.get(engine)
+                timeline = exo.javaClass.getMethod("getCurrentTimeline").invoke(exo)
+                assertEquals(1, exo.javaClass.getMethod("getMediaItemCount").invoke(exo))
+            }
+            ui.key(KeyEvent.KEYCODE_DPAD_CENTER)
+            ui.waitFor("!document.getElementById('player').hidden")
+            ui.playing(ui.channel(0))
+            assertSame(player, ui.session())
+            InstrumentationRegistry.getInstrumentation().runOnMainSync {
+                assertSame(timeline, exo.javaClass.getMethod("getCurrentTimeline").invoke(exo))
+            }
+            ui.key(KeyEvent.KEYCODE_3); ui.key(KeyEvent.KEYCODE_DPAD_CENTER)
+            ui.waitFor("FervoData.live.state().ref===${JSONObject.quote(ui.channel(2))}")
+            for ((code, index) in listOf(KeyEvent.KEYCODE_LAST_CHANNEL to 0, KeyEvent.KEYCODE_LAST_CHANNEL to 2,
+                KeyEvent.KEYCODE_CHANNEL_DOWN to 1, KeyEvent.KEYCODE_CHANNEL_DOWN to 0, KeyEvent.KEYCODE_CHANNEL_UP to 1)) {
+                ui.key(code); ui.waitFor("FervoData.live.state().ref===${JSONObject.quote(ui.channel(index))}")
+            }
+            ui.key(KeyEvent.KEYCODE_DPAD_RIGHT)
+            ui.waitFor("!!document.querySelector('[data-player-panel=recent]') && document.activeElement.id==='player-channel-'+FervoData.live.items[0].ref")
+            ui.key(KeyEvent.KEYCODE_DPAD_DOWN)
+            ui.waitFor("document.activeElement.id==='player-channel-'+FervoData.live.items[1].ref")
+            ui.key(KeyEvent.KEYCODE_DPAD_UP); ui.key(KeyEvent.KEYCODE_DPAD_CENTER)
+            ui.waitFor("!document.querySelector('[data-player-panel]') && FervoData.live.state().ref===${JSONObject.quote(ui.channel(0))}")
+            ui.key(KeyEvent.KEYCODE_DPAD_RIGHT)
+            ui.waitFor("!!document.querySelector('[data-player-panel=recent]')")
+            ui.key(KeyEvent.KEYCODE_BACK)
+            ui.waitFor("!document.querySelector('[data-player-panel]')")
+            ui.key(KeyEvent.KEYCODE_BACK)
+            ui.waitFor("document.getElementById('player').hidden && document.activeElement.id==='ch-'+FervoData.live.items[0].ref")
+            ui.playing(ui.channel(0))
+            assertSame(player, ui.session())
+        }
+    }
+
+    @Test fun channelKeysWrapDuringLoadingAndControlsReturnFocus() {
+        val sockets = java.util.concurrent.CopyOnWriteArrayList<java.net.Socket>()
+        ServerSocket(0, 1, java.net.InetAddress.getByName("127.0.0.1")).use { server ->
+            val worker = Thread {
+                try { while (!server.isClosed) sockets += server.accept() }
+                catch (e: SocketException) { if (!server.isClosed) throw e }
+            }.apply { start() }
+            try {
+                WebUiSession(lifecycle.tv, "http://127.0.0.1:${server.localPort}/pending").use { ui ->
+                    ui.openChannel()
+                    ui.waitFor("FervoData.live.state().buffering===true")
+                    for ((key, index) in listOf(KeyEvent.KEYCODE_CHANNEL_UP to 1, KeyEvent.KEYCODE_CHANNEL_DOWN to 0,
+                        KeyEvent.KEYCODE_CHANNEL_DOWN to 23, KeyEvent.KEYCODE_CHANNEL_UP to 0,
+                        KeyEvent.KEYCODE_PAGE_UP to 1, KeyEvent.KEYCODE_PAGE_DOWN to 0,
+                        KeyEvent.KEYCODE_DPAD_UP to 1, KeyEvent.KEYCODE_DPAD_DOWN to 0,
+                        KeyEvent.KEYCODE_MEDIA_NEXT to 1, KeyEvent.KEYCODE_MEDIA_PREVIOUS to 0)) {
+                        ui.key(key)
+                        ui.waitFor("FervoData.live.state().ref===${JSONObject.quote(ui.channel(index))}")
+                    }
+                    ui.key(KeyEvent.KEYCODE_BACK)
+                    ui.waitFor("document.getElementById('player').hidden")
+                    if (lifecycle.tv) ui.waitFor("document.activeElement.id==='ch-'+FervoData.live.items[0].ref")
+                }
+            } finally {
+                server.close(); sockets.forEach { it.close() }; worker.join(3_000)
+                check(!worker.isAlive)
+            }
+        }
+    }
+
+    @Test fun previousControlWalksAdjacentChannelsInsteadOfRecalling() {
+        WebUiSession(lifecycle.tv).use { ui ->
+            ui.openChannel()
+            repeat(2) { ui.activate("player-next") }
+            ui.waitFor("FervoData.live.state().ref===${JSONObject.quote(ui.channel(2))}")
+            for (index in listOf(1, 0)) {
+                ui.activate("player-prev")
+                ui.waitFor("FervoData.live.state().ref===${JSONObject.quote(ui.channel(index))}")
+            }
+        }
+    }
+
+    @Test fun sideRailReturnsToTheSameChannel() {
+        org.junit.Assume.assumeTrue(lifecycle.tv)
+        WebUiSession(true).use { ui ->
+            ui.channels()
+            ui.js("document.getElementById('ch-'+FervoData.live.items[1].ref).focus()")
+            ui.key(KeyEvent.KEYCODE_DPAD_LEFT)
+            ui.key(KeyEvent.KEYCODE_DPAD_LEFT)
+            ui.waitFor("document.activeElement.id==='nav-channels'")
+            ui.key(KeyEvent.KEYCODE_DPAD_RIGHT)
+            ui.waitFor("document.activeElement.id==='ch-'+FervoData.live.items[1].ref")
+        }
+    }
+
+    @Test fun phonePortraitGesturesAndTouchTargets() = phoneGestures(ActivityInfo.SCREEN_ORIENTATION_PORTRAIT)
+    @Test fun phoneLandscapeGesturesAndTouchTargets() = phoneGestures(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE)
+
+    private fun phoneGestures(orientation: Int) {
+        org.junit.Assume.assumeFalse(lifecycle.tv)
+        WebUiSession(false).use { ui ->
+            InstrumentationRegistry.getInstrumentation().runOnMainSync { ui.activity.requestedOrientation = orientation }
+            ui.waitFor(if (orientation == ActivityInfo.SCREEN_ORIENTATION_PORTRAIT) "innerHeight>innerWidth" else "innerWidth>innerHeight")
+            ui.openChannel()
+            assertEquals("true", ui.js("['player-prev','player-next'].every(id=>{var r=document.getElementById(id).getBoundingClientRect();return r.width>=48 && r.height>=48})"))
+            ui.touch(.5, .7, .5, .3, 400)
+            ui.waitFor("FervoData.live.state().ref===${JSONObject.quote(ui.channel(1))}")
+            ui.touch(.5, .3, .5, .7, 400)
+            ui.waitFor("FervoData.live.state().ref===${JSONObject.quote(ui.channel(0))}")
+            for ((x, endX, panel) in listOf(Triple(.1, .5, "channels"), Triple(.9, .5, "recent"))) {
+                ui.touch(x, .5, endX, .5, 400)
+                ui.waitFor("!!document.querySelector('[data-player-panel=$panel]')")
+                ui.key(KeyEvent.KEYCODE_BACK)
+                ui.waitFor("!document.querySelector('[data-player-panel]') && !document.getElementById('player').hidden")
+            }
+            ui.key(KeyEvent.KEYCODE_BACK)
+            ui.waitFor("document.getElementById('player').hidden")
+            // A long press on the live list must expose actions without starting playback.
+            val rect = JSONObject(ui.text("JSON.stringify((()=>{var r=document.querySelector('.channel-open').getBoundingClientRect();return {x:(r.x+r.width/2)/innerWidth,y:(r.y+r.height/2)/innerHeight}})())"))
+            ui.touch(rect.getDouble("x"), rect.getDouble("y"), duration = 800)
+            ui.waitFor("!!document.querySelector('[data-channel-actions]')")
+        }
+    }
+
+    @Test fun searchBackRestoresTheLiveList() {
+        WebUiSession(lifecycle.tv).use { ui ->
+            ui.channels()
+            val selected = ui.channel(0)
+            ui.activate("nav-search")
+            ui.waitFor("!!document.getElementById('search-input')")
+            ui.activate("search-input")
+            InstrumentationRegistry.getInstrumentation().sendStringSync("Channel 24")
+            ui.waitFor("document.querySelectorAll('.result-open').length===1")
+            // Android may consume the first Back to dismiss the IME.
+            ui.key(KeyEvent.KEYCODE_BACK)
+            if (ui.js("!!document.getElementById('search-input')") == "true") ui.key(KeyEvent.KEYCODE_BACK)
+            ui.waitFor("!!document.querySelector('.screen-live') && document.querySelectorAll('.channel-open').length===24")
+            assertEquals(selected, ui.channel(0))
+        }
+    }
+
     @Test fun previewFullNeighbourBackKeepsRefAndScroll() {
-        org.junit.Assume.assumeTrue("Requires the isolated web-ui profile", BuildConfig.ENABLE_WEB_UI)
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext
         assertEquals("phone-forced-tv", InstrumentationRegistry.getArguments().getString("expectedMode"))

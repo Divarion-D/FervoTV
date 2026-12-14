@@ -1,3 +1,7 @@
+> FERVOTV-79: the Compose → Web → Compose harness below is historical (`8223097`).
+> Its Compose instrumentation is removed from the WebView-only branch. Current status:
+> [Android transition](web-ui-android-acceptance.md). The profile checker and cold-resume WebView scenario remain available.
+
 # FERVOTV-74 — обновление профиля и возврат из полного сайта в Compose
 
 ## Граница проверки
@@ -144,3 +148,40 @@ SHA-256 APK и исходников harness записаны в `result.json`.
 APK, release applicationId/сертификат владельца, API21/старый WebView, аппаратные
 TV/LG/Samsung, сетевой импорт и декодирование кадров. Публикация APK, смена
 продуктового интерфейса и удаление экранов остаются решением владельца.
+
+## FERVOTV-79: граница повторной проверки
+
+13.12.2026 на `dbb1603` повторно исполнен `check_profile.py --self-test`:
+68 assert-проверок PASS. Проверка сохранённого каталога
+`tools/web-ui-upgrade/evidence/2026-12-13` также PASS, пять фаз, `errors=[]`.
+[Команды и результат F79](evidence/FERVOTV-79/checks.json) относятся к прежним
+снимкам; новая установка/обновление APK и новый device-сценарий не выполнялись.
+
+Harness всё ещё требует Compose для `seedCompose`, `editWebAndReturn` и
+`restartCompose`; он не доказывает upgrade до APK без Compose. После выполнения
+[предварительных условий F79](web-ui-route-matrix.md#fervotv-79-условия-удаления-compose--не-подтверждены)
+его нужно адаптировать к WebView-only: сохранить сравнение identity/данных,
+проверить новые чтения после правок/перезапуска, заменить classic-return на новый
+launcher и совместимый способ восстановления. Старые снимки оставить историей.
+MPT-001 остаётся **частично**; удаление Compose и его upgrade ещё не проверены.
+
+## FERVOTV-79: продолжение реализации, 14.12.2026
+
+Добавлены WebColdResumeUiTest и run_cold_resume.py для того же свежего
+изолированного `.uitest.upgrade74`: реальный VOD seek, Back/save, force-stop,
+новый PID и проверка sourceId/избранного/громкости/позиции до продолжения.
+Пять исторических снимков трёхфазной проверки сохранены; её Compose instrumentation удалена.
+Новый checker холодного продолжения включён в `--self-test`: теперь 76 assert
+PASS, старые снимки по-прежнему PASS. Это адресная проверка checker, не новый
+Android device PASS.
+
+14.12.2026 на TECNO CH6i/API33 выполнено изолированное обновление архивного
+baseline до актуального WebView-only APK без clear-data: phone и phone-forced-TV
+PASS. Два отдельных WebColdResumeUiTest-вызова подтвердили смену PID, сохранение
+sourceId, favorite=true, volume=40, positionMs=25000 и продвижение после resume.
+Это синтетический update с versionCode7/той же подписью; minimum API21–22,
+расширенный SET и release Go/No-Go не приняты. Результаты — в существующем отчёте.
+Единственный отчёт о потере ADB и последующей cleanup — Android acceptance ниже.
+История и остаток — [Android acceptance](web-ui-android-acceptance.md),
+[checks](evidence/FERVOTV-79/implementation/checks.json).
+Пользовательский release не менялся. MPT-001 и общая фаза остаются **частично**.

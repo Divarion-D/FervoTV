@@ -62,6 +62,25 @@ def check(snapshots):
     return {"status": "FAIL" if errors else "PASS", "phases": list(PHASES), "errors": errors}
 
 
+def check_cold_resume(before, after):
+    errors = []
+    if (before.get("mode") not in ("phone", "phone-forced-tv") or
+            type(before.get("pid")) is not int or before["pid"] <= 0 or
+            type(after.get("pid")) is not int or after["pid"] <= 0 or after["pid"] == before["pid"]):
+        errors.append("expected two different phone test processes")
+    if (not isinstance(before.get("sourceId"), str) or not before["sourceId"] or
+            before.get("volume") != 40 or before.get("movieFavorite") is not True or
+            type(before.get("positionMs")) is not int or not 24_000 <= before["positionMs"] <= 30_000):
+        errors.append("incomplete synthetic baseline")
+    for key in ("mode", "sourceId", "volume", "movieFavorite", "positionMs"):
+        if key not in before or after.get(key) != before[key]:
+            errors.append("cold restart changed " + key)
+    if (after.get("status") != "PASS" or not isinstance(after.get("resumedPositionMs"), int) or
+            not isinstance(before.get("positionMs"), int) or after["resumedPositionMs"] < before["positionMs"]):
+        errors.append("VOD did not resume from the saved position")
+    return {"status": "FAIL" if errors else "PASS", "errors": errors}
+
+
 def self_test():
     profile = {key: {} for key in DOMAINS}
     profile.update(sources={"primaryId": "one", "entries": [{"id": "one", "name": "Before source"}, {"id": "two"}]},
@@ -97,6 +116,17 @@ def self_test():
         if phase != "upgraded":
             assert check(broken)["status"] == "FAIL", phase
             count += 1
+    before = {"mode": "phone", "pid": 101, "sourceId": "synthetic", "volume": 40,
+              "movieFavorite": True, "positionMs": 25_000}
+    after = dict(before, pid=202, resumedPositionMs=25_500, status="PASS")
+    assert check_cold_resume(before, after)["status"] == "PASS"
+    count += 1
+    for patch in ({"pid": 101}, {"movieFavorite": False}, {"resumedPositionMs": 0}, {"sourceId": "other"}, {"status": "FAIL"}):
+        assert check_cold_resume(before, dict(after, **patch))["status"] == "FAIL", patch
+        count += 1
+    for patch in ({"positionMs": "25000"}, {"sourceId": True}):
+        assert check_cold_resume(dict(before, **patch), dict(after, **patch))["status"] == "FAIL", patch
+        count += 1
     print(json.dumps({"status": "PASS", "self_checks": count}))
 
 

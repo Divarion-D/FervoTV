@@ -18,6 +18,7 @@ import app.iptvplayer.core.db.ChannelFilter
 import app.iptvplayer.core.db.LibraryStore
 import app.iptvplayer.core.model.Channel
 import app.iptvplayer.core.model.VodKind
+import app.iptvplayer.core.source.userKey
 import app.iptvplayer.web.DesignActivity
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.CopyOnWriteArrayList
@@ -34,8 +35,141 @@ import org.junit.Test
 class WebPlayerControlsUiTest {
     @get:Rule val lifecycle = BoundedDeviceRule()
 
+    private fun resumeUi(block: (WebUiSession) -> Unit) {
+        WebUiSession(lifecycle.tv).use { ui ->
+            runBlocking {
+                val movie = ui.repo.vodItem(ui.repo.source!!, VodKind.MOVIE,
+                    ui.repo.source!!.userKey() + "|movie|multi")!!
+                ui.repo.savePosition(movie, 2_000, 120_000)
+            }
+            ui.activate("nav-home")
+            ui.waitFor("!!document.querySelector('[id^=continue-movies-]')")
+            block(ui)
+        }
+    }
+
+    @Test fun homeContinueStartsAtSavedPosition() = resumeUi { ui ->
+        val id = ui.text("document.querySelector('[id^=continue-movies-]').id")
+        ui.activate(id)
+        ui.playing(ui.activeRef(), 2_000)
+    }
+
+    @Test fun filmCardContinuesAtSavedPosition() = resumeUi { ui ->
+        openFilm(ui)
+        ui.activate("detail-play")
+        ui.playing(ui.activeRef(), 2_000)
+    }
+
+    @Test fun historyContinuesAtSavedPosition() = resumeUi { ui ->
+        ui.activate(ui.text("document.querySelector('[id^=history-movies-]').id"))
+        ui.playing(ui.activeRef(), 2_000)
+    }
+
+    private fun openFilm(ui: WebUiSession) {
+        ui.activate("nav-movies")
+        ui.waitFor("!!document.querySelector('[id^=card-movies-]')")
+        ui.activate(ui.text("document.querySelector('[id^=card-movies-]').id"))
+        ui.waitFor("!!document.getElementById('detail-play')")
+    }
+
+    @Test fun resumedVodSurvivesBackgroundAndRotation() = resumeUi { ui ->
+        ui.activate(ui.text("document.querySelector('[id^=continue-movies-]').id"))
+        val ref = ui.activeRef()
+        ui.playing(ref, 2_000)
+        val original = ui.activity
+        val position = ui.state().getLong("positionMs")
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        instrumentation.runOnMainSync { assertTrue(original.moveTaskToBack(true)) }
+        val end = android.os.SystemClock.elapsedRealtime() + 10_000
+        while (true) {
+            var paused = false
+            instrumentation.runOnMainSync { paused = ui.session().state.value.paused }
+            if (paused) break
+            check(android.os.SystemClock.elapsedRealtime() < end) { "Background must pause VOD" }
+            Thread.sleep(100)
+        }
+        ui.context.startActivity(Intent(original.intent).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT))
+        ui.playing(ref, position)
+        val orientation = original.requestedOrientation
+        try {
+            val landscape = original.resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
+            instrumentation.runOnMainSync { original.requestedOrientation = if (landscape) ActivityInfo.SCREEN_ORIENTATION_PORTRAIT else ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE }
+            ui.waitFor(if (landscape) "innerHeight>innerWidth" else "innerWidth>innerHeight")
+            assertSame(original, ui.activity)
+            ui.playing(ref, position - 1_000)
+        } finally { instrumentation.runOnMainSync { original.requestedOrientation = orientation } }
+    }
+
+    @Test fun playbackErrorCanReturnToFilmCard() = resumeUi { ui ->
+        val source = ui.repo.source!!
+        val key = source.userKey() + "|movie|multi"
+        LibraryStore(AppDb.get(ui.context)).import(ui.repo.sources.value.primaryId!!,
+            source.userKey()) { sink ->
+            sink.item(app.iptvplayer.core.model.VodEntry(VodKind.MOVIE, key, "Test multi audio subtitles", "Movies",
+                url = "http://127.0.0.1:8765/f79-missing.mp4"))
+        }
+        openFilm(ui); ui.activate("detail-play")
+        ui.waitFor("!!document.getElementById('player-retry')")
+        ui.key(android.view.KeyEvent.KEYCODE_BACK)
+        ui.waitFor("document.getElementById('player').hidden && !!document.getElementById('detail-play')")
+        assertTrue(ui.state().isNull("ref"))
+    }
+
+    private fun openSeasonEnd(ui: WebUiSession) {
+        ui.activate("nav-series")
+        ui.waitFor("!!document.querySelector('[id^=card-series-]')")
+        ui.activate(ui.text("document.querySelector('[id^=card-series-]').id"))
+        ui.waitFor("document.querySelectorAll('.episode-row').length===2")
+        ui.activate(ui.text("document.querySelectorAll('.episode-row')[1].id"))
+        ui.playing(ui.activeRef())
+    }
+
+    @Test fun cancellingNextEpisodeKeepsCurrentEpisode() = resumeUi { ui ->
+        ui.call("settings.set", JSONObject().put("values", JSONObject().put("autoNext", true)))
+        // Read settings through the same restart used by the app; do not patch FervoData.
+        ui.restartActivity()
+        openSeasonEnd(ui)
+        val ref = ui.activeRef()
+        ui.seek(ui.state().getLong("durationMs") - 5_000)
+        ui.waitFor("!!document.getElementById('auto-next-cancel')")
+        if (lifecycle.tv) ui.key(android.view.KeyEvent.KEYCODE_BACK) else ui.activate("auto-next-cancel")
+        ui.waitFor("!document.getElementById('auto-next-cancel')")
+        assertEquals(ref, ui.state().getString("ref"))
+        ui.seek(ui.state().getLong("durationMs") - 300)
+        ui.waitFor("document.getElementById('player').hidden && FervoData.live.state().ref===null")
+        val series = runBlocking { ui.repo.vodItem(ui.repo.source!!, VodKind.SERIES,
+            ui.repo.source!!.userKey() + "|series|test-series")!! }
+        assertNull(runBlocking { ui.repo.watch(series.key + "|2|1") })
+    }
+
+    @Test fun nextEpisodeCrossesSeasonBoundary() = resumeUi { ui ->
+        openSeasonEnd(ui)
+        val original = ui.state().getString("ref")
+        ui.key(android.view.KeyEvent.KEYCODE_MEDIA_NEXT)
+        ui.waitFor("FervoData.live.state().ref!==${JSONObject.quote(original)} && !FervoData.live.state().buffering")
+        val current = ui.session().current!!
+        assertTrue(current.key!!.endsWith("|2|1"))
+        assertEquals(0L, current.start)
+    }
+
+    @Test fun vodSeekSurvivesActivityRestart() = resumeUi { ui ->
+        openFilm(ui); ui.activate("detail-play")
+        val ref = ui.activeRef()
+        ui.playing(ref, 2_000)
+        ui.seek(25_000)
+        ui.activate("player-back")
+        ui.waitFor("document.getElementById('player').hidden && FervoData.live.state().ref===null")
+        val saved = ui.call("position.get", JSONObject().put("ref", ref))
+        assertTrue(saved.getLong("positionMs") in 24_000..30_000)
+        ui.restartActivity()
+        ui.waitFor("!!document.querySelector('[id^=continue-movies-]') || !!document.getElementById('detail-play')")
+        if (ui.js("!!document.getElementById('detail-play')") == "true") ui.activate("detail-play")
+        else ui.activate(ui.text("document.querySelector('[id^=continue-movies-]').id"))
+        ui.playing(ui.activeRef(), saved.getLong("positionMs"))
+        ui.report("vod", JSONObject().put("savedPositionMs", saved.getLong("positionMs")).put("restart", "Activity close and fresh launch; not process death"))
+    }
+
     @Test fun panelTracksSeekRetryAndTwoEpisodes() {
-        check(BuildConfig.ENABLE_WEB_UI) { "Build the isolated web-ui profile" }
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext
         val repo = Repository(context)

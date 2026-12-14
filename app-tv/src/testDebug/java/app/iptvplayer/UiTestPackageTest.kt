@@ -9,11 +9,13 @@ class UiTestPackageTest {
     @Test
     fun acceptsOnlyUiTestPackage() {
         requireUiTestPackage(UI_TEST_PACKAGE)
+        requireUiTestPackage(F79_UI_TEST_PACKAGE)
 
         listOf(
             "io.github.divarion_d.fervotv",
             "io.github.divarion_d.fervotv.debug",
             "io.github.divarion_d.fervotv.uitest.other",
+            "io.github.divarion_d.fervotv.uitest.f79.other",
         ).forEach { packageName ->
             assertThrows(IllegalArgumentException::class.java) { requireUiTestPackage(packageName) }
         }

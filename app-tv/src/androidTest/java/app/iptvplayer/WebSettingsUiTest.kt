@@ -8,18 +8,10 @@ import android.view.View
 import android.view.ViewGroup
 import android.webkit.WebView
 import androidx.activity.ComponentActivity
-import androidx.activity.compose.setContent
-import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.junit4.createEmptyComposeRule
-import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollTo
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
 import app.iptvplayer.core.Repository
 import app.iptvplayer.core.player.PlayerMemory
-import app.iptvplayer.ui.AppTheme
-import app.iptvplayer.ui.SettingsScreen
 import app.iptvplayer.web.DesignActivity
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -30,10 +22,8 @@ import org.junit.Test
 /** Requires the isolated uiTest web profile; no user package or data is touched. */
 class WebSettingsUiTest {
     @get:Rule(order = 0) val fixture = BoundedDeviceRule()
-    @get:Rule(order = 1) val compose = createEmptyComposeRule()
 
-    @Test fun webWriteComposeReadRestartAndCancelFileChoice() {
-        check(BuildConfig.ENABLE_WEB_UI) { "Build the isolated uiTest web profile" }
+    @Test fun webWriteRestartAndCancelFileChoice() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext
         val repo = Repository(context)
@@ -77,20 +67,6 @@ class WebSettingsUiTest {
                 waitFor(activity, "FervoData.settings.values.playerVolume === 40 && document.getElementById('overlay').hidden")
                 assertEquals(40, Repository(context).settings.playerVolume)
                 phase("web-write")
-            }
-            // Start Compose after closing the singleTask WebView host, which may clear its task.
-            ActivityScenario.launch(ComponentActivity::class.java).use { native ->
-                native.onActivity { activity ->
-                    activity.setContent {
-                        AppTheme {
-                            SettingsScreen(repo.settings, "", "", "", false, { repo.settings = it }, {}, {},
-                                "", false, false, null, {}, {}, {}, {}, {}, PlayerMemory(context), {})
-                        }
-                    }
-                }
-                compose.onNodeWithText(context.getString(R.string.settings_player)).performScrollTo().performClick()
-                compose.onNodeWithText("40%").performScrollTo().assertIsDisplayed()
-                phase("Compose-read")
             }
             openWeb().use { scenario ->
                 lateinit var activity: DesignActivity

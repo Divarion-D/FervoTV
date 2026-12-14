@@ -1,0 +1,131 @@
+{
+  "baseRevision": "c4db5603c53a49993fc3db488046e604f14d2b8b",
+  "sources": {
+    "web-ui/app.js": "589d9d75955eac6d7d4955d55881d8860fe5613f42a2b72f86897eb07397e0d0",
+    "web-ui/styles.css": "8bff8887e6be186b15c42bc4e7b1436cef3d73f3e3932eace7b26b9710014fc1",
+    "web-ui/tests/player-controls.test.js": "9a5aef29bc3b2a8132ced36150d3376bddd3da8b353e956caae3f113b086aa05",
+    "app-tv/src/main/java/app/iptvplayer/web/DesignActivity.kt": "fd3f758a0438647a8c58ad0107297101973aaf72a5c0ff4b04538042a0fa7337",
+    "app-tv/src/androidTest/java/app/iptvplayer/BoundedDeviceRule.kt": "289f175e0592febdebc0fd54d8f3d582f591616b0811208e0c24c50f97e76425",
+    "app-tv/src/androidTest/java/app/iptvplayer/WebUiSession.kt": "02fcb47254040346f6892c2b2afb2d97fd0e3531361a7de4961414d045b81fac",
+    "app-tv/src/androidTest/java/app/iptvplayer/WebLiveUiTest.kt": "26fb2fa9b8b26ef4acaa03879041c691e077f1ac087c53184cb74456ea237494",
+    "app-tv/src/androidTest/java/app/iptvplayer/WebPlayerControlsUiTest.kt": "37cf57773f3534637c3cee476cf333a8041c4c011630a27f878cfe71ba13461e",
+    "app-tv/src/sharedUiTest/java/app/iptvplayer/UiTestPackage.kt": "e21658a22e018a7d3f8e22e85333eae8f4a5c041fbdddd441b084303ed2b1c4f",
+    "app-tv/src/testDebug/java/app/iptvplayer/UiTestPackageTest.kt": "1f7272073c6741a163628f812e57c3cf13c2f695ee4b67499ace5fe61a6a0b11",
+    "tools/web-ui-acceptance/profile.gradle": "a07188ba2bd4ed505e5473a511b9563175c1ebc21b79d8c446c4fdf56fda5eff",
+    "tools/run-scoped-check.py": "e197d78a5f3de33018ff4470d06f3acdcc11c43520f35f28aff6e56c64102dd3",
+    "tools/tests/test_scoped_check.py": "a22e93f9d0c33a6ed7fb93b9347df245c6c82ac9ed9f94397333165509c32d88",
+    "tools/web-ui-upgrade/check_profile.py": "fbae01f4687dd9d502f0cf64164c18e173c3174fcd82455e2750acdf25b50ad5",
+    "tools/web-ui-upgrade/WebColdResumeUiTest.kt": "8075b17c5141c3f61e8cf67a3bbe2aa83ce641a84988df8746a5240bada9db71",
+    "tools/web-ui-upgrade/run_cold_resume.py": "dcb934d2bac741659a7aa3c83ddcf2c11cd0213f318ce3c5c2022298346c78c5"
+  },
+  "apks": {
+    "debug": {
+      "localPath": "app-tv/build/outputs/apk/debug/app-tv-debug.apk",
+      "sha256": "1c141734d4d19ea2d95eb9128268d685f816a6564a479f9bd3ef4bad8aad5519",
+      "aaptExitCode": 0,
+      "applicationId": "io.github.divarion_d.fervotv.debug",
+      "declaredMinSdk": 21,
+      "artifactStatus": "READABLE_APK",
+      "assets": {
+        "app.js": {
+          "sha256": "589d9d75955eac6d7d4955d55881d8860fe5613f42a2b72f86897eb07397e0d0",
+          "matchesFinalSourceBytes": true
+        },
+        "styles.css": {
+          "sha256": "8bff8887e6be186b15c42bc4e7b1436cef3d73f3e3932eace7b26b9710014fc1",
+          "matchesFinalSourceBytes": true
+        }
+      }
+    },
+    "releaseTestKey": {
+      "localPath": "app-tv/build/outputs/apk/release/app-tv-release.apk",
+      "sha256": "d795266aaf734e90e8b63b569abf9c708825f5cb4c2757721cc0f49a296535f9",
+      "aaptExitCode": 0,
+      "applicationId": "io.github.divarion_d.fervotv",
+      "declaredMinSdk": 21,
+      "artifactStatus": "READABLE_APK",
+      "assets": {
+        "app.js": {
+          "sha256": "589d9d75955eac6d7d4955d55881d8860fe5613f42a2b72f86897eb07397e0d0",
+          "matchesFinalSourceBytes": true
+        },
+        "styles.css": {
+          "sha256": "8bff8887e6be186b15c42bc4e7b1436cef3d73f3e3932eace7b26b9710014fc1",
+          "matchesFinalSourceBytes": true
+        }
+      }
+    },
+    "currentUiTestOutput": {
+      "localPath": "app-tv/build/outputs/apk/uiTest/app-tv-uiTest.apk",
+      "sha256": "e8271343e8f55f8522d47d64f06663a4701f399813501c3239370731156d7553",
+      "aaptExitCode": 1,
+      "applicationId": null,
+      "declaredMinSdk": null,
+      "artifactStatus": "INCOMPLETE_AFTER_TIMEOUT",
+      "assets": {}
+    },
+    "currentInstrumentationOutput": {
+      "localPath": "app-tv/build/outputs/apk/androidTest/uiTest/app-tv-uiTest-androidTest.apk",
+      "sha256": "89bbc9dab4120d836fcc87441addac1749653631a800f154979ebe5498956850",
+      "aaptExitCode": 0,
+      "applicationId": "io.github.divarion_d.fervotv.uitest.upgrade74.test",
+      "declaredMinSdk": 21,
+      "artifactStatus": "READABLE_APK",
+      "assets": {}
+    },
+    "f79SavedBeforeFinalWebChanges": {
+      "localPath": ".gradle/fervotv79/f79-apks/app.apk",
+      "sha256": "75345cc62037e532f80444bd3f3d7ac8a12ae34452416093e051fc4d006b8f9e",
+      "aaptExitCode": 0,
+      "applicationId": "io.github.divarion_d.fervotv.uitest.f79",
+      "declaredMinSdk": 21,
+      "artifactStatus": "READABLE_APK",
+      "assets": {
+        "app.js": {
+          "sha256": "e1931cd6680003c540fac28df9070fb7a84516fce699e075f02dc421b8044c9b",
+          "matchesFinalSourceBytes": false
+        },
+        "styles.css": {
+          "sha256": "71bc7272addbc1c9edaf9f0a6872a4c08e7c3be92cec368819782962419781e7",
+          "matchesFinalSourceBytes": false
+        }
+      }
+    },
+    "f79SavedTests": {
+      "localPath": ".gradle/fervotv79/f79-apks/test.apk",
+      "sha256": "4df6f560507cc55aff05132d0332a9b8cf7388db16fed62e3da4ece1fa2a2eba",
+      "aaptExitCode": 0,
+      "applicationId": "io.github.divarion_d.fervotv.uitest.f79.test",
+      "declaredMinSdk": 21,
+      "artifactStatus": "READABLE_APK",
+      "assets": {}
+    },
+    "coldHarnessSaved": {
+      "localPath": ".gradle/fervotv79/cold-apks/app.apk",
+      "sha256": "d03e8f35988d72ee1e0613e24b2a576858b2fcb3ea3dfd11b698f4b306a74283",
+      "aaptExitCode": 0,
+      "applicationId": "io.github.divarion_d.fervotv.uitest.upgrade74",
+      "declaredMinSdk": 21,
+      "artifactStatus": "READABLE_APK",
+      "assets": {
+        "app.js": {
+          "sha256": "e1931cd6680003c540fac28df9070fb7a84516fce699e075f02dc421b8044c9b",
+          "matchesFinalSourceBytes": false
+        },
+        "styles.css": {
+          "sha256": "71bc7272addbc1c9edaf9f0a6872a4c08e7c3be92cec368819782962419781e7",
+          "matchesFinalSourceBytes": false
+        }
+      }
+    },
+    "coldHarnessTests": {
+      "localPath": ".gradle/fervotv79/cold-apks/test.apk",
+      "sha256": "89bbc9dab4120d836fcc87441addac1749653631a800f154979ebe5498956850",
+      "aaptExitCode": 0,
+      "applicationId": "io.github.divarion_d.fervotv.uitest.upgrade74.test",
+      "declaredMinSdk": 21,
+      "artifactStatus": "READABLE_APK",
+      "assets": {}
+    }
+  }
+}

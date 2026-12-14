@@ -94,9 +94,8 @@
   submit.disabled = true;
   language.disabled = true;
   i18n.text(status, "connecting_to_the_app");
-  window.fervoClassic = function () { return call('app.classic'); };
   document.getElementById('demo-mode').onclick = function () { launch(); };
-  document.getElementById('classic-mode').onclick = window.fervoClassic;
+  document.getElementById('source-file').onclick = function () { call('settings.action', {action: 'source-file'}).catch(function () { i18n.text(status, 'action_unavailable'); }); };
   type.onchange = function () { document.getElementById('startup-account').hidden = type.value !== 'XTREAM'; };
   var timeout = setTimeout(function () { i18n.text(status, "no_connection_to_the_app_you_can_view_the_demo"); }, 8000);
   function loadLive() {
@@ -162,10 +161,10 @@
       i18n.text(status, "could_not_read_the_state_or_catalog_press_retry_reading");
     });
   }
-  window.addEventListener('message', function (event) {
-    if (port || event.data !== 'fervo-design-v1' || event.ports.length !== 1) return;
+  function connect(connection) {
+    if (port) return;
     clearTimeout(timeout);
-    port = event.ports[0];
+    port = connection;
     apiClient = window.FervoApi.create(function (raw) { port.postMessage(raw); });
     port.onmessage = function (event) {
       var r;
@@ -178,7 +177,19 @@
     port.postMessage('fervo-design-ready-v1');
     platformSettings = window.FervoSettings.create(apiClient);
     readState();
+  }
+  window.addEventListener('message', function (event) {
+    if (event.data !== 'fervo-design-v1' || event.ports.length !== 1) return;
+    connect(event.ports[0]);
   });
+  window.fervoConnectNative = function (documentId) {
+    if (!window.FervoNative || port) return;
+    var connection = {
+      postMessage: function (raw) { window.FervoNative.postMessage(JSON.stringify({document: documentId, data: raw})); }
+    };
+    window.FervoNative.onmessage = function (event) { if (connection.onmessage) connection.onmessage(event); };
+    connect(connection);
+  };
   form.onsubmit = function (event) {
     event.preventDefault();
     if (submit.disabled) return;

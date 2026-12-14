@@ -1,0 +1,61 @@
+[
+  {
+    "index": 0,
+    "method": "app.iptvplayer.WebLiveUiTest#navigatesWithTheDeviceInputMode",
+    "mode": "phone",
+    "status": "FAIL",
+    "exitCode": 1,
+    "supervisor": {
+      "head": "c4db5603c53a49993fc3db488046e604f14d2b8b",
+      "command": [],
+      "filter": "app.iptvplayer.WebLiveUiTest#navigatesWithTheDeviceInputMode",
+      "kind": "device",
+      "deadline": 300,
+      "exit_code": 1,
+      "elapsed_seconds": 1.182,
+      "live_descendants": [],
+      "cleanup_errors": []
+    },
+    "apks": {
+      "app": "264237f012552a40bce99be4c7376d07a4d9f70dc5e3f9ea78db0e8bdcbd74fe",
+      "test": "3eb90d2449dd5b0469263004eb9ddf5d03967ef17cd9f8f326eb5e9883d0bb78"
+    },
+    "localLog": ".gradle/fervotv79/device-00-phone.log"
+  },
+  {
+    "index": 0,
+    "method": "app.iptvplayer.WebLiveUiTest#navigatesWithTheDeviceInputMode",
+    "mode": "phone",
+    "status": "FAIL",
+    "exitCode": 255,
+    "supervisor": {
+      "head": "c4db5603c53a49993fc3db488046e604f14d2b8b",
+      "command": [],
+      "filter": "app.iptvplayer.WebLiveUiTest#navigatesWithTheDeviceInputMode",
+      "kind": "device",
+      "device_package": "io.github.divarion_d.fervotv.uitest.f79",
+      "deadline": 300,
+      "exit_code": 255,
+      "elapsed_seconds": 84.849,
+      "live_descendants": [],
+      "cleanup_errors": [
+        "1",
+        "124",
+        "124"
+      ]
+    },
+    "apks": {
+      "app": "75345cc62037e532f80444bd3f3d7ac8a12ae34452416093e051fc4d006b8f9e",
+      "test": "4df6f560507cc55aff05132d0332a9b8cf7388db16fed62e3da4ece1fa2a2eba"
+    },
+    "sourceSha256": {
+      "web-ui/app.js": "e1931cd6680003c540fac28df9070fb7a84516fce699e075f02dc421b8044c9b",
+      "web-ui/styles.css": "71bc7272addbc1c9edaf9f0a6872a4c08e7c3be92cec368819782962419781e7",
+      "app-tv/src/main/java/app/iptvplayer/web/DesignActivity.kt": "fd3f758a0438647a8c58ad0107297101973aaf72a5c0ff4b04538042a0fa7337",
+      "app-tv/src/androidTest/java/app/iptvplayer/WebUiSession.kt": "02fcb47254040346f6892c2b2afb2d97fd0e3531361a7de4961414d045b81fac",
+      "app-tv/src/androidTest/java/app/iptvplayer/WebLiveUiTest.kt": "26fb2fa9b8b26ef4acaa03879041c691e077f1ac087c53184cb74456ea237494",
+      "app-tv/src/androidTest/java/app/iptvplayer/WebPlayerControlsUiTest.kt": "37cf57773f3534637c3cee476cf333a8041c4c011630a27f878cfe71ba13461e"
+    },
+    "localLog": ".gradle/fervotv79/device-01-phone.log"
+  }
+]

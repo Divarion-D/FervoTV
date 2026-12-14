@@ -1,3 +1,6 @@
+> FERVOTV-79: Compose comparison harness retired. Historical commands below require
+> revision `8223097`; its evidence and arithmetic remain historical, not acceptance of the WebView-only APK.
+
 # Compose / whole-site comparison (FERVOTV-75)
 
 The production client is unchanged. `profile.gradle` adds the complete website and

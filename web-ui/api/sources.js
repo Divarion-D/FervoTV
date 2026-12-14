@@ -47,14 +47,20 @@
           '<div class="search-field"><input id="source-' + key + '" data-field="' + key + '" type="' + (type || 'text') +
           '" autocomplete="off" spellcheck="false"' + ui.attr('value', value || '') + (busy || disabled ? ' disabled' : '') + '></div>';
       }
+      function checkbox(key, label, checked) {
+        return '<label class="button" for="source-' + key + '"><input id="source-' + key + '" type="checkbox" data-field="' + key + '"' +
+          (checked ? ' checked' : '') + (busy ? ' disabled' : '') + '>' + label + '</label>';
+      }
       function editor(type, entry, from) {
         ui.openPage('settings', {playlist: {method: 'link', sourceId: entry && entry.sourceId,
           name: entry ? entry.title : '', label: entry ? entry.label : '', type: type,
           originalTitle: entry && entry.title, originalLabel: entry && entry.label,
-          url: '', username: '', password: '', emptyPassword: false, userAgent: '', referer: ''}}, from);
+          url: '', username: '', password: '', emptyPassword: false, userAgent: '', referer: '',
+          editableOptions: state.editableOptions === true, hls: entry ? entry.hls : false, clearUserAgent: false, clearReferer: false}}, from);
       }
       return {
         read: read,
+        pickFile: function () { return call('settings.action', {action: 'source-file'}); },
         bind: function (helpers) { ui = helpers; },
         rows: function () {
           return '<p role="status">' + ui.esc(message ? t(message) : '') + '</p>' +
@@ -86,7 +92,7 @@
             button('source-add-m3u', 'source-add', t("add_m3u_playlist"), 'M3U') +
             button('source-add-xtream', 'source-add', t("add_xtream"), 'XTREAM') +
             '</div></div><div class="setting-row"><div class="source-actions">' +
-            ui.control('open-classic', 'classic', t("classic_interface_local_file"), 'button') +
+            ui.control('source-file', 'source-file', t('from_file'), 'button') +
             ui.control('open-demo', 'demo', t("view_demo"), 'button') + '</div></div>';
         },
         isBusy: function () { return busy; },
@@ -97,7 +103,11 @@
             (draft.type === 'XTREAM' ? field('username', t("username"), draft.username) + field('password', t("password"), draft.password, 'password', draft.emptyPassword) +
               '<label class="button" for="source-empty-password"><input id="source-empty-password" type="checkbox" data-field="emptyPassword"' +
               (draft.emptyPassword ? ' checked' : '') + (busy ? ' disabled' : '') + '>' + t("use_an_empty_password") + '</label>' : '') +
-            field('userAgent', t("user_agent_optional"), draft.userAgent) + field('referer', t("referer_optional"), draft.referer);
+            (draft.editableOptions && draft.type === 'XTREAM' ? checkbox('hls', t('xtream_hls'), draft.hls) : '') +
+            field('userAgent', t("user_agent_optional"), draft.userAgent) +
+            (draft.sourceId && draft.editableOptions ? checkbox('clearUserAgent', t('clear_user_agent'), draft.clearUserAgent) : '') +
+            field('referer', t("referer_optional"), draft.referer) +
+            (draft.sourceId && draft.editableOptions ? checkbox('clearReferer', t('clear_referer'), draft.clearReferer) : '');
         },
         save: function (draft) {
           if (busy) return;
@@ -110,11 +120,15 @@
             args.connection[draft.type === 'XTREAM' ? 'server' : 'url'] = draft.url.trim();
             if (draft.username || !draft.sourceId) args.connection.user = draft.username;
             if (draft.emptyPassword || draft.password || !draft.sourceId) args.connection.pass = draft.emptyPassword ? '' : draft.password;
-          } else if (draft.username || draft.password || draft.emptyPassword || draft.userAgent || draft.referer) {
+          } else if (draft.username || draft.password || draft.emptyPassword || (!draft.editableOptions && (draft.userAgent || draft.referer))) {
             message = "enter_an_address_to_change_the_connection"; ui.updatePage(); return;
           }
-          if (args.connection && (!draft.sourceId || draft.userAgent)) args.connection.userAgent = draft.userAgent;
-          if (args.connection && (!draft.sourceId || draft.referer)) args.connection.referer = draft.referer;
+          var options = {};
+          if (!draft.sourceId || draft.userAgent || draft.clearUserAgent) options.userAgent = draft.clearUserAgent ? '' : draft.userAgent;
+          if (!draft.sourceId || draft.referer || draft.clearReferer) options.referer = draft.clearReferer ? '' : draft.referer;
+          if (draft.editableOptions && draft.type === 'XTREAM') options.hls = draft.hls;
+          if (args.connection) Object.keys(options).forEach(function (key) { args.connection[key] = options[key]; });
+          else if (draft.editableOptions && Object.keys(options).length) args.options = options;
           if (draft.sourceId) args.sourceId = draft.sourceId;
           run(draft.sourceId ? 'source.update' : 'source.add', args, function () {
             draft.url = draft.username = draft.password = draft.userAgent = draft.referer = '';

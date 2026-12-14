@@ -31,6 +31,7 @@
         </provider>
 
         <activity android:name=".web.DesignActivity" android:exported="false"
+            android:resizeableActivity="true" android:supportsPictureInPicture="true"
             android:launchMode="singleTask"
             android:enableOnBackInvokedCallback="false"
             android:theme="@android:style/Theme.Material.NoActionBar.Fullscreen"
@@ -40,6 +41,9 @@
         <activity
             android:name=".MainActivity"
             android:exported="true"
+            android:launchMode="singleTask"
+            android:enableOnBackInvokedCallback="false"
+            android:theme="@android:style/Theme.Material.NoActionBar.Fullscreen"
             android:resizeableActivity="true"
             android:supportsPictureInPicture="true"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|navigation|uiMode|locale|layoutDirection">

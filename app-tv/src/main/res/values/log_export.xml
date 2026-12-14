@@ -1,6 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<resources>
-    <string name="log_export_action">Save player log</string>
-    <string name="log_export_saved">Player log saved</string>
-    <string name="log_export_failed">Could not save player log</string>
-</resources>

@@ -10,6 +10,7 @@ import android.os.SystemClock
 import android.view.ViewGroup
 import android.view.TextureView
 import android.view.View
+import android.view.KeyEvent
 import android.widget.FrameLayout
 import android.graphics.Color
 import android.graphics.Matrix
@@ -26,8 +27,10 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.repeatOnLifecycle
-import app.iptvplayer.MainActivity
-import app.iptvplayer.BuildConfig
+import app.iptvplayer.R
+import app.iptvplayer.applyTvModeIntent
+import app.iptvplayer.inLanguage
+import app.iptvplayer.platformLanguage
 import app.iptvplayer.core.Repository
 import app.iptvplayer.webapi.sources.SourceOperations
 import app.iptvplayer.webapi.settings.SettingsOperations
@@ -36,24 +39,44 @@ import app.iptvplayer.isTv
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import org.json.JSONObject
 
 /** Host for the complete packaged website. Only the local top document receives a port. */
-class DesignActivity : ComponentActivity() {
+open class DesignActivity : ComponentActivity() {
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        val key = when (event.keyCode) {
+            KeyEvent.KEYCODE_CHANNEL_UP -> "ChannelUp"
+            KeyEvent.KEYCODE_CHANNEL_DOWN -> "ChannelDown"
+            KeyEvent.KEYCODE_PAGE_UP -> "PageUp"
+            KeyEvent.KEYCODE_PAGE_DOWN -> "PageDown"
+            KeyEvent.KEYCODE_MEDIA_NEXT -> "MediaTrackNext"
+            KeyEvent.KEYCODE_MEDIA_PREVIOUS -> "MediaTrackPrevious"
+            KeyEvent.KEYCODE_LAST_CHANNEL -> "LastChannel"
+            else -> null
+        }
+        val paging = key in setOf("ChannelUp", "ChannelDown", "PageUp", "PageDown")
+        if (key != null && !leaving && !webReleased && ::web.isInitialized &&
+            (bounds?.optDouble("height", 0.0) == 1.0 || (paging && isTv()))) {
+            if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) withWeb {
+                web.evaluateJavascript("window.fervoPlayerKey && window.fervoPlayerKey(${JSONObject.quote(key)})", null)
+            }
+            return true
+        }
+        return super.dispatchKeyEvent(event)
+    }
+
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
+        platformLanguage(this)?.let { if (it != repo.settings.language) repo.settings = repo.settings.copy(language = it) }
         if (::web.isInitialized && !webReleased) web.evaluateJavascript("window.fervoRefreshLanguage && window.fervoRefreshLanguage()", null)
     }
     private lateinit var web: WebView
     private val repo by lazy { Repository(applicationContext) }
-    private val commands = Mutex()
     private val sourceApi by lazy { SourceOperations(repo) }
     private val settingsApi by lazy { SettingsOperations(this, repo, changed = { volumeChanged ->
         if (volumeChanged) session.reconfigure(::newEngine)
         present(bounds)
-    }, classic = ::returnToCompose) }
+    }, settingsFile = { settingsFile.action(it) }) }
     private fun newEngine() = ExoEngine(this, PlaybackConfig(defaultVolume = repo.settings.playerVolume), window = window)
     private val session by lazy { PlayerSession(repo.playerMemory, ::newEngine) }
     private var api: WebApi? = null
@@ -89,13 +112,20 @@ class DesignActivity : ComponentActivity() {
         val color = value.optString("background")
         if (color.matches(Regex("#[0-9a-fA-F]{6}"))) frame.setBackgroundColor(Color.parseColor(color))
     }
-    private var port: WebMessagePort? = null
+    private var send: ((String) -> Unit)? = null
+    private var disconnect: (() -> Unit)? = null
+    private var document = 0
+    private var bridgeStarted = false
+    private val settingsFile = SettingsFile(this, { repo }) {
+        app.iptvplayer.applyLanguage(this, repo.settings.language)
+        recreate()
+    }
     private var fileChoice: ValueCallback<Array<Uri>>? = null
     private var leaving = false
     private var webReleased = false
     private var backPending = false
-    private val startupTimeout = Runnable { returnToCompose() }
-    private val backTimeout = Runnable { backPending = false; returnToCompose() }
+    private val startupTimeout = Runnable { showFailure(R.string.web_start_timeout) }
+    private val backTimeout = Runnable { backPending = false; showFailure(R.string.web_back_timeout) }
     private val pickFile = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         val callback = fileChoice
         fileChoice = null
@@ -114,16 +144,26 @@ class DesignActivity : ComponentActivity() {
             assets.list("assets").orEmpty().map { "assets/$it" }
     }
 
+    override fun attachBaseContext(base: android.content.Context) {
+        super.attachBaseContext(if (Build.VERSION.SDK_INT >= 33) base else base.inLanguage(Repository(base).settings.language))
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        if (applyTvModeIntent(intent)) recreate()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        if (!shouldLaunch(intent)) {
-            returnToCompose()
-            return
-        }
+        app.iptvplayer.core.player.CrashLogger.install(applicationContext)
+        platformLanguage(this)?.let { if (it != repo.settings.language) repo.settings = repo.settings.copy(language = it) }
+        applyTvModeIntent(intent)
         withWeb { openWeb(savedInstanceState) }
         trackWatchHistory()
         onBackPressedDispatcher.addCallback(this) {
-            if (leaving || backPending) return@addCallback
+            if (leaving) { finish(); return@addCallback }
+            if (backPending) return@addCallback
             backPending = true
             web.postDelayed(backTimeout, 1000)
             withWeb {
@@ -155,6 +195,13 @@ class DesignActivity : ComponentActivity() {
             allowFileAccess = false
             allowContentAccess = false
         }
+        if (Build.VERSION.SDK_INT < 23) {
+            if (!LegacyBridge.supported()) {
+                showFailure(R.string.web_update_required)
+                return
+            }
+            disconnect = LegacyBridge.install(web, ORIGIN, { index }, { document }) { raw, reply -> receive(raw, document, reply) }
+        }
         web.webChromeClient = object : WebChromeClient() {
             override fun onShowFileChooser(view: WebView, callback: ValueCallback<Array<Uri>>, params: FileChooserParams): Boolean {
                 fileChoice?.onReceiveValue(null)
@@ -175,112 +222,12 @@ class DesignActivity : ComponentActivity() {
                 return true
             }
         }
-        web.webViewClient = object : WebViewClient() {
-            override fun shouldOverrideUrlLoading(view: WebView, url: String) = url != index
-            override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest) =
-                !request.isForMainFrame || request.method != "GET" || request.url.toString() != index
-            override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse {
-                val path = request.url.encodedPath.orEmpty().removePrefix("/")
-                if (request.method == "GET" && request.url.scheme == "https" &&
-                    request.url.encodedAuthority == Uri.parse(ORIGIN).authority && path.startsWith("live-logo/")) {
-                    val image = api?.logo(path.removePrefix("live-logo/"))
-                    return WebResourceResponse("image/png", null, if (image == null) 404 else 200,
-                        if (image == null) "Missing" else "OK", emptyMap(), image?.inputStream())
-                }
-                if (request.method != "GET" || request.url.scheme != "https" ||
-                    request.url.encodedAuthority != Uri.parse(ORIGIN).authority || path !in files) {
-                    return WebResourceResponse("text/plain", "utf-8", 403, "Denied", emptyMap(), null)
-                }
-                val mime = when (path.substringAfterLast('.')) {
-                    "html" -> "text/html"
-                    "js" -> "application/javascript"
-                    "css" -> "text/css"
-                    "svg" -> "image/svg+xml"
-                    "jpg" -> "image/jpeg"
-                    "woff" -> "font/woff"
-                    "mp4" -> "video/mp4"
-                    "vtt" -> "text/vtt"
-                    else -> "text/plain"
-                }
-                val stream = try { assets.open(path) } catch (_: java.io.IOException) {
-                    return WebResourceResponse("text/plain", "utf-8", 404, "Missing", emptyMap(), null)
-                }
-                return WebResourceResponse(mime, null, 200, "OK", mapOf("Content-Security-Policy" to
-                    "default-src 'self'; style-src 'self' 'unsafe-inline'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'"), stream)
-            }
-
-            override fun onPageStarted(view: WebView, url: String, favicon: android.graphics.Bitmap?) = withWeb {
-                view.removeCallbacks(startupTimeout)
-                view.postDelayed(startupTimeout, 15000)
-                fileChoice?.onReceiveValue(null)
-                fileChoice = null
-                port?.close()
-                port = null
-                session.close()
-                present(null)
-                val adapter = LivePlayer(session, ::present,
-                    libraryItem = { api?.libraryPlayItem(it) },
-                    savePosition = { ref, position, duration -> api?.saveLibraryPlayback(ref, position, duration); Unit },
-                    emit = { event -> port?.postMessage(WebMessage(event)) })
-                nativePlayer = adapter
-                api = WebApi(repo, session, extensions = { resolve -> adapter.operations(resolve) + settingsApi.operations })
-            }
-
-            override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
-                if (request.isForMainFrame) returnToCompose()
-            }
-
-            override fun onReceivedHttpError(view: WebView, request: WebResourceRequest, response: WebResourceResponse) {
-                if (request.isForMainFrame) returnToCompose()
-            }
-
-            override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
-                returnToCompose()
-                return true
-            }
-
-            override fun onPageFinished(view: WebView, url: String) = withWeb {
-                if (leaving || url != index || view.url != index || port != null) return@withWeb
-                val ends = view.createWebMessageChannel()
-                port = ends[0]
-                ends[0].setWebMessageCallback(object : WebMessagePort.WebMessageCallback() {
-                    override fun onMessage(sender: WebMessagePort, message: WebMessage) {
-                        if (sender !== port) return
-                        val raw = message.data ?: return
-                        if (raw == "fervo-design-ready-v1") {
-                            web.removeCallbacks(startupTimeout)
-                            return
-                        }
-                        if (raw.length > 8192) return
-                        val request = runCatching { JSONObject(raw) }.getOrNull() ?: return
-                        val id = request.opt("id") as? String ?: return
-                        if (!id.matches(Regex("[0-9]{1,10}"))) return
-                        lifecycleScope.launch {
-                            if (request.optString("op") !in sourceApi.operations && request.optString("op") != "app.classic") {
-                                val reply = api?.reply(raw) ?: return@launch
-                                if (sender === port) withWeb { sender.postMessage(WebMessage(reply)) }
-                                return@launch
-                            }
-                            val reply = JSONObject().put("v", 1).put("id", id)
-                            try {
-                                require(request.getInt("v") == 1)
-                                val op = request.getString("op")
-                                val sourceHandler = sourceApi.operations[op]
-                                val value = if (sourceHandler != null) sourceHandler(request.getJSONObject("args"))
-                                    else commands.withLock { execute(request) }
-                                reply.put("value", value)
-                            } catch (e: CancellationException) {
-                                throw e
-                            } catch (e: Exception) {
-                                reply.put("error", if (e is IllegalArgumentException) "INVALID" else "UNAVAILABLE")
-                            }
-                            if (sender === port) withWeb { sender.postMessage(WebMessage(reply.toString())) }
-                        }
-                    }
-                })
-                view.postWebMessage(WebMessage("fervo-design-v1", arrayOf(ends[1])), Uri.parse(ORIGIN))
-            }
+        web.webViewClient = when {
+            Build.VERSION.SDK_INT >= 26 -> RendererClient()
+            Build.VERSION.SDK_INT >= 23 -> ErrorClient()
+            else -> HostClient()
         }
+
         frame.addView(web, FrameLayout.LayoutParams(-1, -1))
         setContentView(frame)
         web.postDelayed(startupTimeout, 15000)
@@ -288,37 +235,161 @@ class DesignActivity : ComponentActivity() {
         val restored = savedInstanceState?.getBundle("web")?.let { web.restoreState(it) }
         if (restored == null) web.loadUrl(index)
         else if ((0 until restored.size).any { restored.getItemAtIndex(it).url != index }) {
-            returnToCompose()
+            showFailure(R.string.web_load_failed)
             return
         }
         web.requestFocus()
     }
 
-    private suspend fun execute(request: JSONObject): Any = when (request.getString("op")) {
-        "app.classic" -> {
-            returnToCompose()
-            true
+    private open inner class HostClient : WebViewClient() {
+        override fun shouldOverrideUrlLoading(view: WebView, url: String) = url != index
+        override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest) =
+            !request.isForMainFrame || request.method != "GET" || request.url.toString() != index
+        override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse {
+            val path = request.url.encodedPath.orEmpty().removePrefix("/")
+            if (request.method == "GET" && request.url.scheme == "https" &&
+                request.url.encodedAuthority == Uri.parse(ORIGIN).authority && path.startsWith("live-logo/")) {
+                val image = api?.logo(path.removePrefix("live-logo/"))
+                return WebResourceResponse("image/png", null, if (image == null) 404 else 200,
+                    if (image == null) "Missing" else "OK", emptyMap(), image?.inputStream())
+            }
+            if (request.method != "GET" || request.url.scheme != "https" ||
+                request.url.encodedAuthority != Uri.parse(ORIGIN).authority || (path !in files || (path == "index.html" && !request.isForMainFrame))) {
+                return WebResourceResponse("text/plain", "utf-8", 403, "Denied", emptyMap(), null)
+            }
+            val mime = when (path.substringAfterLast('.')) {
+                "html" -> "text/html"
+                "js" -> "application/javascript"
+                "css" -> "text/css"
+                "svg" -> "image/svg+xml"
+                "jpg" -> "image/jpeg"
+                "woff" -> "font/woff"
+                "mp4" -> "video/mp4"
+                "vtt" -> "text/vtt"
+                else -> "text/plain"
+            }
+            val stream = try { assets.open(path) } catch (_: java.io.IOException) {
+                return WebResourceResponse("text/plain", "utf-8", 404, "Missing", emptyMap(), null)
+            }
+            return WebResourceResponse(mime, null, 200, "OK", mapOf("Content-Security-Policy" to
+                "default-src 'self'; style-src 'self' 'unsafe-inline'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'"), stream)
         }
-        else -> throw IllegalArgumentException()
+
+        override fun onPageStarted(view: WebView, url: String, favicon: android.graphics.Bitmap?) = withWeb {
+            view.removeCallbacks(startupTimeout)
+            view.postDelayed(startupTimeout, 15000)
+            fileChoice?.onReceiveValue(null)
+            fileChoice = null
+            document++
+            bridgeStarted = false
+            send = null
+            if (Build.VERSION.SDK_INT >= 23) { disconnect?.invoke(); disconnect = null }
+            session.close()
+            present(null)
+            val adapter = LivePlayer(session, ::present,
+                libraryItem = { api?.libraryPlayItem(it) },
+                savePosition = { ref, position, duration -> api?.saveLibraryPlayback(ref, position, duration); Unit },
+                emit = { event -> send?.invoke(event) })
+            nativePlayer = adapter
+            api = WebApi(repo, session, extensions = { resolve -> adapter.operations(resolve) + settingsApi.operations })
+        }
+
+        @Suppress("DEPRECATION")
+        override fun onReceivedError(view: WebView, code: Int, description: String?, failingUrl: String?) {
+            if (failingUrl == index) showFailure(R.string.web_load_failed)
+        }
+
+        override fun onPageFinished(view: WebView, url: String) = withWeb {
+            if (leaving || url != index || view.url != index || bridgeStarted) return@withWeb
+            bridgeStarted = true
+            val generation = document
+            if (Build.VERSION.SDK_INT >= 23) {
+                disconnect = PortBridge.connect(view, ORIGIN) { raw, reply -> receive(raw, generation, reply) }
+            } else {
+                view.evaluateJavascript("window.fervoConnectNative && window.fervoConnectNative($generation)", null)
+            }
+        }
+    }
+
+    @androidx.annotation.RequiresApi(23)
+    private open inner class ErrorClient : HostClient() {
+        override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
+            if (request.isForMainFrame) showFailure(R.string.web_load_failed)
+        }
+        override fun onReceivedHttpError(view: WebView, request: WebResourceRequest, response: WebResourceResponse) {
+            if (request.isForMainFrame) showFailure(R.string.web_load_failed)
+        }
+    }
+
+    @androidx.annotation.RequiresApi(26)
+    private inner class RendererClient : ErrorClient() {
+        override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
+            showFailure(R.string.web_load_failed)
+            return true
+        }
+    }
+
+    private fun receive(raw: String, generation: Int, reply: (String) -> Unit) {
+        if (leaving || generation != document || web.url != index) return
+        send = { value -> if (!leaving && generation == document && web.url == index) withWeb { reply(value) } }
+        if (raw == "fervo-design-ready-v1") {
+            web.removeCallbacks(startupTimeout)
+            return
+        }
+        if (raw.length > 8192) return
+        val request = runCatching { JSONObject(raw) }.getOrNull() ?: return
+        val id = request.opt("id") as? String ?: return
+        if (!id.matches(Regex("[0-9]{1,10}"))) return
+        lifecycleScope.launch {
+            val response = if (request.optString("op") !in sourceApi.operations) api?.reply(raw) else {
+                val result = JSONObject().put("v", 1).put("id", id)
+                try {
+                    require(request.getInt("v") == 1)
+                    result.put("value", sourceApi.operations.getValue(request.getString("op"))(request.getJSONObject("args")))
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    result.put("error", if (e is IllegalArgumentException) "INVALID" else "UNAVAILABLE")
+                }
+                result.toString()
+            }
+            if (response != null && !leaving && generation == document) send?.invoke(response)
+        }
     }
 
     private inline fun withWeb(action: () -> Unit) {
         try {
             action()
         } catch (_: RuntimeException) {
-            returnToCompose()
+            showFailure(R.string.web_load_failed)
         } catch (_: LinkageError) {
-            returnToCompose()
+            showFailure(R.string.web_load_failed)
         }
     }
 
-    private fun returnToCompose() {
+    private fun showFailure(message: Int) {
         if (leaving || isFinishing || isDestroyed) return
         leaving = true
         releaseWeb()
-        startActivity(Intent(this, MainActivity::class.java).putExtra("compose", true)
-            .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP))
-        finish()
+        session.close()
+        val localized = inLanguage(platformLanguage(this) ?: repo.settings.language)
+        val layout = android.widget.LinearLayout(this).apply {
+            orientation = android.widget.LinearLayout.VERTICAL
+            gravity = android.view.Gravity.CENTER
+            setPadding(32, 32, 32, 32)
+        }
+        layout.addView(android.widget.TextView(this).apply { text = localized.getString(message) })
+        layout.addView(android.widget.Button(this).apply {
+            id = R.id.web_retry
+            text = localized.getString(R.string.retry)
+            setOnClickListener { recreate() }
+        })
+        layout.addView(android.widget.Button(this).apply {
+            text = localized.getString(R.string.hint_exit)
+            setOnClickListener { finish() }
+        })
+        setContentView(layout)
+        layout.findViewById<View>(R.id.web_retry).requestFocus()
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -347,8 +418,24 @@ class DesignActivity : ComponentActivity() {
     override fun onPause() {
         lifecycleScope.launch { runCatching { nativePlayer?.save() } }
         if (::web.isInitialized && !leaving) withWeb { web.onPause() }
-        session.background()
+        if (Build.VERSION.SDK_INT < 26 || !isInPictureInPictureMode) session.background()
         super.onPause()
+    }
+
+    override fun onUserLeaveHint() {
+        super.onUserLeaveHint()
+        if (Build.VERSION.SDK_INT >= 26 && !leaving && bounds?.optDouble("height") == 1.0 &&
+            session.currentItem.value != null && session.state.value.videoEnabled &&
+            packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_PICTURE_IN_PICTURE)) {
+            runCatching { enterPictureInPictureMode(android.app.PictureInPictureParams.Builder()
+                .setAspectRatio(android.util.Rational(16, 9)).build()) }
+        }
+    }
+
+    override fun onPictureInPictureModeChanged(inPictureInPicture: Boolean, newConfig: Configuration) {
+        super.onPictureInPictureModeChanged(inPictureInPicture, newConfig)
+        if (::web.isInitialized && !webReleased) web.visibility = if (inPictureInPicture) View.INVISIBLE else View.VISIBLE
+        if (!inPictureInPicture && !lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) session.background()
     }
 
     override fun onResume() {
@@ -360,8 +447,10 @@ class DesignActivity : ComponentActivity() {
     private fun releaseWeb() {
         runCatching { fileChoice?.onReceiveValue(null) }
         fileChoice = null
-        runCatching { port?.close() }
-        port = null
+        document++
+        send = null
+        runCatching { disconnect?.invoke() }
+        disconnect = null
         if (::web.isInitialized && !webReleased) {
             webReleased = true
             web.removeCallbacks(startupTimeout)
@@ -380,7 +469,5 @@ class DesignActivity : ComponentActivity() {
     companion object {
         private const val ORIGIN = "https://appassets.androidplatform.net"
 
-        internal fun shouldLaunch(intent: Intent, enabled: Boolean = BuildConfig.ENABLE_WEB_UI) =
-            enabled && Build.VERSION.SDK_INT >= 23 && !intent.getBooleanExtra("compose", false)
     }
 }

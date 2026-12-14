@@ -345,7 +345,6 @@ class WebApiContractTest {
     }
 
     @Test fun libraryScriptIsServedByTheActualHostAllowlist() {
-        assumeTrue(BuildConfig.ENABLE_WEB_UI)
         Robolectric.buildActivity(DesignActivity::class.java).create().use { host ->
             val web = DesignActivity::class.java.getDeclaredField("web").apply { isAccessible = true }.get(host.get()) as WebView
             val client = requireNotNull(shadowOf(web).webViewClient)

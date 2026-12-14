@@ -271,6 +271,9 @@ h1 {
 .button-secondary { background: #302822; background: var(--raised); }
 .icon-button { padding: 0; }
 .icon-button .icon { margin: 0; }
+#player .icon-button { min-width: 48px; min-height: 48px; }
+.mode-tv #player:focus-within { box-shadow: inset 0 0 0 2px #ffa640; }
+.channel-open { -webkit-user-select: none; user-select: none; }
 .favorite-button.is-selected, .player-options button[aria-pressed="true"] { color: #ffbe7e; color: var(--accent-text); border-color: #a26431; }
 .favorite-button.is-selected svg { fill: currentColor; }
 .live-tags { display: flex; align-items: center; }
